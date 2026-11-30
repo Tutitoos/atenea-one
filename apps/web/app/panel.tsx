@@ -16,7 +16,7 @@ import { AcceptInvitation, SharedNetworks, useInvitationToken } from './sharing'
 
 // Valor de `?org=` para las redes que la cuenta ve por invitación; no es una organización real.
 const SHARED = 'compartidas';
-const sharedOrganization: Model<'Organization'> = { id: SHARED, name: 'Compartidas conmigo', role: 'member' };
+const sharedOrganization: Model<'Organization'> = { id: SHARED, name: 'Compartidas conmigo', personal: false, role: 'member' };
 
 export function Login({ expired = false }: { expired?: boolean }) {
   return <main className="login"><div className="card"><p className="eyebrow">ATENEA ONE</p>

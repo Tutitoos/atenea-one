@@ -62,6 +62,8 @@ Sigue sin haber prueba de persona (captcha o similar); se anota como riesgo resi
 
 Al crear una cuenta (local u OIDC) se crea una organización personal de la que es `owner`. Las redes que cree cuelgan de ella. **No cambia el esquema de organizaciones ni de redes.** La organización personal no admite añadir miembros (sería saltarse D6): las invitaciones van por red.
 
+**Adenda (2026-11-30): la organización personal no se borra.** `DELETE /api/v1/orgs/{org}` responde `409 personal_org` si la organización es personal, y `GET /api/v1/orgs` devuelve `personal` (booleano) en cada entrada, para que el panel no ofrezca borrarla ni añadir miembros. Antes se podía borrar; el código lo contemplaba (`personal_org_done` evita recrearla) y la decisión original no lo prohibía. Un `owner` de una organización personal sigue pudiendo renombrarla y borrar sus redes. Las cuentas que ya la hubieran borrado no la recuperan (`personal_org_done` sigue a `true`). Cambio de API aditivo (campo nuevo) con un nuevo 409 en el borrado: un cliente antiguo que borrara la personal recibe un error en lugar de un 204.
+
 ### D6. Invitar a una red, no a la organización
 
 Añadir a alguien a la organización le daría todas sus redes. Por eso se introduce la pertenencia **por red**:
