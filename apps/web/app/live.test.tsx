@@ -9,15 +9,21 @@ class Socket {
  constructor(){Socket.all.push(this);}close(){this.onclose?.();}
 }
 afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();Socket.all=[];});
-it('reconecta con retroceso exponencial y jitter, invalida por REST y limpia timers',()=>{
+it('reconecta con retroceso exponencial y jitter, invalida por ámbito y agrupado, y limpia timers',()=>{
  vi.useFakeTimers();vi.stubGlobal('WebSocket',Socket);vi.spyOn(Math,'random').mockReturnValue(0.5);
  const cache=new QueryClient();const invalidate=vi.spyOn(cache,'invalidateQueries');const wrapper=({children}:{children:React.ReactNode})=><QueryClientProvider client={cache}>{children}</QueryClientProvider>;
  const {result,unmount}=renderHook(()=>useNetworkEvents('red'),{wrapper});expect(result.current).toBe(false);
- act(()=>Socket.all[0].onopen?.());expect(result.current).toBe(true);expect(invalidate).toHaveBeenCalledWith({queryKey:['network','red']});
- act(()=>Socket.all[0].onmessage?.({data:'{"type":"changed","scope":"devices","seq":2}'}));expect(invalidate).toHaveBeenCalledTimes(2);
- for(const scope of ['routes','dns'])act(()=>Socket.all[0].onmessage?.({data:JSON.stringify({type:'changed',scope,seq:3})}));
- expect(invalidate).toHaveBeenCalledTimes(4);
- expect(invalidate).toHaveBeenLastCalledWith({queryKey:['network','red']});
+ act(()=>Socket.all[0].onopen?.());expect(result.current).toBe(true);
+ act(()=>vi.advanceTimersByTime(500));expect(invalidate).toHaveBeenCalledTimes(1);expect(invalidate).toHaveBeenLastCalledWith({queryKey:['network','red']});
+ // Los informes de agentes (`devices`) llegan sin parar: una sola recarga cada 10 s, solo de dispositivos.
+ for(let i=0;i<5;i++)act(()=>Socket.all[0].onmessage?.({data:`{"type":"changed","scope":"devices","seq":${i+2}}`}));
+ act(()=>vi.advanceTimersByTime(9_999));expect(invalidate).toHaveBeenCalledTimes(1);
+ act(()=>vi.advanceTimersByTime(1));expect(invalidate).toHaveBeenCalledTimes(2);expect(invalidate).toHaveBeenLastCalledWith({queryKey:['network','red','devices']});
+ // Un cambio hecho por una persona adelanta la recarga pendiente y solo toca su parte.
+ act(()=>Socket.all[0].onmessage?.({data:'{"type":"changed","scope":"devices","seq":9}'}));
+ act(()=>Socket.all[0].onmessage?.({data:'{"type":"changed","scope":"routes","seq":10}'}));
+ act(()=>vi.advanceTimersByTime(500));
+ expect(invalidate).toHaveBeenCalledTimes(4);expect(invalidate).toHaveBeenCalledWith({queryKey:['network','red','routes']});
  act(()=>Socket.all[0].close());expect(result.current).toBe(false);act(()=>vi.advanceTimersByTime(999));expect(Socket.all).toHaveLength(1);act(()=>vi.advanceTimersByTime(1));expect(Socket.all).toHaveLength(2);
  act(()=>Socket.all[1].close());act(()=>vi.advanceTimersByTime(1999));expect(Socket.all).toHaveLength(2);act(()=>vi.advanceTimersByTime(1));expect(Socket.all).toHaveLength(3);
  unmount();act(()=>vi.advanceTimersByTime(60_000));expect(Socket.all).toHaveLength(3);vi.restoreAllMocks();
