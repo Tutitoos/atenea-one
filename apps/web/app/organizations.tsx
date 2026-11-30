@@ -102,7 +102,8 @@ export function Organizations({ org, choose }: { org?: Model<'Organization'>; ch
       </Tabs.Content>
       <Tabs.Content value="members"><h2>Miembros y roles</h2><Status query={members}/>
         <p>Solo el propietario gestiona roles. Siempre debe quedar al menos un owner. Los usuarios deben haber iniciado sesión previamente.</p>
-        {owner && <>
+        {owner && current.personal && <p>{PERSONAL_ORG}</p>}
+        {owner && !current.personal && <>
           <ActionForm label="Añadir por correo" fields={[
             { name: 'email', label: 'Correo electrónico', type: 'email' },
             { name: 'role', label: 'Rol', value: 'member', options: ['member', 'admin', 'owner'] },
@@ -140,7 +141,7 @@ export function Organizations({ org, choose }: { org?: Model<'Organization'>; ch
           <div className="muted"><ShortId value={member.user_id}/></div>
           {current.role !== 'member' && member.email && <p>{member.email}</p>}
           <p><StatusBadge>{member.role}</StatusBadge></p>
-          {owner && <>
+          {owner && !current.personal && <>
             <Dialog trigger="Cambiar rol" title="Cambiar rol" description={`Cambiar el rol de ${member.display_name ?? member.user_id}. Confirma la asignación antes de enviarla.`}>
               <ActionForm label="Confirmar cambio de rol" fields={[
                 { name: 'role', label: 'Rol', value: member.role, options: ['member', 'admin', 'owner'] },
@@ -160,7 +161,7 @@ export function Organizations({ org, choose }: { org?: Model<'Organization'>; ch
           await api.PATCH('/api/v1/orgs/{org}', { params: { path: { org: current.id } }, body: { name } });
           await cache.invalidateQueries({ queryKey: ['organizations'] });
         }}/>
-        <section className="danger-zone">
+        {current.personal ? <p>Es tu organización personal: no se puede borrar.</p> : <section className="danger-zone">
         <h3>Zona de peligro</h3><p>El borrado de la organización y sus redes es irreversible.</p>
         <ConfirmDialog trigger="Borrar organización" title="Borrar organización definitivamente"
           description="Se eliminarán la organización y sus redes. Esta acción no se puede deshacer."
@@ -169,7 +170,7 @@ export function Organizations({ org, choose }: { org?: Model<'Organization'>; ch
             setDeleted(true); setParams({});
             await cache.invalidateQueries({ queryKey: ['organizations'] });
           }}/>
-      </section></> : <p>Solo el owner puede renombrar o borrar la organización.</p>}</Tabs.Content>
+      </section>}</> : <p>Solo el owner puede renombrar o borrar la organización.</p>}</Tabs.Content>
     </Tabs.Root>
   </section>;
 }

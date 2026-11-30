@@ -14,7 +14,7 @@ import { certificateExpiry, CertificateStatus, ServerInfo } from './server-statu
 import { Audit } from './observability';
 import { QueryAnnouncements } from './ui';
 import { choose } from './test-setup';
-const org = { id: '00000000-0000-4000-8000-000000000001', name: 'Organización sintética', role: 'owner' as const };
+const org = { id: '00000000-0000-4000-8000-000000000001', name: 'Organización sintética', personal: false, role: 'owner' as const };
 const member = { user_id: '00000000-0000-4000-8000-000000000002', display_name: 'Persona sintética', email: 'persona@example.test', role: 'owner' };
 const network: Model<'Network'> = { id: '00000000-0000-4000-8000-000000000003', org_id: org.id, name: 'Red sintética', ipv4_cidr: '192.0.2.0/24', ipv6_cidr: '2001:db8::/64', ipv4_pool: null, root_anchor: 'ab'.repeat(32), root_mode: 'own', has_issuer_cert: true, issuer_cert_not_after: null, join_policy: 'cerrada', auto_connect: false };
 function mount(node: React.ReactNode) {
@@ -65,6 +65,16 @@ it('en una organización personal explica por qué no se añaden miembros', asyn
  await user.type(screen.getByLabelText('Correo electrónico'), 'nuevo@example.test');
  await user.click(screen.getByRole('button', { name: 'Añadir por correo' }));
  expect(await screen.findByText(/no admite más miembros/)).toBeVisible(); expect(screen.queryByText('detalle privado')).not.toBeInTheDocument();
+});
+it('la organización personal no ofrece añadir miembros ni borrarla', async () => {
+ mockGet(); mount(<Organizations org={{ ...org, personal: true }} choose={() => {}}/>); const user = userEvent.setup();
+ await user.click(screen.getByRole('tab', { name: 'Miembros' }));
+ expect(screen.getByText(/no admite más miembros/)).toBeVisible();
+ expect(screen.queryByRole('button', { name: 'Añadir por correo' })).not.toBeInTheDocument();
+ await user.click(screen.getByRole('tab', { name: 'Ajustes' }));
+ expect(screen.getByText('Es tu organización personal: no se puede borrar.')).toBeVisible();
+ expect(screen.queryByRole('button', { name: 'Borrar organización' })).not.toBeInTheDocument();
+ expect(screen.getByRole('button', { name: 'Renombrar organización' })).toBeVisible();
 });
 it('crear una organización la abre en el panel', async () => {
  mockGet(); const created = { id: '00000000-0000-4000-8000-0000000000aa', name: 'Nueva organización' };

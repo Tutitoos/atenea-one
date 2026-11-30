@@ -13,7 +13,7 @@ import Panel from './panel';
 import { device } from './device.fixture';
 import { choose } from './test-setup';
 
-const org = { id: '00000000-0000-4000-8000-000000000001', name: 'Organización sintética', role: 'owner' as const };
+const org = { id: '00000000-0000-4000-8000-000000000001', name: 'Organización sintética', personal: false, role: 'owner' as const };
 const network = { id: '00000000-0000-4000-8000-000000000002', org_id: org.id, name: 'Red sintética', ipv4_cidr: '10.0.0.0/24', ipv6_cidr: 'fd00::/64', has_issuer_cert: true, join_policy: 'cerrada' };
 function wrap(node: React.ReactNode, entry = '/') {
   return render(<MemoryRouter initialEntries={[entry]}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{node}</QueryClientProvider></MemoryRouter>);

@@ -100,7 +100,7 @@ it.each([false,true])('explica la bidireccionalidad antes de crear y en la lista
 });
 it('pantallas principales sin infracciones básicas de accesibilidad',async()=>{
  const get=vi.spyOn(api,'GET').mockResolvedValue({data:[],response:new Response()});
- const cases=[<Login/>,<Organizations org={{id:device.id,name:'Organización de prueba',role:'owner'}} choose={()=>{}}/>,<Devices devices={[device]} accessRole="member" net="red" elapsed={0} refresh={async()=>{}} />,<Enrollment net="red"/>,<Relays devices={[]} elapsed={0}/>,<Topology devices={[device]} elapsed={0}/>,<Policies net="red" canEdit/>,<Metrics net="red"/>,<Audit net="red"/>];
+ const cases=[<Login/>,<Organizations org={{id:device.id,name:'Organización de prueba',personal:false,role:'owner'}} choose={()=>{}}/>,<Devices devices={[device]} accessRole="member" net="red" elapsed={0} refresh={async()=>{}} />,<Enrollment net="red"/>,<Relays devices={[]} elapsed={0}/>,<Topology devices={[device]} elapsed={0}/>,<Policies net="red" canEdit/>,<Metrics net="red"/>,<Audit net="red"/>];
  // jsdom no implementa canvas/layout; el contraste necesita comprobación en navegador real.
  for(const component of cases){const {container,unmount}=wrap(component);expect((await axe(container,{rules:{region:{enabled:false},'color-contrast':{enabled:false}}})).violations).toEqual([]);unmount();}
  get.mockRestore();
