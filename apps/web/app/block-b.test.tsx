@@ -7,7 +7,7 @@ import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import { api, ApiError, type Model } from '@atenea/api-client';
-import { Organizations } from './organizations';
+import { CreateOrganization, Organizations } from './organizations';
 import { Overview } from './overview';
 import { NetworkSettings } from './network-settings';
 import { certificateExpiry, CertificateStatus, ServerInfo } from './server-status';
@@ -71,7 +71,7 @@ it('crear una organización la abre en el panel', async () => {
  const post = vi.spyOn(api, 'POST').mockResolvedValue({ data: created, response: new Response() });
  const Where = () => <output>{new URLSearchParams(useLocation().search).get('org') ?? 'ninguna'}</output>;
  const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
- render(<MemoryRouter><QueryClientProvider client={cache}><Organizations org={org} choose={() => {}}/><Where/></QueryClientProvider></MemoryRouter>); const user = userEvent.setup();
+ render(<MemoryRouter><QueryClientProvider client={cache}><CreateOrganization/><Where/></QueryClientProvider></MemoryRouter>); const user = userEvent.setup();
  await user.click(screen.getByRole('button', { name: 'Crear organización' }));
  await user.type(within(screen.getByRole('dialog')).getByLabelText('Nombre'), created.name);
  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Crear organización' }));

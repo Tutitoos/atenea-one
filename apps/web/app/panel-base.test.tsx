@@ -175,3 +175,16 @@ it('actualiza las membresías al crear una organización para poder administrar 
   await user.click(screen.getByRole('link', { name: 'DNS y certificado' }));
   expect(await screen.findByRole('button', { name: 'Subir certificado' })).toBeVisible();
 });
+
+it('«Crear organización» sigue disponible dentro de una red, donde no hay cabecera de organización', async () => {
+  vi.spyOn(api, 'GET').mockImplementation((async (path: string) => {
+    if (path === '/api/v1/session') return { data: { user: { display_name: 'Prueba' }, memberships: [{ org_id: org.id, role: 'owner' }] } };
+    if (path === '/api/v1/orgs') return { data: [org] };
+    if (path === '/api/v1/networks/{net}') return { data: network };
+    if (path.endsWith('/networks')) return { data: [network] };
+    return { data: [] };
+  }) as never);
+  wrap(<Panel/>, `/?org=${org.id}&net=${network.id}&view=Dispositivos`);
+  expect(await screen.findByRole('heading', { level: 1, name: /Red sintética/ })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Crear organización' })).toBeVisible();
+});
