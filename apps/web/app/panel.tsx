@@ -117,7 +117,7 @@ function Network({ net, section, organization, memberships, sharedRole }: {
 }) {
   const cache = useQueryClient();
   const connected = useNetworkEvents(net);
-  const now = useClock();
+  const now = useClock(5000);
   const network = useQuery({ queryKey: ['network', net, 'detail'],
     queryFn: () => result(api.GET('/api/v1/networks/{net}', { params: { path: { net } } })) });
   const devices = useQuery({ queryKey: ['network', net, 'devices'],
