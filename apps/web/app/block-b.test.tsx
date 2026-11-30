@@ -3,11 +3,11 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import { api, ApiError, type Model } from '@atenea/api-client';
-import { Organizations } from './organizations';
+import { CreateOrganization, Organizations } from './organizations';
 import { Overview } from './overview';
 import { NetworkSettings } from './network-settings';
 import { certificateExpiry, CertificateStatus, ServerInfo } from './server-status';
@@ -57,6 +57,26 @@ it.each([
  await user.click(screen.getByRole('button', { name: 'Añadir por correo' }));
  expect(await screen.findByText(String(message))).toBeVisible();
  expect(screen.queryByText('detalle privado')).not.toBeInTheDocument();
+});
+it('en una organización personal explica por qué no se añaden miembros', async () => {
+ mockGet(); vi.spyOn(api, 'POST').mockRejectedValue(new ApiError(409, { error: { code: 'personal_org', message: 'detalle privado' } }));
+ mount(<Organizations org={org} choose={() => {}}/>); const user = userEvent.setup();
+ await user.click(screen.getByRole('tab', { name: 'Miembros' }));
+ await user.type(screen.getByLabelText('Correo electrónico'), 'nuevo@example.test');
+ await user.click(screen.getByRole('button', { name: 'Añadir por correo' }));
+ expect(await screen.findByText(/no admite más miembros/)).toBeVisible(); expect(screen.queryByText('detalle privado')).not.toBeInTheDocument();
+});
+it('crear una organización la abre en el panel', async () => {
+ mockGet(); const created = { id: '00000000-0000-4000-8000-0000000000aa', name: 'Nueva organización' };
+ const post = vi.spyOn(api, 'POST').mockResolvedValue({ data: created, response: new Response() });
+ const Where = () => <output>{new URLSearchParams(useLocation().search).get('org') ?? 'ninguna'}</output>;
+ const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+ render(<MemoryRouter><QueryClientProvider client={cache}><CreateOrganization/><Where/></QueryClientProvider></MemoryRouter>); const user = userEvent.setup();
+ await user.click(screen.getByRole('button', { name: 'Crear organización' }));
+ await user.type(within(screen.getByRole('dialog')).getByLabelText('Nombre'), created.name);
+ await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Crear organización' }));
+ expect(post).toHaveBeenCalledWith('/api/v1/orgs', { body: { name: created.name } });
+ expect(await screen.findByText(created.id)).toBeInTheDocument();
 });
 it('impide retirar al último owner y exige confirmar el cambio de rol', async () => {
  mockGet(); const remove = vi.spyOn(api, 'DELETE'); const put = vi.spyOn(api, 'PUT');

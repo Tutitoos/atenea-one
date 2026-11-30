@@ -13,6 +13,25 @@ import { CertificateStatus } from './server-status';
 import { RenameDialog } from './rename';
 import { ServiceTokens } from './service-tokens';
 
+// La organización personal no tiene más miembros (ADR-028 D5): se comparte una red, no la organización.
+const PERSONAL_ORG = 'La organización personal no admite más miembros. Para dar acceso a otra persona, compártele una red desde «Compartir».';
+// Siempre visible en la barra lateral: dentro de una red no hay cabecera de organización, y sin este botón no había forma
+// de crear una organización sin volver antes a la lista.
+export function CreateOrganization() {
+  const cache = useQueryClient();
+  const [, setParams] = useSearchParams();
+  return <Dialog trigger="Crear organización" title="Crear organización" description="Serás propietario de la nueva organización.">
+    <ActionForm label="Crear organización" fields={[{ name: 'name', label: 'Nombre' }]} submit={async values => {
+      const created = await result(api.POST('/api/v1/orgs', { body: { name: nameSchema.parse(values.name) } }));
+      await Promise.all([
+        cache.invalidateQueries({ queryKey: ['organizations'] }),
+        cache.invalidateQueries({ queryKey: ['session'] }),
+      ]);
+      // Abre la nueva organización: sin esto el usuario seguía donde estaba y no veía el resultado.
+      setParams({ org: created.id });
+    }}/>
+  </Dialog>;
+}
 export function Organizations({ org, choose }: { org?: Model<'Organization'>; choose: (net: string) => void }) {
   const cache = useQueryClient();
   const [, setParams] = useSearchParams();
@@ -27,17 +46,7 @@ export function Organizations({ org, choose }: { org?: Model<'Organization'>; ch
     queryKey: ['org', current?.id, 'members'], enabled: !!current,
     queryFn: () => result(api.GET('/api/v1/orgs/{org}/members', { params: { path: { org: current!.id } } })),
   });
-  const createOrganization = <Dialog trigger="Crear organización" title="Crear organización"
-    description="Serás propietario de la nueva organización.">
-    <ActionForm label="Crear organización" fields={[{ name: 'name', label: 'Nombre' }]} submit={async values => {
-      await result(api.POST('/api/v1/orgs', { body: { name: nameSchema.parse(values.name) } }));
-      await Promise.all([
-        cache.invalidateQueries({ queryKey: ['organizations'] }),
-        cache.invalidateQueries({ queryKey: ['session'] }),
-      ]);
-    }}/>
-  </Dialog>;
-  if (!current) return <section><PageHeader title="Organizaciones" description="Selecciona una organización en la barra lateral." actions={createOrganization}/></section>;
+  if (!current) return <section><PageHeader title="Organizaciones" description="Selecciona una organización en la barra lateral o crea una nueva."/></section>;
   const owner = current.role === 'owner';
   const protectOwner = (user: string, role: string) => {
     if (role !== 'owner' && members.data?.filter(member => member.role === 'owner').length === 1 &&
@@ -47,7 +56,12 @@ export function Organizations({ org, choose }: { org?: Model<'Organization'>; ch
   };
   const changeRole = async (user: string, role: 'member' | 'admin' | 'owner') => {
     protectOwner(user, role);
-    await api.PUT('/api/v1/orgs/{org}/members/{user}', { params: { path: { org: current.id, user } }, body: { role } });
+    try {
+      await api.PUT('/api/v1/orgs/{org}/members/{user}', { params: { path: { org: current.id, user } }, body: { role } });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409 && error.detail.error.code === 'personal_org') throw new Error(PERSONAL_ORG, { cause: error });
+      throw error;
+    }
     await members.refetch();
   };
   const createFailure = (error: unknown) => {
@@ -71,7 +85,7 @@ export function Organizations({ org, choose }: { org?: Model<'Organization'>; ch
       } catch (error) { throw createFailure(error); }
     }}/>
   </Dialog> : null;
-  return <section><PageHeader title={current.name} description={`Rol: ${current.role}`} actions={createOrganization}/>
+  return <section><PageHeader title={current.name} description={`Rol: ${current.role}`}/>
     <Tabs.Root defaultValue="networks" key={current.id}>
       <Tabs.List className="tabs" aria-label="Organización">
         <Tabs.Trigger value="networks">Redes</Tabs.Trigger><Tabs.Trigger value="members">Miembros</Tabs.Trigger>
@@ -102,6 +116,7 @@ export function Organizations({ org, choose }: { org?: Model<'Organization'>; ch
                 if (error.status === 404) throw new Error('No hay ningún usuario con ese correo que haya iniciado sesión antes. Pide que entre una vez en el panel.', { cause: error });
                 if (error.status === 429) throw new Error('Demasiados intentos; espera un minuto.', { cause: error });
                 if (error.status === 409 && error.detail.error.code === 'last_owner') throw new Error('Siempre debe quedar al menos un owner.', { cause: error });
+                if (error.status === 409 && error.detail.error.code === 'personal_org') throw new Error(PERSONAL_ORG, { cause: error });
                 if (error.status === 409 && error.detail.error.code === 'conflict') throw new Error('Varias identidades comparten ese correo; resuélvelo en el proveedor de identidad.', { cause: error });
               }
               throw error;

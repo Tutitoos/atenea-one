@@ -5,7 +5,7 @@ import { Link, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, result, type Model } from '@atenea/api-client';
 import { Field, PageHeader, QueryAnnouncements, RunButton, Select, Status, StatusBadge, UpdatedIndicator } from './ui';
-import { Organizations } from './organizations';
+import { CreateOrganization, Organizations } from './organizations';
 import { Breadcrumbs } from './breadcrumbs';
 import { sections } from './sections';
 import { useClock, useNetworkEvents } from './live';
@@ -79,6 +79,8 @@ export default function Panel() {
         options={[...(orgs.data ?? []).map(org => ({ value: org.id, label: `${org.name} · ${org.role}` })),
           ...(sharedNets.data?.length ? [{ value: SHARED, label: 'Compartidas conmigo' }] : [])]}/>}</Field>
       <Status query={orgs}/>
+      {/* La clave cierra el diálogo al abrirse la organización recién creada. */}
+      <CreateOrganization key={selected?.id ?? 'ninguna'}/>
       {(selected || shared) && <><Field label="Red">{props => <Select {...props} value={net}
         onChange={network => navigate(orgId, network)} options={[{ value: '', label: 'Todas las redes' },
           ...(net && !(shared ? sharedNets.data : networks.data)?.some(network => network.id === net) ?
