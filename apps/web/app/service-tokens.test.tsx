@@ -8,7 +8,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { api } from '@atenea/api-client';
 import { Organizations } from './organizations';
 
-const org = { id: '00000000-0000-4000-8000-000000000001', name: 'Organización sintética', role: 'owner' as const };
+const org = { id: '00000000-0000-4000-8000-000000000001', name: 'Organización sintética', personal: false, role: 'owner' as const };
 const secret = `atsvc_${'A'.repeat(43)}`;
 const item = { id: '00000000-0000-4000-8000-000000000009', name: 'asistente de ejemplo', created_at: '2026-11-03T10:00:00Z',
   expires_at: '2099-01-01T00:00:00Z', last_used_at: null, revoked_at: null };

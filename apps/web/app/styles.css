@@ -417,6 +417,7 @@ small,.muted,.status {
 }
 
 table {
+  font-variant-numeric: tabular-nums;
   border-collapse: collapse;
   width: 100%;
   font-size: 13px;

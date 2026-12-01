@@ -5,7 +5,7 @@ import { Link, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, result, type Model } from '@atenea/api-client';
 import { Field, PageHeader, QueryAnnouncements, RunButton, Select, Status, StatusBadge, UpdatedIndicator } from './ui';
-import { Organizations } from './organizations';
+import { CreateOrganization, Organizations } from './organizations';
 import { Breadcrumbs } from './breadcrumbs';
 import { sections } from './sections';
 import { useClock, useNetworkEvents } from './live';
@@ -16,7 +16,7 @@ import { AcceptInvitation, SharedNetworks, useInvitationToken } from './sharing'
 
 // Valor de `?org=` para las redes que la cuenta ve por invitación; no es una organización real.
 const SHARED = 'compartidas';
-const sharedOrganization: Model<'Organization'> = { id: SHARED, name: 'Compartidas conmigo', role: 'member' };
+const sharedOrganization: Model<'Organization'> = { id: SHARED, name: 'Compartidas conmigo', personal: false, role: 'member' };
 
 export function Login({ expired = false }: { expired?: boolean }) {
   return <main className="login"><div className="card"><p className="eyebrow">ATENEA ONE</p>
@@ -79,6 +79,8 @@ export default function Panel() {
         options={[...(orgs.data ?? []).map(org => ({ value: org.id, label: `${org.name} · ${org.role}` })),
           ...(sharedNets.data?.length ? [{ value: SHARED, label: 'Compartidas conmigo' }] : [])]}/>}</Field>
       <Status query={orgs}/>
+      {/* La clave cierra el diálogo al abrirse la organización recién creada. */}
+      <CreateOrganization key={selected?.id ?? 'ninguna'}/>
       {(selected || shared) && <><Field label="Red">{props => <Select {...props} value={net}
         onChange={network => navigate(orgId, network)} options={[{ value: '', label: 'Todas las redes' },
           ...(net && !(shared ? sharedNets.data : networks.data)?.some(network => network.id === net) ?
@@ -117,7 +119,7 @@ function Network({ net, section, organization, memberships, sharedRole }: {
 }) {
   const cache = useQueryClient();
   const connected = useNetworkEvents(net);
-  const now = useClock();
+  const now = useClock(5000);
   const network = useQuery({ queryKey: ['network', net, 'detail'],
     queryFn: () => result(api.GET('/api/v1/networks/{net}', { params: { path: { net } } })) });
   const devices = useQuery({ queryKey: ['network', net, 'devices'],
