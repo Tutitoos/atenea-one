@@ -5980,7 +5980,7 @@
         "tags": [
           "orgs"
         ],
-        "summary": "Elimina la organización y sus redes en cascada; requiere owner",
+        "summary": "Elimina la organización y sus redes en cascada; requiere owner. 409 personal_org en la organización personal de una cuenta, que no se borra",
         "operationId": "deleteOrganization",
         "parameters": [
           {
@@ -10170,6 +10170,7 @@
         "required": [
           "id",
           "name",
+          "personal",
           "role"
         ],
         "properties": {
@@ -10179,6 +10180,9 @@
           },
           "name": {
             "type": "string"
+          },
+          "personal": {
+            "type": "boolean"
           },
           "role": {
             "$ref": "#/components/schemas/Role"

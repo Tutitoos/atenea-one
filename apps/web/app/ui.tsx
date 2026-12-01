@@ -155,12 +155,12 @@ export function UpdatedIndicator({ updatedAt }: { updatedAt: number }) {
   const now = useClock();
   return <p className="status">{updatedAt ? `Actualizado hace ${secondsSince(updatedAt, now)} s` : 'Sin actualización todavía.'}</p>;
 }
-// Indicador local sin reloj ni anuncios repetidos; QueryAnnouncements centraliza los cambios.
+// Solo la carga inicial y los errores: «Actualizando…» al refrescar en segundo plano hacía aparecer y desaparecer el
+// bloque (`.status:empty` se oculta) y desplazaba todo lo que hay debajo; QueryAnnouncements ya avisa de los cambios.
 export function Status({ query }: {
   query: Pick<UseQueryResult, 'isPending' | 'isError' | 'error' | 'dataUpdatedAt' | 'isFetching'>;
 }) {
-  const message = query.isPending ? 'Cargando…' : query.isError ? `Error: ${query.error?.message}` :
-    query.isFetching ? 'Actualizando…' : '';
+  const message = query.isPending ? 'Cargando…' : query.isError ? `Error: ${query.error?.message}` : '';
   return <div className="status">{message}</div>;
 }
 // Montar una vez en el shell; solo anuncia datos distintos o errores, nunca el reloj.
