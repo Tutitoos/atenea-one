@@ -11,6 +11,8 @@ allowBuilds:
 overrides:
   # El SDK MCP admite ^1.19.9 || ^2.0.5; la 1.x vulnerable no tiene parche (GHSA-rmxm-3fg6-px4f).
   '@hono/node-server': 2.1.6
+  # cross-spawn 7.0.x: inyección de comandos en Windows al lanzar .bat (GHSA-ghv9-86vm-4v8m); parche en >= 7.1.0.
+  '@modelcontextprotocol/sdk>cross-spawn': '^7.1.0'
   # minimatch < 11.0.1 tiene DoS por amplificación de globparts (GHSA-g3hv-75wg-m249). Solo entra por herramientas de
   # desarrollo (`pnpm audit --prod` está limpio). Se sube donde el dependiente usa la API con nombre `{ minimatch }`.
   # NO se sube eslint-plugin-jsx-a11y (queda en minimatch 3.x; el 2026-11-04 `pnpm audit` llegó a marcarla y después
