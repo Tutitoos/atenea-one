@@ -16,7 +16,7 @@ afterEach(() => vi.restoreAllMocks());
 const wrap = (node: React.ReactNode) => render(
   <MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{node}</QueryClientProvider></MemoryRouter>);
 const reply = <T,>(data: T) => ({ data, response: new Response() });
-const org: Model<'Organization'> = { id: '00000000-0000-4000-8000-000000000001', name: 'Personal', role: 'owner' };
+const org: Model<'Organization'> = { id: '00000000-0000-4000-8000-000000000001', name: 'Personal', personal: true, role: 'owner' };
 const created = { id: '00000000-0000-4000-8000-0000000000aa', org_id: org.id, name: 'casa', ipv4_cidr: '10.64.0.0/24',
   ipv6_cidr: 'fd00::/64', root_anchor: 'ab'.repeat(32), root_mode: 'managed', has_issuer_cert: true, issuer_cert_not_after: null, join_policy: 'cerrada', auto_connect: true };
 

@@ -328,6 +328,64 @@ async fn la_organizacion_personal_no_admite_miembros_y_se_crea_una_vez() {
 }
 
 #[tokio::test]
+async fn el_listado_marca_la_organizacion_personal_y_esta_no_se_borra() {
+    let Some(app) = app(true).await else { return };
+    let r = register(&app, "ana@example.test").await;
+    let cookie = cookie(&r);
+    let csrf = get(&app, "/api/v1/session", &cookie).await.json["csrf_token"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let write = |method: &str, uri: String, body: Option<Value>| {
+        Request::builder()
+            .method(method)
+            .uri(uri)
+            .header("cookie", &cookie)
+            .header("x-csrf-token", &csrf)
+            .header("content-type", "application/json")
+            .body(Body::from(body.map_or(String::new(), |b| b.to_string())))
+            .unwrap()
+    };
+    let personal = get(&app, "/api/v1/orgs", &cookie).await.json[0].clone();
+    assert_eq!(personal["personal"], json!(true));
+    let personal_id = personal["id"].as_str().unwrap().to_owned();
+
+    app.send(write("DELETE", format!("/api/v1/orgs/{personal_id}"), None))
+        .await
+        .error(StatusCode::CONFLICT, "personal_org");
+    let still: i64 = sqlx::query_scalar("SELECT count(*) FROM organizations WHERE id = $1::uuid")
+        .bind(&personal_id)
+        .fetch_one(&app.pool)
+        .await
+        .unwrap();
+    assert_eq!(still, 1, "la organización personal sigue existiendo");
+
+    // Una organización normal sí se borra y el listado no la marca como personal.
+    let created = app
+        .send(write(
+            "POST",
+            "/api/v1/orgs".into(),
+            Some(json!({"name": "equipo"})),
+        ))
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED);
+    let team = created.json["id"].as_str().unwrap().to_owned();
+    let listed = get(&app, "/api/v1/orgs", &cookie).await.json;
+    let entry = listed
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|o| o["id"] == json!(team))
+        .unwrap();
+    assert_eq!(entry["personal"], json!(false));
+    let deleted = app
+        .send(write("DELETE", format!("/api/v1/orgs/{team}"), None))
+        .await;
+    assert_eq!(deleted.status, StatusCode::NO_CONTENT);
+    app.finish().await;
+}
+
+#[tokio::test]
 async fn un_usuario_oidc_existente_recibe_su_organizacion_personal_al_entrar() {
     let Some(app) = app(false).await else { return };
     let existing = app.user().await;

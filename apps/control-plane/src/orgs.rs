@@ -72,8 +72,8 @@ pub async fn create(
 }
 pub async fn list(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>, ApiError> {
     let u = auth::session(&s, &h, false).await?;
-    let rows=sqlx::query("SELECT o.id,o.name,m.role FROM organizations o JOIN memberships m ON m.org_id=o.id WHERE m.user_id=$1 ORDER BY o.id").bind(u).fetch_all(&s.pool).await?;
-    Ok(Json(Value::Array(rows.iter().map(|r|json!({"id":r.get::<Uuid,_>("id"),"name":r.get::<String,_>("name"),"role":r.get::<String,_>("role")})).collect())))
+    let rows=sqlx::query("SELECT o.id,o.name,o.personal,m.role FROM organizations o JOIN memberships m ON m.org_id=o.id WHERE m.user_id=$1 ORDER BY o.id").bind(u).fetch_all(&s.pool).await?;
+    Ok(Json(Value::Array(rows.iter().map(|r|json!({"id":r.get::<Uuid,_>("id"),"name":r.get::<String,_>("name"),"personal":r.get::<bool,_>("personal"),"role":r.get::<String,_>("role")})).collect())))
 }
 pub async fn members(
     State(s): State<AppState>,
@@ -289,6 +289,14 @@ pub async fn remove(
         None => return Err(ApiError::not_found()),
         Some("owner") => {}
         _ => return Err(ApiError::forbidden("forbidden")),
+    }
+    // ADR-028 (adenda): la organización personal no se borra.
+    let personal: bool = sqlx::query_scalar("SELECT personal FROM organizations WHERE id=$1")
+        .bind(org)
+        .fetch_one(&mut *tx)
+        .await?;
+    if personal {
+        return Err(ApiError::conflict("personal_org"));
     }
     audit::record(
         &mut tx,
