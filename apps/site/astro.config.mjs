@@ -12,7 +12,7 @@ import {
   PRODUCTION_ORIGIN,
   PROJECT_NAME,
   PROJECT_TAGLINE,
-  REPOSITORY_URL,
+  SOCIAL_LINKS,
 } from "./src/site.mjs";
 
 const base = process.env.ATENEA_SITE_BASE ?? BASE_PATH;
@@ -89,7 +89,7 @@ export default defineConfig({
         SocialIcons: "./src/components/starlight/SocialIcons.astro",
         ThemeSelect: "./src/components/starlight/ThemeSelect.astro",
       },
-      social: [{ icon: "github", label: "GitHub", href: REPOSITORY_URL }],
+      social: [...SOCIAL_LINKS],
       sidebar: [
         {
           label: "Empezar",

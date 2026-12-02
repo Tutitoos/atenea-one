@@ -1,4 +1,5 @@
 ---
+
 title: Seguridad
 description: Resumen del modelo de amenazas de Atenea One, en qué se confía y en qué no, y cómo reportar una vulnerabilidad.
 ---
@@ -7,11 +8,11 @@ Este es un resumen. El modelo completo, con cada amenaza, su mitigación y su ri
 
 ## Límites de confianza
 
-| Componente | Confianza |
-| --- | --- |
-| Relay, coordinator y red | **No** son de confianza para la confidencialidad ni la integridad del tráfico |
-| Clave raíz y emisor | De confianza para la **autorización**; su compromiso se acota por diseño |
-| Agente y claves del dispositivo | Las claves privadas no salen del dispositivo |
+| Componente                      | Confianza                                                                     |
+| ------------------------------- | ----------------------------------------------------------------------------- |
+| Relay, coordinator y red        | **No** son de confianza para la confidencialidad ni la integridad del tráfico |
+| Clave raíz y emisor             | De confianza para la **autorización**; su compromiso se acota por diseño      |
+| Agente y claves del dispositivo | Las claves privadas no salen del dispositivo                                  |
 
 La raíz se custodia fuera de línea y solo certifica emisores. Un emisor tiene certificado acotado en tiempo y serial, y puede revocarse.
 
