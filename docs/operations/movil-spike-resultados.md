@@ -70,7 +70,17 @@ Medido el 2026-12-02 en el emulador `atenea34` (Android 14, API 34, `google_apis
 
 ## 4. Resultados del spike de iOS
 
-Pendiente (tarea 9).
+Estado a 2026-12-02: **el proyecto compila, pero no se ha ejecutado nada en un iPhone.** Esta sección se completa cuando el responsable aporte los datos de Apple y un iPhone real.
+
+Hecho y verificado en el Mac (Xcode 27.2, SDK de iOS 27.2, mínimo 17.0):
+
+- `apps/ios` (`project.yml` de XcodeGen 2.49.0, fijado por hash en el puente): una app SwiftUI con un interruptor y la extensión `PacketTunnelProvider`, que crea `TunChannels`, llama a `start`, aplica `networkState()` con `setTunnelNetworkSettings`, empuja los paquetes de `packetFlow.readPackets` con `pushPacket` y escribe los de `nextOutbound`. La extensión registra cada 10 s `os_proc_available_memory()` (Step 3 del plan).
+- `ATENEA_MAC_SSH=… scripts/mobile/ios-build.sh --scheme AteneaSpike` genera el proyecto, compila app y extensión y enlaza `libatenea_mobile.a`, **sin firmar** mientras no haya `ATENEA_TEAM_ID`. `BUILD SUCCEEDED` en la última ejecución. Con `ATENEA_TEAM_ID` y `ATENEA_BUNDLE_PREFIX` usa `-allowProvisioningUpdates`, sin probar.
+- La extensión enlaza con `-lresolv`; no hizo falta nada más del sistema.
+
+Decisión provisional (sin medir): leer los paquetes con los callbacks de `packetFlow`; el descriptor interno del socket no es API pública y se descarta salvo que el rendimiento medido lo obligue.
+
+Falta, y necesita iPhone, perfil con *Network Extension* y *App Groups* y sesión de Xcode: instalar, medir la memoria de la extensión con el motor real (arranque, con tráfico y tras una hora), ping dentro del túnel, cambio de Wi-Fi a datos, 30 minutos con pantalla bloqueada, y el rendimiento. La configuración del laboratorio debe dejarse en `apps/ios/SpikeConfig/` (`noise.key`, `identity.key`, `config.bin`, `mobile.toml`, los mismos ficheros que genera `android-lab.sh`); esa carpeta está en `.gitignore`.
 
 ## 5. Qué no se ha probado
 
