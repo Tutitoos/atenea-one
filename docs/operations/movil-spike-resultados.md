@@ -66,7 +66,22 @@ Medido el 2026-12-02 en el emulador `atenea34` (Android 14, API 34, `google_apis
 2. El estado pasaba a `Failed(lectura TUN: broken pipe)` un segundo después de `Running`. Causa: el descriptor del `VpnService` es no bloqueante y `FileInputStream.read` devolvió `0` al instante, que el puente tomó por fin de fichero. Se sustituye por `Os.read`/`Os.write` con `poll` ante `EAGAIN`.
 3. El laboratorio no podía usar el puerto 51821 si había agentes reales en el equipo: ahora usa 51931 (`ATENEA_LAB_PORT`) y borra el estado anterior de la app, porque las claves cambian en cada ejecución.
 
-**Sin medir** (necesita un Android real): cambio de Wi-Fi a datos y reconexión, 30 minutos con pantalla bloqueada, ahorro de batería, consumo de datos y de batería, comportamiento de Doze y del limitador de procesos del fabricante, rendimiento (solo se midió latencia con paquetes sueltos), y el desvío de todo el tráfico con `routes` y DNS.
+### Más pruebas en el emulador (2026-12-02)
+
+Mismo emulador (Android 14, API 34, `userdebug`, x86_64), con `main` a `d4d5a5a`. Es un emulador: la red de «datos móviles» la emula él y no dice nada del comportamiento de un operador real, de la batería ni de un limitador de procesos de fabricante.
+
+| Prueba | Resultado |
+|---|---|
+| Ping 20 × 56 B y 20 × 1200 B | 20/20 y 20/20; rtt medio 1,6 ms y 2,9 ms (máximo 13,8 ms) |
+| Ráfaga de 2000 × 1200 B con `ping -i 0.002` | 2000/2000, 4,0 s (≈ 9,6 Mbit/s contando petición y respuesta, limitado por el ritmo de envío, no por el túnel); rtt medio 1,3 ms |
+| Doze profundo forzado (`deviceidle force-idle`) con la pantalla apagada, 3 tandas de 5 pings en 60 s | 15/15; el túnel pasa tráfico. No es un Doze real de horas con ventanas de mantenimiento |
+| 20 minutos con un ping cada 2 s | 600/600, 0 % de pérdida, rtt medio 1,8 ms, mismo proceso, `PSS` estable en 41 MB (40,5 MB al inicio, 41,0 MB desde el minuto 3 hasta el final) |
+| **Wi-Fi apagado 12 s**, quedando solo «datos móviles» | **El túnel se corta**: 64 de 160 pings perdidos, 16 s seguidos; el tráfico vuelve unos 4 s después de reencender el Wi-Fi |
+| **Wi-Fi apagado 40 s**, quedando solo «datos móviles» | **El túnel no se recupera por la red de datos**: 172 de 240 pings perdidos, 43 s seguidos, hasta unos 4 s después de reencender el Wi-Fi |
+
+El último resultado es el hallazgo importante: con el Wi-Fi apagado la red por defecto pasó a ser la de datos y el túnel no volvió a pasar tráfico hasta que volvió el Wi-Fi. [INFERENCIA, sin comprobar] El socket UDP del motor sigue atado a la red con la que se creó; en Android un socket nace marcado con la red por defecto de ese momento. La fase 3 necesita reaccionar al cambio de red por defecto (`ConnectivityManager.NetworkCallback`): recrear el socket del motor o ligarlo a la red nueva, y mantener el servicio en primer plano. Esto no se ha implementado ni se ha probado ninguna solución.
+
+**Sin medir** (necesita un Android real): cambio de Wi-Fi a datos con un operador real, ahorro de batería, consumo de datos y de batería, el limitador de procesos de cada fabricante, una prueba de varias horas, y el desvío de todo el tráfico con `routes` y DNS.
 
 ## 4. Resultados del spike de iOS
 
