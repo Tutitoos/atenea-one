@@ -12,6 +12,7 @@ members = [
     "crates/testpeer",
     "crates/windows",
     "crates/core",
+    "crates/mobile",
     "apps/agent",
     "apps/control-plane",
     "apps/coordinator",

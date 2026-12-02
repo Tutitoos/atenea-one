@@ -107,6 +107,9 @@ impl<H: HostNetwork> NetConf<H> {
             status: Status::default(),
         }
     }
+    pub fn supports_subnet_routing(&self) -> bool {
+        self.host.supports_subnet_routing()
+    }
     pub fn status(&self) -> Status {
         let mut status = self.status.clone();
         status.forwarding_ok = if self.forwarding_families.iter().any(|enabled| *enabled) {
