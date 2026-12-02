@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # ADR-035: Cliente móvil (Android e iPhone)
 
-- **Estado:** **Aceptado** el 2026-12-02 por el responsable, sin implementar. Se acepta la dirección (apps nativas sobre `atenea-core`); las secciones marcadas «pendiente del spike» se rellenan con mediciones reales en la fase 2 y la puerta de decisión de iOS sigue abierta hasta entonces.
+- **Estado:** **Aceptado** el 2026-12-02 por el responsable, sin implementar. Se acepta la dirección (apps nativas sobre `atenea-core`). El spike de la fase 2 se midió con huecos (ver «Resultado del spike»); la puerta de decisión se cerró con datos parciales y condiciones para la fase 3.
 - **Relacionados:** [ADR-008](ADR-008-clientes-windows-macos.md) (cinco fronteras de plataforma, solo cliente), [ADR-018](ADR-018-union-solo-con-el-codigo.md) (alta con el código), [ADR-030](ADR-030-cambio-de-red-y-despertar.md) (cambio de red y despertar), [ADR-031](ADR-031-conexiones-automaticas-por-aprobacion.md) (quién se conecta con quién). Diseño y plan: `docs/superpowers/specs/2026-12-02-movil-design.md` y `docs/superpowers/plans/2026-12-02-movil-fases-0-a-2.md`.
 
 ## Contexto
@@ -36,7 +36,7 @@ Como macOS y Windows (ADR-008 §2), el móvil consume rutas y DNS y **no sirve s
 - **Descriptor de fichero** (Android): el que entrega `VpnService`. La conversión a un fichero Tokio es el único `unsafe` y vive en `crates/tunnel`.
 - **Canales acotados** (iOS): la extensión empuja y recoge los paquetes de `packetFlow`. Los canales descartan paquetes cuando se llenan en vez de crecer sin límite. Disponible en todas las plataformas, así se prueba en Linux.
 
-Cómo leer y escribir paquetes en iOS (callbacks de `packetFlow` o el descriptor interno del socket) está **pendiente del spike**.
+Para iOS el spike eligió los callbacks de `packetFlow` (ver «Resultado del spike»); no se ha medido su rendimiento máximo.
 
 ### 4. Backend de red móvil que no ejecuta órdenes
 
@@ -52,7 +52,7 @@ En esta entrega el usuario enciende y apaga el túnel con un interruptor en la a
 
 ### 7. Sockets del propio motor
 
-El motor crea sockets UDP y TCP por sí mismo (relay, vigilancia de red, cliente HTTPS del coordinador). En Android hay dos caminos, **a decidir en el spike**: `VpnService.protect()` por socket, con un punto de enganche en el núcleo, o excluir la propia app del túnel con `addDisallowedApplication`. En iOS hay que comprobar si los sockets de la extensión ya salen fuera del túnel.
+El motor crea sockets UDP y TCP por sí mismo (relay, vigilancia de red, cliente HTTPS del coordinador). En Android se eligió excluir la propia app del túnel con `addDisallowedApplication`; no hace falta `protect()` por socket. En iOS los sockets de la extensión salieron fuera del túnel en las pruebas (el túnel funcionó sin ningún ajuste).
 
 ### 8. Lints: excepción de `crates/mobile`
 
@@ -65,20 +65,27 @@ UniFFI genera código `unsafe`. `crates/mobile` no hereda `[workspace.lints]`, c
 - Solo compilaciones de desarrollo. **Subir a TestFlight y a Play son entregas separadas** que piden autorización expresa.
 - Los testers de iOS entran como miembros del equipo de App Store Connect (interno) o como testers externos (la primera build pasa Beta App Review). Se decide en la fase 6.
 
-## Pendiente del spike (fase 2)
+## Resultado del spike (fase 2)
 
-Se rellena con mediciones reales, con fecha, dispositivo y versión del sistema. No se aceptan valores antes de medirlos.
+Mediciones del 2026-12-02. Detalle, método y límites en `docs/operations/movil-spike-resultados.md`. Android: emulador (Android 14, API 34, x86_64). iOS: un iPhone 15 Pro Max con iOS 27.2.1, Wi-Fi, build de desarrollo firmada.
 
 | Cuestión | Resultado |
 |---|---|
-| Memoria de la extensión de iOS con el motor completo: pico en arranque, con tráfico y tras una hora | pendiente |
-| Lectura de paquetes en iOS y si es aceptable para TestFlight | pendiente |
-| `protect()` o `addDisallowedApplication` en Android | pendiente |
-| Vida del túnel con pantalla bloqueada y ahorro de batería (Android, iOS) | pendiente |
-| Reconexión al pasar de Wi-Fi a datos (Android, iOS) | pendiente |
-| Versiones mínimas de iOS y Android | pendiente |
+| Memoria de la extensión de iOS con el motor completo | Huella 2,6 MB antes de `start()`, 3,2 MB en reposo, 6,2 MB tras una ráfaga de 2000 paquetes y 6,6 MB a los 28,5 min. Límite observado ≈ 50 MiB. Cabe con holgura. **Sin medir:** una hora; la huella creció 0,45 MB en 25 min tras la ráfaga y no se sabe si es fuga o ruido. |
+| Lectura de paquetes en iOS | Callbacks de `packetFlow`. Ping 20/20 (rtt medio 4,9–7,5 ms) y ráfaga 2000/2000. **Sin medir:** rendimiento máximo. Aceptable para el spike; no se ha probado en TestFlight. |
+| `protect()` o `addDisallowedApplication` en Android | **`addDisallowedApplication(packageName)`.** Ping 20/20 y control negativo correcto. `SocketHook` no hace falta. |
+| Vida del túnel con pantalla bloqueada y ahorro de batería | Android (emulador): Doze profundo forzado con pantalla apagada 15/15; 20 min con ping cada 2 s, 600/600 y memoria estable. iOS: **sin verificar con pantalla bloqueada.** Batería **sin medir** en ambos. |
+| Reconexión al pasar de Wi-Fi a datos | **Android (emulador): falla.** Con el Wi-Fi apagado el túnel no pasa tráfico por la red de datos (cortes de 16 s y 43 s) hasta volver el Wi-Fi. Causa sin comprobar; hace falta reaccionar al cambio de red por defecto. **iOS: sin medir.** |
+| Versiones mínimas de iOS y Android | iOS 17.0 (`IPHONEOS_DEPLOYMENT_TARGET`) y compilado con éxito; probado solo en iOS 27.2.1. Android probado solo en API 34. No se ha fijado un mínimo verificado. |
 
-**Puerta de decisión.** Si el motor completo no cabe en la extensión de iOS, el orden de salidas es: (1) recortar o reestructurar el motor; (2) un modo reducido en iOS acordado con el responsable, por ejemplo sin el relay TCP; (3) sacar iOS de la beta y seguir con Android. Como todos los testers tienen iPhone, la salida 3 vacía casi toda la beta y se decide con el responsable, no por defecto.
+**Veredicto de la puerta de decisión (con datos parciales, aceptado por el responsable el 2026-12-02).** El motor completo cabe en la extensión de iOS con mucho margen, así que no se activa ninguna de las salidas de recorte y **iOS sigue en la beta**. Android es viable con `addDisallowedApplication`. Condiciones antes de la fase 3:
+
+1. Resolver la reconexión de Android al cambiar de red (el hallazgo abierto más serio).
+2. Medir en iOS Wi-Fi a datos, pantalla bloqueada y una hora, con el iPhone en la mano.
+3. Repetir lo esencial en un Android físico: operador real, batería y limitadores de fabricante.
+4. Fijar versiones mínimas tras probarlas.
+
+Si alguna de ellas falla en iOS, se vuelve a la puerta de decisión original: (1) recortar o reestructurar el motor; (2) modo reducido acordado con el responsable; (3) sacar iOS de la beta, que vaciaría casi toda la beta y se decide con el responsable, no por defecto.
 
 ## Consecuencias
 
@@ -87,4 +94,4 @@ Se rellena con mediciones reales, con fecha, dispositivo y versión del sistema.
 - Habrá dos bases de código de interfaz, en Swift y en Kotlin, de unas cinco pantallas cada una.
 - Sin cambios de protocolo, de formato firmado ni de servidor. Los pares 0.1.43 y los clientes móviles hablan igual.
 - El alta con el código de unión vive hoy en `apps/cli` y habrá que llevarla a una librería compartida. Es trabajo de la fase 4.
-- Hasta que el spike mida, no se promete que iOS funcione: la beta depende de esa medición.
+- La beta de iOS depende de cerrar las condiciones de la puerta de decisión, no solo del spike.
