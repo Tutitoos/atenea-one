@@ -35,6 +35,7 @@
 | [031](ADR-031-conexiones-automaticas-por-aprobacion.md) | Conexiones automáticas según la aprobación, sin una política por pareja | Aceptado el 2026-11-20; 500 dispositivos y rechazo atómico de altas incompatibles |
 | [032](ADR-032-conexion-con-los-pares-al-arrancar.md) | Conexión con los pares al arrancar: el agente inicia el handshake con hasta 16 pares sin esperar un primer paquete; un sondeo de arranque fallido no activa el retroceso | Aceptado el 2026-11-20 (implementado en una rama, sin publicar; sin formato firmado nuevo; medido en un Windows real: ~36 s frente a 61–152 s con la app arrancando sola, atribuido al calentamiento) |
 | [033](ADR-033-arranque-de-los-servicios-de-red-por-llegada-de-ip.md) | Arranque de los servicios de red de Windows por llegada de la primera IP: inicio manual con disparador del SCM en lugar de automático retrasado; modifica ADR-017 §1 | Aceptado el 2026-11-20 (implementado en una rama, sin publicar; sin formato firmado nuevo; migración y dos reinicios medidos en un Windows real: ping a los 29 s) |
+| [034](ADR-034-conectar-los-aprobados-actuales.md) | Conectar de una vez los dispositivos ya aprobados de una red: acción puntual que reutiliza la regla de ADR-031, sin políticas ni formato firmado nuevos; complementa ADR-031 | Propuesto el 2026-12-02, pendiente de aceptación (sin implementar) |
 
 Contratos: [Configuración firmada v1](../protocol/signed-config-v1.md) (aceptado). Seguridad: [Modelo de amenazas](../security/threat-model.md) (aceptado). [Inventario de dependencias](dependencies.md).
 
