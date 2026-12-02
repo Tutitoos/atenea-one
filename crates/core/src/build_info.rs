@@ -6,7 +6,7 @@ pub(crate) const COMMIT: &str = match option_env!("ATENEA_BUILD_COMMIT") {
     None => "unknown",
 };
 
-pub(crate) fn print_version(name: &str) -> bool {
+pub fn print_version(name: &str) -> bool {
     if std::env::args()
         .nth(1)
         .is_some_and(|arg| arg == "--version" || arg == "-V")

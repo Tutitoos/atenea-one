@@ -11,6 +11,7 @@ members = [
     "crates/tunnel",
     "crates/testpeer",
     "crates/windows",
+    "crates/core",
     "apps/agent",
     "apps/control-plane",
     "apps/coordinator",
@@ -40,6 +41,7 @@ atenea-nat-traversal = { path = "crates/nat-traversal" }
 atenea-relay-core = { path = "crates/relay-core" }
 atenea-observability = { path = "crates/observability" }
 atenea-tunnel = { path = "crates/tunnel" }
+atenea-core = { path = "crates/core" }
 atenea-windows = { path = "crates/windows" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

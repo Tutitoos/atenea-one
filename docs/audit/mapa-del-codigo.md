@@ -67,7 +67,7 @@ La columna «Riesgo» es un **juicio del autor (INFERIDO)** basado en exposició
 | [`crates/tunnel`](../../crates/tunnel) | 4 | 672 | 606 | 0 | 66 | 3 | TUN L3 Linux/macOS/Windows (FFI). | Alto: `unsafe`, paquetes del SO | Inline; sin fuzz; cada backend solo en su SO |
 | [`crates/windows`](../../crates/windows) | 3 | 1098 | 676 | 0 | 422 | 6 | DACL, pipes, impersonación, SCM (FFI). | Alto: privilegios locales, `unsafe` | Inline, solo Windows; sin fuzz |
 | [`crates/testpeer`](../../crates/testpeer) | 5 | 986 | 665 | 321 | 0 | 9 | Par de pruebas y carga. | Bajo (pruebas) | `peer/tests.rs` |
-| [`apps/agent`](../../apps/agent) | 31 | 16488 | 9152 | 1503 | 5833 | 211 | Motor, sync, coord/relay, IPC, nombres, rutas y estado por red. | Alto: privilegios y aislamiento de redes | Inline, `netconf*_tests.rs`, `testutil.rs`; fuzz `agent_engine` |
+| [`crates/core`](../../crates/core) | 31 | 16488 | 9152 | 1503 | 5833 | 211 | Motor, sync, coord/relay, IPC, nombres, rutas y estado por red. | Alto: privilegios y aislamiento de redes | Inline, `netconf*_tests.rs`, `testutil.rs`; fuzz `agent_engine` |
 | [`apps/control-plane`](../../apps/control-plane) | 35 | 13406 | 5613 | 7330 | 463 | 113 | API/OIDC/RBAC/IPAM, unión pública, emisión, políticas y panel. | Alto: autenticación, abuso y multi-organización | PostgreSQL real en `tests/`; sin fuzz HTTP |
 | [`apps/coordinator`](../../apps/coordinator) | 9 | 2761 | 1320 | 1263 | 178 | 25 | Presencia, rendezvous, STUN, tokens. | Medio-alto: tokens y cuotas | `tests/api.rs`; sin fuzz del servidor |
 | [`apps/relay`](../../apps/relay) | 8 | 2428 | 1146 | 629 | 653 | 25 | Reenvío UDP/TLS opaco. | Alto: DoS, audiencia, TLS | `tests/relay.rs`, inline; fuzz de la cabecera PROXY v2 (`proxy_v2_parse`) y de la máquina de estados (`relay_state`); parser en relay-core |
@@ -95,15 +95,15 @@ Notas:
 
 | Fichero | Líneas |
 | --- | ---: |
-| [`apps/agent/src/engine.rs`](../../apps/agent/src/engine.rs) | 4399 |
+| [`crates/core/src/engine.rs`](../../crates/core/src/engine.rs) | 4399 |
 | [`apps/cli/src/network.rs`](../../apps/cli/src/network.rs) | 3419 |
-| [`apps/agent/src/relay.rs`](../../apps/agent/src/relay.rs) | 2124 |
-| [`apps/agent/src/run.rs`](../../apps/agent/src/run.rs) | 1662 |
+| [`crates/core/src/relay.rs`](../../crates/core/src/relay.rs) | 2124 |
+| [`crates/core/src/run.rs`](../../crates/core/src/run.rs) | 1662 |
 | [`apps/coordinator/tests/api.rs`](../../apps/coordinator/tests/api.rs) | 1263 |
 | [`apps/control-plane/src/openapi.rs`](../../apps/control-plane/src/openapi.rs) | 1185 |
 | [`crates/relay-core/src/lib.rs`](../../crates/relay-core/src/lib.rs) | 1182 |
 | [`apps/control-plane/tests/integration.rs`](../../apps/control-plane/tests/integration.rs) | 1132 |
-| [`apps/agent/src/sync.rs`](../../apps/agent/src/sync.rs) | 1003 |
+| [`crates/core/src/sync.rs`](../../crates/core/src/sync.rs) | 1003 |
 | [`apps/cli/src/enroll.rs`](../../apps/cli/src/enroll.rs) | 946 |
 | [`crates/windows/src/security.rs`](../../crates/windows/src/security.rs) | 930 |
 | [`crates/identity/src/join_code.rs`](../../crates/identity/src/join_code.rs) | 795 |
@@ -112,7 +112,7 @@ Notas:
 
 | Binario / librería | Entrada | Observación |
 | --- | --- | --- |
-| `atenea-agent` | [`apps/agent/src/main.rs`](../../apps/agent/src/main.rs) → [`run.rs` `main`](../../apps/agent/src/run.rs) L52, `run` L278 | Bucle de configuración, red, IPC y motor. |
+| `atenea-agent` | [`crates/core/src/main.rs`](../../crates/core/src/main.rs) → [`run.rs` `main`](../../crates/core/src/run.rs) L52, `run` L278 | Bucle de configuración, red, IPC y motor. |
 | `atenea` (CLI) | [`apps/cli/src/main.rs`](../../apps/cli/src/main.rs), [`network.rs`](../../apps/cli/src/network.rs), [`network_service.rs`](../../apps/cli/src/network_service.rs) | `network join/list/up/down/leave/inspect/legacy/migrate-legacy`; claves, estado y servicio por red. |
 | Control plane | [`apps/control-plane/src/main.rs`](../../apps/control-plane/src/main.rs); rutas en [`api.rs`](../../apps/control-plane/src/api.rs) | Verificación de permisos de la clave de emisor al arrancar. |
 | Coordinator | [`apps/coordinator/src/main.rs`](../../apps/coordinator/src/main.rs); rutas en [`lib.rs`](../../apps/coordinator/src/lib.rs) | STUN en [`stun.rs`](../../apps/coordinator/src/stun.rs). |
@@ -125,7 +125,7 @@ Notas:
 Historia y delta comprobados con `git log --oneline a0f8ac7..HEAD -- apps packaging tests` y `git diff a0f8ac7 HEAD --stat -- apps packaging tests fuzz`. Recorrido de revisión:
 
 - CLI: `network.rs` administra identidad/configuración/estado por red y migración heredada; `network_service.rs` escribe/controla systemd y launchd. Revisar rutas confiables, permisos, bloqueo de unión y limpieza. `leave` revoca en servidor salvo limpieza `--offline`.
-- Agente: [`names.rs`](../../apps/agent/src/names.rs) valida nombres recibidos y limpia el nombre local; [`netconf.rs`](../../apps/agent/src/netconf.rs) y [`netconf_policy_tests.rs`](../../apps/agent/src/netconf_policy_tests.rs) cubren conflictos/solapamiento. `run.rs`/`engine.rs` amplían estado con `peers[].role`, `peers[].probe` y `server`, caminos bajo demanda (`none`) y recuperación de rutas. Rol de presentación no equivale a autorización.
+- Agente: [`names.rs`](../../crates/core/src/names.rs) valida nombres recibidos y limpia el nombre local; [`netconf.rs`](../../crates/core/src/netconf.rs) y [`netconf_policy_tests.rs`](../../crates/core/src/netconf_policy_tests.rs) cubren conflictos/solapamiento. `run.rs`/`engine.rs` amplían estado con `peers[].role`, `peers[].probe` y `server`, caminos bajo demanda (`none`) y recuperación de rutas. Rol de presentación no equivale a autorización.
 - Control plane: [`orgs.rs`](../../apps/control-plane/src/orgs.rs), miembros con nombre/correo, alta por correo y renombrado; [`devices.rs`](../../apps/control-plane/src/devices.rs), nombres, unión pública sin token con límites/caducidad, salida con revocación y rol `device|server`; [`issue.rs`](../../apps/control-plane/src/issue.rs), emisión y metadatos servidor/certificado; [`panel.rs`](../../apps/control-plane/src/panel.rs), estado y activos. [`policies.rs`](../../apps/control-plane/src/policies.rs), `access_policies` y la compilación inversa son superficies relevantes **ya existentes en a0f8ac7**: el diff de `policies.rs` solo añade copyright; el ensayo TCP/UDP de la regla inversa es nuevo. [`migrations/`](../../apps/control-plane/migrations) añade 0005–0008; `build.rs` declara su dependencia de reconstrucción.
 - Escritorio: [`internal/backend`](../../apps/desktop/internal/backend) valida argumentos y eleva el CLI con `osascript … with administrator privileges` en macOS o `pkexec` en Linux. [`internal/autostart`](../../apps/desktop/internal/autostart) escribe arranque del usuario, no servicio privilegiado. Notificaciones, ping, bandeja y abrir panel tienen paquetes propios. Windows no soporta redes múltiples. Riesgo **INFERIDO**: entradas frontend convertidas en órdenes elevadas y lectura del IPC.
 - Empaquetado y pruebas: servicios por red, postinstall/launchd y migración en `packaging/`; nuevos recorridos `tests/network-lab/run-two-networks.sh`, `run-e2e.sh`, `tests/stack/rollback-0010.sh` y `rollback-0012.sh` (los de 0008 y 0009 se retiraron), `tests/infra/rehearsal-images.sh`, `tests/e2e-panel/run.sh`, `tests/ci/changes.sh`. Existencia no implica ejecución: comandos y prerrequisitos en la [guía](como-reproducir.md).
@@ -142,7 +142,7 @@ Historia y delta comprobados con `git log --oneline a0f8ac7..HEAD -- apps packag
 
 - Workspace raíz: `unsafe_code = "forbid"`; salvo `crates/tunnel` y `crates/windows`, los miembros heredan `[lints] workspace = true`. Desktop, workspace propio, fija también `unsafe_code = "forbid"` (**VERIFICADO — lectura** de manifiestos).
 - Solo **`crates/tunnel`** y **`crates/windows`** fijan `unsafe_code = "deny"` y abren permisos con `#[allow(unsafe_code)]`.
-- **Inventario textual actual, VERIFICADO — lectura:** `git grep -n "unsafe" -- '*.rs' | wc -l` devuelve **97 líneas**, no 97 bloques: tunnel/Linux 8, tunnel/macOS 4, tunnel/Windows 16; windows/lib 2 y windows/security 62. Las otras 5: comentario en `apps/agent/src/platform/local_ipc.rs`, nombres de tests en `apps/agent/src/platform/windows.rs` y `crates/testpeer/src/bin/atenea-ipc-probe.rs`, cadenas CSP en `apps/control-plane/src/panel.rs` y `apps/control-plane/tests/panel.rs`. No hay usos de código `unsafe` fuera de los dos crates excepcionados.
+- **Inventario textual actual, VERIFICADO — lectura:** `git grep -n "unsafe" -- '*.rs' | wc -l` devuelve **97 líneas**, no 97 bloques: tunnel/Linux 8, tunnel/macOS 4, tunnel/Windows 16; windows/lib 2 y windows/security 62. Las otras 5: comentario en `crates/core/src/platform/local_ipc.rs`, nombres de tests en `crates/core/src/platform/windows.rs` y `crates/testpeer/src/bin/atenea-ipc-probe.rs`, cadenas CSP en `apps/control-plane/src/panel.rs` y `apps/control-plane/tests/panel.rs`. No hay usos de código `unsafe` fuera de los dos crates excepcionados.
 - **Código sin comentarios/atributos:** Linux 4 · macOS 3 bloques · tunnel/Windows 15 (6 bloques + 2 `unsafe impl` + 7 alias de función) · windows/security 62 (41 producción + 21 tests) · windows/service 0 = **84 sitios**, más **8 atributos** `allow(unsafe_code)`: 84 + 8 + 5 = 97 líneas. Dependencias con `unsafe`: **SIN COMPROBAR**, sin `cargo-geiger`. Las tablas siguientes conservan ubicaciones del **commit a0f8ac7**; los sitios actuales se localizan con el comando anterior.
 - Comentarios `// SAFETY:` presentes: `tunnel/linux.rs`, `macos.rs` y `windows.rs` en todos los bloques; `windows/security.rs` **ninguno por bloque**, solo el comentario de módulo en [`lib.rs` L3](../../crates/windows/src/lib.rs) (L4 `#[allow(unsafe_code)] mod security`).
 - `#[allow(unsafe_code)] mod service;` ([`lib.rs` L8](../../crates/windows/src/lib.rs)) cubre `service.rs`, que **no contiene `unsafe`** (usa `windows-service`): el permiso es más amplio que lo necesario.

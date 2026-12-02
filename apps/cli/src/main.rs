@@ -3,7 +3,7 @@
 //! CLI sin privilegios de red: claves, emisión de configuraciones firmadas y control del agente por su socket Unix.
 
 mod admin;
-#[path = "../../agent/src/build_info.rs"]
+#[path = "../../../crates/core/src/build_info.rs"]
 mod build_info;
 mod enroll;
 mod ipc;
@@ -14,11 +14,11 @@ mod network_service;
 #[cfg(any(windows, test))]
 mod network_windows;
 // Mismo código que el agente: el nombre del sistema se lee igual al enrolar y al informar.
-#[path = "../../agent/src/names.rs"]
+#[path = "../../../crates/core/src/names.rs"]
 mod names;
 
 #[cfg(test)]
-#[path = "../../agent/src/platform/private_files.rs"]
+#[path = "../../../crates/core/src/platform/private_files.rs"]
 pub(crate) mod private_files_contract;
 #[cfg(test)]
 mod platform {
@@ -34,7 +34,7 @@ mod relay {
 }
 /// `config.rs` del agente usa los tipos de servicios solo para validar `[services]`.
 #[cfg(test)]
-#[path = "../../agent/src/services.rs"]
+#[path = "../../../crates/core/src/services.rs"]
 #[allow(dead_code)]
 mod services;
 

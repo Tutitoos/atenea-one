@@ -28,7 +28,7 @@
 
 - "Sin conectividad al emisor" se simula dejando de reemitir; no hay un servicio de emisión ni de red entre ambos.
 - El ACL de entrada (el del destino) se prueba con pruebas unitarias del motor, no en el laboratorio; el contador `rx_acl_denied` quedó a 0 en la red porque el origen aplica antes el suyo.
-- La anomalía de reloj, el fallo de persistencia del estado y la corrupción del fichero de estado se prueban en pruebas unitarias (`atenea-identity`, `apps/agent/src/state.rs`), no en el laboratorio; no se manipuló el reloj del contenedor.
+- La anomalía de reloj, el fallo de persistencia del estado y la corrupción del fichero de estado se prueban en pruebas unitarias (`atenea-identity`, `crates/core/src/state.rs`), no en el laboratorio; no se manipuló el reloj del contenedor.
 - El estado persistente solo se protege contra corrupción estructural, no contra manipulación por root local (ver contrato §8).
 - Las ACL son sin estado: las respuestas necesitan sus propias reglas.
 - La revocación inmediata no existe: el corte máximo medido para un agente que deja de renovarse es validez + tolerancia.

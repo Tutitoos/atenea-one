@@ -5,7 +5,7 @@
 
 ## Contexto
 
-El protocolo, la identidad, el motor de caminos, STUN, relays y la verificación de configuración son portables (`crates/crypto`, `crates/identity`, `crates/nat-traversal`, `apps/agent/src/{engine,packet,coord,relay}.rs`). Lo que ata el agente a Linux es la integración con el sistema: TUN, rutas, DNS, NAT, IPC local, almacenamiento privado y ciclo de vida. Un binario que compila en macOS o Windows no es un cliente instalado: un cliente instalado crea su adaptador, aplica rutas y DNS, se ejecuta como servicio, se limpia al salir y se controla con permisos correctos.
+El protocolo, la identidad, el motor de caminos, STUN, relays y la verificación de configuración son portables (`crates/crypto`, `crates/identity`, `crates/nat-traversal`, `crates/core/src/{engine,packet,coord,relay}.rs`). Lo que ata el agente a Linux es la integración con el sistema: TUN, rutas, DNS, NAT, IPC local, almacenamiento privado y ciclo de vida. Un binario que compila en macOS o Windows no es un cliente instalado: un cliente instalado crea su adaptador, aplica rutas y DNS, se ejecuta como servicio, se limpia al salir y se controla con permisos correctos.
 
 ## Decisiones
 
@@ -13,7 +13,7 @@ El protocolo, la identidad, el motor de caminos, STUN, relays y la verificación
 
 Se introducen cinco interfaces pequeñas (módulo `platform` del agente; la implementación Linux actual es el comportamiento de referencia y no cambia): **túnel L3** (`TunDevice`), **red del host** (rutas, direcciones, DNS, forwarding y direcciones locales), **IPC local** (escucha y cliente con identidad del par), **ficheros privados** (lectura de secretos y reemplazo duradero) y **ciclo de vida** (parada solicitada). La **política** (conflictos de rutas, estados, diferencias, protección del plano de control, formato del IPC, verificación de configuración) vive en código común: solo cambia cómo se ejecuta cada operación en el host.
 
-El refactor de preparación está en `apps/agent/src/platform`: despacho estático de `HostNetwork`, `TunDevice`, `LocalIpc`, `PrivateFiles` y `Lifecycle`; `netconf` mantiene la política y admite un backend en memoria. Linux conserva las órdenes y permisos existentes, incluidos los dos protocolos de reemplazo duradero de estado/configuración. macOS implementa utun, rutas y DNS dividido; Windows implementa Wintun, NetTCPIP, NRPT, canalizaciones con nombre y ciclo SCM. Ambos tienen paquete sin firmar y aceptación privilegiada definida en CI (resultado pendiente del push). No se añadieron dependencias para macOS.
+El refactor de preparación está en `crates/core/src/platform`: despacho estático de `HostNetwork`, `TunDevice`, `LocalIpc`, `PrivateFiles` y `Lifecycle`; `netconf` mantiene la política y admite un backend en memoria. Linux conserva las órdenes y permisos existentes, incluidos los dos protocolos de reemplazo duradero de estado/configuración. macOS implementa utun, rutas y DNS dividido; Windows implementa Wintun, NetTCPIP, NRPT, canalizaciones con nombre y ciclo SCM. Ambos tienen paquete sin firmar y aceptación privilegiada definida en CI (resultado pendiente del push). No se añadieron dependencias para macOS.
 
 ### 2. Alcance de macOS y Windows en v1: solo clientes
 

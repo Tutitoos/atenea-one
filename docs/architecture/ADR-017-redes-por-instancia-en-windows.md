@@ -10,13 +10,13 @@
 
 En Linux y macOS un dispositivo puede estar en varias redes: `atenea network join|up|down|leave|list|inspect` crea una instancia por red (claves, interfaz, puerto UDP, sockets y servicio del sistema propios). En Windows **todo `atenea network` devuelve «no soportado todavía»** (`apps/cli/src/network.rs:72`) y la app de escritorio no puede unirse a redes (`apps/desktop/src/networks.rs:173-175`). Lo que hay hoy es una única instancia «heredada»: el servicio `AteneaAgent` (LocalSystem, arranque manual, nombre fijo en `crates/windows/src/service.rs:18` y en `packaging/windows/install.ps1`), un adaptador Wintun, dos tuberías con nombre y un `agent.toml` en `%ProgramData%\Atenea`.
 
-Lo que **sí** es portable y no hay que rehacer: el motor, la política de red (`netconf`), la guarda de solape de rutas (`apps/agent/src/run.rs:232-275`), el cliente Wintun, las rutas y direcciones por NetTCPIP, el DNS por NRPT, el ciclo de vida SCM y las tuberías con DACL (`crates/windows/src/security.rs`). Lo que falta es el **gestor** multirred.
+Lo que **sí** es portable y no hay que rehacer: el motor, la política de red (`netconf`), la guarda de solape de rutas (`crates/core/src/run.rs:232-275`), el cliente Wintun, las rutas y direcciones por NetTCPIP, el DNS por NRPT, el ciclo de vida SCM y las tuberías con DACL (`crates/windows/src/security.rs`). Lo que falta es el **gestor** multirred.
 
 Hechos que condicionan el diseño (leídos en el código; lo deducido está marcado):
 
 - El nombre del servicio está fijo en el despachador SCM y en el instalador: **un solo servicio**.
 - Cada ejecución del agente abre **una** TUN; el código no impone un límite global entre procesos *(INFERIDO: que el controlador Wintun admita varios adaptadores simultáneos no está comprobado)*, y `WintunCreateAdapter` se llama con GUID nulo (`crates/tunnel/src/windows.rs`), es decir, un GUID **aleatorio** por creación. *(INFERIDO: puede acumular perfiles de red en Windows; hay que medirlo.)*
-- El nombre de interfaz admite 1–15 caracteres ASCII alfanuméricos o `_` (`apps/agent/src/config.rs:191-199`).
+- El nombre de interfaz admite 1–15 caracteres ASCII alfanuméricos o `_` (`crates/core/src/config.rs:191-199`).
 - Las tuberías son `\\.\pipe\atenea-control` y `\\.\pipe\atenea-status`; los nombres de tubería son **planos** (no admiten subdirectorios como los sockets `<run>/<id8>/…`).
 - `%ProgramData%\Atenea` es **íntegramente privado** (SYSTEM y Administradores): hoy no hay datos públicos legibles sin privilegio, y `network list`/la app los necesitan sin elevar.
 - No hay automatización de cortafuegos de Windows (`docs/operations/instalacion-windows.md`).

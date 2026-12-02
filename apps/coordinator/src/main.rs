@@ -1,6 +1,6 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
-#[path = "../../agent/src/build_info.rs"]
+#[path = "../../../crates/core/src/build_info.rs"]
 mod build_info;
 use atenea_coordinator::{Coordinator, config::Config, router, stun};
 use std::{error::Error, sync::Arc};

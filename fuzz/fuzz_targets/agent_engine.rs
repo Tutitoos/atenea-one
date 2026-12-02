@@ -4,20 +4,20 @@
 //! simulada que el fuzzer controla (pérdida, duplicado, reordenación, corrupción, basura, avance
 //! del reloj y caducidad del lease).
 //!
-//! Se compila `apps/agent/src/engine.rs` tal cual mediante `#[path]`, sin tocar el agente.
+//! Se compila `crates/core/src/engine.rs` tal cual mediante `#[path]`, sin tocar el agente.
 //! Invariantes: sin pánico; todo lo emitido es un datagrama válido del protocolo; lo entregado a la
 //! TUN es exactamente lo que el otro extremo envió, como mucho una vez (sin falsificación ni
 //! replay); sin lease vigente no se entrega nada a la TUN ni se emite tráfico de datos.
 #![no_main]
 #![allow(dead_code, unused_imports)]
 
-#[path = "../../apps/agent/src/engine.rs"]
+#[path = "../../crates/core/src/engine.rs"]
 mod engine;
-#[path = "../../apps/agent/src/packet.rs"]
+#[path = "../../crates/core/src/packet.rs"]
 mod packet;
-#[path = "../../apps/agent/src/services.rs"]
+#[path = "../../crates/core/src/services.rs"]
 mod services;
-#[path = "../../apps/agent/src/versions.rs"]
+#[path = "../../crates/core/src/versions.rs"]
 mod versions;
 /// `relay.rs` arrastra TLS/tokio; el motor solo necesita la etiqueta del camino.
 mod relay {
