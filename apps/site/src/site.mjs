@@ -26,6 +26,14 @@ export const PROJECT_TAGLINE =
 
 export const REPOSITORY_URL = "https://github.com/Tutitoos/atenea-one";
 
+/**
+ * Enlaces del encabezado. Los lee `astro.config.mjs` y el override de `SocialIcons`: Starlight no tipa su módulo
+ * virtual de configuración (API interna), así que el componente no puede leerlo de ahí.
+ */
+export const SOCIAL_LINKS = /** @type {const} */ ([
+  { icon: "github", label: "GitHub", href: REPOSITORY_URL },
+]);
+
 export const LICENSE_NAME = "Apache-2.0";
 
 export const LICENSE_URL = "https://spdx.org/licenses/Apache-2.0.html";
