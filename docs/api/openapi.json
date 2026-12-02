@@ -2454,6 +2454,211 @@
         ]
       }
     },
+    "/api/v1/networks/{net}/connect-approved": {
+      "get": {
+        "tags": [
+          "networks"
+        ],
+        "summary": "Vista previa de conectar todos los aprobados actuales; requiere admin u owner; no escribe",
+        "description": "ADR-034. Solo owner/admin; POST con CSRF. GET no escribe: informa de approved, pairs_total, pairs_new, exceptions_kept (parejas excluidas que se conservan), manual_approved (aprobados con el ajuste desactivado que pasarán a conectarse con todos) y fits ({ok:true}, o {ok:false, code: config_v3_required|policy_overflow, device_id}). POST exige approved igual al número actual de aprobados (409 stale_preview si no); si la red no cabe responde 409 con el code y error.device_id, sin cambios parciales. Es idempotente, no cambia networks.auto_connect ni crea políticas, y respeta las excepciones. Auditoría network.connect_approved con {pairs_new, previous:[{device_id, approval_order, auto_connect_on_approval}]}; no se audita si no cambió nada. 403 forbidden o csrf; 404 not_found para red ajena.",
+        "operationId": "previewConnectApproved",
+        "parameters": [
+          {
+            "name": "net",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación completada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectApproved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Petición inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sesión, flujo OIDC, token de enrolamiento o firma inválidos/caducados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permisos insuficientes, CSRF inválido o dispositivo no aprobado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso inexistente o ajeno a la organización del usuario",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto: último owner, duplicado, solapamiento, red llena o exceso de políticas/reglas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno sin detalles sensibles",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "networks"
+        ],
+        "summary": "Conecta todos los dispositivos aprobados actuales (ADR-034); requiere admin u owner",
+        "description": "ADR-034. Solo owner/admin; POST con CSRF. GET no escribe: informa de approved, pairs_total, pairs_new, exceptions_kept (parejas excluidas que se conservan), manual_approved (aprobados con el ajuste desactivado que pasarán a conectarse con todos) y fits ({ok:true}, o {ok:false, code: config_v3_required|policy_overflow, device_id}). POST exige approved igual al número actual de aprobados (409 stale_preview si no); si la red no cabe responde 409 con el code y error.device_id, sin cambios parciales. Es idempotente, no cambia networks.auto_connect ni crea políticas, y respeta las excepciones. Auditoría network.connect_approved con {pairs_new, previous:[{device_id, approval_order, auto_connect_on_approval}]}; no se audita si no cambió nada. 403 forbidden o csrf; 404 not_found para red ajena.",
+        "operationId": "connectApproved",
+        "parameters": [
+          {
+            "name": "net",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectApprovedRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Operación completada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectApproved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Petición inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sesión, flujo OIDC, token de enrolamiento o firma inválidos/caducados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permisos insuficientes, CSRF inválido o dispositivo no aprobado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso inexistente o ajeno a la organización del usuario",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto: último owner, duplicado, solapamiento, red llena o exceso de políticas/reglas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno sin detalles sensibles",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/v1/networks/{net}/devices": {
       "get": {
         "tags": [
@@ -8345,6 +8550,74 @@
           "format": "uuid"
         },
         "description": "UUID de los dispositivos con conexión automática con este (ADR-031)."
+      },
+      "ConnectApproved": {
+        "type": "object",
+        "required": [
+          "approved",
+          "pairs_total",
+          "pairs_new",
+          "exceptions_kept",
+          "manual_approved",
+          "fits",
+          "applied"
+        ],
+        "properties": {
+          "applied": {
+            "type": "boolean"
+          },
+          "approved": {
+            "type": "integer"
+          },
+          "exceptions_kept": {
+            "type": "integer"
+          },
+          "fits": {
+            "$ref": "#/components/schemas/ConnectApprovedFits"
+          },
+          "manual_approved": {
+            "type": "integer"
+          },
+          "pairs_new": {
+            "type": "integer"
+          },
+          "pairs_total": {
+            "type": "integer"
+          }
+        }
+      },
+      "ConnectApprovedFits": {
+        "type": "object",
+        "required": [
+          "ok"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "config_v3_required",
+              "policy_overflow"
+            ]
+          },
+          "device_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ok": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ConnectApprovedRequest": {
+        "type": "object",
+        "required": [
+          "approved"
+        ],
+        "properties": {
+          "approved": {
+            "type": "integer"
+          }
+        }
       },
       "Connection": {
         "type": "string",

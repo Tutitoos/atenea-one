@@ -177,6 +177,10 @@ pub fn router(s: AppState) -> Router {
             delete(devices::except_auto_peer),
         )
         .route(
+            "/api/v1/networks/{net}/connect-approved",
+            get(devices::connect_approved_preview).post(devices::connect_approved),
+        )
+        .route(
             "/api/v1/networks/{net}/devices/{dev}/grant",
             put(crate::grants::set).delete(crate::grants::remove),
         )

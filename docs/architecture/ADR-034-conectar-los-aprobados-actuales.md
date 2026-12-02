@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # ADR-034: Conectar de una vez los dispositivos ya aprobados de una red
 
-**Estado:** propuesto el 2026-12-02, pendiente de aceptación del responsable. Sin implementar. Complementa [ADR-031](ADR-031-conexiones-automaticas-por-aprobacion.md).
+**Estado:** aceptado el 2026-12-02 (implementado en una rama, sin publicar; sin formato firmado nuevo ni migración). Verificado: pruebas de integración contra PostgreSQL (ejemplo con manuales, anteriores a ADR-031 y excepciones; idempotencia; auditoría; `stale_preview`; permisos; rechazo atómico sin `config_v3`) y de panel. **Sin hacer todavía:** el ensayo de laboratorio, el de retroceso y una prueba de concurrencia con una aprobación. Complementa [ADR-031](ADR-031-conexiones-automaticas-por-aprobacion.md).
 
 ## Problema
 

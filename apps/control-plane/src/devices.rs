@@ -466,6 +466,60 @@ pub async fn except_auto_peer(
     s.panel.changed(net, "audit");
     Ok(StatusCode::NO_CONTENT)
 }
+
+#[derive(serde::Deserialize)]
+pub struct ConnectApprovedBody {
+    approved: usize,
+}
+
+fn connect_json(p: &crate::issue::ConnectApproved, applied: bool) -> Value {
+    let fits = match &p.fits {
+        None => json!({"ok":true}),
+        Some(e) => json!({"ok":false,"code":e.code,"device_id":e.device}),
+    };
+    json!({"approved":p.approved,"pairs_total":p.pairs_total,"pairs_new":p.pairs_new,"exceptions_kept":p.exceptions_kept,"manual_approved":p.manual_approved,"fits":fits,"applied":applied})
+}
+
+/// Vista previa de «conectar todos los aprobados actuales» (ADR-034). No escribe.
+pub async fn connect_approved_preview(
+    State(s): State<AppState>,
+    Path(net): Path<Uuid>,
+    h: HeaderMap,
+) -> Result<Json<Value>, ApiError> {
+    networks::access_as(&s, &h, net, false, "admin").await?;
+    let mut conn = s.pool.acquire().await?;
+    let plan = crate::issue::connect_approved_preview(&mut conn, net).await?;
+    Ok(Json(connect_json(&plan, false)))
+}
+
+/// Conecta a todos los aprobados actuales (ADR-034). La regla vive en `issue::connect_approved`.
+pub async fn connect_approved(
+    State(s): State<AppState>,
+    Path(net): Path<Uuid>,
+    h: HeaderMap,
+    Json(b): Json<ConnectApprovedBody>,
+) -> Result<Json<Value>, ApiError> {
+    let (u, org) = networks::access(&s, &h, net, true).await?;
+    let mut tx = s.pool.begin().await?;
+    let (plan, previous) = crate::issue::connect_approved(&mut tx, net, b.approved).await?;
+    if let Some(previous) = previous {
+        audit::record(
+            &mut tx,
+            "user",
+            u,
+            Some(org),
+            Some(net),
+            "network.connect_approved",
+            net,
+            json!({"pairs_new":plan.pairs_new,"previous":previous}),
+        )
+        .await?;
+    }
+    tx.commit().await?;
+    s.panel.changed(net, "devices");
+    s.panel.changed(net, "audit");
+    Ok(Json(connect_json(&plan, true)))
+}
 pub async fn revoke(
     State(s): State<AppState>,
     Path((net, dev)): Path<(Uuid, Uuid)>,

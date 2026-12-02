@@ -181,6 +181,9 @@ fn schemas() -> ComponentsBuilder {
         ("NewNetwork", object(&[("name", name.clone()), ("ipv4_cidr", text()), ("ipv6_cidr", text()), ("ipv6", ObjectBuilder::new().schema_type(Type::Boolean).description(Some("Por defecto true; false crea una red solo IPv4.")).into()), ("ipv4_pool", named("Ipv4Pool")), ("root_anchor", hex(32)), ("auto_connect", ObjectBuilder::new().schema_type(Type::Boolean).description(Some("Por defecto true: los equipos aprobados con el ajuste activo se conectan con los demás (ADR-031).")).into())], &["name"])),
         ("NetworkUpdate", object(&[("name", name.clone()), ("auto_connect", ObjectBuilder::new().schema_type(Type::Boolean).description(Some("Solo afecta a las aprobaciones futuras; no altera las conexiones existentes (ADR-031).")).into())], &[])),
         ("AutoPeerIds", ArrayBuilder::new().items(uuid()).description(Some("UUID de los dispositivos con conexión automática con este (ADR-031).")).into()),
+        ("ConnectApprovedRequest", object(&[("approved", integer())], &["approved"])),
+        ("ConnectApproved", complete(&[("approved", integer()), ("pairs_total", integer()), ("pairs_new", integer()), ("exceptions_kept", integer()), ("manual_approved", integer()), ("fits", named("ConnectApprovedFits")), ("applied", boolean())])),
+        ("ConnectApprovedFits", object(&[("ok", boolean()), ("code", choices(&["config_v3_required", "policy_overflow"])), ("device_id", uuid())], &["ok"])),
         ("JoinPolicy", choices(&["cerrada", "con_solicitud"])),
         ("JoinPolicyBody", complete(&[("policy", named("JoinPolicy"))])),
         ("JoinConnectivity", complete(&[("stun_host", text()), ("relay_ca_sha256", utoipa::openapi::schema::OneOfBuilder::new().item(hex(32)).item(ObjectBuilder::new().schema_type(Type::Null)).into())])),
@@ -733,6 +736,26 @@ pub fn document() -> OpenApi {
         ),
         (
             Get,
+            "/api/v1/networks/{net}/connect-approved",
+            "previewConnectApproved",
+            "Vista previa de conectar todos los aprobados actuales; requiere admin u owner; no escribe",
+            "read",
+            "200",
+            "",
+            "ConnectApproved",
+        ),
+        (
+            Post,
+            "/api/v1/networks/{net}/connect-approved",
+            "connectApproved",
+            "Conecta todos los dispositivos aprobados actuales (ADR-034); requiere admin u owner",
+            "write",
+            "200",
+            "ConnectApprovedRequest",
+            "ConnectApproved",
+        ),
+        (
+            Get,
             "/api/v1/networks/{net}/policies",
             "listPolicies",
             "Lista ACL; requiere pertenencia",
@@ -1112,6 +1135,7 @@ pub fn document() -> OpenApi {
                         | "listInvitations"
                         | "listNetworkMembers"
                         | "listSharedNetworks"
+                        | "previewConnectApproved"
                 )
             {
                 operation = operation.security(SecurityRequirement::new(
@@ -1463,6 +1487,9 @@ pub fn document() -> OpenApi {
         if id == "updateNetwork" {
             operation = operation.description(Some("Solo owner/admin y CSRF. name y auto_connect son opcionales, pero hace falta uno de los dos (400 invalid_request). name reutiliza el validador de creación (400 invalid_name); además debe caber en código de unión (1..48 bytes, sin recortes ni controles: 409 invalid_network_name_for_code) y la URL pública debe ser compatible (409 invalid_public_url_for_code). Unicidad dentro de la organización: 409 conflict. auto_connect solo afecta a las aprobaciones futuras y no altera las conexiones existentes (ADR-031); se audita como network.auto_connect solo si difiere del valor guardado. 403 forbidden o csrf; 404 not_found para red ajena. Auditoría network.rename con {previous_name, name} al renombrar. Los códigos emitidos conservan el nombre anterior informativo y no se invalidan."));
         }
+        if matches!(id, "previewConnectApproved" | "connectApproved") {
+            operation = operation.description(Some("ADR-034. Solo owner/admin; POST con CSRF. GET no escribe: informa de approved, pairs_total, pairs_new, exceptions_kept (parejas excluidas que se conservan), manual_approved (aprobados con el ajuste desactivado que pasarán a conectarse con todos) y fits ({ok:true}, o {ok:false, code: config_v3_required|policy_overflow, device_id}). POST exige approved igual al número actual de aprobados (409 stale_preview si no); si la red no cabe responde 409 con el code y error.device_id, sin cambios parciales. Es idempotente, no cambia networks.auto_connect ni crea políticas, y respeta las excepciones. Auditoría network.connect_approved con {pairs_new, previous:[{device_id, approval_order, auto_connect_on_approval}]}; no se audita si no cambió nada. 403 forbidden o csrf; 404 not_found para red ajena."));
+        }
         if matches!(id, "getNetwork" | "listNetworks" | "createNetwork") {
             operation = operation.description(Some("Network incluye issuer_cert_not_after: string(date-time)|null, calculado del certificado de emisor almacenado; null si no existe. No devuelve el certificado. root_mode: managed (ADR-029: el servidor genera y cifra la raíz y firma y renueva solo el certificado) o own (la raíz es del usuario, ADR-028). auto_connect: true o false; solo afecta a las aprobaciones futuras (ADR-031)."));
         }
@@ -1511,7 +1538,7 @@ mod tests {
     #[test]
     fn contract_covers_routes_and_security() {
         let document = serde_json::to_value(super::document()).unwrap();
-        assert_eq!(document["paths"].as_object().unwrap().len(), 66);
+        assert_eq!(document["paths"].as_object().unwrap().len(), 67);
         let relay_ca = &document["paths"]["/api/v1/relay-ca"]["get"];
         assert!(relay_ca.get("security").is_none());
         assert!(relay_ca["responses"]["200"]["content"]["application/x-pem-file"].is_object());

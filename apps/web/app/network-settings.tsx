@@ -57,6 +57,7 @@ export function NetworkSettings({ net, network, canEdit, refresh }: SectionProps
         await refresh();
       }}>Guardar conexiones automáticas</RunButton>
     </Card>}
+    {data && canEdit && <ConnectApproved net={net} refresh={refresh}/>}
     <Dns net={net} canEdit={canEdit}/>
     <Card title="Certificado de emisor">
       {data && <CertificateStatus installed={data.has_issuer_cert} expires={data.issuer_cert_not_after}/>}
@@ -108,4 +109,32 @@ export function NetworkSettings({ net, network, canEdit, refresh }: SectionProps
         }}/>
     </Card>}
   </div>;
+}
+
+// ADR-034: acción puntual; la vista previa se vuelve a pedir tras cada cambio y el servidor rechaza una confirmación
+// sobre un número de aprobados distinto del que se vio.
+function ConnectApproved({ net, refresh }: { net: string; refresh: () => Promise<unknown> }) {
+  const cache = useQueryClient();
+  const key = ['network', net, 'connect-approved'];
+  const preview = useQuery({ queryKey: key, retry: false,
+    queryFn: () => result(api.GET('/api/v1/networks/{net}/connect-approved', { params: { path: { net } } })) });
+  const p = preview.data;
+  const fits = p?.fits;
+  return <Card title="Conectar los aprobados actuales">
+    <p>Acción puntual: conecta entre sí a todos los dispositivos que hoy están aprobados, salvo las exclusiones. No cambia el ajuste anterior ni las políticas manuales. No la uses en una red segmentada.</p>
+    <Status query={preview}/>
+    {p && <p>{p.approved} aprobados. Conexiones nuevas: {p.pairs_new} de {p.pairs_total}. Exclusiones que se conservan: {p.exceptions_kept}.
+      {p.manual_approved > 0 && ` ${p.manual_approved} se aprobaron con el ajuste desactivado y pasarán a conectarse con todos.`}</p>}
+    {fits && !fits.ok && <p role="alert">La red no cabe en un agente
+      {fits.code === 'config_v3_required' ? ': hay agentes anteriores que no admiten tantas conexiones. Actualízalos y vuelve a intentarlo.' : ': se supera el máximo de conexiones por dispositivo.'}
+      {fits.device_id && <> Dispositivo: <code>{fits.device_id}</code>.</>}</p>}
+    {p && fits?.ok && (p.pairs_new > 0 || p.manual_approved > 0) && <ConfirmDialog trigger="Conectar todos los aprobados"
+      title="Conectar todos los aprobados actuales"
+      description={`Se crearán ${p.pairs_new} conexiones nuevas entre ${p.approved} dispositivos. Hasta que excluyas alguna, todos podrán hablar con todos; los valores anteriores quedan en la auditoría.`}
+      label="Conectar" confirm={async () => {
+        await result(api.POST('/api/v1/networks/{net}/connect-approved', { params: { path: { net } }, body: { approved: p.approved } }));
+        await Promise.all([cache.invalidateQueries({ queryKey: key }), refresh()]);
+      }}/>}
+    {p && fits?.ok && p.pairs_new === 0 && p.manual_approved === 0 && <p className="muted">No hay nada que conectar.</p>}
+  </Card>;
 }
