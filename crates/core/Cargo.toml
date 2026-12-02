@@ -44,7 +44,7 @@ axum = "0.8"
 [dev-dependencies]
 rcgen = "0.14"
 
-[target.'cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))'.dependencies]
+[target.'cfg(any(unix, windows))'.dependencies]
 atenea-tunnel.workspace = true
 
 [target.'cfg(target_os = "windows")'.dependencies]

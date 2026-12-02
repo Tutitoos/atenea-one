@@ -25,6 +25,7 @@
 | `ureq` (coordinator) | 3.1, sin TLS | MIT OR Apache-2.0 | Consulta HTTP plana, interna, de las anclas remotas (ADR-018 § 3.4); el mismo crate ya usado por el CLI |
 | `rustls-pki-types`, `rustls-webpki` | 1.x, 0.103.x | MIT OR Apache-2.0; ISC, respectivamente | Tipos y validación TLS | `rustls` 0.23.46: Apache-2.0 OR ISC OR MIT; reutiliza `ring` ya aceptado abajo |
 | `webpki-roots` | 1.0.11 | CDLA-Permissive-2.0 | Anclas públicas TLS | Licencia permisiva de datos; no sustituye el pinning de la raíz de Atenea |
+| `uniffi` (y `uniffi_*`) | 0.33.0 | **MPL-2.0** | Enlaces de Kotlin y Swift del cliente móvil (`crates/mobile`, ADR-035) | Copyleft por fichero: se usa sin modificar, de modo que solo hay que conservar su licencia. Excepción de `deny.toml` limitada a los nueve crates `uniffi*`. Aceptada por el responsable el 2026-12-02. Trae `askama`, `toml` 1.x, `winnow` 1.x y otras dependencias de generación de código; el binario del agente y los servicios no lo enlazan |
 
 La CLI añade `serde_json` 1.0 (MIT OR Apache-2.0), ya presente en el workspace.
 El límite HTTP no sustituye `verify_config`: las configuraciones descargadas solo

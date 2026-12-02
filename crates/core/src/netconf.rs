@@ -5,7 +5,15 @@
 pub use crate::platform::linux::Binaries;
 #[cfg(target_os = "macos")]
 pub use crate::platform::macos::Binaries;
-#[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+#[cfg(any(target_os = "android", target_os = "ios"))]
+pub use crate::platform::mobile::Binaries;
+#[cfg(not(any(
+    target_os = "linux",
+    target_os = "macos",
+    target_os = "windows",
+    target_os = "android",
+    target_os = "ios"
+)))]
 pub use crate::platform::unsupported::Binaries;
 #[cfg(target_os = "windows")]
 pub use crate::platform::windows::Binaries;
@@ -98,6 +106,9 @@ impl<H: HostNetwork> NetConf<H> {
             forwarding_families: [false; 2],
             status: Status::default(),
         }
+    }
+    pub fn supports_subnet_routing(&self) -> bool {
+        self.host.supports_subnet_routing()
     }
     pub fn status(&self) -> Status {
         let mut status = self.status.clone();

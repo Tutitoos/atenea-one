@@ -1,0 +1,307 @@
+// Copyright 2026 Tutitoos
+// SPDX-License-Identifier: Apache-2.0
+//! API que ven las apps de Android e iPhone (ADR-035). UniFFI genera de aquí los enlaces de Kotlin y Swift.
+//!
+//! La app crea un [`TunChannels`], lo conecta a su lado nativo (`packetFlow` en iOS) y llama a
+//! [`start`]. El motor corre en un hilo propio con su runtime de Tokio; la app solo lee estado
+//! con [`Session::status`] y [`Session::network_state`], y aplica la red que el motor pide.
+
+use atenea_core::{CHANNEL_DEPTH, MobileNetwork, NetworkState, TunDevice, run};
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
+use tokio::sync::{mpsc, watch};
+
+uniffi::setup_scaffolding!();
+
+/// Nombre corto: el límite de `sun_path` es de 104 bytes en iOS y macOS.
+const SOCKET_NAME: &str = "a.sock";
+const MAX_SOCKET_PATH: usize = 104;
+const STOP_DEADLINE: Duration = Duration::from_secs(5);
+const INTERFACE: &str = "atenea0";
+
+/// Solo puede haber un motor a la vez por proceso: comparte el puerto y los ficheros de estado.
+static ACTIVE: AtomicBool = AtomicBool::new(false);
+
+#[derive(Debug, uniffi::Error)]
+pub enum MobileError {
+    AlreadyRunning,
+    NotRunning,
+    StateDirTooLong,
+    StopTimedOut,
+    InvalidConfig { reason: String },
+}
+
+impl std::fmt::Display for MobileError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::AlreadyRunning => f.write_str("ya hay una sesión en marcha"),
+            Self::NotRunning => f.write_str("no hay ninguna sesión en marcha"),
+            Self::StateDirTooLong => write!(
+                f,
+                "la ruta del directorio de estado es demasiado larga para el socket local (máximo {MAX_SOCKET_PATH} bytes con /{SOCKET_NAME})"
+            ),
+            Self::StopTimedOut => f.write_str("el motor no terminó a tiempo"),
+            Self::InvalidConfig { reason } => write!(f, "configuración inválida: {reason}"),
+        }
+    }
+}
+
+impl std::error::Error for MobileError {}
+
+/// `config_toml` lleva los campos del agente salvo `interface`, `ipc_socket`, `state_dir`,
+/// `noise_key_file`, `identity_key_file` y `config_file`, que fija el propio `start` dentro de
+/// `state_dir` (`noise.key`, `identity.key`, `config.bin`).
+#[derive(uniffi::Record)]
+pub struct MobileConfig {
+    pub state_dir: String,
+    pub config_toml: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum StatusSnapshot {
+    Stopped,
+    Starting,
+    Running,
+    Failed { reason: String },
+}
+
+/// Lo que el motor pide aplicar en la VPN del sistema.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct NetworkSnapshot {
+    /// `ip/longitud`, p. ej. `10.1.0.2/32`.
+    pub addrs: Vec<String>,
+    pub routes: Vec<String>,
+    pub dns_servers: Vec<String>,
+    pub dns_domains: Vec<String>,
+    pub mtu: u32,
+}
+
+impl From<NetworkState> for NetworkSnapshot {
+    fn from(s: NetworkState) -> Self {
+        let dns = s.dns.unwrap_or_default();
+        Self {
+            addrs: s
+                .addrs
+                .iter()
+                .map(|(ip, len)| format!("{ip}/{len}"))
+                .collect(),
+            routes: s.routes,
+            dns_servers: dns.servers.iter().map(ToString::to_string).collect(),
+            dns_domains: dns.domains,
+            mtu: u32::try_from(s.mtu).unwrap_or(u32::MAX),
+        }
+    }
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    // Los valores guardados son simples: tras un pánico en otro hilo siguen siendo coherentes.
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Extremos que usa el motor: lo que entra de la app y lo que sale hacia ella.
+type EngineSide = (mpsc::Receiver<Vec<u8>>, mpsc::Sender<Vec<u8>>);
+
+/// Paquetes IP entre el lado nativo y el motor. Se crea uno por sesión.
+#[derive(uniffi::Object)]
+pub struct TunChannels {
+    to_engine: Mutex<Option<mpsc::Sender<Vec<u8>>>>,
+    from_engine: Mutex<mpsc::Receiver<Vec<u8>>>,
+    engine_side: Mutex<Option<EngineSide>>,
+}
+
+#[uniffi::export]
+impl TunChannels {
+    #[uniffi::constructor]
+    pub fn new() -> Arc<Self> {
+        let (to_engine, engine_rx) = mpsc::channel(CHANNEL_DEPTH);
+        let (engine_tx, from_engine) = mpsc::channel(CHANNEL_DEPTH);
+        Arc::new(Self {
+            to_engine: Mutex::new(Some(to_engine)),
+            from_engine: Mutex::new(from_engine),
+            engine_side: Mutex::new(Some((engine_rx, engine_tx))),
+        })
+    }
+
+    /// Entrega al motor un paquete que sale de la app. Si la cola está llena se descarta, como haría
+    /// una interfaz saturada; nunca bloquea.
+    pub fn push_packet(&self, packet: Vec<u8>) {
+        if let Some(tx) = lock(&self.to_engine).as_ref() {
+            let _ = tx.try_send(packet);
+        }
+    }
+
+    /// El lado nativo avisa de que su origen de paquetes terminó (el `packetFlow` o el descriptor se
+    /// cerró): el motor deja la sesión en `Failed`. Soltar el objeto sin llamarlo no cierra nada.
+    pub fn close(&self) {
+        lock(&self.to_engine).take();
+    }
+
+    /// Espera el siguiente paquete que el motor manda a la app. Bloquea el hilo que lo llama (la app
+    /// lo hace desde uno propio); devuelve `None` cuando la sesión termina.
+    pub fn next_outbound(&self) -> Option<Vec<u8>> {
+        lock(&self.from_engine).blocking_recv()
+    }
+}
+
+struct Shared {
+    status: Mutex<StatusSnapshot>,
+    net: MobileNetwork,
+}
+
+impl Shared {
+    fn set(&self, s: StatusSnapshot) {
+        *lock(&self.status) = s;
+    }
+}
+
+/// Libera el derecho a arrancar otro motor cuando el hilo termina, sea cual sea la causa.
+struct ActiveGuard;
+
+impl Drop for ActiveGuard {
+    fn drop(&mut self) {
+        ACTIVE.store(false, Ordering::Release);
+    }
+}
+
+#[derive(uniffi::Object)]
+pub struct Session {
+    shared: Arc<Shared>,
+    stop: watch::Sender<bool>,
+    thread: Mutex<Option<std::thread::JoinHandle<()>>>,
+    /// Mantiene vivos los canales mientras dure la sesión, aunque la app suelte su referencia.
+    _tun: Arc<TunChannels>,
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        // Una sesión abandonada no debe dejar el motor ocupando el puerto y el derecho de arranque.
+        let _ = self.stop.send(true);
+    }
+}
+
+#[uniffi::export]
+impl Session {
+    pub fn status(&self) -> StatusSnapshot {
+        lock(&self.shared.status).clone()
+    }
+
+    pub fn network_state(&self) -> NetworkSnapshot {
+        self.shared.net.snapshot().into()
+    }
+
+    /// Pide la parada y espera hasta cinco segundos a que el motor libere sus recursos.
+    pub fn stop(&self) -> Result<(), MobileError> {
+        let handle = lock(&self.thread).take().ok_or(MobileError::NotRunning)?;
+        let _ = self.stop.send(true);
+        let deadline = Instant::now() + STOP_DEADLINE;
+        while !handle.is_finished() {
+            if Instant::now() >= deadline {
+                // El hilo sigue y conserva `ACTIVE` hasta que termine de verdad.
+                return Err(MobileError::StopTimedOut);
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let _ = handle.join();
+        Ok(())
+    }
+}
+
+fn socket_path_len(state_dir: &str) -> usize {
+    Path::new(state_dir).join(SOCKET_NAME).as_os_str().len()
+}
+
+fn toml_string(path: &Path) -> String {
+    // Una cadena literal TOML con comillas básicas: se escapan barra invertida y comillas.
+    let s = path
+        .to_string_lossy()
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"");
+    format!("\"{s}\"")
+}
+
+#[uniffi::export]
+pub fn start(config: MobileConfig, tun: Arc<TunChannels>) -> Result<Arc<Session>, MobileError> {
+    if socket_path_len(&config.state_dir) > MAX_SOCKET_PATH {
+        return Err(MobileError::StateDirTooLong);
+    }
+    if ACTIVE
+        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+        .is_err()
+    {
+        return Err(MobileError::AlreadyRunning);
+    }
+    // Desde aquí, cualquier salida anticipada libera el derecho al soltar `guard`.
+    let guard = ActiveGuard;
+    let dir = Path::new(&config.state_dir);
+    std::fs::create_dir_all(dir).map_err(|e| MobileError::InvalidConfig {
+        reason: format!("state_dir: {e}"),
+    })?;
+    let path = dir.join("agent.toml");
+    let fixed = format!(
+        "interface = \"{INTERFACE}\"\nipc_socket = {}\nstate_dir = {}\nnoise_key_file = {}\nidentity_key_file = {}\nconfig_file = {}\n",
+        toml_string(&dir.join(SOCKET_NAME)),
+        toml_string(dir),
+        toml_string(&dir.join("noise.key")),
+        toml_string(&dir.join("identity.key")),
+        toml_string(&dir.join("config.bin")),
+    );
+    std::fs::write(&path, format!("{fixed}{}", config.config_toml)).map_err(|e| {
+        MobileError::InvalidConfig {
+            reason: format!("agent.toml: {e}"),
+        }
+    })?;
+    run::check_config(&path).map_err(|reason| MobileError::InvalidConfig { reason })?;
+
+    let (engine_rx, engine_tx) =
+        lock(&tun.engine_side)
+            .take()
+            .ok_or_else(|| MobileError::InvalidConfig {
+                reason: "este TunChannels ya se usó; crea uno nuevo por sesión".into(),
+            })?;
+
+    let shared = Arc::new(Shared {
+        status: Mutex::new(StatusSnapshot::Starting),
+        net: MobileNetwork::default(),
+    });
+    let (stop_tx, stop_rx) = watch::channel(false);
+    let device = TunDevice::from_channels(INTERFACE, engine_rx, engine_tx);
+    let thread = {
+        let shared = shared.clone();
+        let net = shared.net.clone();
+        std::thread::Builder::new()
+            .name("atenea-engine".into())
+            .spawn(move || {
+                let _guard = guard;
+                let result = tokio::runtime::Builder::new_multi_thread()
+                    .worker_threads(2)
+                    .enable_all()
+                    .build()
+                    .map_err(|e| format!("runtime: {e}"))
+                    .and_then(|rt| {
+                        let ready = shared.clone();
+                        let result =
+                            rt.block_on(run::run_with(path, device, net, stop_rx, move || {
+                                ready.set(StatusSnapshot::Running);
+                            }));
+                        // El HTTP síncrono de las tareas no se cancela: no esperar a esos hilos.
+                        rt.shutdown_timeout(Duration::from_secs(2));
+                        result
+                    });
+                shared.set(match result {
+                    Ok(()) => StatusSnapshot::Stopped,
+                    Err(reason) => StatusSnapshot::Failed { reason },
+                });
+            })
+            .map_err(|e| MobileError::InvalidConfig {
+                reason: format!("hilo del motor: {e}"),
+            })?
+    };
+    Ok(Arc::new(Session {
+        shared,
+        stop: stop_tx,
+        thread: Mutex::new(Some(thread)),
+        _tun: tun,
+    }))
+}

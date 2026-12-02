@@ -11,11 +11,18 @@ pub mod linux;
 pub mod local_ipc;
 #[cfg(any(target_os = "macos", all(test, unix)))]
 pub mod macos;
+pub mod mobile;
 pub mod private_files;
 #[cfg(target_os = "windows")]
 pub mod service;
 pub mod tun;
-#[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+#[cfg(not(any(
+    target_os = "linux",
+    target_os = "macos",
+    target_os = "windows",
+    target_os = "android",
+    target_os = "ios"
+)))]
 pub mod unsupported;
 #[cfg(any(target_os = "windows", test))]
 pub mod windows;
@@ -26,8 +33,16 @@ pub use linux::Network as Platform;
 pub use local_ipc::LocalIpc;
 #[cfg(target_os = "macos")]
 pub use macos::Network as Platform;
+#[cfg(any(target_os = "android", target_os = "ios"))]
+pub use mobile::Network as Platform;
 pub use tun::TunDevice;
-#[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+#[cfg(not(any(
+    target_os = "linux",
+    target_os = "macos",
+    target_os = "windows",
+    target_os = "android",
+    target_os = "ios"
+)))]
 pub use unsupported::Network as Platform;
 #[cfg(target_os = "windows")]
 pub use windows::Network as Platform;
