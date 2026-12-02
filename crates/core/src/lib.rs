@@ -30,3 +30,8 @@ mod versions;
 
 /// Versión del motor; el binario `atenea-agent` debe llevar la misma (lo comprueba un test).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+pub use platform::TunDevice;
+/// Estado de red que el motor pide a la app móvil (ADR-035).
+pub use platform::mobile::{Network as MobileNetwork, NetworkState};
+pub use platform::tun::CHANNEL_DEPTH;

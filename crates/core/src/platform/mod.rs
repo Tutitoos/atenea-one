@@ -11,7 +11,6 @@ pub mod linux;
 pub mod local_ipc;
 #[cfg(any(target_os = "macos", all(test, unix)))]
 pub mod macos;
-#[cfg(any(target_os = "android", target_os = "ios", all(test, unix)))]
 pub mod mobile;
 pub mod private_files;
 #[cfg(target_os = "windows")]

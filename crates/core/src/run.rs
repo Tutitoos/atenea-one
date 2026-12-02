@@ -160,7 +160,7 @@ fn unix_now() -> u64 {
 }
 
 /// Estado de ejecución que cambia con cada configuración aplicada.
-struct Runtime {
+struct Runtime<H: HostNetwork = Platform> {
     cfg: Config,
     local: LocalKeys,
     store: state::Store,
@@ -174,7 +174,7 @@ struct Runtime {
     retry: ApplyRetry,
     /// MTU y direcciones ya instaladas en la interfaz.
     iface: Option<(usize, Vec<(IpAddr, u8)>)>,
-    netconf: crate::netconf::NetConf,
+    netconf: crate::netconf::NetConf<H>,
     resolved_endpoints: Option<Vec<IpAddr>>,
     routes_changed: bool,
     candidate_exclusions: Vec<atenea_identity::Prefix>,
@@ -182,7 +182,7 @@ struct Runtime {
     tunnel_only: Vec<atenea_identity::Prefix>,
 }
 
-impl Runtime {
+impl<H: HostNetwork> Runtime<H> {
     /// Lee, verifica, persiste y aplica la configuración firmada si el fichero cambió.
     /// Un rechazo no revoca la vigente: sigue hasta que caduque su lease. Si aplicarla falla, reintenta
     /// con espera creciente (`ApplyRetry`) en lugar de repetir el pase entero cada segundo.
@@ -355,6 +355,33 @@ impl ApplyRetry {
     }
 }
 
+/// Lo que el motor necesita del host y que cambia entre el agente nativo y el cliente móvil.
+struct Parts<H: HostNetwork> {
+    tun: TunDevice,
+    netconf: crate::netconf::NetConf<H>,
+    stop: Stop,
+}
+
+/// Quién pide la parada: las señales del sistema (agente) o un canal que cierra la app (móvil).
+enum Stop {
+    Signals(Lifecycle),
+    Injected(tokio::sync::watch::Receiver<bool>),
+}
+
+impl Stop {
+    /// Se puede cancelar dentro de `select!`. Un emisor soltado cuenta como parada.
+    async fn wait(&mut self) {
+        match self {
+            Stop::Signals(lifecycle) => lifecycle.wait().await,
+            Stop::Injected(rx) => loop {
+                if *rx.borrow_and_update() || rx.changed().await.is_err() {
+                    return;
+                }
+            },
+        }
+    }
+}
+
 pub(crate) async fn run(path: PathBuf) -> Result<(), String> {
     let cfg = Config::load(&path)?;
     if !cfg.advertise_routes.is_empty()
@@ -365,6 +392,73 @@ pub(crate) async fn run(path: PathBuf) -> Result<(), String> {
         );
     }
     Platform::ensure_available()?;
+    run_loop(
+        path,
+        cfg,
+        |cfg| {
+            // Antes de crear TUN, sockets o DNS: una parada que llegue durante el arranque (la primera aplicación de la
+            // configuración puede tardar más de un segundo) debe esperar al bucle y limpiar, no matar el proceso a medias.
+            let lifecycle = Lifecycle::new().map_err(|e| e.to_string())?;
+            let tun = TunDevice::open(&cfg.interface, cfg.network_id)
+                .map_err(|e| format!("TUN {}: {e}", cfg.interface))?;
+            let netconf = crate::netconf::NetConf::new(
+                tun.name().into(),
+                Default::default(),
+                cfg.resolver_owner.clone(),
+            );
+            Ok(Parts {
+                tun,
+                netconf,
+                stop: Stop::Signals(lifecycle),
+            })
+        },
+        || {},
+    )
+    .await
+}
+
+/// Punto de entrada del cliente móvil (ADR-035): el TUN y la red los aporta la app, y la parada
+/// llega por `stop` en vez de por señales. Solo cliente: `advertise_routes` se rechaza.
+pub async fn run_with(
+    path: PathBuf,
+    tun: TunDevice,
+    host: crate::platform::mobile::Network,
+    stop: tokio::sync::watch::Receiver<bool>,
+    on_ready: impl FnOnce(),
+) -> Result<(), String> {
+    let cfg = Config::load(&path)?;
+    if !cfg.advertise_routes.is_empty() && !host.supports_subnet_routing() {
+        return Err(
+            "advertise_routes no soportado: el cliente móvil no admite servir subredes".into(),
+        );
+    }
+    run_loop(
+        path,
+        cfg,
+        move |_| {
+            Ok(Parts {
+                tun,
+                netconf: crate::netconf::NetConf::with_host(host),
+                stop: Stop::Injected(stop),
+            })
+        },
+        on_ready,
+    )
+    .await
+}
+
+/// Valida el fichero de configuración sin arrancar nada; el cliente móvil lo usa para informar
+/// de un error al instante en vez de dejarlo en el estado `Failed`.
+pub fn check_config(path: &std::path::Path) -> Result<(), String> {
+    Config::load(path).map(|_| ())
+}
+
+async fn run_loop<H: HostNetwork>(
+    path: PathBuf,
+    cfg: Config,
+    open: impl FnOnce(&Config) -> Result<Parts<H>, String>,
+    on_ready: impl FnOnce(),
+) -> Result<(), String> {
     let noise = load_noise_key(&cfg.noise_key_file)?;
     let identity = load_identity_key(&cfg.identity_key_file)?;
     let local = LocalKeys {
@@ -383,9 +477,11 @@ pub(crate) async fn run(path: PathBuf) -> Result<(), String> {
     let store = state::Store::new(cfg.state_dir.clone(), state, unix_now());
     // Antes de crear TUN, sockets o DNS: una parada que llegue durante el arranque (la primera aplicación de la
     // configuración puede tardar más de un segundo) debe esperar al bucle y limpiar, no matar el proceso a medias.
-    let mut lifecycle = Lifecycle::new().map_err(|e| e.to_string())?;
-    let tun = TunDevice::open(&cfg.interface, cfg.network_id)
-        .map_err(|e| format!("TUN {}: {e}", cfg.interface))?;
+    let Parts {
+        tun,
+        mut netconf,
+        mut stop,
+    } = open(&cfg)?;
     let udp = UdpSocket::bind(cfg.listen)
         .await
         .map_err(|e| format!("UDP {}: {e}", cfg.listen))?;
@@ -395,11 +491,6 @@ pub(crate) async fn run(path: PathBuf) -> Result<(), String> {
         .as_ref()
         .map(|p| crate::ipc::bind(p, cfg.status_gid, true))
         .transpose()?;
-    let mut netconf = crate::netconf::NetConf::new(
-        tun.name().into(),
-        Default::default(),
-        cfg.resolver_owner.clone(),
-    );
     netconf.cleanup()?;
     let resolved_endpoints = if cfg.sync.is_none() && cfg.coordinator.is_none() {
         Some(Vec::new())
@@ -699,6 +790,7 @@ pub(crate) async fn run(path: PathBuf) -> Result<(), String> {
     };
     tracing::info!(interface = %rt.tun.name(), listen = %rt.cfg.listen, "agente en marcha; sin tráfico hasta cargar una configuración vigente");
     rt.poll_config(unix_now());
+    on_ready();
     // Despertar y cambio de red (ADR-030): se muestrea cada segundo dentro del bucle, sin tarea ni dependencias.
     let mut netwatch = crate::netwatch::NetWatch::new(
         Instant::now(),
@@ -1101,7 +1193,7 @@ pub(crate) async fn run(path: PathBuf) -> Result<(), String> {
                             match Config::load(&path) {
                                 Ok(cfg) => {
                                     if cfg.advertise_routes.is_empty()
-                                        || Platform::new(cfg.interface, Default::default()).supports_subnet_routing()
+                                        || rt.netconf.supports_subnet_routing()
                                     {
                                         rt.cfg.advertise_routes = cfg.advertise_routes;
                                     } else {
@@ -1125,7 +1217,7 @@ pub(crate) async fn run(path: PathBuf) -> Result<(), String> {
                     }
                 continue;
             }
-            _ = lifecycle.wait() => {
+            _ = stop.wait() => {
                 tracing::info!("parada recibida por el bucle del agente");
                 break;
             },
@@ -1431,8 +1523,8 @@ fn protected_endpoints(
     Ok(ips)
 }
 
-fn ipc_status(
-    rt: &Runtime,
+fn ipc_status<H: HostNetwork>(
+    rt: &Runtime<H>,
     sync: Option<crate::sync::Status>,
     coord: Option<CoordStatus>,
     relay: crate::relay::RelayStatus,
