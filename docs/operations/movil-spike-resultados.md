@@ -70,23 +70,51 @@ Medido el 2026-12-02 en el emulador `atenea34` (Android 14, API 34, `google_apis
 
 ## 4. Resultados del spike de iOS
 
-Estado a 2026-12-02: **el proyecto compila, pero no se ha ejecutado nada en un iPhone.** Esta sección se completa cuando el responsable aporte los datos de Apple y un iPhone real.
+Estado a 2026-12-02: **el túnel funciona en un iPhone real**, con las mediciones y las salvedades de abajo. El simulador no sirve (ver más abajo).
 
 Hecho y verificado en el Mac (Xcode 27.2, SDK de iOS 27.2, mínimo 17.0):
 
-- `apps/ios` (`project.yml` de XcodeGen 2.49.0, fijado por hash en el puente): una app SwiftUI con un interruptor y la extensión `PacketTunnelProvider`, que crea `TunChannels`, llama a `start`, aplica `networkState()` con `setTunnelNetworkSettings`, empuja los paquetes de `packetFlow.readPackets` con `pushPacket` y escribe los de `nextOutbound`. La extensión registra cada 10 s `os_proc_available_memory()` (Step 3 del plan).
-- `ATENEA_MAC_SSH=… scripts/mobile/ios-build.sh --scheme AteneaSpike` genera el proyecto, compila app y extensión y enlaza `libatenea_mobile.a`, **sin firmar** mientras no haya `ATENEA_TEAM_ID`. `BUILD SUCCEEDED` en la última ejecución. Con `ATENEA_TEAM_ID` y `ATENEA_BUNDLE_PREFIX` usa `-allowProvisioningUpdates`, sin probar.
+- `apps/ios` (`project.yml` de XcodeGen 2.49.0, fijado por hash en el puente): una app SwiftUI con un interruptor y la extensión `PacketTunnelProvider`, que crea `TunChannels`, llama a `start`, aplica `networkState()` con `setTunnelNetworkSettings`, empuja los paquetes de `packetFlow.readPackets` con `pushPacket` y escribe los de `nextOutbound`. La extensión anota cada 10 s su memoria (Step 3 del plan). La app acepta `--connect` y `--ping IP` para encender el túnel y medirlo sin tocar la pantalla.
+- `ATENEA_MAC_SSH=… scripts/mobile/ios-build.sh --scheme AteneaSpike` genera el proyecto, compila app y extensión y enlaza `libatenea_mobile.a`: **sin firmar** si no hay `ATENEA_TEAM_ID`, y con `-allowProvisioningUpdates` si lo hay (probado: Xcode creó los identificadores y los perfiles, pero la firma por SSH falló, ver «Entorno de la prueba»). `BUILD SUCCEEDED` en ambos casos.
 - La extensión enlaza con `-lresolv`; no hizo falta nada más del sistema.
 
 **El simulador no sirve para este spike (probado el 2026-12-02, simulador iPhone 17, iOS 27.0, build firmada ad hoc, arm64).** La app arrancó con la configuración del laboratorio dentro, pero `NETunnelProviderManager.saveToPreferences` falló con `NEVPNErrorDomain Code=5 "IPC failed"` (`Failed to send a 6 message to nehelper: Connection invalid`): el simulador no tiene el servicio de Network Extension, así que la extensión no arranca allí. Además, sin verificarlo, el simulador comparte la memoria del Mac y no impondría el límite de las extensiones de iOS, que es el dato que decide el spike. La opción `--simulator` del puente se descartó por inútil. Hace falta un iPhone real.
 
-Decisión provisional (sin medir): leer los paquetes con los callbacks de `packetFlow`; el descriptor interno del socket no es API pública y se descarta salvo que el rendimiento medido lo obligue.
+### Medido en un iPhone real (2026-12-02)
 
-Falta, y necesita iPhone, perfil con *Network Extension* y *App Groups* y sesión de Xcode: instalar, medir la memoria de la extensión con el motor real (arranque, con tráfico y tras una hora), ping dentro del túnel, cambio de Wi-Fi a datos, 30 minutos con pantalla bloqueada, y el rendimiento. La configuración del laboratorio debe dejarse en `apps/ios/SpikeConfig/` (`noise.key`, `identity.key`, `config.bin`, `mobile.toml`, los mismos ficheros que genera `android-lab.sh`); esa carpeta está en `.gitignore`.
+iPhone 15 Pro Max (`iPhone16,2`), iOS 27.2.1, por Wi-Fi; build de depuración firmada con un equipo de desarrollador individual de pago; el par de prueba (`atenea-testpeer`) corría en un PC de la misma red.
+
+| Prueba | Resultado |
+|---|---|
+| La extensión arranca, el motor llega a `Running` y el túnel pasa a conectado | Sí, en menos de un segundo desde que la app pide arrancarlo |
+| `ping` dentro del túnel, 20 paquetes de 56 bytes (3 ejecuciones) | 20/20 cada vez; rtt medio 4,9–6,0 ms, máximo 22,1 ms |
+| `ping` dentro del túnel, 20 paquetes de 1200 bytes (3 ejecuciones) | 20/20 cada vez; rtt medio 5,8–7,5 ms, máximo 26,7 ms |
+| Ráfaga de 2000 paquetes de 1200 bytes sin pausas, uno tras otro | 2000/2000, 9,1 s, rtt medio 4,5 ms, máximo 12,0 ms; 4,24 Mbit/s contando petición y respuesta. Es un ping de ida y vuelta (espera cada respuesta), así que mide latencia y **no** el rendimiento máximo |
+| Memoria de la extensión antes de `start()` / con el motor en marcha y el túnel conectado, sin tráfico | huella 2,6 MB / 3,2 MB |
+| Memoria tras la ráfaga | huella 6,2 MB (disponibles 45,0 MB) |
+| Memoria a los 28,5 min (160 muestras cada 10 s, todas `Running`, la extensión seguía viva al final) | huella 6,6 MB; entre la ráfaga y el final creció 0,45 MB con solo tráfico de mantenimiento |
+| Límite de memoria de la extensión | huella + `os_proc_available_memory()` suma unos 50 MiB constantes en todas las muestras: es el límite de esta extensión en este dispositivo |
+
+El máximo observado (6,6 MB) es el 13 % del límite. La huella subió de 3,2 a 6,2 MB con la ráfaga y después creció 0,45 MB más en 25 minutos: con esta muestra no puedo decir si es una fuga lenta o ruido; hace falta una prueba más larga con tráfico variado. La medición es de una build de depuración de la app (el motor de Rust sí va en `release`).
+
+Decisión de lectura de paquetes: se usan los callbacks de `packetFlow` (`readPackets`/`writePackets`). Funcionan y la memoria sobra; el descriptor interno del socket no es API pública, y no hay motivo medido para arriesgarlo. Queda abierto el rendimiento máximo.
+
+Fallos hallados y corregidos al llevar el motor a iOS:
+
+1. Los ficheros de configuración copiados desde el bundle de la app llegan con permisos 0644 y el motor exige 0600: la app los fija a 0600 tras copiarlos.
+2. El socket local del motor no cabía en `sun_path` (103 bytes de ruta en iOS y macOS): el IPC lo crea en un directorio temporal bajo el de estado, y su nombre llevaba el PID y los nanosegundos. Ahora el nombre es corto (`.<nanos en hex>`) y `atenea-mobile` rechaza un directorio de estado de más de 91 bytes, con un test en el límite exacto. La ruta del App Group de iOS mide 83 bytes más el nombre `atenea`, así que cabe sin margen (90 de 91).
+3. iOS no añade la ruta de la subred de la dirección del túnel (Android sí) y ningún paquete entraba al motor: la extensión añade esa ruta, más las que lleguen en `routes`.
+4. Un primer arranque falló con `noAppGroup`; con el mismo código y entitlements dejó de ocurrir en las pruebas siguientes y no sé por qué falló. Los errores de la extensión llevan ahora su descripción, que antes no cruzaba el XPC.
+
+Entorno de la prueba: `codesign` por SSH falla con `errSecInternalComponent` porque el llavero no se puede usar fuera de la sesión gráfica; la compilación firmada se lanzó en la sesión gráfica del Mac (`open -g -a Terminal`) y el resto, instalación con `devicectl` y lectura de métricas, fue por SSH. La app deja `metrics.log` (huella, memoria disponible y paquetes por 10 s) en `Library/Caches` del App Group, la única ruta que `devicectl` deja leer.
+
+El par de prueba se detiene tras `--count` respuestas de eco: con 100 cortaba la ráfaga, y `lab-lib.sh` lo deja ahora en un valor alto.
+
+Falta, y necesita al responsable con el iPhone en la mano: el cambio de Wi-Fi a datos y la reconexión, comprobar el túnel con la pantalla bloqueada de forma verificada, y el consumo de batería. La configuración del laboratorio se deja en `apps/ios/SpikeConfig/` con `scripts/mobile/ios-lab.sh` (`noise.key`, `identity.key`, `config.bin`, `mobile.toml`); esa carpeta está en `.gitignore`.
 
 ## 5. Qué no se ha probado
 
-- Ninguna ejecución en un Android real ni en un iPhone real; Android solo se probó en emulador (sección 3).
-- La memoria de la extensión de iOS, la vida del túnel en segundo plano y el cambio de Wi-Fi a datos.
+- Ninguna ejecución en un Android real; Android solo se probó en emulador (sección 3). En iOS solo hay un iPhone y una versión (sección 4).
+- En iOS: el cambio de Wi-Fi a datos, la pantalla bloqueada (no se comprobó el estado de bloqueo durante la prueba larga), una hora de túnel (la configuración del laboratorio vale como máximo 3600 s y la prueba duró 28,5 minutos), el rendimiento máximo y el consumo de batería.
 - La firma de una build de iOS por SSH sin sesión gráfica.
 - Los requisitos de TestFlight y Play interno para testers.
