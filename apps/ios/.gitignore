@@ -1,0 +1,11 @@
+# Todo lo que sigue se genera: el proyecto sale de project.yml y los bindings de atenea-mobile.
+*.xcodeproj/
+App/Info.plist
+App/*.entitlements
+Tunnel/Info.plist
+Tunnel/*.entitlements
+Generated/
+# Configuración desechable del laboratorio: claves y ancla, nunca al repositorio.
+SpikeConfig/
+build/
+DerivedData/

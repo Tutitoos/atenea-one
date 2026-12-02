@@ -1,0 +1,72 @@
+# Spike del ADR-035: app SwiftUI y extensión de túnel con `atenea-mobile`.
+# El proyecto se genera con XcodeGen (`scripts/mobile/ios-build.sh --scheme AteneaSpike`); no se versiona el .xcodeproj.
+# Los datos de la cuenta de Apple no viven aquí: llegan por ATENEA_TEAM_ID y ATENEA_BUNDLE_PREFIX.
+name: AteneaSpike
+options:
+  deploymentTarget:
+    iOS: "17.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: ${ATENEA_TEAM_ID}
+    ATENEA_BUNDLE_PREFIX: ${ATENEA_BUNDLE_PREFIX}
+targets:
+  AteneaSpike:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+      - path: SpikeConfig
+        optional: true
+        type: folder
+    dependencies:
+      - target: AteneaTunnel
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(ATENEA_BUNDLE_PREFIX).spike
+        # Sin la dylib de vista previa de Xcode: es de depuración y no enlaza con este proyecto.
+        ENABLE_DEBUG_DYLIB: NO
+    info:
+      path: App/Info.plist
+      properties:
+        UILaunchScreen: {}
+        AteneaAppGroup: group.$(ATENEA_BUNDLE_PREFIX).spike
+        AteneaTunnelBundleId: $(ATENEA_BUNDLE_PREFIX).spike.tunnel
+    entitlements:
+      path: App/AteneaSpike.entitlements
+      properties:
+        com.apple.developer.networking.networkextension: [packet-tunnel-provider]
+        com.apple.security.application-groups: [group.$(ATENEA_BUNDLE_PREFIX).spike]
+  AteneaTunnel:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Tunnel
+      - path: Generated
+    dependencies:
+      - framework: ../../build/AteneaMobile.xcframework
+        embed: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(ATENEA_BUNDLE_PREFIX).spike.tunnel
+        # El motor de Rust usa resolv (DNS) y Security (TLS); son los del sistema.
+        OTHER_LDFLAGS: -lresolv
+    info:
+      path: Tunnel/Info.plist
+      properties:
+        CFBundleDisplayName: Atenea túnel
+        AteneaAppGroup: group.$(ATENEA_BUNDLE_PREFIX).spike
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.networkextension.packet-tunnel
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PacketTunnelProvider
+    entitlements:
+      path: Tunnel/AteneaTunnel.entitlements
+      properties:
+        com.apple.developer.networking.networkextension: [packet-tunnel-provider]
+        com.apple.security.application-groups: [group.$(ATENEA_BUNDLE_PREFIX).spike]
+schemes:
+  AteneaSpike:
+    build:
+      targets:
+        AteneaSpike: all

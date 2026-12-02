@@ -43,11 +43,16 @@ fi
 
 with_lock
 sync_tree
+XCODEGEN_VERSION=2.49.0
+XCODEGEN_SHA256=ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53
+team=${ATENEA_TEAM_ID:-}
 log "compilando atenea-mobile para $TARGET en el Mac"
 mac "bash -s" <<REMOTE
 set -euo pipefail
 . "\$HOME/.cargo/env"
 cd '$MAC_WORK'
+# Mismo mínimo que apps/ios/project.yml: así el enlazador no avisa de objetos "más nuevos" que la app.
+export IPHONEOS_DEPLOYMENT_TARGET=17.0
 rustup target add $TARGET >&2
 cargo build -p atenea-mobile --release --target $TARGET --locked >&2
 cargo run -q -p atenea-mobile --bin uniffi-bindgen --locked -- generate \
@@ -59,8 +64,24 @@ xcodebuild -create-xcframework -library target/$TARGET/release/libatenea_mobile.
   -headers build/headers -output build/AteneaMobile.xcframework >&2
 if [ -n '$scheme' ]; then
   [ -d apps/ios ] || { echo "no hay apps/ios todavía: --scheme no aplica" >&2; exit 3; }
+  # XcodeGen 2.49.0 (MIT) fijado por hash: el proyecto de Xcode no se versiona, se genera de project.yml.
+  xg=/tmp/atenea-xcodegen-$XCODEGEN_VERSION
+  if [ ! -x "\$xg/xcodegen/bin/xcodegen" ]; then
+    mkdir -p "\$xg"
+    curl -fsSL -o "\$xg/x.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+    [ "\$(shasum -a 256 "\$xg/x.zip" | cut -d' ' -f1)" = '$XCODEGEN_SHA256' ] || { echo "XcodeGen: hash distinto" >&2; exit 4; }
+    unzip -q -o "\$xg/x.zip" -d "\$xg"
+  fi
+  mkdir -p apps/ios/Generated apps/ios/SpikeConfig
+  cp build/swift/atenea_mobile.swift apps/ios/Generated/
+  export ATENEA_TEAM_ID='$team' ATENEA_BUNDLE_PREFIX='${ATENEA_BUNDLE_PREFIX:-invalid.example}'
+  (cd apps/ios && "\$xg/xcodegen/bin/xcodegen" generate --quiet >&2)
+  if [ -n '$team' ]; then signing="-allowProvisioningUpdates"; else
+    echo "sin ATENEA_TEAM_ID: compilación sin firmar (solo comprueba que compila)" >&2
+    signing="CODE_SIGNING_ALLOWED=NO"
+  fi
   (cd apps/ios && xcodebuild -scheme '$scheme' -configuration '$configuration' \
-    -destination 'generic/platform=iOS' -allowProvisioningUpdates build >&2)
+    -destination 'generic/platform=iOS' \$signing build >&2)
 fi
 ditto -c -k --keepParent build/AteneaMobile.xcframework build/AteneaMobile.xcframework.zip
 echo "$MAC_WORK/build/AteneaMobile.xcframework.zip \$(shasum -a 256 build/AteneaMobile.xcframework.zip | cut -d' ' -f1)"
