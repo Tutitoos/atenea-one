@@ -452,6 +452,100 @@ pub async fn block_auto_peer(
     .await?;
     Ok(())
 }
+/// Qué haría «conectar todos los aprobados actuales» en una red (ADR-034).
+pub struct ConnectApproved {
+    pub approved: usize,
+    pub pairs_total: usize,
+    pub pairs_new: usize,
+    pub exceptions_kept: usize,
+    /// Aprobados con el ajuste desactivado en su aprobación: pasarán a conectarse con todos.
+    pub manual_approved: usize,
+    /// `None` si la red entera cabe; si no, la causa y el dispositivo que no cabe.
+    pub fits: Option<ApiError>,
+}
+impl Network {
+    /// Estado simulado de ADR-034: orden único para quien no lo tiene y ajuste activo en todos los aprobados.
+    fn connected(mut self) -> Self {
+        let mut next = self
+            .devices
+            .iter()
+            .map(|d| d.approval_order)
+            .max()
+            .unwrap_or(0);
+        for d in &mut self.devices {
+            if d.approval_order == 0 {
+                next += 1;
+                d.approval_order = next;
+            }
+            d.auto_on_approval = true;
+        }
+        self
+    }
+    fn plan(self) -> ConnectApproved {
+        let n = self.devices.len();
+        let pairs = || (0..n).flat_map(|i| (i + 1..n).map(move |j| (i, j)));
+        let before = pairs().filter(|&(i, j)| self.linked(i, j)).count();
+        let exceptions_kept = pairs().filter(|&(i, j)| bit_has(&self.excl[i], j)).count();
+        let pairs_total = n * n.saturating_sub(1) / 2 - exceptions_kept;
+        let manual_approved = self.devices.iter().filter(|d| !d.auto_on_approval).count();
+        ConnectApproved {
+            approved: n,
+            pairs_total,
+            pairs_new: pairs_total.saturating_sub(before),
+            exceptions_kept,
+            manual_approved,
+            fits: self.connected().check_all().err(),
+        }
+    }
+}
+/// Vista previa de ADR-034: no escribe.
+pub async fn connect_approved_preview(
+    c: &mut PgConnection,
+    net: Uuid,
+) -> Result<ConnectApproved, ApiError> {
+    Ok(Network::load(c, net).await?.plan())
+}
+/// Conecta a todos los aprobados actuales (ADR-034). `expected` es el número de aprobados que vio quien confirma.
+/// Bloquea la red dentro de `tx`; un error la deja intacta. Devuelve el plan y, si algo cambió, los valores anteriores
+/// de cada dispositivo modificado para la auditoría.
+pub async fn connect_approved(
+    tx: &mut PgConnection,
+    net: Uuid,
+    expected: usize,
+) -> Result<(ConnectApproved, Option<serde_json::Value>), ApiError> {
+    sqlx::query("SELECT id FROM networks WHERE id=$1 FOR UPDATE")
+        .bind(net)
+        .execute(&mut *tx)
+        .await?;
+    let plan = Network::load(tx, net).await?.plan();
+    if plan.approved != expected {
+        return Err(ApiError::conflict("stale_preview"));
+    }
+    if let Some(e) = plan.fits {
+        return Err(e);
+    }
+    let previous: Vec<serde_json::Value> = sqlx::query("SELECT id,approval_order,auto_connect_on_approval FROM devices WHERE network_id=$1 AND status='approved' AND (approval_order=0 OR NOT auto_connect_on_approval) ORDER BY id")
+        .bind(net)
+        .fetch_all(&mut *tx)
+        .await?
+        .iter()
+        .map(|r| serde_json::json!({"device_id":r.get::<Uuid,_>("id"),"approval_order":r.get::<i64,_>("approval_order"),"auto_connect_on_approval":r.get::<bool,_>("auto_connect_on_approval")}))
+        .collect();
+    // Primero a quien no tiene orden, tras el máximo de la red y por antigüedad de aprobación; luego el ajuste al resto.
+    sqlx::query("WITH base AS (SELECT COALESCE(max(approval_order),0) m FROM devices WHERE network_id=$1), ord AS (SELECT id,row_number() OVER (ORDER BY COALESCE(approved_at,enrolled_at),id) rn FROM devices WHERE network_id=$1 AND status='approved' AND approval_order=0) UPDATE devices d SET approval_order=(SELECT m FROM base)+ord.rn,auto_connect_on_approval=true FROM ord WHERE d.id=ord.id")
+        .bind(net)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("UPDATE devices SET auto_connect_on_approval=true WHERE network_id=$1 AND status='approved' AND NOT auto_connect_on_approval")
+        .bind(net)
+        .execute(&mut *tx)
+        .await?;
+    let plan = ConnectApproved { fits: None, ..plan };
+    Ok((
+        plan,
+        (!previous.is_empty()).then_some(serde_json::Value::Array(previous)),
+    ))
+}
 #[derive(Clone, Copy)]
 enum Output {
     Config,

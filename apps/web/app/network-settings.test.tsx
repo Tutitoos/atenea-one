@@ -31,11 +31,32 @@ function wrap(node: React.ReactNode) {
   </QueryClientProvider>);
 }
 afterEach(() => vi.restoreAllMocks());
-function mockGet() {
+const preview = { approved: 5, pairs_total: 9, pairs_new: 7, exceptions_kept: 1, manual_approved: 4, fits: { ok: true }, applied: false };
+function mockGet(connect: object = preview) {
   vi.spyOn(api, 'GET').mockImplementation((async (path: string) => ({ data: path.endsWith('/dns') ?
-    { servers: ['10.42.0.53'], domains: ['servicios.example.test'] } :
+    { servers: ['10.42.0.53'], domains: ['servicios.example.test'] } : path.endsWith('/connect-approved') ? connect :
     { code: 'ATENEA1-SINTETICO', root_anchor_fingerprint: 'aaaa-bbbb', join_policy: 'cerrada' }, response: new Response() })) as never);
 }
+it('confirma conectar a los aprobados con el número que vio y vuelve a pedir la vista previa', async () => {
+  mockGet(); const post = vi.spyOn(api, 'POST').mockResolvedValue({ data: { ...preview, applied: true }, response: new Response() });
+  const user = userEvent.setup(); wrap(<Settings/>);
+  expect(await screen.findByText(/Conexiones nuevas: 7 de 9\. Exclusiones que se conservan: 1\./)).toBeVisible();
+  expect(screen.getByText(/4 se aprobaron con el ajuste desactivado/)).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Conectar todos los aprobados' }));
+  expect(post).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'Conectar' }));
+  await waitFor(() => expect(post).toHaveBeenCalledWith('/api/v1/networks/{net}/connect-approved', {
+    params: { path: { net: network.id } }, body: { approved: 5 },
+  }));
+});
+it('no ofrece conectar si la red no cabe y nombra el dispositivo', async () => {
+  const device = '00000000-0000-4000-8000-0000000000aa';
+  mockGet({ ...preview, fits: { ok: false, code: 'config_v3_required', device_id: device } });
+  wrap(<Settings/>);
+  expect(await screen.findByRole('alert')).toHaveTextContent(/no admiten tantas conexiones/);
+  expect(screen.getByText(device)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Conectar todos los aprobados' })).not.toBeInTheDocument();
+});
 const autoConnectLabel = 'Conectar automáticamente los dispositivos aprobados';
 it.each([false, true])('guarda el ajuste de conexiones automáticas solo al pulsar guardar (inicial: %s)', async initial => {
   mockGet();
