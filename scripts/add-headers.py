@@ -24,7 +24,11 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def prefijo(ruta):
     """Prefijo de comentario si el fichero lleva cabecera; None si no aplica."""
     partes = ruta.split("/")
-    if EXCLUIDOS.intersection(partes) or ruta.startswith("tests/load/out/"):
+    if (
+        EXCLUIDOS.intersection(partes)
+        or ruta.startswith("tests/load/out/")
+        or ruta == "apps/android/gradlew"  # script del wrapper de Gradle, de terceros
+    ):
         return None
     ext = os.path.splitext(ruta)[1]
     if ext:
