@@ -134,7 +134,7 @@ impl TunChannels {
 
     /// El lado nativo avisa de que su origen de paquetes terminó (el `packetFlow` o el descriptor se
     /// cerró): el motor deja la sesión en `Failed`. Soltar el objeto sin llamarlo no cierra nada.
-    pub fn close(&self) {
+    pub fn end_input(&self) {
         lock(&self.to_engine).take();
     }
 
@@ -238,6 +238,17 @@ pub fn start(config: MobileConfig, tun: Arc<TunChannels>) -> Result<Arc<Session>
     std::fs::create_dir_all(dir).map_err(|e| MobileError::InvalidConfig {
         reason: format!("state_dir: {e}"),
     })?;
+    // El motor se niega a usar un directorio de estado que no sea solo del propietario; el que crea la
+    // app (o `run-as` en el laboratorio) suele nacer con permisos de grupo.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).map_err(|e| {
+            MobileError::InvalidConfig {
+                reason: format!("state_dir: {e}"),
+            }
+        })?;
+    }
     let path = dir.join("agent.toml");
     let fixed = format!(
         "interface = \"{INTERFACE}\"\nipc_socket = {}\nstate_dir = {}\nnoise_key_file = {}\nidentity_key_file = {}\nconfig_file = {}\n",

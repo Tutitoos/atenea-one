@@ -136,7 +136,7 @@ fn status_goes_failed_when_tun_closes() {
     let tun = TunChannels::new();
     let session = start(config(&dir), tun.clone()).unwrap();
     wait_for("Running", || session.status() == StatusSnapshot::Running);
-    tun.close();
+    tun.end_input();
     wait_for("Failed", || {
         matches!(session.status(), StatusSnapshot::Failed { .. })
     });

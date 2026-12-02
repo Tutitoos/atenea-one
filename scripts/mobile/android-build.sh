@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Copyright 2026 Tutitoos
+# SPDX-License-Identifier: Apache-2.0
+# Compila atenea-mobile para Android, genera los enlaces de Kotlin y construye el APK de depuración.
+#
+#   scripts/mobile/android-build.sh [--abis "arm64-v8a x86_64"]
+#
+# Necesita Rust con los targets de Android, cargo-ndk, el NDK y el SDK de Android (ANDROID_HOME,
+# ANDROID_NDK_HOME) y JDK 17 o 21. Solo desarrollo: no firma para distribución ni sube nada.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+# shellcheck source=scripts/mobile/lib-mobile.sh
+source scripts/mobile/lib-mobile.sh
+
+abis="arm64-v8a x86_64"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --abis) abis=${2:?--abis necesita un valor}; shift ;;
+    *) log "opción desconocida: $1"; exit 2 ;;
+  esac
+  shift
+done
+
+require_tool cargo "instala Rust"
+require_tool cargo-ndk "cargo install cargo-ndk --locked"
+[ -n "${ANDROID_HOME:-}" ] && [ -d "$ANDROID_HOME" ] || { log "define ANDROID_HOME con el SDK de Android"; exit 1; }
+[ -n "${ANDROID_NDK_HOME:-}" ] && [ -d "$ANDROID_NDK_HOME" ] || { log "define ANDROID_NDK_HOME con el NDK"; exit 1; }
+require_tool java "instala un JDK 17 o 21"
+
+app=apps/android/app/src/main
+rm -rf "$app/jniLibs" "$app/java/uniffi"
+mkdir -p "$app/jniLibs"
+
+targets=()
+for abi in $abis; do targets+=(-t "$abi"); done
+log "compilando atenea-mobile para: $abis"
+cargo ndk "${targets[@]}" -o "$app/jniLibs" build -p atenea-mobile --release --locked
+
+log "generando enlaces de Kotlin"
+# La librería de la que se leen los metadatos de UniFFI: cualquiera de las compiladas.
+first=${abis%% *}
+lib=$(find "$app/jniLibs/$first" -name 'libatenea_mobile.so' | head -1)
+cargo run -q -p atenea-mobile --bin uniffi-bindgen --locked -- generate \
+  --library "$lib" --language kotlin --no-format --out-dir "$app/java"
+
+log "construyendo el APK de depuración"
+(cd apps/android && ./gradlew --no-daemon -q assembleDebug)
+apk=apps/android/app/build/outputs/apk/debug/app-debug.apk
+log "listo: $apk"
+echo "$apk"

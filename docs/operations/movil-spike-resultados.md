@@ -29,7 +29,25 @@ Qué significa y qué no:
 
 ## 3. Resultados del spike de Android
 
-Pendiente (tarea 7).
+Medido el 2026-12-02 en el emulador `atenea34` (Android 14, API 34, `google_apis` x86_64, con KVM), build de depuración de `apps/android` con `atenea-mobile` (`scripts/mobile/android-build.sh`) y laboratorio de `scripts/mobile/android-lab.sh` (raíz, emisor, teléfono y `atenea-testpeer` locales; el emulador llega al par por `10.0.2.2`).
+
+| Prueba | Resultado |
+|---|---|
+| El motor arranca y `VpnService` establece el TUN (`10.77.0.2/24`, MTU 1280) | Sí; estado `Running` en unos 0,1 s desde `start()` |
+| `ping` dentro del túnel a `10.77.0.1` (par de prueba) | 5/5 y 20/20 con paquetes de 1200 bytes, 0 % de pérdida, RTT medio 1,6–2,2 ms |
+| Control negativo: tras `force-stop` de la app | `ping` 2/2 perdidos, es decir, el tráfico pasaba de verdad por la app |
+| Memoria con el túnel activo (`dumpsys meminfo`) | PSS 39 MB, RSS 123 MB (Native Heap 13,5 MB, Java Heap 8 MB) |
+| `libatenea_mobile.so` arm64 release | 7,9 MB |
+
+**Decisión de `protect()`:** opción A, `addDisallowedApplication(packageName)`. Los sockets UDP del motor no entran en su propio túnel y el coordinador y el par respondieron, así que no hace falta `SocketHook` ni `protect()` por socket. Coste: la app no puede usar su propio túnel (aceptable: el túnel no lleva tráfico de la app). En la prueba el túnel tiene `routes=[]`, así que solo se mide el tráfico a `10.77.0.0/24`, no el desvío de todo el tráfico.
+
+**Fallos hallados y corregidos:**
+
+1. `start()` fallaba con «directorio con propietario o permisos inseguros»: el directorio de datos de Android no es `0700`. `start()` ahora fija `0o700` tras crearlo.
+2. El estado pasaba a `Failed(lectura TUN: broken pipe)` un segundo después de `Running`. Causa: el descriptor del `VpnService` es no bloqueante y `FileInputStream.read` devolvió `0` al instante, que el puente tomó por fin de fichero. Se sustituye por `Os.read`/`Os.write` con `poll` ante `EAGAIN`.
+3. El laboratorio no podía usar el puerto 51821 si había agentes reales en el equipo: ahora usa 51931 (`ATENEA_LAB_PORT`) y borra el estado anterior de la app, porque las claves cambian en cada ejecución.
+
+**Sin medir** (necesita un Android real): cambio de Wi-Fi a datos y reconexión, 30 minutos con pantalla bloqueada, ahorro de batería, consumo de datos y de batería, comportamiento de Doze y del limitador de procesos del fabricante, rendimiento (solo se midió latencia con paquetes sueltos), y el desvío de todo el tráfico con `routes` y DNS.
 
 ## 4. Resultados del spike de iOS
 
@@ -37,8 +55,7 @@ Pendiente (tarea 9).
 
 ## 5. Qué no se ha probado
 
-- Ninguna compilación completa (`cargo build`, enlazado, `.so`, XCFramework).
-- Ninguna ejecución en un emulador, un Android real o un iPhone real.
+- Ninguna ejecución en un Android real ni en un iPhone real; Android solo se probó en emulador (sección 3).
 - La memoria de la extensión de iOS, la vida del túnel en segundo plano y el cambio de Wi-Fi a datos.
 - La firma de una build de iOS por SSH sin sesión gráfica.
 - Los requisitos de TestFlight y Play interno para testers.
