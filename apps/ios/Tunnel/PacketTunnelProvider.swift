@@ -16,9 +16,10 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private let stopping = OSAllocatedUnfairLock(initialState: false)
 
     override func startTunnel(options: [String: NSObject]?) async throws {
-        guard let group = Bundle.main.object(forInfoDictionaryKey: "AteneaAppGroup") as? String,
-              let base = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
-        else { throw TunnelError.noAppGroup }
+        guard let group = Bundle.main.object(forInfoDictionaryKey: "AteneaAppGroup") as? String
+        else { throw TunnelError.noGroupKey }
+        guard let base = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
+        else { throw TunnelError.noContainer(group) }
         let dir = base.appendingPathComponent("atenea", isDirectory: true)
         let toml = try String(contentsOf: dir.appendingPathComponent("mobile.toml"), encoding: .utf8)
 
@@ -112,16 +113,21 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     }
 }
 
-enum TunnelError: LocalizedError {
-    case noAppGroup
+enum TunnelError: LocalizedError, CustomNSError {
+    case noGroupKey
+    case noContainer(String)
     case engine(String)
 
     var errorDescription: String? {
         switch self {
-        case .noAppGroup: "la extensión no tiene el App Group"
+        case .noGroupKey: "falta AteneaAppGroup en el Info.plist de la extensión"
+        case let .noContainer(group): "sin contenedor para el App Group \(group)"
         case let .engine(reason): "motor: \(reason)"
         }
     }
+
+    // Sin esto la app solo ve «Code=0 (null)»: la descripción no cruza el XPC de Network Extension.
+    var errorUserInfo: [String: Any] { [NSLocalizedDescriptionKey: errorDescription ?? ""] }
 }
 
 

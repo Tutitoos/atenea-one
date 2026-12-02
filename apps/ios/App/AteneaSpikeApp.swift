@@ -21,7 +21,13 @@ final class TunnelController: ObservableObject {
         NotificationCenter.default.addObserver(
             forName: .NEVPNStatusDidChange, object: nil, queue: .main
         ) { [weak self] n in
-            if let c = n.object as? NEVPNConnection { self?.status = c.status }
+            guard let c = n.object as? NEVPNConnection else { return }
+            self?.status = c.status
+            NSLog("atenea: estado del túnel \(c.status.rawValue)")
+            // Sin esto un fallo de la extensión (p. ej. el motor no arranca) no deja rastro en la app.
+            if c.status == .disconnected {
+                c.fetchLastDisconnectError { e in NSLog("atenea: último error de la extensión: \(e.map { "\($0)" } ?? "ninguno")") }
+            }
         }
         Task {
             await load()
