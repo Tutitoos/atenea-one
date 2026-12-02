@@ -43,7 +43,7 @@ Medido en el Mac real (macOS 27.2, Xcode 27.2, Rust 1.99.1 fijado por el reposit
 Hallazgos:
 
 - El `.bashrc` del Mac escribe `brew: command not found` por stderr en cada sesión SSH. Es ruido: no afecta al resultado.
-- El script solo compila; **no se ha probado** `xcodebuild` con un proyecto de app ni la firma, porque `apps/ios` no existe todavía (tarea 9). La opción `--scheme` falla con un mensaje claro mientras tanto.
+- El script compila el núcleo y, con `--scheme`, el proyecto de `apps/ios` (sección 4: `BUILD SUCCEEDED` sin firmar y con `-allowProvisioningUpdates`). La firma por SSH falla (`codesign`, ver «Entorno de la prueba» en la sección 4); la compilación firmada se lanzó en la sesión gráfica del Mac.
 - No hay evidencia de que el XCFramework funcione en un iPhone: solo se comprobó que se genera.
 
 ## 3. Resultados del spike de Android
@@ -107,10 +107,10 @@ iPhone 15 Pro Max (`iPhone16,2`), iOS 27.2.1, por Wi-Fi; build de depuración fi
 | Ráfaga de 2000 paquetes de 1200 bytes sin pausas, uno tras otro | 2000/2000, 9,1 s, rtt medio 4,5 ms, máximo 12,0 ms; 4,24 Mbit/s contando petición y respuesta. Es un ping de ida y vuelta (espera cada respuesta), así que mide latencia y **no** el rendimiento máximo |
 | Memoria de la extensión antes de `start()` / con el motor en marcha y el túnel conectado, sin tráfico | huella 2,6 MB / 3,2 MB |
 | Memoria tras la ráfaga | huella 6,2 MB (disponibles 45,0 MB) |
-| Memoria a los 28,5 min (160 muestras cada 10 s, todas `Running`, la extensión seguía viva al final) | huella 6,6 MB; entre la ráfaga y el final creció 0,45 MB con solo tráfico de mantenimiento |
+| Memoria entre la primera y la última muestra, unos 28,5 min (160 muestras `Running`, menos de las ~171 esperables a 10 s: los huecos no se explicaron; la extensión seguía viva al final) | huella 6,6 MB; entre la ráfaga (6,2 MB) y el final creció unos 0,4 MB (cifras redondeadas) con solo tráfico de mantenimiento |
 | Límite de memoria de la extensión | huella + `os_proc_available_memory()` suma unos 50 MiB constantes en todas las muestras: es el límite de esta extensión en este dispositivo |
 
-El máximo observado (6,6 MB) es el 13 % del límite. La huella subió de 3,2 a 6,2 MB con la ráfaga y después creció 0,45 MB más en 25 minutos: con esta muestra no puedo decir si es una fuga lenta o ruido; hace falta una prueba más larga con tráfico variado. La medición es de una build de depuración de la app (el motor de Rust sí va en `release`).
+El máximo observado (6,6 MB) es el 13 % del límite. La huella subió de 3,2 a 6,2 MB con la ráfaga y después creció unos 0,4 MB más en 25 minutos: con esta muestra no puedo decir si es una fuga lenta o ruido; hace falta una prueba más larga con tráfico variado. La medición es de una build de depuración de la app (el motor de Rust sí va en `release`).
 
 Decisión de lectura de paquetes: se usan los callbacks de `packetFlow` (`readPackets`/`writePackets`). Funcionan y la memoria sobra; el descriptor interno del socket no es API pública, y no hay motivo medido para arriesgarlo. Queda abierto el rendimiento máximo.
 
@@ -134,6 +134,7 @@ Falta, y necesita al responsable con el iPhone en la mano: el cambio de Wi-Fi a 
 ## 5. Qué no se ha probado
 
 - Ninguna ejecución en un Android real; Android solo se probó en emulador (sección 3). En iOS solo hay un iPhone y una versión (sección 4).
-- En iOS: el cambio de Wi-Fi a datos, la pantalla bloqueada (no se comprobó el estado de bloqueo durante la prueba larga), una hora de túnel (la configuración del laboratorio vale como máximo 3600 s y la prueba duró 28,5 minutos), el rendimiento máximo y el consumo de batería.
+- En iOS: el cambio de Wi-Fi a datos, tráfico con la pantalla bloqueada (solo hay 15 min 50 s con la extensión viva y bloqueada, y 39 min más con la extensión viva sin saber cuánto tiempo bloqueada, ambos sin tráfico propio), una hora de túnel con tráfico (la configuración del laboratorio vale como máximo 3600 s), el rendimiento máximo y el consumo de batería.
+- Candidatos locales: el backend móvil no anuncia direcciones locales (`local_addrs` vacío, `platform/mobile.rs`), así que dos móviles en la misma Wi-Fi no se emparejan directamente por candidatos locales: solo el reflexivo de STUN y el relay. Es deliberado (el módulo no lee el estado del host) y el laboratorio no lo detecta, porque el par de prueba tiene una IP fija alcanzable.
 - La firma de una build de iOS por SSH sin sesión gráfica.
 - Los requisitos de TestFlight y Play interno para testers.

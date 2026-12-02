@@ -49,17 +49,24 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
         // El destino remoto no se usa para enrutar: la extensión no tiene un único servidor.
         let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: "127.0.0.1")
+        // La extensión solo monta IPv4: el motor puede traer direcciones o rutas IPv6 y `NEIPv4*` las rechazaría.
+        let isV4 = { (cidr: String) in
+            let p = cidr.split(separator: "/")
+            var a = in_addr()
+            return p.count == 2 && inet_pton(AF_INET, String(p[0]), &a) == 1
+        }
+        let addrs = net.addrs.filter(isV4)
         let v4 = NEIPv4Settings(
-            addresses: net.addrs.map { $0.split(separator: "/")[0].description },
-            subnetMasks: net.addrs.map { Self.mask(prefix: Int($0.split(separator: "/")[1]) ?? 32) }
+            addresses: addrs.map { $0.split(separator: "/")[0].description },
+            subnetMasks: addrs.map { Self.mask(prefix: Int($0.split(separator: "/")[1]) ?? 32) }
         )
         // iOS no añade la ruta de la subred de la dirección (Android sí): sin ella nada entra al túnel.
-        let subnets = net.addrs.compactMap { a -> NEIPv4Route? in
+        let subnets = addrs.compactMap { a -> NEIPv4Route? in
             let p = a.split(separator: "/")
             guard let prefix = Int(p[1]), prefix < 32, let network = Self.network(String(p[0]), prefix: prefix) else { return nil }
             return NEIPv4Route(destinationAddress: network, subnetMask: Self.mask(prefix: prefix))
         }
-        v4.includedRoutes = subnets + net.routes.map {
+        v4.includedRoutes = subnets + net.routes.filter(isV4).map {
             let p = $0.split(separator: "/")
             return NEIPv4Route(destinationAddress: String(p[0]), subnetMask: Self.mask(prefix: Int(p[1]) ?? 32))
         }

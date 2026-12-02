@@ -26,14 +26,15 @@ make_path() {
   echo "$dir"
 }
 
-# run_case NOMBRE PATH [VAR=valor ...]: deja la salida en $work/out y el código en $code.
+# run_case NOMBRE PATH [VAR=valor ...]: deja la salida en $work/out$TAG y el código en $code. Dos casos a la
+# vez usan TAG distinta para no pisarse el log ni la salida.
 run_case() {
-  local name=$1 path=$2
+  local name=$1 path=$2 t=${TAG:-}
   shift 2
-  : >"$work/log"
-  env -i HOME="$work/home" PATH="$path" FAKE_LOG="$work/log" \
+  : >"$work/log$t"
+  env -i HOME="$work/home" PATH="$path" FAKE_LOG="$work/log$t" \
     ATENEA_MAC_TMP="$work/mactmp" "$@" \
-    bash "$root/scripts/mobile/ios-build.sh" ${ARGS:-} >"$work/out" 2>&1
+    bash "$root/scripts/mobile/ios-build.sh" ${ARGS:-} >"$work/out$t" 2>&1
   code=$?
 }
 
@@ -83,19 +84,20 @@ expect "--check no copia el árbol" log_lacks rsync
 ARGS=--bogus run_case opcion "$all" ATENEA_MAC_SSH=mac
 expect "una opción desconocida sale con 2" code_is 2
 
+ARGS="--scheme x;y" run_case valor-peligroso "$all" ATENEA_MAC_SSH=mac
+expect "un --scheme con caracteres peligrosos sale con 2" code_is 2
+expect "un --scheme peligroso no llega a ejecutar xcodebuild" log_lacks "^xcodebuild"
+
 # Dos compilaciones a la vez: la primera se queda en `cargo` dos segundos; la segunda debe fallar por el bloqueo.
-: >"$work/log"
-(ARGS="" run_case primera "$all" ATENEA_MAC_SSH=mac FAKE_CARGO_SLEEP=2; echo "$code" >"$work/first.code"; cp "$work/out" "$work/first.out") &
+(TAG=.p ARGS="" run_case primera "$all" ATENEA_MAC_SSH=mac FAKE_CARGO_SLEEP=2) &
 first=$!
 sleep 1
-cp "$work/log" "$work/log.first"
-ARGS="" run_case segunda "$all" ATENEA_MAC_SSH=mac
+TAG=.s ARGS="" run_case segunda "$all" ATENEA_MAC_SSH=mac
 second_code=$code
-second_out=$(cat "$work/out")
 wait "$first"
 expect "la segunda compilación falla" [ "$second_code" != 0 ]
-expect "la segunda dice que hay otra en curso" grep -q "en curso" <<<"$second_out"
-expect "la primera llegó a compilar" grep -q "^cargo" "$work/log.first"
+expect "la segunda dice que hay otra en curso" grep -q "en curso" "$work/out.s"
+expect "la primera llegó a compilar" grep -q "^cargo" "$work/log.p"
 expect "el bloqueo se libera al terminar la primera" [ ! -e "$work/mactmp/atenea-ios-build.lock" ]
 
 exit "$fail"

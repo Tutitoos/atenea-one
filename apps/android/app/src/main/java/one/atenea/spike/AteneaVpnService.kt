@@ -111,7 +111,8 @@ class AteneaVpnService : VpnService() {
                         tun.pushPacket(buf.copyOf(n))
                     } catch (e: ErrnoException) {
                         if (e.errno != OsConstants.EAGAIN) throw e
-                        Os.poll(arrayOf(StructPollfd().apply { this.fd = fd; events = OsConstants.POLLIN.toShort() }), -1)
+                        // Plazo finito: cerrar el descriptor no despierta un `poll` ya bloqueado, y así el bucle vuelve a mirar `stopping`.
+                        Os.poll(arrayOf(StructPollfd().apply { this.fd = fd; events = OsConstants.POLLIN.toShort() }), 500)
                     }
                 }
             } catch (e: Exception) {

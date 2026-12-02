@@ -34,7 +34,10 @@ for f in phone/noise.key:noise.key phone/identity.key:identity.key config.bin:co
   src=${f%%:*}
   dst=${f##*:}
   adb push "$dir/$src" "/data/local/tmp/atenea-$dst" >/dev/null
-  adb shell "run-as $pkg cp /data/local/tmp/atenea-$dst files/atenea/$dst && run-as $pkg chmod 600 files/atenea/$dst && rm /data/local/tmp/atenea-$dst"
+  # El borrado va aparte del `&&`: un fallo de `run-as` no debe dejar la clave en /data/local/tmp.
+  adb shell "run-as $pkg cp /data/local/tmp/atenea-$dst files/atenea/$dst && run-as $pkg chmod 600 files/atenea/$dst" && copied=1 || copied=0
+  adb shell "rm -f /data/local/tmp/atenea-$dst"
+  [ "$copied" = 1 ] || { log "no se pudo copiar $dst a la app"; exit 1; }
 done
 log "configuración copiada a la app; par de prueba escuchando en 0.0.0.0:$port"
 lab_peer "$dir" "$port"

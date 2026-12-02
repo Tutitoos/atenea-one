@@ -2,10 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Backends TUN L3: Linux y macOS; contrato IP puro.
 
-#[cfg(unix)]
-mod fd;
-#[cfg(unix)]
-pub use fd::FdTun;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "macos")]
