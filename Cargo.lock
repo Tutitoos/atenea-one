@@ -182,32 +182,7 @@ dependencies = [
 name = "atenea-agent"
 version = "0.1.43"
 dependencies = [
- "atenea-coordinator",
- "atenea-crypto",
- "atenea-identity",
- "atenea-nat-traversal",
- "atenea-policies",
- "atenea-protocol",
- "atenea-relay",
- "atenea-relay-core",
- "atenea-tunnel",
- "atenea-windows",
- "axum",
- "base64 0.23.1",
- "clap",
- "rcgen",
- "rustls",
- "serde",
- "serde_json",
- "socket2",
- "tokio",
- "tokio-rustls",
- "toml 1.2.3+spec-1.1.0",
- "tracing",
- "tracing-subscriber",
- "ureq",
- "webpki-roots 1.0.12",
- "zeroize",
+ "atenea-core",
 ]
 
 [[package]]
@@ -284,6 +259,38 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "ureq",
+]
+
+[[package]]
+name = "atenea-core"
+version = "0.1.43"
+dependencies = [
+ "atenea-coordinator",
+ "atenea-crypto",
+ "atenea-identity",
+ "atenea-nat-traversal",
+ "atenea-policies",
+ "atenea-protocol",
+ "atenea-relay",
+ "atenea-relay-core",
+ "atenea-tunnel",
+ "atenea-windows",
+ "axum",
+ "base64 0.23.1",
+ "clap",
+ "rcgen",
+ "rustls",
+ "serde",
+ "serde_json",
+ "socket2",
+ "tokio",
+ "tokio-rustls",
+ "toml 1.2.3+spec-1.1.0",
+ "tracing",
+ "tracing-subscriber",
+ "ureq",
+ "webpki-roots 1.0.12",
+ "zeroize",
 ]
 
 [[package]]

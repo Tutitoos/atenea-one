@@ -175,7 +175,7 @@ Cada decisión indica opciones, coste, recomendación y consecuencia. **Decision
 
 - Aceptar el ADR habilitará implementar solo M1 (Linux TAP, trama, MAC firmada) tras escribir vectores y un parser v3, **cuando termine la pausa por la auditoría**; nada se activa por defecto.
 - Se añade superficie auditable: parser de tramas y de configuración v3, filtros ARP/ND, tablas y cubos. La auditoría externa pendiente (fase 11) no cubre L2: debe repetirse o ampliarse tras la implementación.
-- Cambios en componentes existentes, solo si se acepta: `crates/identity` (v3), `crates/policies` (ACL L2), `crates/tunnel` (tipo TAP separado de TUN), `apps/agent/src/platform` (TAP Linux, MAC, detección de `master`), control plane/OpenAPI (modo de red, asignación de MAC), coordinator (parseo v3). **Ningún** cambio en wire-v2, relay-v2, STUN ni handshake.
+- Cambios en componentes existentes, solo si se acepta: `crates/identity` (v3), `crates/policies` (ACL L2), `crates/tunnel` (tipo TAP separado de TUN), `crates/core/src/platform` (TAP Linux, MAC, detección de `master`), control plane/OpenAPI (modo de red, asignación de MAC), coordinator (parseo v3). **Ningún** cambio en wire-v2, relay-v2, STUN ni handshake.
 
 ## 11. Pendiente y sin comprobar
 

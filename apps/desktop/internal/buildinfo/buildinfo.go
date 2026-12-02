@@ -16,7 +16,7 @@ const Name = "atenea-desktop"
 
 // Marker es una cadena que solo llevan las aplicaciones que entienden `--version`. El agente la busca en el binario
 // instalado ANTES de ejecutarlo: una aplicación anterior a esta opción la ignoraría y arrancaría entera (bandeja y
-// ventana), así que sin la marca no se ejecuta. Si cambia, cambia también `DESKTOP_MARKER` en `apps/agent/src/versions.rs`.
+// ventana), así que sin la marca no se ejecuta. Si cambia, cambia también `DESKTOP_MARKER` en `crates/core/src/versions.rs`.
 const Marker = "ATENEA-DESKTOP-VERSION-FLAG-1"
 
 // marker es una variable, no una constante, para que el enlazador conserve la cadena en el binario: `Handle` la lee.

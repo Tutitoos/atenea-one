@@ -651,7 +651,7 @@ pub fn agent_config(mut args: AgentConfigArgs) -> Result<(), String> {
 }
 
 #[cfg(test)]
-#[path = "../../agent/src/config.rs"]
+#[path = "../../../crates/core/src/config.rs"]
 #[allow(dead_code)]
 pub(crate) mod agent_config_contract;
 

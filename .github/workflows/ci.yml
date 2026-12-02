@@ -114,8 +114,8 @@ jobs:
         run: |
           cargo fmt --all -- --check
           PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/macos -p 'test_*.py'
-          cargo clippy -p atenea-tunnel -p atenea-agent -p atenea-cli -p atenea-testpeer --all-targets -- -D warnings
-          cargo test -p atenea-tunnel -p atenea-agent -p atenea-cli -p atenea-testpeer
+          cargo clippy -p atenea-tunnel -p atenea-core -p atenea-agent -p atenea-cli -p atenea-testpeer --all-targets -- -D warnings
+          cargo test -p atenea-tunnel -p atenea-core -p atenea-agent -p atenea-cli -p atenea-testpeer
           cargo check --workspace
       - name: Compilar cliente y par de pruebas
         run: cargo build -p atenea-agent -p atenea-cli -p atenea-testpeer --bins
@@ -145,9 +145,9 @@ jobs:
           rustc --version
       - name: Clippy y pruebas sin privilegios
         run: |
-          cargo clippy -p atenea-tunnel -p atenea-windows -p atenea-agent -p atenea-cli -p atenea-testpeer --all-targets -- -D warnings
+          cargo clippy -p atenea-tunnel -p atenea-windows -p atenea-core -p atenea-agent -p atenea-cli -p atenea-testpeer --all-targets -- -D warnings
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          cargo test -p atenea-tunnel -p atenea-windows -p atenea-agent -p atenea-cli -p atenea-testpeer
+          cargo test -p atenea-tunnel -p atenea-windows -p atenea-core -p atenea-agent -p atenea-cli -p atenea-testpeer
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Compilar cliente y par real de pruebas
         run: |
