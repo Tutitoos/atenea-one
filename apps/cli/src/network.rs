@@ -298,6 +298,8 @@ mod imp {
         agent: Option<PathBuf>,
         pub backend: Backend,
         legacy: PathBuf,
+        /// Directorio de interfaces del kernel; inyectable para que los tests no dependan de las del equipo.
+        net_class: PathBuf,
     }
 
     impl Ctx {
@@ -331,6 +333,7 @@ mod imp {
                 } else {
                     "/etc/atenea/agent.toml"
                 }),
+                net_class: PathBuf::from("/sys/class/net"),
             })
         }
         fn net_dir(&self, id: &str) -> PathBuf {
@@ -413,8 +416,14 @@ mod imp {
             Err(e) => Err(io_err(&ctx.legacy, &e)),
         }
     }
-    /// Interfaz y puerto libres; reserva también los recursos de legacy aunque esté detenida.
-    pub fn allocate(metas: &[Meta], legacy: &toml::Table) -> Result<(String, u16), String> {
+    /// Interfaz y puerto libres; reserva también los recursos de legacy aunque esté detenida. `taken` dice si el
+    /// equipo ya tiene una interfaz con ese nombre.
+    #[cfg_attr(target_os = "macos", allow(unused_variables))]
+    pub fn allocate(
+        metas: &[Meta],
+        legacy: &toml::Table,
+        taken: impl Fn(&str) -> bool,
+    ) -> Result<(String, u16), String> {
         let legacy_interface = legacy.get("interface").and_then(toml::Value::as_str);
         let legacy_port = legacy
             .get("listen")
@@ -431,7 +440,7 @@ mod imp {
                 .find(|name| {
                     !metas.iter().any(|m| &m.interface == name)
                         && legacy_interface != Some(name.as_str())
-                        && !Path::new("/sys/class/net").join(name).exists()
+                        && !taken(name)
                 })
                 .ok_or("no queda ninguna interfaz atenea<N> libre")?
         };
@@ -692,7 +701,8 @@ mod imp {
         let net = ctx.net_dir(&id);
         // 0711: `network.json` (público) se lee sin root; las claves quedan en `device/` (0700).
         mkdir(&net, 0o711, false)?;
-        let alloc = match legacy_config(ctx).and_then(|legacy| allocate(&metas, &legacy)) {
+        let taken = |name: &str| ctx.net_class.join(name).exists();
+        let alloc = match legacy_config(ctx).and_then(|legacy| allocate(&metas, &legacy, taken)) {
             Ok(a) => a,
             Err(e) => {
                 let _ = std::fs::remove_dir_all(&net);
@@ -1687,6 +1697,7 @@ mod imp {
                 ),
                 backend: Backend::Process,
                 legacy: dir.join("legacy.toml"),
+                net_class: dir.join("net"),
             }
         }
 
@@ -2437,7 +2448,7 @@ mod imp {
         fn legacy_resources_are_reserved_even_when_it_is_stopped() {
             let legacy: toml::Table =
                 toml::from_str("interface = 'atenea0'\nlisten = '0.0.0.0:51820'\n").unwrap();
-            let (interface, port) = allocate(&[], &legacy).unwrap();
+            let (interface, port) = allocate(&[], &legacy, |_| false).unwrap();
             assert_eq!(interface, expected_interface(1));
             assert!(port > 51820);
         }
@@ -2590,11 +2601,12 @@ mod imp {
         #[test]
         fn allocation_avoids_metadata_and_busy_ports() {
             let a = fake_meta(A, "a", "atenea0", 51820, 1);
-            let (iface, port) = allocate(std::slice::from_ref(&a), &toml::Table::new()).unwrap();
+            let (iface, port) =
+                allocate(std::slice::from_ref(&a), &toml::Table::new(), |_| false).unwrap();
             assert_eq!(iface, expected_interface(1));
             assert!(port > 51820);
             let _busy = std::net::UdpSocket::bind(("0.0.0.0", port)).unwrap();
-            let (_, next) = allocate(&[a], &toml::Table::new()).unwrap();
+            let (_, next) = allocate(&[a], &toml::Table::new(), |_| false).unwrap();
             assert_ne!(next, port);
         }
 
