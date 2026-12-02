@@ -14,7 +14,7 @@ pub use tcp::proxy as proxy_v2;
 
 use alloc::Binding;
 use config::Config;
-use rand::RngCore;
+use rand::TryRng;
 use std::{
     collections::HashMap,
     io,
@@ -216,7 +216,9 @@ impl Relay {
         let status = UnixListener::bind(&config.status_socket)?;
         let status_path = config.status_socket.clone();
         let mut secret = [0; 32];
-        rand::rngs::OsRng.fill_bytes(&mut secret);
+        rand::rngs::SysRng
+            .try_fill_bytes(&mut secret)
+            .map_err(io::Error::other)?;
         let runtime = Arc::new(Runtime {
             udp,
             clock,
