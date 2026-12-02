@@ -66,7 +66,9 @@ impl TunDevice {
     #[allow(dead_code)]
     #[cfg(unix)]
     pub fn from_fd(name: &str, fd: OwnedFd) -> io::Result<Self> {
-        atenea_tunnel::FdTun::from_fd(name, fd).map(|t| Self { inner: Inner::Fd(t) })
+        atenea_tunnel::FdTun::from_fd(name, fd).map(|t| Self {
+            inner: Inner::Fd(t),
+        })
     }
 
     /// Usa dos canales acotados: `rx` trae los paquetes que salen de la app y `tx` lleva los que
