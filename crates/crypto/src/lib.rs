@@ -549,6 +549,31 @@ mod tests {
         assert!(p.finish(&ok2, 2, now).is_ok());
     }
 
+    /// `finish` promete dejar el handshake pendiente intacto ante un mensaje 2 que no autentica. Depende de que `snow`
+    /// restaure su estado tras un `read_message` fallido (RUSTSEC-2026-0626: hasta la 0.10.0 no restauraba la clave
+    /// de cifrado) y de que en IK el mensaje 2 vuelva a derivarla en `ee` antes de usarla. Se voltea un bit en cada
+    /// posición: si cambia el patrón o la biblioteca deja de restaurar, el mensaje legítimo ya no completaría.
+    #[test]
+    fn tampered_resp_at_any_byte_leaves_pending_handshake_usable() {
+        let a = StaticKeypair::generate();
+        let b = StaticKeypair::generate();
+        let now = Instant::now();
+        let (mut p, msg1) = initiate(&a, &b.public, &NET, 1, 1).unwrap();
+        let respond = || {
+            read_init(&b, &NET, &msg1, 1)
+                .unwrap()
+                .accept(2, now)
+                .unwrap()
+                .1
+        };
+        for pos in 0..proto::NOISE_MSG2_LEN {
+            let mut bad = respond();
+            bad[pos] ^= 1 << (pos % 8);
+            assert!(p.finish(&bad, 2, now).is_err(), "byte {pos}");
+        }
+        assert!(p.finish(&respond(), 2, now).is_ok());
+    }
+
     #[test]
     fn resp_index_must_match_authenticated_one() {
         let a = StaticKeypair::generate();
