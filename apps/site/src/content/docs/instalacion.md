@@ -1,4 +1,5 @@
 ---
+
 title: Instalación
 description: Cómo instalar el cliente de Atenea One en Linux, macOS y Windows, verificar la descarga y enrolar un dispositivo.
 ---
@@ -7,11 +8,11 @@ Atenea One es un producto en evaluación, sin auditoría independiente. **Instal
 
 ## Plataformas
 
-| Sistema | Alcance | Paquete |
-| --- | --- | --- |
-| Linux (Debian 13, Ubuntu 24.04 o posterior) | Cliente y router de subred | `.deb` (amd64 y arm64) |
-| macOS 11 o posterior | Solo cliente | `.pkg` con cliente y aplicación |
-| Windows 10/11 x64 | Solo cliente | Instalador `.exe` único |
+| Sistema                                     | Alcance                    | Paquete                         |
+| ------------------------------------------- | -------------------------- | ------------------------------- |
+| Linux (Debian 13, Ubuntu 24.04 o posterior) | Cliente y router de subred | `.deb` (amd64 y arm64)          |
+| macOS 11 o posterior                        | Solo cliente               | `.pkg` con cliente y aplicación |
+| Windows 10/11 x64                           | Solo cliente               | Instalador `.exe` único         |
 
 Los clientes de macOS y Windows consumen rutas aprobadas y DNS dividido. El router que sirve subredes es siempre Linux. Los paquetes de macOS y Windows se publican **sin firma de desarrollador ni notarización**.
 
