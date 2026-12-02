@@ -1,4 +1,5 @@
 ---
+
 title: Estado y límites
 description: Qué ofrece hoy Atenea One, qué no soporta y qué falta por validar.
 ---
@@ -14,7 +15,7 @@ description: Qué ofrece hoy Atenea One, qué no soporta y qué falta por valida
 
 ## Qué no soporta
 
-- Salida a Internet (*exit node*), ruta por defecto o subredes públicas. Solo prefijos privados.
+- Salida a Internet (_exit node_), ruta por defecto o subredes públicas. Solo prefijos privados.
 - Servir o anunciar subredes en macOS o Windows: solo consumen rutas aprobadas y DNS dividido.
 - L2, TAP o Ethernet.
 - Proxies HTTP ni redes con inspección TLS corporativa. TCP sobre TCP puede degradar el rendimiento.

@@ -1,4 +1,5 @@
 ---
+
 title: Cómo funciona
 description: Arquitectura de Atenea One. Control plane, coordinator, relays y agentes; cómo se conectan los dispositivos y cómo se firma y revoca la configuración.
 ---
@@ -27,7 +28,7 @@ Los dispositivos negocian sesiones con el patrón **Noise IK**, con antirreplay 
 
 ## Autorización y revocación
 
-La configuración firmada es la fuente de autorización. La política es de denegación por defecto y se aplica en origen y destino. La **revocación** funciona mediante *leases*: una configuración tiene vigencia limitada y un dispositivo revocado deja de recibir renovaciones. El agente guarda un estado de versión y hora máxima y falla cerrado ante un reloj o una configuración anómalos.
+La configuración firmada es la fuente de autorización. La política es de denegación por defecto y se aplica en origen y destino. La **revocación** funciona mediante _leases_: una configuración tiene vigencia limitada y un dispositivo revocado deja de recibir renovaciones. El agente guarda un estado de versión y hora máxima y falla cerrado ante un reloj o una configuración anómalos.
 
 Una regla A→B con un puerto concreto también permite a B iniciar tráfico hacia A: la regla inversa no está restringida por puertos. Es una semántica aceptada y documentada.
 

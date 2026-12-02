@@ -9,10 +9,10 @@
 // The styles are Starlight's, in Starlight's own cascade layer, because an
 // override replaces the file wholesale: omitting them would leave the icons
 // unstyled rather than inheriting anything.
-import config from "virtual:starlight/user-config";
 import { Icon } from "@astrojs/starlight/components";
+import { SOCIAL_LINKS } from "../../site.mjs";
 
-const links = config.social || [];
+const links = SOCIAL_LINKS;
 ---
 
 {
