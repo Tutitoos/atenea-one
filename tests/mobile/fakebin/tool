@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Copyright 2026 Tutitoos
+# SPDX-License-Identifier: Apache-2.0
+# Herramienta de mentira (xcodebuild, rustc, rustup, cargo): se instala enlazada con su nombre real.
+name=$(basename "$0")
+echo "$name $*" >>"$FAKE_LOG"
+# `cargo` lento y fallido: mantiene el bloqueo el tiempo justo para la prueba de concurrencia.
+if [ "$name" = cargo ] && [ -n "${FAKE_CARGO_SLEEP:-}" ]; then
+  sleep "$FAKE_CARGO_SLEEP"
+  exit 1
+fi
+exit 0

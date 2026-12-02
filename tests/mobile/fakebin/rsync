@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Copyright 2026 Tutitoos
+# SPDX-License-Identifier: Apache-2.0
+# rsync de mentira: consume la lista de ficheros y anota la llamada.
+cat >/dev/null
+echo "rsync $*" >>"$FAKE_LOG"

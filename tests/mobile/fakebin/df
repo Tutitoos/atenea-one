@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Copyright 2026 Tutitoos
+# SPDX-License-Identifier: Apache-2.0
+# df de mentira: espacio libre en KiB según $FAKE_FREE_KB (por defecto 10 GiB).
+printf 'Filesystem 1K-blocks Used Available Capacity Mounted\n/dev/x 100 1 %s 1%% /tmp\n' "${FAKE_FREE_KB:-10485760}"
