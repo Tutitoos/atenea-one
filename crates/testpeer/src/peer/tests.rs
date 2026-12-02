@@ -233,6 +233,27 @@ fn wrong_key_network_timestamp_do_not_pin_endpoint() {
 }
 
 #[test]
+fn fresh_authenticated_init_moves_the_endpoint_but_a_stranger_does_not() {
+    let (mut peer, agent, now) = fixture();
+    let mut old = connect(&mut peer, &agent, now, UNIX, 9);
+    let moved: SocketAddr = "127.0.0.1:60000".parse().unwrap();
+    let stranger = StaticKeypair::from_private(&[3; 32]);
+    let (_, noise) =
+        crypto::initiate(&stranger, &peer.keys.public, &NETWORK, 11, UNIX + 1).unwrap();
+    let bytes = crypto::cookie::encode_init(11, &noise, &peer.keys.public, None).unwrap();
+    assert!(peer.receive(moved, &bytes, now, UNIX + 1).is_none());
+    assert_eq!(peer.endpoint, Some(endpoint()));
+    let (_pending, noise) =
+        crypto::initiate(&agent, &peer.keys.public, &NETWORK, 10, UNIX + 1).unwrap();
+    let bytes = crypto::cookie::encode_init(10, &noise, &peer.keys.public, None).unwrap();
+    assert!(peer.receive(moved, &bytes, now, UNIX + 1).is_some());
+    assert_eq!(peer.endpoint, Some(moved));
+    let stale = old.encrypt(&request(false), now).unwrap();
+    assert!(peer.receive(endpoint(), &stale, now, UNIX + 1).is_none());
+    assert_eq!(peer.discarded, 2);
+}
+
+#[test]
 fn rekey_promotes_only_after_confirmation_and_preserves_old_session() {
     let (mut peer, agent, now) = fixture();
     let mut old = connect(&mut peer, &agent, now, UNIX, 9);

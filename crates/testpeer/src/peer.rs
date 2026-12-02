@@ -61,7 +61,11 @@ impl Peer {
         now: Instant,
         unix: u64,
     ) -> Option<Vec<u8>> {
-        if self.endpoint.is_some_and(|endpoint| endpoint != from) {
+        // Solo un INIT puede mover el endpoint (y solo si autentica, ver `process`): el agente que cambia de red
+        // vuelve a negociar desde su nueva dirección. Los datos de otra dirección se descartan siempre.
+        if self.endpoint.is_some_and(|endpoint| endpoint != from)
+            && !matches!(proto::parse(bytes), Ok(Packet::Init { .. }))
+        {
             self.discarded += 1;
             return None;
         }
