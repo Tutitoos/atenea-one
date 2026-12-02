@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # ADR-035: Cliente móvil (Android e iPhone)
 
-- **Estado:** **Propuesto** el 2026-12-02, pendiente de aceptación del responsable. Sin implementar. Las secciones marcadas «pendiente del spike» se rellenan con mediciones reales en la fase 2 y no se aceptan antes.
+- **Estado:** **Aceptado** el 2026-12-02 por el responsable, sin implementar. Se acepta la dirección (apps nativas sobre `atenea-core`); las secciones marcadas «pendiente del spike» se rellenan con mediciones reales en la fase 2 y la puerta de decisión de iOS sigue abierta hasta entonces.
 - **Relacionados:** [ADR-008](ADR-008-clientes-windows-macos.md) (cinco fronteras de plataforma, solo cliente), [ADR-018](ADR-018-union-solo-con-el-codigo.md) (alta con el código), [ADR-030](ADR-030-cambio-de-red-y-despertar.md) (cambio de red y despertar), [ADR-031](ADR-031-conexiones-automaticas-por-aprobacion.md) (quién se conecta con quién). Diseño y plan: `docs/superpowers/specs/2026-12-02-movil-design.md` y `docs/superpowers/plans/2026-12-02-movil-fases-0-a-2.md`.
 
 ## Contexto
