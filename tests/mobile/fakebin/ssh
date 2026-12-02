@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Copyright 2026 Tutitoos
+# SPDX-License-Identifier: Apache-2.0
+# ssh de mentira: ejecuta el comando en local, sin red, y lo anota en $FAKE_LOG.
+[ -n "${FAKE_SSH_DOWN:-}" ] && exit 255
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o) shift 2 ;;
+    -*) shift ;;
+    *) break ;;
+  esac
+done
+shift # el host
+echo "ssh $*" >>"$FAKE_LOG"
+exec bash -c "$*"

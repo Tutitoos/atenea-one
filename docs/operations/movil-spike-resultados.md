@@ -27,6 +27,25 @@ Qué significa y qué no:
 - El Mac tiene además un `stable` 1.100.1 que el repositorio no usa.
 - Este PC ya tenía el SDK de Android y el NDK 28.2; faltaban los targets de Rust (`aarch64-linux-android`, `x86_64-linux-android`) y `cargo-ndk`, instalados el 2026-12-02.
 
+## 2b. Puente SSH para compilar iOS (2026-12-02)
+
+`scripts/mobile/ios-build.sh` (variable `ATENEA_MAC_SSH`, sin valor por defecto) copia el árbol versionado al Mac, compila `atenea-mobile` para `aarch64-apple-ios`, genera los enlaces de Swift y empaqueta un XCFramework. Su lógica está probada sin Mac con `tests/mobile/ios-build-check.sh` (ssh y rsync de mentira): falta de variable, Mac caído, sin Xcode, sin Rust, poco disco, `--check` sin efectos y dos compilaciones a la vez.
+
+Medido en el Mac real (macOS 27.2, Xcode 27.2, Rust 1.99.1 fijado por el repositorio), con el árbol de `feat/mobile-crate`:
+
+| Comprobación | Resultado |
+|---|---|
+| `ios-build.sh --check` | sale con 0 |
+| Compilación completa | sale con 0 en unos 70 s, incluida la descarga de dependencias; produce `AteneaMobile.xcframework` (`ios-arm64`, cabeceras y `module.modulemap`) y un zip de 18,9 MB |
+| `uniffi-bindgen --library` sobre la librería estática | funciona |
+| Bloqueo | se libera al terminar |
+
+Hallazgos:
+
+- El `.bashrc` del Mac escribe `brew: command not found` por stderr en cada sesión SSH. Es ruido: no afecta al resultado.
+- El script solo compila; **no se ha probado** `xcodebuild` con un proyecto de app ni la firma, porque `apps/ios` no existe todavía (tarea 9). La opción `--scheme` falla con un mensaje claro mientras tanto.
+- No hay evidencia de que el XCFramework funcione en un iPhone: solo se comprobó que se genera.
+
 ## 3. Resultados del spike de Android
 
 Pendiente (tarea 7).

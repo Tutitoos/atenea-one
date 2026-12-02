@@ -6,6 +6,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 python3 scripts/check-headers.py
+# Puente SSH para compilar iOS: lógica probada con un ssh y un rsync de mentira, sin Mac.
+bash tests/mobile/ios-build-check.sh
 # Las reglas que deciden qué jobs de plataforma corre la CI: si fallan, se saltan comprobaciones en silencio.
 sh tests/ci/changes.sh
 # Manifiesto, SBOM y entorno de release (sin Docker ni red): protegen la cadena de publicación.
