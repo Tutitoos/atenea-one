@@ -23,7 +23,12 @@ final class TunnelController: ObservableObject {
         ) { [weak self] n in
             if let c = n.object as? NEVPNConnection { self?.status = c.status }
         }
-        Task { await load() }
+        Task {
+            await load()
+            // `--connect` (p. ej. `simctl launch … --connect`): enciende el túnel sin tocar la pantalla.
+            if CommandLine.arguments.contains("--connect") { await set(true) }
+            if status != .invalid { NSLog("atenea: estado \(status.rawValue) \(message)") } else { NSLog("atenea: sin gestor \(message)") }
+        }
     }
 
     var isOn: Bool { status == .connected || status == .connecting || status == .reasserting }
