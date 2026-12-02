@@ -1,4 +1,5 @@
 ---
+
 title: Rendimiento
 description: Qué se ha medido de Atenea One (túnel directo, relay, reconexión, estabilidad y escala del control plane), cómo y con qué límites.
 ---
@@ -15,11 +16,11 @@ Todo lo de esta página sale de `docs/operations/rendimiento-y-presupuestos.md` 
 
 ## El túnel por camino
 
-| Camino | TCP Mbit/s (media) | RTT p50 ms | p95 ms | p99 ms | Pérdida UDP |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Directo | 1009,8 | 0,552 | 0,947 | 1,530 | 0 % |
-| Relay UDP | 21,649 | 0,760 | 1,565 | 3,245 | 0 % |
-| Relay TLS 443 | 21,641 | 0,724 | 1,540 | 2,895 | 0 % |
+| Camino        | TCP Mbit/s (media) | RTT p50 ms | p95 ms | p99 ms | Pérdida UDP |
+| ------------- | -----------------: | ---------: | -----: | -----: | ----------: |
+| Directo       |             1009,8 |      0,552 |  0,947 |  1,530 |         0 % |
+| Relay UDP     |             21,649 |      0,760 |  1,565 |  3,245 |         0 % |
+| Relay TLS 443 |             21,641 |      0,724 |  1,540 |  2,895 |         0 % |
 
 En el camino directo, las dos transferencias de 512 MiB tardaron 4,285 s en el peor caso. Por relay, unos 198 s.
 
@@ -27,24 +28,24 @@ La meseta de unos 21,65 Mbit/s por relay es compatible con la cuota predetermina
 
 ### Recursos durante la transferencia TCP
 
-| Camino / proceso | CPU % (peor) | Pico RSS KiB (peor) |
-| --- | ---: | ---: |
-| Directo / agente A | 118,9 | 6716 |
-| Directo / agente B | 106,2 | 6848 |
-| Relay UDP / agente A | 7,3 | 7536 |
-| Relay UDP / relay | 4,8 | 4756 |
-| Relay TLS / agente A | 9,9 | 7636 |
-| Relay TLS / relay | 3,8 | 5600 |
+| Camino / proceso     | CPU % (peor) | Pico RSS KiB (peor) |
+| -------------------- | -----------: | ------------------: |
+| Directo / agente A   |        118,9 |                6716 |
+| Directo / agente B   |        106,2 |                6848 |
+| Relay UDP / agente A |          7,3 |                7536 |
+| Relay UDP / relay    |          4,8 |                4756 |
+| Relay TLS / agente A |          9,9 |                7636 |
+| Relay TLS / relay    |          3,8 |                5600 |
 
 ## Reconexión tras reiniciar
 
 Con 63 tiempos de primer eco en 21 experimentos (tres controles sin inundación más tres modos de abuso por tres tasas, dos repeticiones), hubo **0 fallos**.
 
-| Par | Antes (14 controles históricos) | Después: media | Mediana | Máximo |
-| --- | --- | ---: | ---: | ---: |
-| a↔b | 0,05–20,58 s | 0,34 s | 0,065 s | 3,564 s |
-| c↔b | 0,17–20,92 s | 0,60 s | 0,173 s | 4,675 s |
-| a↔c (par nuevo) | 20,06–20,81 s | 5,13 s | 5,072 s | 5,317 s |
+| Par             | Antes (14 controles históricos) | Después: media | Mediana |  Máximo |
+| --------------- | ------------------------------- | -------------: | ------: | ------: |
+| a↔b             | 0,05–20,58 s                    |         0,34 s | 0,065 s | 3,564 s |
+| c↔b             | 0,17–20,92 s                    |         0,60 s | 0,173 s | 4,675 s |
+| a↔c (par nuevo) | 20,06–20,81 s                   |         5,13 s | 5,072 s | 5,317 s |
 
 El residuo de unos 5 s en el par nuevo coincide con el paso de rendezvous del coordinator, un límite de diseño que no ha cambiado. **No es un A/B controlado**: las series antiguas proceden de sesiones y versiones de arnés distintas, y los tiempos incluyen convergencia y primer eco, no solo el handshake criptográfico. No son un SLA.
 
@@ -71,14 +72,14 @@ Un ensayo de 12 minutos con el stack completo y dos agentes, con una transferenc
 
 Son **alarmas calibradas con lo medido**, con margen. No son promesas comerciales ni recomendaciones de CPU o RAM. Una regresión es incumplir cualquiera de las cotas de la fila.
 
-| Caso | Presupuesto |
-| --- | --- |
-| Directo, TCP | ≥700 Mbit/s; 512 MiB en ≤7 s; cada agente ≤180 % CPU y ≤16 MiB RSS |
-| Relay UDP, TCP | ≥18 Mbit/s; ≤240 s; agente ≤15 % CPU y relay ≤10 % |
-| Relay TLS, TCP | ≥18 Mbit/s; ≤240 s; agente ≤18 % CPU y relay ≤9 % |
-| Directo, 2000 ecos | p95 ≤2 ms; p99 ≤4 ms; pérdida ≤0,1 % |
-| Relay (UDP y TLS), 2000 ecos | p95 ≤3 ms; p99 ≤8 ms; pérdida ≤0,1 % |
-| Reconexión | par nuevo ≤11 s; pares ya conocidos ≤9 s |
+| Caso                         | Presupuesto                                                        |
+| ---------------------------- | ------------------------------------------------------------------ |
+| Directo, TCP                 | ≥700 Mbit/s; 512 MiB en ≤7 s; cada agente ≤180 % CPU y ≤16 MiB RSS |
+| Relay UDP, TCP               | ≥18 Mbit/s; ≤240 s; agente ≤15 % CPU y relay ≤10 %                 |
+| Relay TLS, TCP               | ≥18 Mbit/s; ≤240 s; agente ≤18 % CPU y relay ≤9 %                  |
+| Directo, 2000 ecos           | p95 ≤2 ms; p99 ≤4 ms; pérdida ≤0,1 %                               |
+| Relay (UDP y TLS), 2000 ecos | p95 ≤3 ms; p99 ≤8 ms; pérdida ≤0,1 %                               |
+| Reconexión                   | par nuevo ≤11 s; pares ya conocidos ≤9 s                           |
 
 ## Qué falta
 
