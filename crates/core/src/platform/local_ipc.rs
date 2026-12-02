@@ -36,7 +36,8 @@ mod unix {
             let nanos = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0, |d| d.subsec_nanos());
-            let scratch = parent.join(format!(".ipc{:x}{nanos:x}", std::process::id()));
+            // Nombre corto: el socket se crea en `scratch/s` y `sun_path` solo admite 103 bytes en iOS y macOS.
+            let scratch = parent.join(format!(".{nanos:x}"));
             std::fs::DirBuilder::new()
                 .mode(0o700)
                 .create(&scratch)

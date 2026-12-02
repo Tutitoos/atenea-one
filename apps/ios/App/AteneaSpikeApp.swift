@@ -34,11 +34,29 @@ final class TunnelController: ObservableObject {
             // `--connect` (p. ej. `simctl launch … --connect`): enciende el túnel sin tocar la pantalla.
             if CommandLine.arguments.contains("--connect") { await set(true) }
             if status != .invalid { NSLog("atenea: estado \(status.rawValue) \(message)") } else { NSLog("atenea: sin gestor \(message)") }
+            // `--ping IP`: con el túnel conectado, mide la latencia dentro de él (20 paquetes pequeños y 20 grandes).
+            let args = CommandLine.arguments
+            if let i = args.firstIndex(of: "--ping"), i + 1 < args.count { await pingWhenConnected(args[i + 1]) }
         }
     }
 
     var isOn: Bool { status == .connected || status == .connecting || status == .reasserting }
 
+    @MainActor func pingWhenConnected(_ host: String) async {
+        for _ in 0..<60 where status != .connected { try? await Task.sleep(nanoseconds: 500_000_000) }
+        guard status == .connected else { NSLog("atenea: ping: el túnel no llegó a conectar"); return }
+        try? await Task.sleep(nanoseconds: 3_000_000_000) // deja terminar el handshake con el par
+        for size in [56, 1200] {
+            let r = await Task.detached { Ping.run(host: host, count: 20, size: size) }.value
+            NSLog("atenea: ping \(host) carga \(size): \(r.summary)")
+        }
+        // Ráfaga sin pausas: carga el motor y deja ver si crece la memoria de la extensión (metrics.log).
+        let t0 = Date()
+        let burst = await Task.detached { Ping.run(host: host, count: 2000, size: 1200, pause: 0) }.value
+        let secs = Date().timeIntervalSince(t0)
+        let mbps = Double(burst.received) * 2 * 1208 * 8 / secs / 1_000_000 // petición + respuesta
+        NSLog("atenea: ráfaga \(host) carga 1200: \(burst.summary) en \(String(format: "%.1f", secs)) s, \(String(format: "%.2f", mbps)) Mbit/s en el túnel (ida y vuelta)")
+    }
     @MainActor func load() async {
         do {
             manager = try await NETunnelProviderManager.loadAllFromPreferences().first
@@ -82,6 +100,8 @@ enum Seed {
             let to = dst.appendingPathComponent(name)
             try? fm.removeItem(at: to)
             try fm.copyItem(at: src.appendingPathComponent(name), to: to)
+            // El motor exige 0600 en las claves; el bundle de la app las entrega con 0644.
+            try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: to.path)
         }
         // Las claves del laboratorio son nuevas en cada ejecución: el estado anterior no sirve.
         for stale in ["state.bin", "a.sock"] { try? fm.removeItem(at: dst.appendingPathComponent(stale)) }
