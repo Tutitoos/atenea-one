@@ -15,9 +15,12 @@ use tokio::sync::{mpsc, watch};
 
 uniffi::setup_scaffolding!();
 
-/// Nombre corto: el límite de `sun_path` es de 104 bytes en iOS y macOS.
 const SOCKET_NAME: &str = "a.sock";
-const MAX_SOCKET_PATH: usize = 104;
+/// `sun_path` mide 104 bytes en iOS y macOS y `bind` exige que quepa el NUL: 103 de ruta.
+const MAX_SOCKET_PATH: usize = 103;
+/// Lo que el IPC añade al directorio de estado: `/.<8 hex>/s` del directorio temporal donde crea el
+/// socket antes de renombrarlo a `a.sock` (ver `local_ipc::bind`); `/a.sock` es más corto.
+const SOCKET_EXTRA: usize = 12;
 const STOP_DEADLINE: Duration = Duration::from_secs(5);
 const INTERFACE: &str = "atenea0";
 
@@ -40,7 +43,8 @@ impl std::fmt::Display for MobileError {
             Self::NotRunning => f.write_str("no hay ninguna sesión en marcha"),
             Self::StateDirTooLong => write!(
                 f,
-                "la ruta del directorio de estado es demasiado larga para el socket local (máximo {MAX_SOCKET_PATH} bytes con /{SOCKET_NAME})"
+                "la ruta del directorio de estado es demasiado larga para el socket local (máximo {} bytes)",
+                MAX_SOCKET_PATH - SOCKET_EXTRA
             ),
             Self::StopTimedOut => f.write_str("el motor no terminó a tiempo"),
             Self::InvalidConfig { reason } => write!(f, "configuración inválida: {reason}"),
@@ -209,7 +213,7 @@ impl Session {
 }
 
 fn socket_path_len(state_dir: &str) -> usize {
-    Path::new(state_dir).join(SOCKET_NAME).as_os_str().len()
+    state_dir.len() + SOCKET_EXTRA
 }
 
 fn toml_string(path: &Path) -> String {

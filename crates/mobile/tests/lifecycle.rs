@@ -129,6 +129,25 @@ fn state_dir_too_long_for_unix_socket_is_reported() {
     assert!(!std::path::Path::new(&long).exists());
 }
 
+/// El límite real: con 91 bytes cabe el socket temporal `/.<8 hex>/s` y arranca; con 92 se rechaza.
+#[test]
+fn state_dir_at_the_socket_path_limit_starts() {
+    let _s = serial();
+    let base = std::env::temp_dir().join(format!("am-{}-", std::process::id()));
+    let pad = 91 - base.as_os_str().len();
+    let dir = state_dir(&"x".repeat(pad));
+    assert_eq!(dir.as_os_str().len(), 91);
+    let session = start(config(&dir), TunChannels::new()).unwrap();
+    wait_for("Running", || session.status() == StatusSnapshot::Running);
+    session.stop().unwrap();
+
+    let over = state_dir(&"y".repeat(pad + 1));
+    assert!(matches!(
+        start(config(&over), TunChannels::new()),
+        Err(MobileError::StateDirTooLong)
+    ));
+}
+
 #[test]
 fn status_goes_failed_when_tun_closes() {
     let _s = serial();

@@ -14,6 +14,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private var session: Session?
     private var channels: TunChannels?
     private let stopping = OSAllocatedUnfairLock(initialState: false)
+    private var metricsURL: URL?
+    // Paquetes que entran al motor (`packetFlow` → motor) y que salen de él.
+    private let counters = OSAllocatedUnfairLock(initialState: (UInt64(0), UInt64(0)))
 
     override func startTunnel(options: [String: NSObject]?) async throws {
         guard let group = Bundle.main.object(forInfoDictionaryKey: "AteneaAppGroup") as? String
@@ -23,10 +26,14 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         let dir = base.appendingPathComponent("atenea", isDirectory: true)
         let toml = try String(contentsOf: dir.appendingPathComponent("mobile.toml"), encoding: .utf8)
 
+        // `devicectl` solo deja leer Library/Caches y Library/Preferences del App Group.
+        metricsURL = base.appendingPathComponent("Library/Caches/metrics.log")
+        try? FileManager.default.removeItem(at: metricsURL!)
+        metric("antes_de_start")
         let tun = TunChannels()
         channels = tun
         let s = try start(config: MobileConfig(stateDir: dir.path, configToml: toml), tun: tun)
-        session = s
+        metric("motor_arrancado")
         log.info("motor arrancado: \(String(describing: s.status()), privacy: .public)")
 
         // El motor aplica la configuración firmada y deja en `networkState` lo que hay que montar.
@@ -46,7 +53,13 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             addresses: net.addrs.map { $0.split(separator: "/")[0].description },
             subnetMasks: net.addrs.map { Self.mask(prefix: Int($0.split(separator: "/")[1]) ?? 32) }
         )
-        v4.includedRoutes = net.routes.map {
+        // iOS no añade la ruta de la subred de la dirección (Android sí): sin ella nada entra al túnel.
+        let subnets = net.addrs.compactMap { a -> NEIPv4Route? in
+            let p = a.split(separator: "/")
+            guard let prefix = Int(p[1]), prefix < 32, let network = Self.network(String(p[0]), prefix: prefix) else { return nil }
+            return NEIPv4Route(destinationAddress: network, subnetMask: Self.mask(prefix: prefix))
+        }
+        v4.includedRoutes = subnets + net.routes.map {
             let p = $0.split(separator: "/")
             return NEIPv4Route(destinationAddress: String(p[0]), subnetMask: Self.mask(prefix: Int(p[1]) ?? 32))
         }
@@ -82,6 +95,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private func readLoop(_ tun: TunChannels) {
         packetFlow.readPackets { [weak self] packets, _ in
             guard let self, !self.stopping.withLock({ $0 }) else { return }
+            self.counters.withLock { $0.0 += UInt64(packets.count) }
             for p in packets { tun.pushPacket(packet: p) }
             self.readLoop(tun)
         }
@@ -89,6 +103,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
     private func writeLoop(_ tun: TunChannels) {
         while let p = tun.nextOutbound() {
+            counters.withLock { $0.1 += 1 }
             // El primer nibble decide la familia: `packetFlow` no la deduce.
             let family = (p.first ?? 0) >> 4 == 6 ? AF_INET6 : AF_INET
             packetFlow.writePackets([p], withProtocols: [NSNumber(value: family)])
@@ -96,15 +111,50 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         log.info("escritor terminado")
     }
 
-    // Memoria disponible de la extensión (Step 3 del plan): el límite de iOS es el dato que decide.
+    // Memoria de la extensión (Step 3 del plan): el límite de iOS es el dato que decide. Se anota en
+    // `metrics.log` del App Group, que se lee desde el Mac con `devicectl device copy from`.
     private func monitorLoop(_ s: Session) {
         var last = ""
         while !stopping.withLock({ $0 }) {
             let st = String(describing: s.status())
             if st != last { log.info("estado: \(st, privacy: .public)"); last = st }
-            log.info("memoria disponible: \(os_proc_available_memory() / 1024) KiB")
+            metric("status=\(st)")
             Thread.sleep(forTimeInterval: 10)
         }
+    }
+
+    private func metric(_ note: String) {
+        guard let url = metricsURL else { return }
+        let (rx, tx) = counters.withLock { ($0.0, $0.1) }
+        let line = "\(ISO8601DateFormatter().string(from: Date())) \(note) footprint_kib=\(Self.footprintKiB()) "
+            + "available_kib=\(os_proc_available_memory() / 1024) tun_in=\(rx) tun_out=\(tx)\n"
+        if let h = try? FileHandle(forWritingTo: url) {
+            defer { try? h.close() }
+            _ = try? h.seekToEnd()
+            try? h.write(contentsOf: Data(line.utf8))
+        } else {
+            try? Data(line.utf8).write(to: url)
+        }
+    }
+
+    private static func footprintKiB() -> UInt64 {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
+        let kr = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+            }
+        }
+        return kr == KERN_SUCCESS ? UInt64(info.phys_footprint) / 1024 : 0
+    }
+
+    /// Dirección de red de `ip/prefix` (solo IPv4).
+    private static func network(_ ip: String, prefix: Int) -> String? {
+        var addr = in_addr()
+        guard inet_pton(AF_INET, ip, &addr) == 1 else { return nil }
+        let host = UInt32(bigEndian: addr.s_addr)
+        let masked = host & (prefix <= 0 ? 0 : UInt32.max << UInt32(32 - min(prefix, 32)))
+        return (0..<4).map { String((masked >> UInt32(24 - 8 * $0)) & 0xFF) }.joined(separator: ".")
     }
 
     private static func mask(prefix: Int) -> String {

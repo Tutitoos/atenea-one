@@ -50,10 +50,11 @@ trust_anchor = "$anchor"
 EOF
 }
 
-# lab_peer DIR PORT: deja el par de prueba en primer plano (la config vale una hora).
+# lab_peer DIR PORT: deja el par de prueba en primer plano (la config vale una hora). El par sale al
+# alcanzar --count respuestas de eco: alto a propósito, para que no corte las mediciones largas.
 lab_peer() {
   local dir=$1 port=$2
   exec target/debug/atenea-testpeer --device-dir "$dir/peer" --agent-bundle "$dir/phone/bundle.bin" \
     --listen "0.0.0.0:$port" --own-addr 10.77.0.1 --agent-addr 10.77.0.2 \
-    --network-id "$LAB_NET" --count 100 --timeout-secs 3600
+    --network-id "$LAB_NET" --count 100000000 --timeout-secs 3600
 }
