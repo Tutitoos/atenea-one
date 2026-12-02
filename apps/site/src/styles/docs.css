@@ -557,26 +557,6 @@
     letter-spacing: 0.06em;
   }
 
-  .right-sidebar-panel a {
-    border-radius: 0;
-    color: var(--color-gray-400);
-  }
-
-  .right-sidebar-panel a:hover {
-    background-color: var(--color-raise);
-    color: var(--color-gray-100);
-  }
-
-  /* The current heading gets the sidebar's treatment, not a colour change, so
-     both columns mark position the same way. */
-  .right-sidebar-panel a[aria-current="true"],
-  .right-sidebar-panel a[aria-current="true"]:hover {
-    border-inline-start: 2px solid var(--color-graph-exact);
-    padding-inline-start: calc(1rem * var(--depth) + 0.375rem);
-    background-color: var(--color-raise);
-    color: var(--color-gray-100);
-  }
-
   /* The mobile disclosure, squared and put on the panel. Its rows separate on
      the same hairline as everything else. */
   :where(#starlight__mobile-toc) .toggle {
@@ -600,6 +580,26 @@
   :where(#starlight__mobile-toc) .dropdown a {
     border-top-color: var(--color-rule);
     color: var(--color-gray-300);
+  }
+
+  .right-sidebar-panel a {
+    border-radius: 0;
+    color: var(--color-gray-400);
+  }
+
+  .right-sidebar-panel a:hover {
+    background-color: var(--color-raise);
+    color: var(--color-gray-100);
+  }
+
+  /* The current heading gets the sidebar's treatment, not a colour change, so
+     both columns mark position the same way. */
+  .right-sidebar-panel a[aria-current="true"],
+  .right-sidebar-panel a[aria-current="true"]:hover {
+    border-inline-start: 2px solid var(--color-graph-exact);
+    padding-inline-start: calc(1rem * var(--depth) + 0.375rem);
+    background-color: var(--color-raise);
+    color: var(--color-gray-100);
   }
 }
 
