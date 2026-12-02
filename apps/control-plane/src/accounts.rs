@@ -4,10 +4,7 @@
 //! códigos de un solo uso y organización personal. Una cuenta local es un `users` con `oidc_issuer = 'local'` y
 //! `oidc_subject` = el correo en minúsculas; su correo no está verificado y nunca llega a `users.email`.
 use crate::{AppState, api::ApiError, audit, auth};
-use argon2::{
-    Argon2, PasswordHash, PasswordHasher, PasswordVerifier,
-    password_hash::{SaltString, rand_core::OsRng},
-};
+use argon2::{Argon2, PasswordHash, PasswordHasher, PasswordVerifier};
 use axum::{
     Json,
     extract::{ConnectInfo, State},
@@ -73,9 +70,8 @@ fn check_password(password: &str, min_chars: usize) -> Result<(), ApiError> {
 async fn hash_password(state: &AppState, password: String) -> Result<String, ApiError> {
     let _permit = state.hash_gate.try_acquire().map_err(|_| limited())?;
     tokio::task::spawn_blocking(move || {
-        let salt = SaltString::generate(&mut OsRng);
         Argon2::default()
-            .hash_password(password.as_bytes(), &salt)
+            .hash_password(password.as_bytes())
             .map(|hash| hash.to_string())
     })
     .await
@@ -97,7 +93,7 @@ async fn verify_password(
             DUMMY
                 .get_or_init(|| {
                     Argon2::default()
-                        .hash_password(b"sin cuenta", &SaltString::generate(&mut OsRng))
+                        .hash_password(b"sin cuenta")
                         .map(|hash| hash.to_string())
                         .unwrap_or_default()
                 })
