@@ -125,7 +125,11 @@ Entorno de la prueba: `codesign` por SSH falla con `errSecInternalComponent` por
 
 El par de prueba se detiene tras `--count` respuestas de eco: con 100 cortaba la ráfaga, y `lab-lib.sh` lo deja ahora en un valor alto.
 
-Falta, y necesita al responsable con el iPhone en la mano: el cambio de Wi-Fi a datos y la reconexión, comprobar el túnel con la pantalla bloqueada de forma verificada, y el consumo de batería. La configuración del laboratorio se deja en `apps/ios/SpikeConfig/` con `scripts/mobile/ios-lab.sh` (`noise.key`, `identity.key`, `config.bin`, `mobile.toml`); esa carpeta está en `.gitignore`.
+**Pantalla bloqueada (2026-12-02, mismo iPhone):** se encendió el túnel, se bloqueó el teléfono a mano (en Wi-Fi) y la extensión siguió en `running`, con huella estable en 6,4 MB (45 MB disponibles), durante 15 min 50 s (21:24:50–21:40:41 UTC), hasta que un `devicectl process launch --terminate-existing` mío, hecho con el teléfono aún bloqueado, cortó el registro. El corte coincide con ese lanzamiento y se atribuye a él, no al bloqueo, pero no se comprobó por separado. Con el túnel inactivo (sin tráfico, solo keepalives) no se verificó que pasara tráfico durante el bloqueo; tras desbloquear y relanzar, el túnel conectó y una prueba de 2040 paquetes dio 2040 entrantes y 2039 salientes en los contadores. Sin medir: tráfico con la pantalla bloqueada, una hora, batería.
+
+Después, la segunda extensión (arrancada a las 21:42:56 UTC) siguió en `running` hasta las 22:22:38 UTC: 39 min seguidos, sin tráfico propio, con la huella entre 6,1 y 6,6 MB. No se sabe cuánto tiempo estuvo el teléfono bloqueado en ese tramo, así que no sustituye a la prueba de una hora.
+
+Falta, y necesita al responsable con el iPhone en la mano: el cambio de Wi-Fi a datos y la reconexión (el par del laboratorio está en la LAN y no es alcanzable por datos móviles, así que haría falta un par público), tráfico con la pantalla bloqueada, la prueba de una hora y el consumo de batería. La configuración del laboratorio se deja en `apps/ios/SpikeConfig/` con `scripts/mobile/ios-lab.sh` (`noise.key`, `identity.key`, `config.bin`, `mobile.toml`); esa carpeta está en `.gitignore`.
 
 ## 5. Qué no se ha probado
 
