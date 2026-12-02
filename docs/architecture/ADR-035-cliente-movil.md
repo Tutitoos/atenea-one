@@ -75,12 +75,12 @@ Mediciones del 2026-12-02. Detalle, método y límites en `docs/operations/movil
 | Lectura de paquetes en iOS | Callbacks de `packetFlow`. Ping 20/20 (rtt medio 4,9–7,5 ms) y ráfaga 2000/2000. **Sin medir:** rendimiento máximo. Aceptable para el spike; no se ha probado en TestFlight. |
 | `protect()` o `addDisallowedApplication` en Android | **`addDisallowedApplication(packageName)`.** Ping 20/20 y control negativo correcto. `SocketHook` no hace falta. |
 | Vida del túnel con pantalla bloqueada y ahorro de batería | Android (emulador): Doze profundo forzado con pantalla apagada 15/15; 20 min con ping cada 2 s, 600/600 y memoria estable. iOS: **sin verificar con pantalla bloqueada.** Batería **sin medir** en ambos. |
-| Reconexión al pasar de Wi-Fi a datos | **Android (emulador): falla.** Con el Wi-Fi apagado el túnel no pasa tráfico por la red de datos (cortes de 16 s y 43 s) hasta volver el Wi-Fi. Causa sin comprobar; hace falta reaccionar al cambio de red por defecto. **iOS: sin medir.** |
+| Reconexión al pasar de Wi-Fi a datos | **Android (emulador): funciona.** Con el Wi-Fi apagado 30 s el túnel sigue por la red de datos, con rachas de ≈ 0,75 s perdidas en cada cambio. Una primera medición mostraba cortes de 43 s por un defecto del par de prueba, ya corregido (el motor detectaba el cambio y renegociaba). Sin medir con operador real. **iOS: sin medir.** |
 | Versiones mínimas de iOS y Android | iOS 17.0 (`IPHONEOS_DEPLOYMENT_TARGET`) y compilado con éxito; probado solo en iOS 27.2.1. Android probado solo en API 34. No se ha fijado un mínimo verificado. |
 
 **Veredicto de la puerta de decisión (con datos parciales, aceptado por el responsable el 2026-12-02).** El motor completo cabe en la extensión de iOS con mucho margen, así que no se activa ninguna de las salidas de recorte y **iOS sigue en la beta**. Android es viable con `addDisallowedApplication`. Condiciones antes de la fase 3:
 
-1. Resolver la reconexión de Android al cambiar de red (el hallazgo abierto más serio).
+1. Comprobar la reconexión de Android con un operador real (el emulador no reproduce NAT de operador, CGNAT ni IPv6).
 2. Medir en iOS Wi-Fi a datos, pantalla bloqueada y una hora, con el iPhone en la mano.
 3. Repetir lo esencial en un Android físico: operador real, batería y limitadores de fabricante.
 4. Fijar versiones mínimas tras probarlas.
