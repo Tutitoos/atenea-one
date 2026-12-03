@@ -12,6 +12,7 @@ members = [
     "crates/testpeer",
     "crates/windows",
     "crates/core",
+    "crates/enroll",
     "crates/mobile",
     "apps/agent",
     "apps/control-plane",
@@ -43,6 +44,7 @@ atenea-relay-core = { path = "crates/relay-core" }
 atenea-observability = { path = "crates/observability" }
 atenea-tunnel = { path = "crates/tunnel" }
 atenea-core = { path = "crates/core" }
+atenea-enroll = { path = "crates/enroll" }
 atenea-windows = { path = "crates/windows" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
