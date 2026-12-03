@@ -17,6 +17,7 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
 import uniffi.atenea_mobile.MobileException
+import uniffi.atenea_mobile.adminApply
 import uniffi.atenea_mobile.clientStatus
 import uniffi.atenea_mobile.networkInspect
 import uniffi.atenea_mobile.networkJoin
@@ -78,7 +79,10 @@ class AteneaPlugin : Plugin() {
                 done(call, JSObject.NULL)
             }
             "device_ping" -> done(call, AteneaVpnService.ping(args.getString("address") ?: ""))
-            "admin_apply",
+            "admin_apply" -> done(
+                call,
+                adminApply(root, args.getString("network") ?: "", args.getString("op") ?: "", args.optJSONObject("params")?.toString() ?: "{}"),
+            )
             "notifications_set", "autostart_set" -> call.reject("No disponible todavía en el móvil.")
             else -> call.reject("Operación desconocida.")
         }
