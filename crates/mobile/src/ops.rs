@@ -552,6 +552,23 @@ pub fn services_publish_set(root: String, network: String, on: bool) -> Res<()> 
     Ok(())
 }
 
+/// Escritura de administración delegada (ADR-026) de la lista cerrada de la SPA, firmada con la identidad de
+/// este dispositivo. `params` es el objeto JSON de la interfaz; devuelve el mismo texto que el escritorio.
+#[uniffi::export]
+pub fn admin_apply(root: String, network: String, op: String, params: String) -> Res<String> {
+    let root = Path::new(&root);
+    let metas = read_metas(root);
+    let meta = resolve(&metas, &network)?;
+    let params: atenea_enroll::admin::Params =
+        serde_json::from_str(&params).or_else(|_| fail("parámetros no válidos"))?;
+    let target = atenea_enroll::admin::Target {
+        url: meta.url.clone(),
+        device_id: meta.device_id.clone(),
+        dir: net_dir(root, &meta.network_id),
+    };
+    atenea_enroll::admin::apply(&op, &target, &params).or_else(fail)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

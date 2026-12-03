@@ -66,7 +66,10 @@ public class AteneaPlugin: CAPPlugin, CAPBridgedPlugin {
                 do { self.done(call, try await TunnelControl.ping(address: address)) }
                 catch { call.reject(Self.userText(error)) }
             }
-        case "admin_apply", "notifications_set", "autostart_set":
+        case "admin_apply":
+            let params = try JSONSerialization.data(withJSONObject: args["params"] ?? [String: Any]())
+            done(call, try adminApply(root: try Self.appRoot(), network: string(args, "network"), op: string(args, "op"), params: String(decoding: params, as: UTF8.self)))
+        case "notifications_set", "autostart_set":
             call.reject("No disponible todavía en el móvil.")
         default:
             call.reject("Operación desconocida.")

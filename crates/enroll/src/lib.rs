@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Alta del dispositivo sin transmitir sus claves privadas. Sin consola, sin `clap` y sin elevación:
 //! lo usan la CLI y el cliente móvil.
+pub mod admin;
 mod files;
 mod info;
 mod panel;

@@ -3,13 +3,13 @@
 //! Administración delegada desde la CLI (ADR-026, fase 4): órdenes bajo `atenea network` que ejercen, con la
 //! identidad de este dispositivo, los permisos que un administrador le concedió en una red. Solo hablan con
 //! `/api/v1/device/admin/`; el servidor decide permisos y alcance, aquí solo se traducen sus respuestas.
-use atenea_enroll::signed;
+pub use atenea_enroll::admin::Target;
+use atenea_enroll::admin::{
+    call, device_id, devices, looks_like_uuid, permissions, scope_text, text, valid_fingerprint,
+};
 use clap::{Args, Subcommand, ValueEnum};
 use serde_json::{Value, json};
 use std::io::{BufRead, Write};
-use std::path::PathBuf;
-
-const BASE: &str = "/api/v1/device/admin";
 
 /// Opciones comunes: la red (id completo, prefijo único o nombre) y la salida JSON del servidor.
 #[derive(Args)]
@@ -179,147 +179,8 @@ impl AdminCmd {
     }
 }
 
-/// La red y la identidad con la que se firma.
-pub struct Target {
-    pub url: String,
-    pub device_id: String,
-    pub dir: PathBuf,
-}
-
-/// Traduce la respuesta de error del servidor; ninguna lleva datos del cuerpo salvo el código estable.
-fn message(status: u16, body: &str) -> String {
-    let code = serde_json::from_str::<Value>(body)
-        .ok()
-        .and_then(|v| v.get("error")?.get("code")?.as_str().map(str::to_owned));
-    let text = match (status, code.as_deref()) {
-        (403, Some("grant_missing")) => {
-            "este dispositivo no tiene ese permiso en la red: pídeselo a un administrador"
-        }
-        (403, Some("out_of_scope")) => {
-            "fuera del alcance que un administrador concedió a este dispositivo"
-        }
-        (403, Some("device_not_approved")) => "este dispositivo no está aprobado en la red",
-        (401, _) => {
-            "firma rechazada: comprueba el reloj del equipo y que el dispositivo no esté revocado"
-        }
-        (404, Some("not_found")) => "no encontrado en esta red",
-        (404, _) => "el servidor no admite administración delegada (actualiza el control plane)",
-        (409, Some("fingerprint_mismatch")) => "la huella no coincide con la del dispositivo",
-        (409, Some("device_not_pending")) => "el dispositivo ya no está pendiente",
-        (409, Some("join_code_limit")) => {
-            "hay demasiados códigos vivos de este dispositivo: espera a que caduquen o se usen"
-        }
-        (409, Some("policy_overflow")) => "se alcanzó el máximo de políticas",
-        (409, Some("grant_limit")) => "se alcanzó el máximo de permisos concedidos",
-        (409, Some("device_not_approved")) => "el dispositivo de destino no está aprobado",
-        (403, Some("grant_self")) => "un dispositivo no cambia sus propios permisos",
-        (403, Some("grant_exceeds_own")) => {
-            "no se pueden dar más permisos ni más alcance de los propios, ni write:grants"
-        }
-        (403, Some("grant_not_yours")) => {
-            "solo se cambian o retiran los permisos que diste tú, no los de un administrador"
-        }
-        (400, Some("invalid_grant")) => "permisos o alcance no válidos",
-        (400, Some("invalid_ttl")) => "la caducidad debe estar entre 60 y 3600 segundos",
-        (400, Some("invalid_selector")) => {
-            "un dispositivo de la política no existe en la red o está revocado"
-        }
-        (400, Some("invalid_ports")) => "puertos o protocolo no válidos",
-        (429, _) => "demasiadas peticiones; inténtalo más tarde",
-        (500..=599, _) => "control plane no disponible",
-        _ => return format!("respuesta inesperada del servidor (HTTP {status})"),
-    };
-    text.into()
-}
-
-fn call(t: &Target, method: &str, path: &str, body: Option<&Value>) -> Result<Value, String> {
-    let bytes = body.map(Value::to_string).unwrap_or_default();
-    let reply = signed(
-        &t.url,
-        &t.device_id,
-        &t.dir,
-        method,
-        &format!("{BASE}{path}"),
-        bytes.as_bytes(),
-    )?;
-    if !(200..300).contains(&reply.status) {
-        return Err(message(reply.status, &reply.body));
-    }
-    Ok(serde_json::from_str(&reply.body).unwrap_or(Value::Null))
-}
-
-fn text<'a>(v: &'a Value, key: &str) -> &'a str {
-    v.get(key).and_then(Value::as_str).unwrap_or("-")
-}
-
-fn looks_like_uuid(s: &str) -> bool {
-    s.len() == 36
-        && s.bytes().enumerate().all(|(i, b)| match i {
-            8 | 13 | 18 | 23 => b == b'-',
-            _ => b.is_ascii_hexdigit(),
-        })
-}
-
-/// Una huella completa: 8 grupos de 4 hex en minúsculas separados por guiones.
-fn valid_fingerprint(s: &str) -> bool {
-    let groups: Vec<&str> = s.split('-').collect();
-    groups.len() == 8
-        && groups
-            .iter()
-            .all(|g| g.len() == 4 && g.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')))
-}
-
 fn ports(proto: Proto, text: Option<&str>) -> Result<(u16, u16), String> {
-    let Some(text) = text else { return Ok((0, 0)) };
-    if !matches!(proto, Proto::Tcp | Proto::Udp) {
-        return Err("--ports solo existe con --proto tcp o udp".into());
-    }
-    let port = |s: &str| {
-        s.parse::<u16>()
-            .ok()
-            .filter(|p| *p != 0)
-            .ok_or_else(|| format!("puerto no válido: {s}"))
-    };
-    let (min, max) = match text.split_once('-') {
-        Some((a, b)) => (port(a)?, port(b)?),
-        None => {
-            let p = port(text)?;
-            (p, p)
-        }
-    };
-    if min > max {
-        return Err("el rango de puertos va de menor a mayor".into());
-    }
-    Ok((min, max))
-}
-
-fn devices(t: &Target) -> Result<Vec<Value>, String> {
-    match call(t, "GET", "/devices", None)? {
-        Value::Array(list) => Ok(list),
-        _ => Err("respuesta inesperada del servidor".into()),
-    }
-}
-
-/// Id de un dispositivo dado por id o por nombre; un nombre debe ser único entre los no revocados.
-fn device_id(t: &Target, spec: &str) -> Result<String, String> {
-    if looks_like_uuid(spec) {
-        return Ok(spec.to_lowercase());
-    }
-    pick(&devices(t)?, spec)
-}
-
-fn pick(list: &[Value], name: &str) -> Result<String, String> {
-    let found: Vec<&Value> = list
-        .iter()
-        .filter(|d| text(d, "name") == name && text(d, "status") != "revoked")
-        .collect();
-    match found.as_slice() {
-        [one] => Ok(text(one, "id").to_owned()),
-        [] => Err(format!("ningún dispositivo se llama «{name}»; usa su id")),
-        _ => Err(format!(
-            "hay varios dispositivos llamados «{name}»; usa su id"
-        )),
-    }
+    atenea_enroll::admin::ports(matches!(proto, Proto::Tcp | Proto::Udp), text)
 }
 
 fn name_of(list: &[Value], id: &str) -> String {
@@ -334,50 +195,6 @@ fn selector(list: &[Value], s: &Value) -> String {
         "prefix" => text(s, "prefix").to_owned(),
         _ => "cualquiera".into(),
     }
-}
-
-fn scope_text(scope: &Value) -> String {
-    match text(scope, "kind") {
-        "network" => "toda la red".to_owned(),
-        "devices" => format!(
-            "{} dispositivo(s) concretos",
-            scope["devices"].as_array().map_or(0, Vec::len)
-        ),
-        _ => "los dispositivos que dio de alta y él mismo".into(),
-    }
-}
-
-/// Permisos que un dispositivo puede conceder: la lista cerrada del servidor sin `write:grants`, que solo da un administrador.
-const GRANTABLE: [&str; 6] = [
-    "read:devices",
-    "read:policies",
-    "write:join-codes",
-    "write:approve-devices",
-    "write:policies",
-    "write:revoke-devices",
-];
-
-fn permissions(list: &[String]) -> Result<Vec<String>, String> {
-    if list.is_empty() {
-        return Err("indica al menos un permiso con --permission".into());
-    }
-    for (i, p) in list.iter().enumerate() {
-        if p == "write:grants" {
-            return Err(
-                "write:grants solo lo concede un administrador de la red desde el panel".into(),
-            );
-        }
-        if !GRANTABLE.contains(&p.as_str()) {
-            return Err(format!(
-                "permiso desconocido: {p} (válidos: {})",
-                GRANTABLE.join(", ")
-            ));
-        }
-        if list[..i].contains(p) {
-            return Err(format!("permiso repetido: {p}"));
-        }
-    }
-    Ok(list.to_vec())
 }
 
 fn show(out: &mut dyn Write, v: &Value) -> Result<(), String> {
@@ -696,6 +513,7 @@ fn policy(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use atenea_enroll::admin::{message, pick};
     use clap::Parser;
 
     #[derive(Parser)]
