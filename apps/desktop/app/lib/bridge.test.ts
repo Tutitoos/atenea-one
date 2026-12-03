@@ -29,15 +29,6 @@ describe('bridge', () => {
     await expect(invoke('no_existe')).rejects.toBe('Operación desconocida.');
   });
 
-  it('una carcasa que instala su puente no llama a Wails', async () => {
-    const { invoke, setBridge } = await import('./bridge');
-    const custom = vi.fn().mockResolvedValue('ok');
-    setBridge(custom);
-    expect(await invoke('status', { network: 'n' })).toBe('ok');
-    expect(custom).toHaveBeenCalledWith('status', { network: 'n' });
-    expect(byName).not.toHaveBeenCalled();
-  });
-
   it('en el móvil llama al plugin nativo y rechaza con el texto del error', async () => {
     const nativePromise = vi.fn().mockResolvedValue({ value: '[]' });
     vi.stubGlobal('Capacitor', { isNativePlatform: () => true, nativePromise });

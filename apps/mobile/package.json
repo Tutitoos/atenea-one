@@ -5,6 +5,7 @@
   "license": "Apache-2.0",
   "description": "Carcasa móvil (Capacitor, ADR-036): empaqueta la SPA de apps/desktop dentro de las apps de Android e iPhone",
   "scripts": {
+    "typecheck": "tsc --noEmit",
     "copy:android": "pnpm --filter @atenea/desktop run build && cap copy android",
     "copy:ios": "pnpm --filter @atenea/desktop run build && cap copy ios"
   },

@@ -6,13 +6,8 @@ export type Bridge = <T = string>(cmd: string, args?: Record<string, unknown>) =
 
 let current: Bridge | undefined;
 
-/** La carcasa móvil instala su implementación antes de arrancar la SPA; el escritorio no llama aquí y usa la de Wails (ADR-036). */
-export function setBridge(bridge: Bridge): void {
-  current = bridge;
-}
-
-/** Es la única superficie que la página invoca. La implementación de la plataforma se carga bajo demanda: Wails en
- * escritorio, el plugin nativo de Capacitor en las apps móviles; una carcasa que instala la suya no carga ninguna. */
+/** Es la única superficie que la página invoca. La implementación de la plataforma se carga bajo demanda y una
+ * sola vez: Wails en escritorio, el plugin nativo de Capacitor en las apps móviles (ADR-036). */
 export async function invoke<T = string>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
   // Imports dinámicos a propósito (módulos específicos de plataforma): solo se carga la de esta plataforma.
   const native: { isNativePlatform?: () => boolean } | undefined = Reflect.get(globalThis, 'Capacitor'); // solo existe dentro de la carcasa móvil

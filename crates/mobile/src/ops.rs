@@ -173,10 +173,25 @@ pub fn client_status() -> String {
 #[uniffi::export]
 pub fn network_list(root: String) -> Res<String> {
     let root = Path::new(&root);
-    let entries: Vec<Value> = read_metas(root)
+    let metas = read_metas(root);
+    // Cada sondeo espera hasta 5 s a su agente: en serie se sumarían (la CLI de escritorio también los lanza juntos).
+    let states: Vec<State> = std::thread::scope(|s| {
+        let handles: Vec<_> = metas
+            .iter()
+            .map(|m| s.spawn(|| probe(&net_dir(root, &m.network_id))))
+            .collect();
+        handles
+            .into_iter()
+            .map(|h| {
+                h.join()
+                    .unwrap_or_else(|_| State::Unknown("el sondeo falló".into()))
+            })
+            .collect()
+    });
+    let entries: Vec<Value> = metas
         .iter()
-        .map(|m| {
-            let state = probe(&net_dir(root, &m.network_id));
+        .zip(states)
+        .map(|(m, state)| {
             let mut v = serde_json::to_value(m).expect("serializable");
             v["state"] = state.code().into();
             if let State::Conflict(d) | State::Unknown(d) = &state {

@@ -19,7 +19,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </head>
       <body>
         <div id="root">{children}</div>
-        <Scripts />
+        {/* Solo al prerenderizar: `scripts/csp.mjs` saca esos scripts a ficheros y el cliente, al hidratar, no los
+            reconoce (error #418). Una vez cargada la página no cumplen ninguna función. */}
+        {typeof document === 'undefined' ? <Scripts /> : null}
       </body>
     </html>
   );
