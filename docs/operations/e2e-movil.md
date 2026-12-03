@@ -8,7 +8,7 @@
 | Caso | Resultado |
 | --- | --- |
 | Alta del núcleo móvil con un token de un solo uso (`network_join` por dentro) | correcto; queda `pendiente_de_aprobacion` |
-| El inventario del control plane muestra al dispositivo; el token no se reutiliza | correcto |
+| El inventario del control plane muestra al dispositivo; reutilizar el token con otro dispositivo (claves ya creadas) | correcto; el servidor responde «token inválido, caducado o ya utilizado». (En la primera versión del script esta comprobación pasaba porque faltaban las claves, no porque el servidor rechazara el token; corregido) |
 | Aprobación en el panel de laboratorio; el núcleo arranca con `network_start_config` + `start` y canales | `Running`, direcciones IPv4+IPv6 por IPAM, lease vigente |
 | Ping ICMP IPv4 desde los canales del núcleo hasta A (agente real) | respuesta recibida |
 | `network_status` (estado + salud) y `network_list` en marcha | salud `ok`, estado `conectada`; ambos pasan los esquemas zod de la SPA |

@@ -256,6 +256,11 @@ fn join_code(root: &Path, code: &JoinCode, device_name: Option<String>) -> Res<S
     };
     let dir = net_dir(root, &id);
     std::fs::create_dir_all(root).or_else(|e| fail(format!("{}: {e}", root.display())))?;
+    // Sin `network.json` (comprobado arriba con `read_metas`) esa carpeta es el resto de un alta que el servidor
+    // aceptó y no se terminó aquí (la app murió, disco lleno…): no figura en la lista y se rehace con claves nuevas.
+    if dir.exists() {
+        std::fs::remove_dir_all(&dir).or_else(|e| fail(format!("{}: {e}", dir.display())))?;
+    }
     if let Err(e) = create_private_dir(&dir) {
         return fail(e);
     }
@@ -270,8 +275,8 @@ fn join_code(root: &Path, code: &JoinCode, device_name: Option<String>) -> Res<S
             fail(format!("{message} (no se ha dejado nada en el disco)"))
         }
         Err((message, true)) => fail(format!(
-            "{message}. El servidor YA aceptó la solicitud: se conservan las claves nuevas del dispositivo; \
-             si no puedes completarla, sal de la red para revocarlo"
+            "{message}. El servidor YA aceptó la solicitud y este dispositivo queda registrado allí sin terminar el alta aquí. \
+             Si reintentas se rehace con claves nuevas y la solicitud anterior queda pendiente: pide al administrador que la rechace"
         )),
     }
 }
@@ -645,6 +650,23 @@ mod tests {
             network_list(root.0.to_string_lossy().into_owned()).unwrap(),
             "[]"
         );
+    }
+
+    #[test]
+    fn retrying_after_a_half_finished_join_starts_over_with_new_keys() {
+        let wrong = fake(201, "99999999-9999-9999-9999-999999999999");
+        let root = root();
+        join_code(&root.0, &code(&wrong.url, None), None).unwrap_err();
+        let first = std::fs::read(net_dir(&root.0, ID).join("identity.key")).unwrap();
+        let good = fake(201, ID);
+        let out = join_code(&root.0, &code(&good.url, None), None).unwrap();
+        assert!(out.contains("estado=pendiente_de_aprobacion"), "{out}");
+        assert_ne!(
+            std::fs::read(net_dir(&root.0, ID).join("identity.key")).unwrap(),
+            first
+        );
+        let listed = network_list(root.0.to_string_lossy().into_owned()).unwrap();
+        assert_eq!(json(&listed).as_array().unwrap().len(), 1);
     }
 
     #[test]

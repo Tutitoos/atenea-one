@@ -50,7 +50,7 @@ Hallazgos:
 
 ## 3. Resultados del spike de Android
 
-Medido el 2026-12-02 en el emulador `atenea34` (Android 14, API 34, `google_apis` x86_64, con KVM), build de depuración de `apps/android` con `atenea-mobile` (`scripts/mobile/android-build.sh`) y laboratorio de `scripts/mobile/android-lab.sh` (raíz, emisor, teléfono y `atenea-testpeer` locales; el emulador llega al par por `10.0.2.2`).
+Medido el 2026-12-02 en el emulador `atenea34` (Android 14, API 34, `google_apis` x86_64, con KVM), build de depuración del spike (`targetSdk` 34, actividad propia sin WebView; hoy la app es Capacitor con `targetSdk` 37 y estas cifras **no** se han repetido con ella) con `atenea-mobile` (`scripts/mobile/android-build.sh`) y laboratorio de `scripts/mobile/android-lab.sh` (raíz, emisor, teléfono y `atenea-testpeer` locales; el emulador llega al par por `10.0.2.2`).
 
 | Prueba | Resultado |
 |---|---|
@@ -131,13 +131,13 @@ El par de prueba se detiene tras `--count` respuestas de eco: con 100 cortaba la
 
 Después, la segunda extensión (arrancada a las 21:42:56 UTC) siguió en `running` hasta las 22:22:38 UTC: 39 min seguidos, sin tráfico propio, con la huella entre 6,1 y 6,6 MB. No se sabe cuánto tiempo estuvo el teléfono bloqueado en ese tramo, así que no sustituye a la prueba de una hora.
 
-Falta, y necesita al responsable con el iPhone en la mano: el cambio de Wi-Fi a datos y la reconexión (el par del laboratorio está en la LAN y no es alcanzable por datos móviles, así que haría falta un par público), tráfico con la pantalla bloqueada, la prueba de una hora y el consumo de batería. La configuración del laboratorio se deja en `apps/ios/SpikeConfig/` con `scripts/mobile/ios-lab.sh` (`noise.key`, `identity.key`, `config.bin`, `mobile.toml`); esa carpeta está en `.gitignore`.
+Falta, y necesita al responsable con el iPhone en la mano: el cambio de Wi-Fi a datos y la reconexión (el par del laboratorio está en la LAN y no es alcanzable por datos móviles, así que haría falta un par público), tráfico con la pantalla bloqueada, la prueba de una hora y el consumo de batería. La configuración del laboratorio se dejó en `apps/ios/SpikeConfig/` con `scripts/mobile/ios-lab.sh` (`noise.key`, `identity.key`, `config.bin`, `mobile.toml`); ambos se retiraron en la fase 4 (siguen en el historial de Git).
 
 ## 4b. App de Capacitor (2026-12-03)
 
 La app de iPhone es la SPA de `apps/desktop` en un WKWebView de Capacitor 9 (ADR-036), con el plugin `Atenea` en Swift. `scripts/mobile/ios-build.sh --scheme Atenea` copia la SPA y el paquete de Capacitor al Mac y compila. El laboratorio de la sección 4 (`SpikeConfig` y `ios-lab.sh`) se retiró: el túnel arranca con una red unida (`networkStartConfig`) y el alta llega con la tarea 6.
 
-Medido en el Mac (macOS 27.2, Xcode 27.2):
+Informe del subagente que compiló en el Mac (macOS 27.2, Xcode 27.2); lo único que repetí yo fue `scripts/check.sh`, así que ninguna de estas filas es una medición propia:
 
 | Prueba | Resultado |
 |---|---|
