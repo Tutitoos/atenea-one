@@ -496,6 +496,62 @@ pub fn network_service_url(
     atenea_enroll::service_url(&status, &device_id, port).or_else(fail)
 }
 
+/// Sustituye un fichero de configuración de forma atómica (mismo directorio, luego renombrar).
+fn replace_text(path: &Path, text: &str) -> Res<()> {
+    let tmp = path.with_extension("tmp");
+    std::fs::write(&tmp, text)
+        .and_then(|()| std::fs::rename(&tmp, path))
+        .or_else(|e| fail(format!("{}: {e}", path.display())))
+}
+
+/// Activa o apaga la publicación de los servicios de este dispositivo en una red (`[services] publish`, ADR-024).
+/// Edita `config.toml` (lo que `start` mezcla) y `agent.toml` (lo que relee el motor en marcha); si corre,
+/// le pide `services-reload` y comprueba que lo adoptó; si no, deja los ficheros como estaban.
+#[uniffi::export]
+pub fn services_publish_set(root: String, network: String, on: bool) -> Res<()> {
+    let root = Path::new(&root);
+    let metas = read_metas(root);
+    let meta = resolve(&metas, &network)?;
+    let dir = net_dir(root, &meta.network_id);
+    let socket = dir.join(SOCKET_NAME);
+    let running = ask(&socket, "status").is_ok();
+    let mut changed: Vec<(PathBuf, String)> = Vec::new();
+    for name in ["config.toml", "agent.toml"] {
+        let path = dir.join(name);
+        let text = match std::fs::read_to_string(&path) {
+            Ok(t) => t,
+            // `agent.toml` nace en el primer arranque.
+            Err(e) if name == "agent.toml" && e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => return fail(format!("{name}: {e}")),
+        };
+        if let Some(new) = atenea_enroll::set_publish(&text, on).or_else(fail)? {
+            replace_text(&path, &new)?;
+            changed.push((path, text));
+        }
+    }
+    if !running || changed.is_empty() {
+        return Ok(());
+    }
+    let applied = ask(&socket, "services-reload").and_then(|_| {
+        // La orden responde antes de aplicarla: el estado confirma que se adoptó.
+        for _ in 0..25 {
+            let status: Value = serde_json::from_str(&ask(&socket, "status")?).unwrap_or_default();
+            if status["services_publish"].as_bool() == Some(on) {
+                return Ok(());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+        Err("el agente no adoptó el cambio".to_string())
+    });
+    if let Err(e) = applied {
+        for (path, text) in &changed {
+            replace_text(path, text)?;
+        }
+        return fail(format!("{e}; la configuración se ha dejado como estaba"));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -998,5 +1054,82 @@ mod tests {
         )
         .unwrap();
         assert_eq!(network_list(root).unwrap(), "[]");
+    }
+
+    /// Red unida de mentira bajo un `root` corto, con `config.toml` y `agent.toml`.
+    fn publish_fixture(tag: &str) -> (String, PathBuf) {
+        let root = std::env::temp_dir().join(format!("at-pub-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let id = "11111111-2222-3333-4444-555555555555";
+        let dir = net_dir(&root, id);
+        std::fs::create_dir_all(&dir).unwrap();
+        let meta = Meta {
+            network_id: id.into(),
+            name: "casa".into(),
+            server: "s".into(),
+            url: "https://panel.example.org".into(),
+            root_anchor_fingerprint: String::new(),
+            device_id: String::new(),
+            device_fingerprint: String::new(),
+            interface: "atenea0".into(),
+            listen_port: 0,
+            created: 1,
+            join_status: "aprobada".into(),
+        };
+        std::fs::write(dir.join("network.json"), serde_json::to_vec(&meta).unwrap()).unwrap();
+        for f in ["config.toml", "agent.toml"] {
+            std::fs::write(
+                dir.join(f),
+                "# nota\n[sync]\nurl = \"https://x.example.org\"\n",
+            )
+            .unwrap();
+        }
+        (root.to_string_lossy().into_owned(), dir)
+    }
+
+    #[test]
+    fn publish_set_edits_both_files_when_stopped() {
+        let (root, dir) = publish_fixture("stopped");
+        services_publish_set(root.clone(), "casa".into(), true).unwrap();
+        for f in ["config.toml", "agent.toml"] {
+            let text = std::fs::read_to_string(dir.join(f)).unwrap();
+            assert!(
+                text.contains("# nota") && text.contains("publish = true"),
+                "{text}"
+            );
+        }
+        services_publish_set(root, "casa".into(), false).unwrap();
+        assert!(
+            std::fs::read_to_string(dir.join("config.toml"))
+                .unwrap()
+                .contains("publish = false")
+        );
+    }
+
+    #[test]
+    fn publish_set_restores_files_when_the_agent_does_not_adopt_it() {
+        use std::io::{BufRead, BufReader};
+        use std::os::unix::net::UnixListener;
+        let (root, dir) = publish_fixture("rollback");
+        let before = std::fs::read_to_string(dir.join("agent.toml")).unwrap();
+        let listener = UnixListener::bind(dir.join(SOCKET_NAME)).unwrap();
+        // Agente que acepta todo pero nunca cambia `services_publish`.
+        std::thread::spawn(move || {
+            for s in listener.incoming().flatten() {
+                let mut line = String::new();
+                BufReader::new(&s).read_line(&mut line).unwrap();
+                let reply = if line.trim() == "status" {
+                    r#"{"services_publish":false}"#
+                } else {
+                    r"{}"
+                };
+                writeln!(&s, "{reply}").unwrap();
+            }
+        });
+        let err = services_publish_set(root, "casa".into(), true).unwrap_err();
+        assert!(err.to_string().contains("como estaba"), "{err}");
+        for f in ["config.toml", "agent.toml"] {
+            assert_eq!(std::fs::read_to_string(dir.join(f)).unwrap(), before);
+        }
     }
 }
