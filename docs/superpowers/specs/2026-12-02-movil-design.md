@@ -62,7 +62,7 @@ Que el responsable y un grupo reducido de usuarios cercanos puedan unir un iPhon
 | B | Núcleo Rust y una UI multiplataforma (Flutter, React Native, Tauri) con módulos nativos | El túnel sigue siendo nativo dos veces; se suma un runtime y canales app↔extensión. Solo ahorra la parte fácil. |
 | C | Reutilizar el agente como proceso aparte | No existe en iOS; en Android sin root no se puede. Descartado. |
 
-El responsable eligió A frente a Flutter. Si en el futuro la UI crece mucho (muchas pantallas de administración), se reabre B. **El objetivo 6 (paridad con el escritorio) cumple esa condición en parte y reabre la pregunta:** hay que decidirla con el responsable antes de empezar la fase 4b, porque duplicar en Swift y Kotlin toda la UI del escritorio cuesta el doble que una sola UI multiplataforma. No se decide aquí. Taxiprime usa Flutter y su flujo no se reutiliza: su compilación es local en el Mac con `scripts/build-app.sh` y la consola DevTools, no desde otra máquina.
+El responsable eligió A frente a Flutter. **El 2026-12-03 pidió paridad con el escritorio (objetivo 6) y una UI multiplataforma:** se reabrió la decisión y quedó en [ADR-036](../../architecture/ADR-036-ui-movil-multiplataforma.md): la SPA de escritorio se reutiliza en un WebView con Capacitor, y el túnel sigue nativo (Swift y Kotlin) sobre el núcleo Rust. Taxiprime usa Flutter y su flujo no se reutiliza: su compilación es local en el Mac con `scripts/build-app.sh` y la consola DevTools, no desde otra máquina.
 
 **Cómo se llama al núcleo desde Swift y Kotlin:** UniFFI genera los bindings de los dos lenguajes a partir de una única definición. [Mía: la alternativa, escribir `extern "C"` y puentes a mano en dos lenguajes, duplica el trabajo y los errores de memoria.]
 
@@ -136,7 +136,7 @@ El responsable eligió A frente a Flutter. Si en el futuro la UI crece mucho (mu
 | **2. Spikes de túnel** | Android: `VpnService` + núcleo, con un par de prueba. iOS: extensión + núcleo en iPhone real | Un ping dentro del túnel contra `atenea-testpeer` en cada plataforma. Mediciones registradas: memoria de la extensión, vida en segundo plano, cambio de Wi-Fi a datos, `protect()` |
 | **3. Puente y firma** | Puente SSH de iOS; build de Android en local; instalación en dispositivo real | Un iPhone y un Android con la app de prueba instalada desde aquí |
 | **4. Alta y estado** | Código de unión, solicitud, aprobación, estado y lista de pares en ambas apps | Un móvil entra en una red del piloto y aparece en el panel |
-| **4b. Paridad con el escritorio** | Todas las pantallas y acciones de la app de escritorio en ambas apps (inventario sacado del código de `apps/desktop`); decisión previa sobre dos UIs nativas o una multiplataforma | Lista de paridad pantalla por pantalla, cada fila comprobada en un dispositivo real o marcada como no aplicable con motivo |
+| **4b. Paridad con el escritorio** | Todas las pantallas y acciones de la app de escritorio dentro del WebView móvil (inventario sacado del código de `apps/desktop`; ADR-036) | Lista de paridad pantalla por pantalla, cada fila comprobada en un dispositivo real o marcada como no aplicable con motivo |
 | **5. DNS, rutas y reconexión** | DNS dividido, rutas aprobadas, reconexión al cambiar de red y al despertar | Matriz de pruebas en dispositivos reales con resultados anotados |
 | **6. Beta cerrada** | Build firmada en TestFlight y Play interno, notas de operación y de soporte, y la parte móvil de `docs/operations` | Al menos dos usuarios ajenos al desarrollo la instalan y entran en la red |
 
