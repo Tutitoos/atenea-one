@@ -464,6 +464,38 @@ pub fn network_start_config(root: String, network: String) -> Res<MobileConfig> 
     })
 }
 
+/// URL del panel web del servidor de una red unida; la capa nativa la abre en el navegador del sistema.
+/// `device_id` solo se valida (el panel no tiene rutas por dispositivo).
+#[uniffi::export]
+pub fn network_panel_url(root: String, network: String, device_id: Option<String>) -> Res<String> {
+    let root = Path::new(&root);
+    let metas = read_metas(root);
+    let meta = resolve(&metas, &network)?;
+    atenea_enroll::panel_url(
+        &meta.url,
+        &meta.network_id,
+        device_id.as_deref().unwrap_or(""),
+    )
+    .or_else(fail)
+}
+
+/// URL de un servicio que un par publica en ESA red, leída del estado del agente: la interfaz solo da el id
+/// del par y el puerto, y el puerto debe estar publicado. La abre la capa nativa en el navegador.
+#[uniffi::export]
+pub fn network_service_url(
+    root: String,
+    network: String,
+    device_id: String,
+    port: u32,
+) -> Res<String> {
+    let root = Path::new(&root);
+    let metas = read_metas(root);
+    let meta = resolve(&metas, &network)?;
+    let text = ask(&net_dir(root, &meta.network_id).join(SOCKET_NAME), "status").or_else(fail)?;
+    let status: Value = serde_json::from_str(&text).or_else(|e| fail(e.to_string()))?;
+    atenea_enroll::service_url(&status, &device_id, port).or_else(fail)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
