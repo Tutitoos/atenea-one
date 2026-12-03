@@ -88,6 +88,10 @@ ARGS="--scheme x;y" run_case valor-peligroso "$all" ATENEA_MAC_SSH=mac
 expect "un --scheme con caracteres peligrosos sale con 2" code_is 2
 expect "un --scheme peligroso no llega a ejecutar xcodebuild" log_lacks "^xcodebuild"
 
+ARGS="--scheme Atenea" run_case esquema "$(make_path esquema xcodebuild rustc rustup cargo ditto shasum pnpm)" ATENEA_MAC_SSH=mac
+expect "--scheme prepara la SPA con pnpm" log_has "^pnpm --filter @atenea/mobile run copy:ios"
+expect "--scheme copia el paquete de Capacitor al Mac" log_has "capacitor/ios"
+
 # Dos compilaciones a la vez: la primera se queda en `cargo` dos segundos; la segunda debe fallar por el bloqueo.
 (TAG=.p ARGS="" run_case primera "$all" ATENEA_MAC_SSH=mac FAKE_CARGO_SLEEP=2) &
 first=$!

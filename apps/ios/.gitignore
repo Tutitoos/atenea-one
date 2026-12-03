@@ -1,11 +1,15 @@
-# Todo lo que sigue se genera: el proyecto sale de project.yml y los bindings de atenea-mobile.
+# Todo lo que sigue se genera: el proyecto sale de project.yml, los bindings de atenea-mobile y la SPA de `cap copy ios`.
 *.xcodeproj/
 App/Info.plist
 App/*.entitlements
 Tunnel/Info.plist
 Tunnel/*.entitlements
 Generated/
-# Configuración desechable del laboratorio: claves y ancla, nunca al repositorio.
+# Capacitor copia aquí la SPA y su configuración (`pnpm --filter @atenea/mobile run copy:ios`).
+App/App/public/
+App/App/capacitor.config.json
+App/App/config.xml
+# Restos del laboratorio del spike (claves y ancla): nunca al repositorio.
 SpikeConfig/
 build/
 DerivedData/

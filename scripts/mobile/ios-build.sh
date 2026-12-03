@@ -18,6 +18,7 @@ MAC_WORK_PARENT=${ATENEA_MAC_TMP:-/tmp}
 MAC_WORK="$MAC_WORK_PARENT/atenea-ios-build"
 MAC_LOCK="$MAC_WORK_PARENT/atenea-ios-build.lock"
 TARGET=aarch64-apple-ios
+TARGET_SIM=aarch64-apple-ios-sim
 
 check_only=0
 scheme=""
@@ -43,10 +44,6 @@ fi
 
 with_lock
 sync_tree
-# La config del laboratorio (ios-lab.sh) está ignorada por git y no viaja con `sync_tree`.
-if [ -n "$scheme" ] && [ -d apps/ios/SpikeConfig ]; then
-  rsync -a -e 'ssh -o BatchMode=yes -o ConnectTimeout=10' apps/ios/SpikeConfig/ "$ATENEA_MAC_SSH:$MAC_WORK/apps/ios/SpikeConfig/"
-fi
 XCODEGEN_VERSION=2.49.0
 XCODEGEN_SHA256=ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53
 team=${ATENEA_TEAM_ID:-}
@@ -56,6 +53,15 @@ for pair in "ATENEA_TEAM_ID=$team" "ATENEA_BUNDLE_PREFIX=${ATENEA_BUNDLE_PREFIX:
     *[!A-Za-z0-9._-]*) log "${pair%%=*} solo admite letras, cifras, punto, guion y guion bajo"; exit 2 ;;
   esac
 done
+if [ -n "$scheme" ]; then
+  # La SPA y el paquete de Capacitor no viajan con `sync_tree`: se generan aquí (Node solo hace falta en este PC)
+  # y se copian al Mac junto al árbol. `copy:ios` deja la SPA en App/App/public y capacitor.config.json.
+  require_tool pnpm "instala pnpm (corepack enable)"
+  pnpm --filter @atenea/mobile run copy:ios >&2
+  mac "mkdir -p '$MAC_WORK/apps/mobile/node_modules/@capacitor' '$MAC_WORK/apps/ios/App/App'"
+  rsync -aL -e 'ssh -o BatchMode=yes -o ConnectTimeout=10' apps/mobile/node_modules/@capacitor/ios/ "$ATENEA_MAC_SSH:$MAC_WORK/apps/mobile/node_modules/@capacitor/ios/"
+  rsync -aL -e 'ssh -o BatchMode=yes -o ConnectTimeout=10' apps/ios/App/App/public apps/ios/App/App/capacitor.config.json "$ATENEA_MAC_SSH:$MAC_WORK/apps/ios/App/App/"
+fi
 log "compilando atenea-mobile para $TARGET en el Mac"
 mac "bash -s" <<REMOTE
 set -euo pipefail
@@ -63,14 +69,16 @@ set -euo pipefail
 cd '$MAC_WORK'
 # Mismo mínimo que apps/ios/project.yml: así el enlazador no avisa de objetos "más nuevos" que la app.
 export IPHONEOS_DEPLOYMENT_TARGET=17.0
-rustup target add $TARGET >&2
+rustup target add $TARGET $TARGET_SIM >&2
 cargo build -p atenea-mobile --release --target $TARGET --locked >&2
+cargo build -p atenea-mobile --release --target $TARGET_SIM --locked >&2
 cargo run -q -p atenea-mobile --bin uniffi-bindgen --locked -- generate \
   --library target/$TARGET/release/libatenea_mobile.a --language swift --out-dir build/swift >&2
 mkdir -p build/headers
 cp build/swift/*.h build/headers/
 cp build/swift/*.modulemap build/headers/module.modulemap
 xcodebuild -create-xcframework -library target/$TARGET/release/libatenea_mobile.a \
+  -headers build/headers -library target/$TARGET_SIM/release/libatenea_mobile.a \
   -headers build/headers -output build/AteneaMobile.xcframework >&2
 if [ -n '$scheme' ]; then
   [ -d apps/ios ] || { echo "no hay apps/ios todavía: --scheme no aplica" >&2; exit 3; }
@@ -83,7 +91,7 @@ if [ -n '$scheme' ]; then
   [ "\$(shasum -a 256 "\$xg/x.zip" | cut -d' ' -f1)" = '$XCODEGEN_SHA256' ] || { rm -f "\$xg/x.zip"; echo "XcodeGen: hash distinto" >&2; exit 4; }
   rm -rf "\$xg/xcodegen"
   unzip -q -o "\$xg/x.zip" -d "\$xg"
-  mkdir -p apps/ios/Generated apps/ios/SpikeConfig
+  mkdir -p apps/ios/Generated
   cp build/swift/atenea_mobile.swift apps/ios/Generated/
   export ATENEA_TEAM_ID='$team' ATENEA_BUNDLE_PREFIX='${ATENEA_BUNDLE_PREFIX:-invalid.example}'
   (cd apps/ios && "\$xg/xcodegen/bin/xcodegen" generate --quiet >&2)

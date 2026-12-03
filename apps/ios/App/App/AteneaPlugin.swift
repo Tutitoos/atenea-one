@@ -1,0 +1,122 @@
+// Copyright 2026 Tutitoos
+// SPDX-License-Identifier: Apache-2.0
+import Capacitor
+import Foundation
+import UIKit
+
+/// Puente de la SPA (ADR-036): `call({cmd, args})` es la misma orden que el escritorio manda a Go, y la resuelve
+/// el núcleo Rust (`atenea-mobile`) por UniFFI. Las respuestas son el texto JSON que la SPA ya valida; los
+/// errores, el texto que se muestra al usuario. El motor no corre aquí: lo arranca la extensión del túnel.
+@objc(AteneaPlugin)
+public class AteneaPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "AteneaPlugin"
+    public let jsName = "Atenea"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "call", returnType: CAPPluginReturnPromise),
+    ]
+
+    @objc func call(_ call: CAPPluginCall) {
+        guard let cmd = call.getString("cmd") else {
+            call.reject("Operación desconocida.")
+            return
+        }
+        let args = call.getObject("args") ?? [:]
+        // El núcleo hace E/S y red: fuera del hilo del bridge, como el plugin de Android.
+        DispatchQueue.global(qos: .userInitiated).async {
+            do {
+                try self.dispatch(call, cmd: cmd, args: args)
+            } catch {
+                call.reject(Self.userText(error))
+            }
+        }
+    }
+
+    private func dispatch(_ call: CAPPluginCall, cmd: String, args: JSObject) throws {
+        switch cmd {
+        // Como `ClientStatus` de Go, es un objeto y no un texto.
+        case "client_status":
+            done(call, try JSONSerialization.jsonObject(with: Data(clientStatus().utf8)))
+        case "network_list":
+            done(call, try networkList(root: try Self.appRoot()))
+        case "network_legacy":
+            done(call, "{\"present\":false}") // no hay instalación heredada en el móvil
+        case "network_inspect":
+            done(call, try networkInspect(code: string(args, "code")))
+        case "status":
+            done(call, try networkStatus(root: try Self.appRoot(), network: string(args, "network")))
+        case "network_apply":
+            try apply(call, args: args)
+        case "notifications_get":
+            done(call, false)
+        case "autostart_get":
+            done(call, NSNull())
+        // Fase 4b: aún sin equivalente móvil. Se rechaza con el texto que la SPA muestra.
+        case "device_ping", "open_panel", "open_service", "services_publish_set", "admin_apply",
+             "notifications_set", "autostart_set":
+            call.reject("No disponible todavía en el móvil.")
+        default:
+            call.reject("Operación desconocida.")
+        }
+    }
+
+    private func apply(_ call: CAPPluginCall, args: JSObject) throws {
+        let network = string(args, "network")
+        switch string(args, "op") {
+        case "join":
+            done(call, try networkJoin(root: try Self.appRoot(), code: string(args, "code"), deviceName: UIDevice.current.name))
+        case "leave":
+            done(call, try networkLeave(root: try Self.appRoot(), network: network, offline: false))
+        case "up":
+            Task {
+                do {
+                    try await TunnelControl.up(root: try Self.appRoot(), network: network)
+                    self.done(call, "")
+                } catch {
+                    call.reject(Self.userText(error))
+                }
+            }
+        case "down":
+            Task {
+                do {
+                    try await TunnelControl.down()
+                    self.done(call, "")
+                } catch {
+                    call.reject(Self.userText(error))
+                }
+            }
+        default:
+            call.reject("Operación desconocida.")
+        }
+    }
+
+    private func done(_ call: CAPPluginCall, _ value: Any) {
+        call.resolve(["value": value])
+    }
+
+    private func string(_ args: JSObject, _ key: String) -> String {
+        args[key] as? String ?? ""
+    }
+
+    /// La raíz del App Group: el núcleo guarda cada red en `<raíz>/<id>/`. Debe ser la raíz y no una subcarpeta,
+    /// para que el socket de cada red quepa en `sun_path`.
+    private static func appRoot() throws -> String {
+        guard let group = Bundle.main.object(forInfoDictionaryKey: "AteneaAppGroup") as? String,
+              let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
+        else { throw AppGroupError() }
+        return url.path
+    }
+
+    /// El texto que ve el usuario: el de `Operation` tal cual, como en Android.
+    private static func userText(_ error: Error) -> String {
+        switch error {
+        case MobileError.Operation(let reason): return reason
+        case MobileError.InvalidConfig(let reason): return "configuración inválida: \(reason)"
+        case is MobileError: return "La operación falló."
+        default: return error.localizedDescription
+        }
+    }
+}
+
+private struct AppGroupError: LocalizedError {
+    var errorDescription: String? { "No hay contenedor del App Group." }
+}
