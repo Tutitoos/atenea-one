@@ -3,7 +3,9 @@
 package one.atenea.spike
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
 import android.net.VpnService
 import android.os.Build
 import android.provider.Settings
@@ -20,6 +22,8 @@ import uniffi.atenea_mobile.networkInspect
 import uniffi.atenea_mobile.networkJoin
 import uniffi.atenea_mobile.networkLeave
 import uniffi.atenea_mobile.networkList
+import uniffi.atenea_mobile.networkPanelUrl
+import uniffi.atenea_mobile.networkServiceUrl
 import uniffi.atenea_mobile.networkStatus
 import java.io.File
 import kotlin.concurrent.thread
@@ -62,10 +66,25 @@ class AteneaPlugin : Plugin() {
             "network_apply" -> apply(call, args)
             "notifications_get" -> done(call, false)
             "autostart_get" -> done(call, JSObject.NULL)
+            "open_panel" -> openUrl(call, networkPanelUrl(root, args.getString("network") ?: "", args.getString("deviceId")))
+            "open_service" -> openUrl(
+                call,
+                networkServiceUrl(root, args.getString("network") ?: "", args.getString("deviceId") ?: "", args.optInt("port", 0).toUInt()),
+            )
             // Fase 4b: aún sin equivalente móvil. Se rechaza con el texto que la SPA muestra.
-            "device_ping", "open_panel", "open_service", "services_publish_set", "admin_apply",
+            "device_ping", "services_publish_set", "admin_apply",
             "notifications_set", "autostart_set" -> call.reject("No disponible todavía en el móvil.")
             else -> call.reject("Operación desconocida.")
+        }
+    }
+
+    /** Abre una URL que ya validó el núcleo en el navegador del sistema. */
+    private fun openUrl(call: PluginCall, url: String) {
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            done(call, JSObject.NULL)
+        } catch (e: ActivityNotFoundException) {
+            call.reject("No hay ningún navegador para abrir el enlace.")
         }
     }
 

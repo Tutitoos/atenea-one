@@ -52,12 +52,25 @@ public class AteneaPlugin: CAPPlugin, CAPBridgedPlugin {
             done(call, false)
         case "autostart_get":
             done(call, NSNull())
+        case "open_panel":
+            try open(call, try networkPanelUrl(root: try Self.appRoot(), network: string(args, "network"), deviceId: args["deviceId"] as? String))
+        case "open_service":
+            try open(call, try networkServiceUrl(root: try Self.appRoot(), network: string(args, "network"), deviceId: string(args, "deviceId"), port: UInt32(exactly: args["port"] as? Int ?? 0) ?? 0))
         // Fase 4b: aún sin equivalente móvil. Se rechaza con el texto que la SPA muestra.
-        case "device_ping", "open_panel", "open_service", "services_publish_set", "admin_apply",
-             "notifications_set", "autostart_set":
+        case "device_ping", "services_publish_set", "admin_apply", "notifications_set", "autostart_set":
             call.reject("No disponible todavía en el móvil.")
         default:
             call.reject("Operación desconocida.")
+        }
+    }
+
+    /// Abre una URL que ya validó el núcleo en el navegador del sistema.
+    private func open(_ call: CAPPluginCall, _ text: String) throws {
+        guard let url = URL(string: text) else { throw OpenError() }
+        DispatchQueue.main.async {
+            UIApplication.shared.open(url, options: [:]) { ok in
+                if ok { self.done(call, NSNull()) } else { call.reject("No se pudo abrir el enlace.") }
+            }
         }
     }
 
@@ -132,4 +145,8 @@ public class AteneaPlugin: CAPPlugin, CAPBridgedPlugin {
 
 private struct AppGroupError: LocalizedError {
     var errorDescription: String? { "No hay contenedor del App Group." }
+}
+
+private struct OpenError: LocalizedError {
+    var errorDescription: String? { "El enlace no es válido." }
 }

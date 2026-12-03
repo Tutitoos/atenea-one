@@ -48,6 +48,13 @@ fn claves_cifradas_con_la_clave_del_sistema_y_migracion_de_las_que_estaban_en_cl
             0o600
         );
     }
+    // Lo que leen otros como texto (la configuración que mezcla `start`, la CA del relay) NO se cifra:
+    // solo las claves, que lee el propio núcleo.
+    write_secret(&new.join("config.toml"), "interface = \"atenea0\"").unwrap();
+    assert_eq!(
+        std::fs::read_to_string(new.join("config.toml")).unwrap(),
+        "interface = \"atenea0\"\n"
+    );
     read_seed(&new.join("identity.key")).unwrap();
     // La clave de identidad no se confunde con la de Noise aunque se copie encima.
     std::fs::copy(new.join("noise.key"), new.join("copia.key")).unwrap();
