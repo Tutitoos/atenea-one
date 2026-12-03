@@ -60,7 +60,13 @@ public class AteneaPlugin: CAPPlugin, CAPBridgedPlugin {
         case "services_publish_set":
             try servicesPublishSet(root: try Self.appRoot(), network: string(args, "network"), on: args["on"] as? Bool ?? false)
             done(call, NSNull())
-        case "device_ping", "admin_apply", "notifications_set", "autostart_set":
+        case "device_ping":
+            let address = string(args, "address")
+            Task {
+                do { self.done(call, try await TunnelControl.ping(address: address)) }
+                catch { call.reject(Self.userText(error)) }
+            }
+        case "admin_apply", "notifications_set", "autostart_set":
             call.reject("No disponible todavía en el móvil.")
         default:
             call.reject("Operación desconocida.")

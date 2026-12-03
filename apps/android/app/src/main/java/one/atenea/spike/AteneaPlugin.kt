@@ -77,7 +77,8 @@ class AteneaPlugin : Plugin() {
                 servicesPublishSet(root, args.getString("network") ?: "", args.optBoolean("on", false))
                 done(call, JSObject.NULL)
             }
-            "device_ping", "admin_apply",
+            "device_ping" -> done(call, AteneaVpnService.ping(args.getString("address") ?: ""))
+            "admin_apply",
             "notifications_set", "autostart_set" -> call.reject("No disponible todavía en el móvil.")
             else -> call.reject("Operación desconocida.")
         }

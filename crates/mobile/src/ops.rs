@@ -141,7 +141,7 @@ fn resolve<'a>(metas: &'a [Meta], query: &str) -> Res<&'a Meta> {
 
 /// Una línea de petición al motor por su socket local y una línea de respuesta.
 #[cfg(unix)]
-fn ask(socket: &Path, request: &str) -> Result<String, String> {
+pub(crate) fn ask(socket: &Path, request: &str) -> Result<String, String> {
     use std::io::{BufRead, BufReader, Write};
     use std::os::unix::net::UnixStream;
     let mut stream =
@@ -167,7 +167,7 @@ fn ask(socket: &Path, request: &str) -> Result<String, String> {
 }
 
 #[cfg(not(unix))]
-fn ask(_socket: &Path, _request: &str) -> Result<String, String> {
+pub(crate) fn ask(_socket: &Path, _request: &str) -> Result<String, String> {
     Err("IPC local no soportado en este sistema".into())
 }
 
@@ -935,31 +935,6 @@ mod tests {
         }
     }
 
-    fn checksum(data: &[u8]) -> u16 {
-        let mut sum: u32 = data
-            .chunks(2)
-            .map(|c| u32::from(c[0]) << 8 | u32::from(*c.get(1).unwrap_or(&0)))
-            .sum();
-        while sum > 0xffff {
-            sum = (sum & 0xffff) + (sum >> 16);
-        }
-        !(sum as u16)
-    }
-
-    /// Eco ICMP IPv4 mínimo (sin datos) de `src` a `dst`.
-    fn echo(src: [u8; 4], dst: [u8; 4], seq: u16) -> Vec<u8> {
-        let mut icmp = vec![8, 0, 0, 0, 0x42, 0x42, (seq >> 8) as u8, seq as u8];
-        let c = checksum(&icmp);
-        icmp[2..4].copy_from_slice(&c.to_be_bytes());
-        let mut ip = vec![0x45, 0, 0, 28, 0, 0, 0x40, 0, 64, 1, 0, 0];
-        ip.extend_from_slice(&src);
-        ip.extend_from_slice(&dst);
-        let c = checksum(&ip);
-        ip[10..12].copy_from_slice(&c.to_be_bytes());
-        ip.extend_from_slice(&icmp);
-        ip
-    }
-
     /// Prueba de laboratorio (`tests/network-lab/e2e-mobile.sh`): alta con un coordinador real, aprobación fuera
     /// del proceso, túnel por canales y ping a un par real. No corre en `cargo test` normal.
     #[test]
@@ -1016,7 +991,7 @@ mod tests {
         let mut seq = 0u16;
         until("eco ICMP del par", 60, || {
             seq += 1;
-            tun.push_packet(echo(me.octets(), peer.octets(), seq));
+            tun.push_packet(crate::ping::echo_request(me, peer, seq));
             let end = std::time::Instant::now() + std::time::Duration::from_secs(1);
             while let Some(left) = end.checked_duration_since(std::time::Instant::now()) {
                 let Ok(p) = rx.recv_timeout(left) else { break };
@@ -1032,6 +1007,13 @@ mod tests {
             }
             None
         });
+        // El mismo camino que `device_ping`: eco con tap, validación del par y resumen.
+        let summary = session.ping(peer.to_string()).unwrap();
+        std::fs::write(out.join("ping.json"), &summary).unwrap();
+        assert!(
+            json(&summary)["received"].as_u64().unwrap() > 0,
+            "{summary}"
+        );
         let status = until("estado del agente", 10, || {
             network_status(root.clone(), id.clone()).ok()
         });

@@ -86,6 +86,7 @@ class AteneaVpnService : VpnService() {
         channels = tun
         val s = start(config, tun)
         session = s
+        live = s
         Log.i(TAG, "motor arrancado: ${s.status()}")
 
         // El motor aplica la configuración firmada y deja en `network_state` lo que hay que montar.
@@ -181,6 +182,7 @@ class AteneaVpnService : VpnService() {
         runCatching { session?.stop() }.onFailure { Log.w(TAG, "stop", it) }
         runCatching { tunnel?.close() }
         session = null
+        live = null
         tunnel = null
         worker = null
         network = null
@@ -193,6 +195,13 @@ class AteneaVpnService : VpnService() {
 
         /** Quien espera el resultado del último arranque; `null` = túnel establecido, texto = por qué no. */
         @Volatile private var pending: ((String?) -> Unit)? = null
+
+        /** Sesión del túnel en marcha, para `device_ping` desde el plugin (mismo proceso). */
+        @Volatile private var live: Session? = null
+
+        /** Cinco ecos al par por el túnel en marcha; el texto de error es el que ve el usuario. */
+        fun ping(address: String): String =
+            (live ?: throw IllegalStateException("Conecta la red para probar la conexión.")).ping(address)
 
         /** Arranca la red elegida (id, prefijo o nombre) y avisa una sola vez del resultado. */
         fun start(context: Context, network: String, onResult: (String?) -> Unit) {
