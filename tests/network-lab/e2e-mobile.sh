@@ -106,7 +106,10 @@ for _ in $(seq 1 120); do [ -s $OUT/joined.txt ] && break; sleep 1; done
 DEV_M=$(sed -n 's/^dispositivo=//p' $OUT/joined.txt)
 expect_eq "el alta queda pendiente de aprobación" "$(sed -n 's/^estado=//p' $OUT/joined.txt)" pendiente_de_aprobacion
 check "el inventario muestra al dispositivo móvil" bash -c "python3 $CP api GET /api/v1/networks/$NETID/devices | grep -q '$DEV_M'"
-check "el token de un solo uso no se reutiliza" bash -c "! atenea enroll --url $CP_URL --token '$(tokfield m token)' --dir $LAB/x --name otra --insecure-http"
+# Con claves ya creadas: así el rechazo viene del servidor y no de un `bundle.bin` ausente.
+atenea device-init --dir $LAB/x > /dev/null
+check "el token de un solo uso no se reutiliza (lo rechaza el servidor)" bash -c "! atenea enroll --url $CP_URL --token '$(tokfield m token)' --dir $LAB/x --name otra --insecure-http > $LAB/x.out 2>&1 && ! grep -q 'bundle.bin' $LAB/x.out && grep -q . $LAB/x.out"
+echo "       respuesta del servidor: $(tr '\n' ' ' < $LAB/x.out | cut -c1-120)"
 api POST /api/v1/networks/$NETID/devices/$DEV_M/approve >/dev/null && ok "móvil aprobado en el panel" || bad "no se aprobó el móvil"
 touch $OUT/approved
 wait $TESTPID && ok "túnel levantado y ping al par real desde el núcleo móvil" || { bad "la prueba del núcleo móvil falló"; tail -30 $LAB/mobile-test.log; }

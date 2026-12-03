@@ -106,9 +106,11 @@ class AteneaPlugin : Plugin() {
         }
     }
 
+    /** Resuelve cuando el túnel está establecido y rechaza con el motivo real si el servicio no consigue levantarlo. */
     private fun launch(call: PluginCall, network: String) {
-        AteneaVpnService.start(context, network)
-        done(call, "")
+        AteneaVpnService.start(context, network) { error ->
+            if (error == null) done(call, "") else call.reject(error)
+        }
     }
 
     private fun done(call: PluginCall, value: Any) {
@@ -119,9 +121,11 @@ class AteneaPlugin : Plugin() {
     private fun deviceName(): String =
         Settings.Global.getString(context.contentResolver, "device_name")?.takeIf { it.isNotBlank() } ?: Build.MODEL
 
-    private fun userText(e: MobileException): String = when (e) {
-        is MobileException.Operation -> e.reason
-        is MobileException.InvalidConfig -> "configuración inválida: ${e.reason}"
-        else -> e.message ?: "La operación falló."
-    }
+}
+
+/** El texto de un error del núcleo tal como se lo mostramos al usuario (lo usa también el servicio de VPN). */
+internal fun userText(e: MobileException): String = when (e) {
+    is MobileException.Operation -> e.reason
+    is MobileException.InvalidConfig -> "configuración inválida: ${e.reason}"
+    else -> e.message ?: "La operación falló."
 }

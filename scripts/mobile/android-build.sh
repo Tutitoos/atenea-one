@@ -6,7 +6,7 @@
 #   scripts/mobile/android-build.sh [--abis "arm64-v8a x86_64"]
 #
 # Necesita Rust con los targets de Android, cargo-ndk, el NDK y el SDK de Android (ANDROID_HOME,
-# ANDROID_NDK_HOME) y JDK 17 o 21. Solo desarrollo: no firma para distribución ni sube nada.
+# ANDROID_NDK_HOME) y JDK 21. Solo desarrollo: no firma para distribución ni sube nada.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 # shellcheck source=scripts/mobile/lib-mobile.sh

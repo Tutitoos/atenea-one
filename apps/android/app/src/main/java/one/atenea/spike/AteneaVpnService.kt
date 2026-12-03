@@ -11,6 +11,7 @@ import android.system.Os
 import android.system.OsConstants
 import android.system.StructPollfd
 import android.util.Log
+import uniffi.atenea_mobile.MobileException
 import uniffi.atenea_mobile.Session
 import uniffi.atenea_mobile.StatusSnapshot
 import uniffi.atenea_mobile.TunChannels
@@ -32,14 +33,39 @@ class AteneaVpnService : VpnService() {
     private var worker: Thread? = null
 
     @Volatile private var stopping = false
+    @Volatile private var network: String? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             shutdown()
+            report("Se desconectó antes de terminar de conectar.") // sin efecto si nadie espera
             stopSelf()
-        } else if (worker == null) {
-            val network = intent?.getStringExtra(EXTRA_NETWORK) ?: return START_NOT_STICKY
-            worker = thread(name = "atenea-start") { runCatching { bringUp(network) }.onFailure { Log.e(TAG, "arranque", it) } }
+        } else {
+            val requested = intent?.getStringExtra(EXTRA_NETWORK)
+            val running = network
+            if (requested == null) {
+                report("Falta la red que arrancar.")
+            } else if (worker != null) {
+                // Un solo túnel a la vez: pedir otra red mientras hay una en marcha no se ignora en silencio.
+                report(if (running == requested) null else "Ya hay otra red conectada: desconéctala antes de conectar esta.")
+            } else {
+                network = requested
+                worker = thread(name = "atenea-start") {
+                    val error = try {
+                        bringUp(requested)
+                    } catch (e: MobileException) {
+                        userText(e)
+                    } catch (e: Exception) {
+                        Log.e(TAG, "arranque", e)
+                        e.message ?: "No se pudo levantar el túnel."
+                    }
+                    if (error != null) {
+                        shutdown()
+                        stopSelf()
+                    }
+                    report(error)
+                }
+            }
         }
         return START_NOT_STICKY
     }
@@ -49,8 +75,9 @@ class AteneaVpnService : VpnService() {
         super.onDestroy()
     }
 
-    // Se ejecuta fuera del hilo principal: espera al motor y al primer estado de red.
-    private fun bringUp(network: String) {
+    // Se ejecuta fuera del hilo principal: espera al motor y al primer estado de red. Devuelve el motivo si no
+    // consigue levantar el túnel (`null` = establecido); el llamador limpia el motor a medio arrancar.
+    private fun bringUp(network: String): String? {
         val root = File(filesDir, "atenea")
         // La configuración la deja el alta de la SPA (`network_join`).
         val config = networkStartConfig(root.absolutePath, network)
@@ -67,14 +94,14 @@ class AteneaVpnService : VpnService() {
             val st = s.status()
             if (st is StatusSnapshot.Failed) {
                 Log.e(TAG, "motor fallido: ${st.reason}")
-                return
+                return "El motor ha fallado: ${st.reason}"
             }
             Thread.sleep(100)
             net = s.networkState()
         }
         if (net.addrs.isEmpty()) {
             Log.e(TAG, "sin configuración vigente tras 30 s: ${s.status()}")
-            return
+            return "El servidor no ha dado una configuración vigente en 30 s: ¿está aprobado este dispositivo?"
         }
         Log.i(TAG, "red pedida: $net")
 
@@ -95,7 +122,7 @@ class AteneaVpnService : VpnService() {
 
         val pfd = builder.establish() ?: run {
             Log.e(TAG, "establish() devolvió null: falta el permiso de VPN")
-            return
+            return "Android no ha concedido el permiso de VPN."
         }
         tunnel = pfd
         Log.i(TAG, "VPN establecida")
@@ -145,6 +172,7 @@ class AteneaVpnService : VpnService() {
                 Thread.sleep(1000)
             }
         }
+        return null
     }
 
     private fun shutdown() {
@@ -154,6 +182,7 @@ class AteneaVpnService : VpnService() {
         session = null
         tunnel = null
         worker = null
+        network = null
     }
 
     companion object {
@@ -161,9 +190,19 @@ class AteneaVpnService : VpnService() {
         const val ACTION_STOP = "one.atenea.spike.STOP"
         private const val EXTRA_NETWORK = "network"
 
-        /** Arranca la red elegida (id, prefijo o nombre). */
-        fun start(context: Context, network: String) {
+        /** Quien espera el resultado del último arranque; `null` = túnel establecido, texto = por qué no. */
+        @Volatile private var pending: ((String?) -> Unit)? = null
+
+        /** Arranca la red elegida (id, prefijo o nombre) y avisa una sola vez del resultado. */
+        fun start(context: Context, network: String, onResult: (String?) -> Unit) {
+            pending = onResult
             context.startService(Intent(context, AteneaVpnService::class.java).putExtra(EXTRA_NETWORK, network))
+        }
+
+        private fun report(error: String?) {
+            val callback = pending
+            pending = null
+            callback?.invoke(error)
         }
     }
 }
