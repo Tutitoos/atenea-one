@@ -13,6 +13,9 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use tokio::sync::{mpsc, watch};
 
+mod health;
+mod ops;
+
 uniffi::setup_scaffolding!();
 
 const SOCKET_NAME: &str = "a.sock";
@@ -33,7 +36,13 @@ pub enum MobileError {
     NotRunning,
     StateDirTooLong,
     StopTimedOut,
-    InvalidConfig { reason: String },
+    InvalidConfig {
+        reason: String,
+    },
+    /// Una operación de la interfaz falló; `reason` es el texto para el usuario.
+    Operation {
+        reason: String,
+    },
 }
 
 impl std::fmt::Display for MobileError {
@@ -48,6 +57,8 @@ impl std::fmt::Display for MobileError {
             ),
             Self::StopTimedOut => f.write_str("el motor no terminó a tiempo"),
             Self::InvalidConfig { reason } => write!(f, "configuración inválida: {reason}"),
+            // El texto ya es lo que ve el usuario: la SPA lo muestra tal cual.
+            Self::Operation { reason } => f.write_str(reason),
         }
     }
 }

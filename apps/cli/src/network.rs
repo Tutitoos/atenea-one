@@ -278,11 +278,11 @@ mod imp {
     #[cfg(test)]
     use crate::enroll;
     use crate::network_common::{
-        Meta, State, code_info, confirm, is_uuid_name, now, offline_warning, resolve, server_of,
-        short, state_from_status, uuid, write_code_info,
+        Meta, confirm, is_uuid_name, now, offline_warning, resolve, short, write_code_info,
     };
     use crate::network_service::{self, Backend, Service};
     use atenea_crypto::hex;
+    use atenea_enroll::{State, code_info, server_of, state_from_status, uuid};
     use atenea_identity::anchor_fingerprint;
     use atenea_identity::join_code::JoinCode;
     use std::io::{BufRead, Write};
