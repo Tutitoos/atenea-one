@@ -7,6 +7,7 @@
 pub mod cookie;
 pub mod hex;
 pub mod replay;
+pub mod vault;
 
 /// Entero aleatorio del sistema (índices de sesión).
 pub fn random_u32() -> u32 {

@@ -51,6 +51,7 @@ class AteneaPlugin : Plugin() {
     }
 
     private fun dispatch(call: PluginCall, cmd: String, args: JSObject) {
+        StorageKey.ensure(context, root)
         when (cmd) {
             // Como `ClientStatus` de Go, es un objeto y no un texto.
             "client_status" -> done(call, JSObject(clientStatus()))

@@ -8,7 +8,7 @@ mod info;
 #[path = "../../core/src/names.rs"]
 mod names;
 
-pub use files::{device_create, read_seed, write_new, write_secret};
+pub use files::{device_create, read_seed, seal_existing, write_new, write_secret};
 pub use info::{CodeInfo, ConnectivityInfo, State, code_info, server_of, state_from_status, uuid};
 
 use atenea_crypto::hex;

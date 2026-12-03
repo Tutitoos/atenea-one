@@ -1078,7 +1078,7 @@ label = "no escucha"
         assert_eq!(write_changed(&path, b"AOCFfirst", accept), Ok(false));
         assert_eq!(fs::metadata(&path).unwrap().modified().unwrap(), metadata);
         assert!(write_changed(&path, b"invalid", accept).is_err());
-        assert_eq!(fs::read(&path).unwrap(), b"AOCFfirst");
+        assert_eq!(PrivateFiles::read(&path).unwrap(), b"AOCFfirst");
         assert_eq!(write_changed(&path, b"AOCFsecond", accept), Ok(true));
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
         fs::remove_dir_all(dir).unwrap();
@@ -1094,7 +1094,7 @@ label = "no escucha"
             write_changed(&path, b"AOCFold", reject),
             Err("config_rollback")
         );
-        assert_eq!(fs::read(&path).unwrap(), b"AOCFvalid");
+        assert_eq!(PrivateFiles::read(&path).unwrap(), b"AOCFvalid");
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
         fs::remove_dir_all(dir).unwrap();
     }
@@ -1140,7 +1140,7 @@ label = "no escucha"
             (1, 1, 1)
         );
         assert_eq!(status.last_ok_unix, Some(123));
-        assert_eq!(fs::read(&path).unwrap(), b"AOCFtest");
+        assert_eq!(PrivateFiles::read(&path).unwrap(), b"AOCFtest");
         server.join().unwrap();
         fs::remove_dir_all(dir).unwrap();
     }

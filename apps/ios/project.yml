@@ -28,6 +28,7 @@ targets:
         type: folder
         optional: true
       - path: Generated
+      - path: Shared
     dependencies:
       - package: Capacitor
         product: Capacitor
@@ -57,12 +58,14 @@ targets:
       properties:
         com.apple.developer.networking.networkextension: [packet-tunnel-provider]
         com.apple.security.application-groups: [group.$(ATENEA_BUNDLE_PREFIX).spike]
+        keychain-access-groups: ["$(AppIdentifierPrefix)$(ATENEA_BUNDLE_PREFIX).spike.shared"]
   AteneaTunnel:
     type: app-extension
     platform: iOS
     sources:
       - path: Tunnel
       - path: Generated
+      - path: Shared
     dependencies:
       - framework: ../../build/AteneaMobile.xcframework
         embed: false
@@ -84,6 +87,8 @@ targets:
       properties:
         com.apple.developer.networking.networkextension: [packet-tunnel-provider]
         com.apple.security.application-groups: [group.$(ATENEA_BUNDLE_PREFIX).spike]
+        # Grupo de acceso del Keychain compartido por la app y la extensión (clave de almacenamiento, ADR-037).
+        keychain-access-groups: ["$(AppIdentifierPrefix)$(ATENEA_BUNDLE_PREFIX).spike.shared"]
 schemes:
   Atenea:
     build:

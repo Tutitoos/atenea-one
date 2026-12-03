@@ -79,6 +79,7 @@ class AteneaVpnService : VpnService() {
     // consigue levantar el túnel (`null` = establecido); el llamador limpia el motor a medio arrancar.
     private fun bringUp(network: String): String? {
         val root = File(filesDir, "atenea")
+        StorageKey.ensure(this, root.absolutePath)
         // La configuración la deja el alta de la SPA (`network_join`).
         val config = networkStartConfig(root.absolutePath, network)
         val tun = TunChannels()

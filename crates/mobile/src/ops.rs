@@ -14,7 +14,8 @@ use crate::{MobileConfig, MobileError, SOCKET_NAME, health};
 use atenea_crypto::hex;
 use atenea_enroll::{
     Coordinator, State, code_info, device_create, fetch_relay_ca, insert_coordinator, leave,
-    parse_join, register, render, server_of, state_from_status, uuid, write_new, write_secret,
+    parse_join, register, render, seal_existing, server_of, state_from_status, uuid, write_new,
+    write_secret,
 };
 use atenea_identity::anchor_fingerprint;
 use atenea_identity::join_code::JoinCode;
@@ -23,6 +24,34 @@ use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
 type Res<T> = Result<T, MobileError>;
+
+/// Ficheros privados de cada red que el motor lee y escribe (los demás de la carpeta no son secretos).
+const SEALED_FILES: [&str; 4] = ["noise.key", "identity.key", "state.bin", "config.bin"];
+
+/// En Android e iOS ninguna operación que toque claves corre sin la clave de almacenamiento del sistema:
+/// sin ella los ficheros quedarían en claro. En el resto (laboratorio, tests) no hay nada que custodiar.
+pub(crate) fn vault_ready() -> Res<()> {
+    if cfg!(any(target_os = "android", target_os = "ios")) && !atenea_crypto::vault::installed() {
+        return fail("el almacén de claves del sistema no está inicializado");
+    }
+    Ok(())
+}
+
+/// La capa nativa entrega aquí, una vez por proceso, la clave de 32 bytes que custodia el Keystore de
+/// Android o el Keychain de iOS (ADR-037). Desde entonces las claves privadas y el estado de cada red se
+/// escriben cifrados, y los que ya existían en claro se cifran ahora.
+#[uniffi::export]
+pub fn install_storage_key(root: String, key: Vec<u8>) -> Res<()> {
+    atenea_crypto::vault::install(&key).or_else(|e| fail(e.to_string()))?;
+    let root = Path::new(&root);
+    for meta in read_metas(root) {
+        let dir = net_dir(root, &meta.network_id);
+        for name in SEALED_FILES {
+            seal_existing(&dir.join(name)).or_else(fail)?;
+        }
+    }
+    Ok(())
+}
 
 fn fail<T>(reason: impl Into<String>) -> Res<T> {
     Err(MobileError::Operation {
@@ -236,6 +265,7 @@ pub fn network_status(root: String, network: String) -> Res<String> {
 /// Si el servidor ya aceptó la solicitud y algo falla después, se conservan las claves y el error lo dice.
 #[uniffi::export]
 pub fn network_join(root: String, code: String, device_name: Option<String>) -> Res<String> {
+    vault_ready()?;
     match JoinCode::decode(&code) {
         Ok(code) => join_code(Path::new(&root), &code, device_name),
         Err(e) => fail(format!("código no válido: {e}")),
@@ -403,6 +433,7 @@ fn create_private_dir(dir: &Path) -> Result<(), String> {
 /// Con la red conectada se niega: antes hay que pararla.
 #[uniffi::export]
 pub fn network_leave(root: String, network: String, offline: bool) -> Res<String> {
+    vault_ready()?;
     let root = Path::new(&root);
     let metas = read_metas(root);
     let meta = resolve(&metas, &network)?;
@@ -420,6 +451,7 @@ pub fn network_leave(root: String, network: String, offline: bool) -> Res<String
 /// Configuración con la que arrancar la red (`start`): su carpeta como `state_dir` y su `config.toml`.
 #[uniffi::export]
 pub fn network_start_config(root: String, network: String) -> Res<MobileConfig> {
+    vault_ready()?;
     let root = Path::new(&root);
     let metas = read_metas(root);
     let meta = resolve(&metas, &network)?;

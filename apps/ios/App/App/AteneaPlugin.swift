@@ -32,6 +32,8 @@ public class AteneaPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     private func dispatch(_ call: CAPPluginCall, cmd: String, args: JSObject) throws {
+        // Antes de nada: sin la clave de almacenamiento el núcleo se niega a tocar claves privadas.
+        try StorageKey.ensure(root: try Self.appRoot())
         switch cmd {
         // Como `ClientStatus` de Go, es un objeto y no un texto.
         case "client_status":

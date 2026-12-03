@@ -9,16 +9,66 @@ use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 
-/// Escribe un fichero nuevo con permisos 0600; no sobrescribe.
+/// Escribe un fichero nuevo con permisos 0600; no sobrescribe. Con clave de almacenamiento instalada
+/// (móviles, `atenea_crypto::vault`) el contenido queda cifrado.
 #[cfg(unix)]
 pub fn write_secret(path: &Path, content: &str) -> Result<(), String> {
+    let name = path
+        .file_name()
+        .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+    let body = atenea_crypto::vault::seal(
+        &name,
+        zeroize::Zeroizing::new(format!("{content}\n")).as_bytes(),
+    );
     let mut f = fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .mode(0o600)
         .open(path)
         .map_err(|e| format!("{}: {e}", path.display()))?;
-    writeln!(f, "{content}").map_err(|e| e.to_string())
+    f.write_all(&body).map_err(|e| e.to_string())
+}
+
+/// Cifra un fichero privado escrito antes de que hubiera clave de almacenamiento. No hace nada sin clave,
+/// sin fichero o si ya está cifrado; el reemplazo es atómico y 0600.
+#[cfg(unix)]
+pub fn seal_existing(path: &Path) -> Result<(), String> {
+    let fail = |e: std::io::Error| format!("{}: {e}", path.display());
+    if !atenea_crypto::vault::installed() {
+        return Ok(());
+    }
+    let bytes = match fs::read(path) {
+        Ok(bytes) => zeroize::Zeroizing::new(bytes),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(fail(e)),
+    };
+    if atenea_crypto::vault::is_sealed(&bytes) {
+        return Ok(());
+    }
+    let name = path
+        .file_name()
+        .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+    let tmp = path.with_file_name(format!(".{name}.seal"));
+    let _ = fs::remove_file(&tmp);
+    let mut f = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&tmp)
+        .map_err(fail)?;
+    let result = f
+        .write_all(&atenea_crypto::vault::seal(&name, &bytes))
+        .and_then(|()| f.sync_all())
+        .and_then(|()| fs::rename(&tmp, path));
+    if result.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    result.map_err(fail)
+}
+
+#[cfg(not(unix))]
+pub fn seal_existing(_path: &Path) -> Result<(), String> {
+    Ok(())
 }
 
 #[cfg(windows)]
@@ -58,7 +108,15 @@ pub fn read_seed(path: &Path) -> Result<SigningKey, String> {
             path.display()
         ));
     }
-    let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let name = path
+        .file_name()
+        .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+    let bytes = fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let bytes =
+        atenea_crypto::vault::open(&name, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+    let text = zeroize::Zeroizing::new(
+        String::from_utf8(bytes).map_err(|e| format!("{}: {e}", path.display()))?,
+    );
     Ok(signing_key(hex::decode::<32>(&text).ok_or_else(|| {
         format!("{}: se esperan 64 dígitos hex", path.display())
     })?))

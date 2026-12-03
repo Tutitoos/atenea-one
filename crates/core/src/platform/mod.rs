@@ -13,6 +13,10 @@ pub mod local_ipc;
 pub mod macos;
 pub mod mobile;
 pub mod private_files;
+// Aparte de `private_files.rs`: la CLI lo incluye con `#[path]` junto con sus tests, y estos instalan una
+// clave de almacenamiento que es global al proceso y la CLI no debe heredar.
+#[cfg(all(test, unix))]
+mod private_files_sealed_tests;
 #[cfg(target_os = "windows")]
 pub mod service;
 pub mod tun;
