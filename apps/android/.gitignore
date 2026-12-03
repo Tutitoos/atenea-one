@@ -1,6 +1,8 @@
-# Generado por scripts/mobile/android-build.sh
+# Generado por scripts/mobile/android-build.sh y `cap copy` (pnpm --filter @atenea/mobile run copy:android)
 /app/src/main/jniLibs/
 /app/src/main/java/uniffi/
+/app/src/main/assets/public/
+/app/src/main/assets/capacitor.config.json
 /app/build/
 /build/
 /.gradle/

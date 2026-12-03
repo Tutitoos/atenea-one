@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package one.atenea.spike
 
+import android.content.Context
 import android.content.Intent
 import android.net.VpnService
 import android.os.ParcelFileDescriptor
@@ -14,6 +15,7 @@ import uniffi.atenea_mobile.MobileConfig
 import uniffi.atenea_mobile.Session
 import uniffi.atenea_mobile.StatusSnapshot
 import uniffi.atenea_mobile.TunChannels
+import uniffi.atenea_mobile.networkStartConfig
 import uniffi.atenea_mobile.start
 import java.io.File
 import kotlin.concurrent.thread
@@ -38,7 +40,8 @@ class AteneaVpnService : VpnService() {
             shutdown()
             stopSelf()
         } else if (worker == null) {
-            worker = thread(name = "atenea-start") { runCatching { bringUp() }.onFailure { Log.e(TAG, "arranque", it) } }
+            val network = intent?.getStringExtra(EXTRA_NETWORK)
+            worker = thread(name = "atenea-start") { runCatching { bringUp(network) }.onFailure { Log.e(TAG, "arranque", it) } }
         }
         return START_NOT_STICKY
     }
@@ -49,12 +52,18 @@ class AteneaVpnService : VpnService() {
     }
 
     // Se ejecuta fuera del hilo principal: espera al motor y al primer estado de red.
-    private fun bringUp() {
-        val dir = File(filesDir, "atenea")
-        val toml = File(dir, "mobile.toml").readText()
+    private fun bringUp(network: String?) {
+        val root = File(filesDir, "atenea")
+        // Con red, la configuración la deja el alta de la SPA (`network_join`); sin ella, el laboratorio del spike
+        // (scripts/mobile/android-lab.sh) copia `mobile.toml` y las claves a `files/atenea/`.
+        val config = if (network != null) {
+            networkStartConfig(root.absolutePath, network)
+        } else {
+            MobileConfig(root.absolutePath, File(root, "mobile.toml").readText())
+        }
         val tun = TunChannels()
         channels = tun
-        val s = start(MobileConfig(dir.absolutePath, toml), tun)
+        val s = start(config, tun)
         session = s
         Log.i(TAG, "motor arrancado: ${s.status()}")
 
@@ -157,5 +166,13 @@ class AteneaVpnService : VpnService() {
     companion object {
         const val TAG = "atenea"
         const val ACTION_STOP = "one.atenea.spike.STOP"
+        private const val EXTRA_NETWORK = "network"
+
+        /** Arranca la red elegida (id, prefijo o nombre); sin red, la del laboratorio del spike. */
+        fun start(context: Context, network: String?) {
+            val intent = Intent(context, AteneaVpnService::class.java)
+            if (network != null) intent.putExtra(EXTRA_NETWORK, network)
+            context.startService(intent)
+        }
     }
 }

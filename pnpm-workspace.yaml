@@ -1,5 +1,6 @@
 packages:
   - apps/desktop
+  - apps/mobile
   - apps/site
   - apps/web
   - packages/ai-atenea-one

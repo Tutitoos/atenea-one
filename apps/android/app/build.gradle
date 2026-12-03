@@ -1,0 +1,41 @@
+// Copyright 2026 Tutitoos
+// SPDX-License-Identifier: Apache-2.0
+apply plugin: 'com.android.application'
+
+android {
+    // Identificador provisional del spike; el definitivo lo fija el responsable (cuenta de Google Play).
+    namespace = "one.atenea.spike"
+    compileSdk = rootProject.ext.compileSdkVersion
+
+    defaultConfig {
+        applicationId "one.atenea.spike"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 1
+        versionName "0.0.1-spike"
+        aaptOptions {
+            // Como la plantilla de Capacitor: no se omiten los ficheros de una web moderna.
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+
+    buildTypes {
+        debug { debuggable = true }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+
+    sourceSets.main.jniLibs.srcDir 'src/main/jniLibs'
+    // JNA carga libjnidispatch desde el sistema de ficheros: las .so se extraen al instalar.
+    packaging { jniLibs { useLegacyPackaging = true } }
+}
+
+dependencies {
+    implementation "androidx.appcompat:appcompat:${rootProject.ext.androidxAppCompatVersion}"
+    implementation project(':capacitor-android')
+    // UniFFI genera Kotlin sobre JNA; el aar trae libjnidispatch para Android.
+    implementation 'net.java.dev.jna:jna:5.17.0@aar'
+}

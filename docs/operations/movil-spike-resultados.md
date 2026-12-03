@@ -131,6 +131,24 @@ Después, la segunda extensión (arrancada a las 21:42:56 UTC) siguió en `runni
 
 Falta, y necesita al responsable con el iPhone en la mano: el cambio de Wi-Fi a datos y la reconexión (el par del laboratorio está en la LAN y no es alcanzable por datos móviles, así que haría falta un par público), tráfico con la pantalla bloqueada, la prueba de una hora y el consumo de batería. La configuración del laboratorio se deja en `apps/ios/SpikeConfig/` con `scripts/mobile/ios-lab.sh` (`noise.key`, `identity.key`, `config.bin`, `mobile.toml`); esa carpeta está en `.gitignore`.
 
+## 4b. App de Capacitor (2026-12-03)
+
+La app de iPhone es la SPA de `apps/desktop` en un WKWebView de Capacitor 9 (ADR-036), con el plugin `Atenea` en Swift. `scripts/mobile/ios-build.sh --scheme Atenea` copia la SPA y el paquete de Capacitor al Mac y compila. El laboratorio de la sección 4 (`SpikeConfig` y `ios-lab.sh`) se retiró: el túnel arranca con una red unida (`networkStartConfig`) y el alta llega con la tarea 6.
+
+Medido en el Mac (macOS 27.2, Xcode 27.2):
+
+| Prueba | Resultado |
+|---|---|
+| Compilación sin firma, dispositivo y simulador (XCFramework con las dos rebanadas) | `BUILD SUCCEEDED` |
+| Compilación firmada con equipo, en la sesión gráfica del Mac | `BUILD SUCCEEDED`; app y extensión con grupo de aplicaciones y `packet-tunnel-provider` |
+| Simulador: la SPA carga y el plugin responde: `client_status` objeto, `network_list` `[]`, `network_inspect` con código sintético rechaza con texto, `notifications_get` `false`, `autostart_get` `null`, órdenes de la fase 4b y desconocidas con su texto, `up` y `status` de red inexistente con texto | Sí |
+
+No probado:
+
+- El iPhone aparece como «available (paired)» y `devicectl` no lo localiza: no se ha instalado ni lanzado nada en él.
+- El socket Unix del App Group entre app y extensión: sigue sin probarse. Es el primer riesgo de la fase y necesita el iPhone.
+- El túnel real con `up`: necesita una red unida (tarea 6). En el simulador no hay NetworkExtension, así que allí no se puede probar.
+
 ## 5. Qué no se ha probado
 
 - Ninguna ejecución en un Android real; Android solo se probó en emulador (sección 3). En iOS solo hay un iPhone y una versión (sección 4).

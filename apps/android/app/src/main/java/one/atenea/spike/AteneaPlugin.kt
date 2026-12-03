@@ -1,0 +1,127 @@
+// Copyright 2026 Tutitoos
+// SPDX-License-Identifier: Apache-2.0
+package one.atenea.spike
+
+import android.app.Activity
+import android.content.Intent
+import android.net.VpnService
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.result.ActivityResult
+import com.getcapacitor.JSObject
+import com.getcapacitor.Plugin
+import com.getcapacitor.PluginCall
+import com.getcapacitor.PluginMethod
+import com.getcapacitor.annotation.ActivityCallback
+import com.getcapacitor.annotation.CapacitorPlugin
+import uniffi.atenea_mobile.MobileException
+import uniffi.atenea_mobile.clientStatus
+import uniffi.atenea_mobile.networkInspect
+import uniffi.atenea_mobile.networkJoin
+import uniffi.atenea_mobile.networkLeave
+import uniffi.atenea_mobile.networkList
+import uniffi.atenea_mobile.networkStatus
+import java.io.File
+import kotlin.concurrent.thread
+
+/**
+ * Puente de la SPA (ADR-036): `call({cmd, args})` es la misma orden que el escritorio manda a Go y la
+ * resuelve el núcleo Rust por UniFFI. Las respuestas son el texto JSON que la SPA ya valida; los errores,
+ * el texto que se muestra al usuario. Nunca sale una clave privada: el núcleo no las devuelve.
+ */
+@CapacitorPlugin(name = "Atenea")
+class AteneaPlugin : Plugin() {
+    private val root: String
+        get() = File(context.filesDir, "atenea").apply { mkdirs() }.absolutePath
+
+    @PluginMethod
+    fun call(call: PluginCall) {
+        val cmd = call.getString("cmd") ?: return call.reject("Operación desconocida.")
+        val args = call.getObject("args") ?: JSObject()
+        // El núcleo hace E/S y red: fuera del hilo principal.
+        thread(name = "atenea-call") {
+            try {
+                dispatch(call, cmd, args)
+            } catch (e: MobileException) {
+                call.reject(userText(e))
+            } catch (e: Exception) {
+                call.reject(e.message ?: "La operación falló.")
+            }
+        }
+    }
+
+    private fun dispatch(call: PluginCall, cmd: String, args: JSObject) {
+        when (cmd) {
+            // Como `ClientStatus` de Go, es un objeto y no un texto.
+            "client_status" -> done(call, JSObject(clientStatus()))
+            "network_list" -> done(call, networkList(root))
+            "network_legacy" -> done(call, "{\"present\":false}") // no hay instalación heredada en el móvil
+            "network_inspect" -> done(call, networkInspect(args.getString("code") ?: ""))
+            "status" -> done(call, networkStatus(root, args.getString("network") ?: ""))
+            "network_apply" -> apply(call, args)
+            "notifications_get" -> done(call, false)
+            "autostart_get" -> done(call, JSObject.NULL)
+            // Fase 4b: aún sin equivalente móvil. Se rechaza con el texto que la SPA muestra.
+            "device_ping", "open_panel", "open_service", "services_publish_set", "admin_apply",
+            "notifications_set", "autostart_set" -> call.reject("No disponible todavía en el móvil.")
+            else -> call.reject("Operación desconocida.")
+        }
+    }
+
+    private fun apply(call: PluginCall, args: JSObject) {
+        val network = args.getString("network") ?: ""
+        when (args.getString("op")) {
+            "join" -> {
+                val out = networkJoin(root, args.getString("code") ?: "", deviceName())
+                done(call, out)
+            }
+            "leave" -> done(call, networkLeave(root, network, false))
+            "up" -> up(call, network)
+            "down" -> {
+                context.startService(Intent(context, AteneaVpnService::class.java).setAction(AteneaVpnService.ACTION_STOP))
+                done(call, "")
+            }
+            else -> call.reject("Operación desconocida.")
+        }
+    }
+
+    /** Pide el permiso de VPN si falta y arranca el servicio con la red elegida. */
+    private fun up(call: PluginCall, network: String) {
+        val consent = VpnService.prepare(activity)
+        if (consent == null) {
+            launch(call, network)
+        } else {
+            // El diálogo del sistema se abre desde el hilo principal.
+            activity.runOnUiThread { startActivityForResult(call, consent, "vpnConsent") }
+        }
+    }
+
+    @ActivityCallback
+    private fun vpnConsent(call: PluginCall?, result: ActivityResult) {
+        if (call == null) return
+        if (result.resultCode == Activity.RESULT_OK) {
+            launch(call, call.getObject("args")?.getString("network") ?: "")
+        } else {
+            call.reject("Cancelado: no se ha concedido el permiso de VPN.")
+        }
+    }
+
+    private fun launch(call: PluginCall, network: String) {
+        AteneaVpnService.start(context, network)
+        done(call, "")
+    }
+
+    private fun done(call: PluginCall, value: Any) {
+        call.resolve(JSObject().put("value", value))
+    }
+
+    /** El nombre que verá el administrador al aprobar; `names::system_name` no existe en este sistema. */
+    private fun deviceName(): String =
+        Settings.Global.getString(context.contentResolver, "device_name")?.takeIf { it.isNotBlank() } ?: Build.MODEL
+
+    private fun userText(e: MobileException): String = when (e) {
+        is MobileException.Operation -> e.reason
+        is MobileException.InvalidConfig -> "configuración inválida: ${e.reason}"
+        else -> e.message ?: "La operación falló."
+    }
+}

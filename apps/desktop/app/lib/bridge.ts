@@ -11,9 +11,12 @@ export function setBridge(bridge: Bridge): void {
   current = bridge;
 }
 
-/** Es la única superficie que la página invoca. La implementación de Wails se carga bajo demanda: una carcasa que instala la suya no la carga. */
+/** Es la única superficie que la página invoca. La implementación de la plataforma se carga bajo demanda: Wails en
+ * escritorio, el plugin nativo de Capacitor en las apps móviles; una carcasa que instala la suya no carga ninguna. */
 export async function invoke<T = string>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
-  // Import dinámico a propósito (módulo específico de plataforma): solo Wails carga @wailsio/runtime.
-  current ??= (await import('./bridge-wails')).wailsBridge;
+  // Imports dinámicos a propósito (módulos específicos de plataforma): solo se carga la de esta plataforma.
+  const native: { isNativePlatform?: () => boolean } | undefined = Reflect.get(globalThis, 'Capacitor'); // solo existe dentro de la carcasa móvil
+  const mobile = native?.isNativePlatform?.();
+  current ??= mobile ? (await import('./bridge-capacitor')).capacitorBridge : (await import('./bridge-wails')).wailsBridge;
   return current<T>(cmd, args);
 }

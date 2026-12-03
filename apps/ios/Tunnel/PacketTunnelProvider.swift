@@ -5,10 +5,11 @@ import Foundation
 import NetworkExtension
 import os
 
-/// Spike del ADR-035: el motor de `atenea-mobile` corre dentro de la extensión y esta clase es el
-/// puente entre `packetFlow` y los canales de `TunChannels`.
+/// Spike del ADR-035, ya en la app de Capacitor: el motor de `atenea-mobile` corre en este proceso y esta
+/// clase es el puente entre `packetFlow` y los canales de `TunChannels`.
 ///
-/// La configuración (claves, `config.bin` y `mobile.toml`) la deja la app en `atenea/` del App Group.
+/// La red la elige la app al encender el túnel (`providerConfiguration["network"]`); su configuración sale de
+/// `networkStartConfig` dentro del App Group.
 final class PacketTunnelProvider: NEPacketTunnelProvider {
     private let log = Logger(subsystem: "one.atenea.spike", category: "tunnel")
     private var session: Session?
@@ -23,8 +24,12 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         else { throw TunnelError.noGroupKey }
         guard let base = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
         else { throw TunnelError.noContainer(group) }
-        let dir = base.appendingPathComponent("atenea", isDirectory: true)
-        let toml = try String(contentsOf: dir.appendingPathComponent("mobile.toml"), encoding: .utf8)
+        // La app elige la red al encender el túnel (`TunnelControl.up`): su carpeta y su `config.toml` salen del núcleo.
+        guard let network = (protocolConfiguration as? NETunnelProviderProtocol)?.providerConfiguration?["network"] as? String
+        else { throw TunnelError.noNetwork }
+        let config: MobileConfig
+        do { config = try networkStartConfig(root: base.path, network: network) }
+        catch MobileError.Operation(let reason) { throw TunnelError.engine(reason) }
 
         // `devicectl` solo deja leer Library/Caches y Library/Preferences del App Group.
         metricsURL = base.appendingPathComponent("Library/Caches/metrics.log")
@@ -32,7 +37,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         metric("antes_de_start")
         let tun = TunChannels()
         channels = tun
-        let s = try start(config: MobileConfig(stateDir: dir.path, configToml: toml), tun: tun)
+        let s = try start(config: config, tun: tun)
         metric("motor_arrancado")
         log.info("motor arrancado: \(String(describing: s.status()), privacy: .public)")
 
@@ -174,10 +179,12 @@ enum TunnelError: LocalizedError, CustomNSError {
     case noGroupKey
     case noContainer(String)
     case engine(String)
+    case noNetwork
 
     var errorDescription: String? {
         switch self {
         case .noGroupKey: "falta AteneaAppGroup en el Info.plist de la extensión"
+        case .noNetwork: "falta la red en la configuración del túnel"
         case let .noContainer(group): "sin contenedor para el App Group \(group)"
         case let .engine(reason): "motor: \(reason)"
         }

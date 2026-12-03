@@ -1,40 +1,59 @@
-# Spike del ADR-035: app SwiftUI y extensión de túnel con `atenea-mobile`.
-# El proyecto se genera con XcodeGen (`scripts/mobile/ios-build.sh --scheme AteneaSpike`); no se versiona el .xcodeproj.
+# App de Atenea en iPhone (ADR-036): la SPA de apps/desktop dentro de un WKWebView de Capacitor 9, y la
+# extensión de túnel que ejecuta `atenea-mobile` (ADR-035). El proyecto se genera con XcodeGen
+# (`scripts/mobile/ios-build.sh --scheme Atenea`); no se versiona el .xcodeproj.
 # Los datos de la cuenta de Apple no viven aquí: llegan por ATENEA_TEAM_ID y ATENEA_BUNDLE_PREFIX.
-name: AteneaSpike
+name: Atenea
 options:
   deploymentTarget:
     iOS: "17.0"
+packages:
+  # Capacitor 9.0.0 del paquete npm de apps/mobile; `ios-build.sh` lo copia al Mac junto con la SPA.
+  Capacitor:
+    path: ../mobile/node_modules/@capacitor/ios
 settings:
   base:
     SWIFT_VERSION: "5.0"
     DEVELOPMENT_TEAM: ${ATENEA_TEAM_ID}
     ATENEA_BUNDLE_PREFIX: ${ATENEA_BUNDLE_PREFIX}
 targets:
-  AteneaSpike:
+  Atenea:
     type: application
     platform: iOS
     sources:
-      - path: App
-      - path: SpikeConfig
-        optional: true
+      # `App/App` es la carpeta que Capacitor espera; `public/` (la SPA) entra como referencia de carpeta.
+      - path: App/App
+        excludes:
+          - public/**
+      - path: App/App/public
         type: folder
+        optional: true
+      - path: Generated
     dependencies:
+      - package: Capacitor
+        product: Capacitor
+      - framework: ../../build/AteneaMobile.xcframework
+        embed: false
       - target: AteneaTunnel
         embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(ATENEA_BUNDLE_PREFIX).spike
+        # App de iPhone: sin variante de iPad no hay que declarar sus orientaciones.
+        TARGETED_DEVICE_FAMILY: "1"
         # Sin la dylib de vista previa de Xcode: es de depuración y no enlaza con este proyecto.
         ENABLE_DEBUG_DYLIB: NO
+        # El núcleo usa resolv (DNS), como la extensión.
+        OTHER_LDFLAGS: -lresolv
     info:
       path: App/Info.plist
       properties:
         UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
         AteneaAppGroup: group.$(ATENEA_BUNDLE_PREFIX).spike
         AteneaTunnelBundleId: $(ATENEA_BUNDLE_PREFIX).spike.tunnel
     entitlements:
-      path: App/AteneaSpike.entitlements
+      path: App/Atenea.entitlements
       properties:
         com.apple.developer.networking.networkextension: [packet-tunnel-provider]
         com.apple.security.application-groups: [group.$(ATENEA_BUNDLE_PREFIX).spike]
@@ -66,7 +85,7 @@ targets:
         com.apple.developer.networking.networkextension: [packet-tunnel-provider]
         com.apple.security.application-groups: [group.$(ATENEA_BUNDLE_PREFIX).spike]
 schemes:
-  AteneaSpike:
+  Atenea:
     build:
       targets:
-        AteneaSpike: all
+        Atenea: all
