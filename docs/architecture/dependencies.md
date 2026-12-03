@@ -107,6 +107,18 @@ cinco binarios de producto; Debian, macOS y Windows empaquetan exclusivamente
 
 Compatibilidad entre `react-router` 8.5.0, React 19.3.1 y el resto: **no verificada**; se comprueba al crear `apps/web`.
 
+### Cliente móvil: Capacitor (ADR-036; fase 4, tarea 1)
+
+Consultado el 2026-12-03 en npm. Nada de esto está aún en el repositorio: se añade a un `package.json` en la tarea 5 de la fase 4.
+
+| Paquete | Versión observada | Licencia | Uso |
+| --- | --- | --- | --- |
+| `@capacitor/core` | 9.0.0 | MIT | Puente web↔nativo; es lo único de Capacitor que viaja dentro de la app |
+| `@capacitor/android`, `@capacitor/ios` | 9.0.0 | MIT | Bibliotecas nativas que cargan el WebView |
+| `@capacitor/cli` | 9.0.0 | MIT | Herramienta de desarrollo (`cap add`, `cap sync`); no viaja en la app |
+
+El árbol npm de esos cuatro paquetes, escaneado con un script sobre `node_modules` (96 paquetes): MIT 69, BlueOak-1.0.0 12, ISC 10, Unlicense 2, Apache-2.0 2 y 0BSD 1. Son licencias permisivas y casi todo es del CLI (dependencia de desarrollo). **BlueOak-1.0.0** no está en la lista de licencias de `pnpm audit`/`deny.toml` y se revisará cuando entre en el lockfile.
+
 ## Pendiente
 
 - Avisos: el [`NOTICE`](../../NOTICE) del repositorio declara `Copyright 2026 Tutitoos` (2026-10-26) y remite a este documento para los avisos de terceros; el instalador de Windows conserva `WINTUN-LICENSE.txt` de WireGuard LLC.

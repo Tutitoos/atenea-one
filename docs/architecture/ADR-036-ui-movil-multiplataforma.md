@@ -33,7 +33,7 @@ Hechos leídos en el repositorio:
 - Mover la lógica de la CLI a una librería toca el binario de escritorio y es el riesgo de regresión principal; el criterio de salida es que los tests de la CLI pasen sin cambiar ninguna aserción.
 - Un WebView consume memoria en la app, pero no en la extensión de iOS, que es la que tiene el límite de ≈ 50 MiB (6,6 MB medidos).
 
-## Pendiente de comprobar
+## Comprobado y pendiente
 
-- Que la versión vigente de Capacitor acepte la SPA de React Router en modo SPA (`ssr: false`) tal como la construye hoy `react-router build`; si no, se prueba otro empaquetado de la misma SPA antes de cambiar de carcasa.
-- Que el WebView muestre las pantallas con ancho de teléfono sin rehacerlas; si hacen falta cambios grandes de maquetación, se anota en la fase 4b.
+- **Comprobado el 2026-12-03** (fase 4, tarea 1; `docs/operations/movil-spike-resultados.md` §6): la SPA tal cual, con un puente de mentira, carga y navega en un WebView de Android 14 (emulador) y en uno de iOS 27.0 (simulador) con Capacitor 9.0.0. No se probó con el puente real ni en un dispositivo físico.
+- **Pendiente:** que el WebView muestre las pantallas con ancho de teléfono. Con la maqueta actual se corta y falta aplicar las zonas seguras de iOS: hay que hacer una maqueta móvil, que es trabajo de la fase 4b y no se ha estimado.
