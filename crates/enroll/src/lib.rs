@@ -3,11 +3,13 @@
 //! Alta del dispositivo sin transmitir sus claves privadas. Sin consola, sin `clap` y sin elevación:
 //! lo usan la CLI y el cliente móvil.
 mod files;
+mod info;
 // Mismo código que el agente: el nombre del sistema se lee igual al enrolar y al informar.
 #[path = "../../core/src/names.rs"]
 mod names;
 
 pub use files::{device_create, read_seed, write_new, write_secret};
+pub use info::{CodeInfo, ConnectivityInfo, State, code_info, server_of, state_from_status, uuid};
 
 use atenea_crypto::hex;
 use atenea_identity::DeviceBundle;

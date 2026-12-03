@@ -1,0 +1,708 @@
+// Copyright 2026 Tutitoos
+// SPDX-License-Identifier: Apache-2.0
+//! Operaciones que la interfaz (la SPA de escritorio dentro de un WebView, ADR-036) pide al núcleo.
+//!
+//! Cada una devuelve el mismo JSON que la orden equivalente del escritorio (`atenea … --json` o el
+//! estado del agente con su salud), de modo que la SPA las valida con los mismos esquemas. Ninguna
+//! devuelve ni escribe fuera de `root` una clave privada.
+//!
+//! Disposición en disco: una carpeta por red, `<root>/<id sin guiones>/`, con `network.json` (público),
+//! las claves del dispositivo, `config.toml` (lo que `start` mezcla con lo fijo) y el socket `a.sock`
+//! del motor. Esa misma carpeta es el `state_dir` de [`crate::start`].
+
+use crate::{MobileConfig, MobileError, SOCKET_NAME, health};
+use atenea_crypto::hex;
+use atenea_enroll::{
+    Coordinator, State, code_info, device_create, fetch_relay_ca, insert_coordinator, leave,
+    parse_join, register, render, server_of, state_from_status, uuid, write_new, write_secret,
+};
+use atenea_identity::anchor_fingerprint;
+use atenea_identity::join_code::JoinCode;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
+
+type Res<T> = Result<T, MobileError>;
+
+fn fail<T>(reason: impl Into<String>) -> Res<T> {
+    Err(MobileError::Operation {
+        reason: reason.into(),
+    })
+}
+
+/// Claves del `agent.toml` que fija `start` dentro del directorio de estado.
+const FIXED_KEYS: [&str; 6] = [
+    "interface",
+    "ipc_socket",
+    "state_dir",
+    "noise_key_file",
+    "identity_key_file",
+    "config_file",
+];
+
+/// Metadatos NO secretos de una red unida (`network.json`). Nunca contienen el token.
+#[derive(Serialize, Deserialize, Clone)]
+struct Meta {
+    network_id: String,
+    name: String,
+    server: String,
+    url: String,
+    root_anchor_fingerprint: String,
+    device_id: String,
+    device_fingerprint: String,
+    interface: String,
+    listen_port: u16,
+    created: u64,
+    /// `pendiente_de_aprobacion` o `aprobada`.
+    join_status: String,
+}
+
+fn net_dir(root: &Path, network_id: &str) -> PathBuf {
+    root.join(network_id.replace('-', ""))
+}
+
+fn read_metas(root: &Path) -> Vec<Meta> {
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return Vec::new();
+    };
+    let mut metas: Vec<Meta> = entries
+        .flatten()
+        .filter_map(|e| std::fs::read(e.path().join("network.json")).ok())
+        .filter_map(|bytes| serde_json::from_slice(&bytes).ok())
+        .collect();
+    metas.sort_by(|a, b| {
+        a.created
+            .cmp(&b.created)
+            .then(a.network_id.cmp(&b.network_id))
+    });
+    metas
+}
+
+/// Id completo, prefijo o final único (≥ 4 caracteres) o nombre único.
+fn resolve<'a>(metas: &'a [Meta], query: &str) -> Res<&'a Meta> {
+    let q = query.trim().to_lowercase();
+    let compact = q.replace('-', "");
+    let found: Vec<&Meta> = metas
+        .iter()
+        .filter(|m| {
+            let id = m.network_id.replace('-', "");
+            id == compact
+                || (compact.len() >= 4 && (id.starts_with(&compact) || id.ends_with(&compact)))
+                || m.name.to_lowercase() == q
+        })
+        .collect();
+    match found.as_slice() {
+        [m] => Ok(m),
+        [] => fail(format!("ninguna red coincide con «{query}»")),
+        _ => fail(format!("«{query}» es ambiguo: usa el id de la red")),
+    }
+}
+
+/// Una línea de petición al motor por su socket local y una línea de respuesta.
+#[cfg(unix)]
+fn ask(socket: &Path, request: &str) -> Result<String, String> {
+    use std::io::{BufRead, BufReader, Write};
+    use std::os::unix::net::UnixStream;
+    let mut stream =
+        UnixStream::connect(socket).map_err(|e| format!("{}: {e}", socket.display()))?;
+    stream
+        .set_read_timeout(Some(std::time::Duration::from_secs(5)))
+        .map_err(|e| e.to_string())?;
+    writeln!(stream, "{request}").map_err(|e| e.to_string())?;
+    // Mismo tope que el cliente del escritorio (ADR-011 §2): una respuesta mayor falla por JSON truncado.
+    let mut line = String::new();
+    BufReader::new(std::io::Read::take(stream, 4 << 20))
+        .read_line(&mut line)
+        .map_err(|e| e.to_string())?;
+    let reply: Value =
+        serde_json::from_str(&line).map_err(|_| "respuesta vacía o JSON inválido".to_string())?;
+    if let Some(error) = reply.get("error") {
+        return Err(format!(
+            "agente: {}",
+            error.as_str().unwrap_or("orden rechazada")
+        ));
+    }
+    Ok(line.trim().to_owned())
+}
+
+#[cfg(not(unix))]
+fn ask(_socket: &Path, _request: &str) -> Result<String, String> {
+    Err("IPC local no soportado en este sistema".into())
+}
+
+/// Nadie escucha en un socket huérfano: la red está detenida. Un agente cargado que no contesta a tiempo sigue
+/// en marcha.
+fn probe(dir: &Path) -> State {
+    let socket = dir.join(SOCKET_NAME);
+    if !socket.exists() {
+        return State::Stopped;
+    }
+    match ask(&socket, "status") {
+        Ok(text) => state_from_status(&text),
+        Err(e) if e.contains("Connection refused") || e.contains("No such file") => State::Stopped,
+        Err(_) => State::Unknown("el agente no respondió".into()),
+    }
+}
+
+/// El sistema, si la aplicación puede gestionar redes en él y si el núcleo está (siempre, va dentro de la app).
+#[uniffi::export]
+pub fn client_status() -> String {
+    let os = if cfg!(target_os = "android") {
+        "android"
+    } else if cfg!(target_os = "ios") {
+        "ios"
+    } else {
+        std::env::consts::OS
+    };
+    json!({"os": os, "supported": true, "can_join": true, "installed": true}).to_string()
+}
+
+/// Una entrada por red unida con su estado.
+#[uniffi::export]
+pub fn network_list(root: String) -> Res<String> {
+    let root = Path::new(&root);
+    let entries: Vec<Value> = read_metas(root)
+        .iter()
+        .map(|m| {
+            let state = probe(&net_dir(root, &m.network_id));
+            let mut v = serde_json::to_value(m).expect("serializable");
+            v["state"] = state.code().into();
+            if let State::Conflict(d) | State::Unknown(d) = &state {
+                v["detail"] = d.clone().into();
+            }
+            v
+        })
+        .collect();
+    Ok(Value::Array(entries).to_string())
+}
+
+/// Lo que dice un código de unión, sin tocar disco ni red y sin su token.
+#[uniffi::export]
+pub fn network_inspect(code: String) -> Res<String> {
+    let code = match JoinCode::decode(&code) {
+        Ok(code) => code,
+        Err(e) => return fail(format!("código no válido: {e}")),
+    };
+    serde_json::to_string(&code_info(&code)).or_else(|e| fail(e.to_string()))
+}
+
+/// Estado del agente de una red y su salud (`{status, health}`), tal como lo compone el escritorio.
+#[uniffi::export]
+pub fn network_status(root: String, network: String) -> Res<String> {
+    let root = Path::new(&root);
+    let metas = read_metas(root);
+    let meta = resolve(&metas, &network)?;
+    let text = ask(&net_dir(root, &meta.network_id).join(SOCKET_NAME), "status").or_else(fail)?;
+    let status: Value = serde_json::from_str(&text).or_else(|e| fail(e.to_string()))?;
+    let a = health::assess(&status);
+    Ok(json!({
+        "status": status,
+        "health": {"level": a.level(), "text": a.text, "reasons": a.reasons},
+    })
+    .to_string())
+}
+
+/// Une el dispositivo a la red de un código. `device_name` es el nombre que verá el administrador
+/// (la app lo pasa: el sistema no siempre lo expone).
+///
+/// Devuelve las mismas líneas `clave=valor` que `atenea network join` (la SPA lee `huella_dispositivo`).
+/// Si el servidor ya aceptó la solicitud y algo falla después, se conservan las claves y el error lo dice.
+#[uniffi::export]
+pub fn network_join(root: String, code: String, device_name: Option<String>) -> Res<String> {
+    match JoinCode::decode(&code) {
+        Ok(code) => join_code(Path::new(&root), &code, device_name),
+        Err(e) => fail(format!("código no válido: {e}")),
+    }
+}
+
+fn join_code(root: &Path, code: &JoinCode, device_name: Option<String>) -> Res<String> {
+    let id = uuid(&code.network_id);
+    let net_hex = hex::encode(&code.network_id);
+    // Todo lo que puede fallar sin tocar el disco ni el servidor va antes.
+    if read_metas(root).iter().any(|m| m.network_id == id) {
+        return fail(format!(
+            "ya estás unido a esta red ({id}); no se ha cambiado nada"
+        ));
+    }
+    let coordinator = code.connectivity.as_ref().map(Coordinator::from_code);
+    let ca_pem = match code.connectivity.as_ref().and_then(|c| c.relay_ca_sha256) {
+        Some(hash) => Some(fetch_relay_ca(&code.url, &hash, false).or_else(fail)?),
+        None => None,
+    };
+    let dir = net_dir(root, &id);
+    std::fs::create_dir_all(root).or_else(|e| fail(format!("{}: {e}", root.display())))?;
+    if let Err(e) = create_private_dir(&dir) {
+        return fail(e);
+    }
+    let result = provision(&dir, code, &id, &net_hex, coordinator, ca_pem, device_name);
+    match result {
+        Ok(meta) => Ok(format!(
+            "red={id}\ndispositivo={}\nhuella_dispositivo={}\nestado={}",
+            meta.device_id, meta.device_fingerprint, meta.join_status
+        )),
+        Err((message, false)) => {
+            let _ = std::fs::remove_dir_all(&dir);
+            fail(format!("{message} (no se ha dejado nada en el disco)"))
+        }
+        Err((message, true)) => fail(format!(
+            "{message}. El servidor YA aceptó la solicitud: se conservan las claves nuevas del dispositivo; \
+             si no puedes completarla, sal de la red para revocarlo"
+        )),
+    }
+}
+
+/// `Err((mensaje, el servidor ya aceptó))`.
+fn provision(
+    dir: &Path,
+    code: &JoinCode,
+    id: &str,
+    net_hex: &str,
+    coordinator: Option<Coordinator>,
+    ca_pem: Option<String>,
+    device_name: Option<String>,
+) -> Result<Meta, (String, bool)> {
+    let before = |e: String| (e, false);
+    let after = |e: String| (e, true);
+    let (_, _, fingerprint) = device_create(dir).map_err(before)?;
+    let coordinator = match (coordinator, ca_pem) {
+        (Some(c), Some(pem)) => {
+            let path = dir.join("relay-ca.pem");
+            write_secret(&path, pem.trim_end()).map_err(before)?;
+            Some(c.with_relay_ca(path))
+        }
+        (c, _) => c,
+    };
+    let (path, token) = match &code.token {
+        Some(t) => ("/api/v1/enroll".to_owned(), Some(t.as_str())),
+        None => (format!("/api/v1/networks/{id}/join-requests"), None),
+    };
+    // El `agent.toml` se genera antes de registrar: así un fallo aquí no deja al servidor con una solicitud huérfana.
+    let join = parse_join(
+        &json!({"url": code.url, "network_id": net_hex, "root_anchor": hex::encode(&code.root_anchor)})
+            .to_string(),
+        false,
+    )
+    .map_err(before)?;
+    let bundle = atenea_enroll::bundle(dir).map_err(before)?;
+    let params = atenea_enroll::ConfigParams {
+        dir: dir.to_path_buf(),
+        interface: "atenea0".into(),
+        listen: std::net::SocketAddr::from(([0, 0, 0, 0], 0)),
+        handshake_cookie_threshold_per_second: std::num::NonZeroU32::new(100).expect("no cero"),
+        state_dir: None,
+        config_file: None,
+        ipc_socket: None,
+        advertise_routes: Vec::new(),
+        status_socket: None,
+        status_gid: None,
+        insecure_http: false,
+    };
+    let mut table: toml::Table =
+        toml::from_str(&render(&join, &params, &bundle.device_id).map_err(before)?)
+            .map_err(|e| before(e.to_string()))?;
+    if let Some(c) = &coordinator {
+        insert_coordinator(&mut table, &code.url, c, false).map_err(before)?;
+    }
+    for key in FIXED_KEYS {
+        table.remove(key);
+    }
+    let config = toml::to_string(&table).map_err(|e| before(e.to_string()))?;
+    let registered = register(&code.url, &path, token, dir, device_name.as_deref(), false)
+        .map_err(|e| (e.message, e.accepted))?;
+    if registered.network_id.replace('-', "") != net_hex {
+        return Err(after(
+            "el servidor respondió con otra red distinta a la del código".into(),
+        ));
+    }
+    write_secret(&dir.join("config.toml"), &config).map_err(after)?;
+    let meta = Meta {
+        network_id: id.to_owned(),
+        name: code.name.clone(),
+        server: server_of(&code.url),
+        url: code.url.clone(),
+        root_anchor_fingerprint: anchor_fingerprint(&code.root_anchor),
+        device_id: registered.device_id,
+        device_fingerprint: fingerprint,
+        interface: "atenea0".into(),
+        listen_port: 0,
+        created: std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs()),
+        join_status: if registered.status == "approved" {
+            "aprobada"
+        } else {
+            "pendiente_de_aprobacion"
+        }
+        .into(),
+    };
+    let json = serde_json::to_vec_pretty(&meta).map_err(|e| after(e.to_string()))?;
+    write_new(&dir.join("network.json"), &json).map_err(after)?;
+    Ok(meta)
+}
+
+#[cfg(unix)]
+fn create_private_dir(dir: &Path) -> Result<(), String> {
+    use std::os::unix::fs::DirBuilderExt;
+    std::fs::DirBuilder::new()
+        .mode(0o700)
+        .create(dir)
+        .map_err(|e| format!("{}: {e}", dir.display()))
+}
+
+#[cfg(not(unix))]
+fn create_private_dir(dir: &Path) -> Result<(), String> {
+    std::fs::create_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))
+}
+
+/// Saca el dispositivo de la red: lo revoca en el servidor (salvo `offline`) y borra su estado local.
+/// Con la red conectada se niega: antes hay que pararla.
+#[uniffi::export]
+pub fn network_leave(root: String, network: String, offline: bool) -> Res<String> {
+    let root = Path::new(&root);
+    let metas = read_metas(root);
+    let meta = resolve(&metas, &network)?;
+    let dir = net_dir(root, &meta.network_id);
+    if !matches!(probe(&dir), State::Stopped) {
+        return fail("la red está en marcha: desconéctala antes de salir de ella");
+    }
+    if !offline {
+        leave(&meta.url, &meta.device_id, &dir).or_else(fail)?;
+    }
+    std::fs::remove_dir_all(&dir).or_else(|e| fail(format!("{}: {e}", dir.display())))?;
+    Ok(format!("red={}\nrevocado={}", meta.network_id, !offline))
+}
+
+/// Configuración con la que arrancar la red (`start`): su carpeta como `state_dir` y su `config.toml`.
+#[uniffi::export]
+pub fn network_start_config(root: String, network: String) -> Res<MobileConfig> {
+    let root = Path::new(&root);
+    let metas = read_metas(root);
+    let meta = resolve(&metas, &network)?;
+    let dir = net_dir(root, &meta.network_id);
+    let config_toml = std::fs::read_to_string(dir.join("config.toml"))
+        .or_else(|e| fail(format!("config.toml: {e}")))?;
+    Ok(MobileConfig {
+        state_dir: dir.to_string_lossy().into_owned(),
+        config_toml,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use atenea_identity::{generate_seed, signing_key};
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::{Arc, Mutex};
+
+    /// Coordinador de mentira en loopback: responde al alta con `enroll_status` y a la baja con 200.
+    struct Fake {
+        url: String,
+        requests: Arc<Mutex<Vec<String>>>,
+    }
+
+    fn fake(enroll_status: u16, network_id: &str) -> Fake {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let seen = requests.clone();
+        let network_id = network_id.to_owned();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut s) = stream else { return };
+                let mut buf = Vec::new();
+                let mut chunk = [0u8; 4096];
+                // Cabecera completa y, si la hay, el cuerpo.
+                loop {
+                    let n = s.read(&mut chunk).unwrap_or(0);
+                    buf.extend_from_slice(&chunk[..n]);
+                    let text = String::from_utf8_lossy(&buf);
+                    let Some(end) = text.find("\r\n\r\n") else {
+                        if n == 0 {
+                            break;
+                        }
+                        continue;
+                    };
+                    let length = text[..end]
+                        .lines()
+                        .find_map(|l| {
+                            l.to_lowercase()
+                                .strip_prefix("content-length:")
+                                .map(|v| v.trim().parse().unwrap_or(0))
+                        })
+                        .unwrap_or(0usize);
+                    if buf.len() >= end + 4 + length || n == 0 {
+                        break;
+                    }
+                }
+                let text = String::from_utf8_lossy(&buf).into_owned();
+                let line = text.lines().next().unwrap_or_default().to_owned();
+                seen.lock().unwrap().push(line.clone());
+                let (status, body) = if line.contains("/device/leave") {
+                    (200, "{}".to_owned())
+                } else if enroll_status == 201 {
+                    (
+                        201,
+                        format!(
+                            r#"{{"device_id":"11111111-2222-3333-4444-555555555555","network_id":"{network_id}","status":"pending"}}"#
+                        ),
+                    )
+                } else {
+                    (
+                        enroll_status,
+                        r#"{"error":{"code":"x","message":"SECRETO"}}"#.to_owned(),
+                    )
+                };
+                let _ = write!(
+                    s,
+                    "HTTP/1.1 {status} X\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            }
+        });
+        Fake { url, requests }
+    }
+
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+
+    struct Root(PathBuf);
+    impl Drop for Root {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    fn root() -> Root {
+        let dir = std::env::temp_dir().join(format!(
+            "ao-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        Root(dir)
+    }
+
+    fn code(url: &str, token: Option<&str>) -> JoinCode {
+        JoinCode {
+            url: url.into(),
+            network_id: [7; 16],
+            root_anchor: signing_key(generate_seed()).verifying_key().to_bytes(),
+            name: "Casa".into(),
+            token: token.map(str::to_owned),
+            connectivity: None,
+        }
+    }
+
+    const ID: &str = "07070707-0707-0707-0707-070707070707";
+
+    fn json(text: &str) -> Value {
+        serde_json::from_str(text).unwrap()
+    }
+
+    #[test]
+    fn join_list_and_leave_follow_the_desktop_json_without_leaking_keys() {
+        let server = fake(201, ID);
+        let root = root();
+        let root_s = root.0.to_string_lossy().into_owned();
+        let out = join_code(
+            &root.0,
+            &code(&server.url, Some("TOKEN-SECRETO")),
+            Some("Móvil".into()),
+        )
+        .unwrap();
+        assert!(out.contains("huella_dispositivo="), "{out}");
+        assert!(out.contains("estado=pendiente_de_aprobacion"), "{out}");
+
+        // Misma forma que `atenea network list --json` (esquema `network` de la SPA).
+        let list = json(&network_list(root_s.clone()).unwrap());
+        let [net] = list.as_array().unwrap().as_slice() else {
+            panic!("{list}")
+        };
+        for key in [
+            "network_id",
+            "name",
+            "server",
+            "url",
+            "interface",
+            "join_status",
+            "state",
+        ] {
+            assert!(net[key].is_string(), "{key}: {net}");
+        }
+        assert!(net["listen_port"].is_u64());
+        assert_eq!(net["network_id"], ID);
+        assert_eq!(net["state"], "detenida");
+
+        // Ninguna respuesta ni fichero público lleva el token ni las claves privadas.
+        let dir = net_dir(&root.0, ID);
+        let secrets: Vec<String> = ["noise.key", "identity.key"]
+            .iter()
+            .map(|f| {
+                std::fs::read_to_string(dir.join(f))
+                    .unwrap()
+                    .trim()
+                    .to_owned()
+            })
+            .collect();
+        let status_err = network_status(root_s.clone(), "Casa".into())
+            .unwrap_err()
+            .to_string();
+        let config = network_start_config(root_s.clone(), "Casa".into()).unwrap();
+        for text in [
+            out,
+            list.to_string(),
+            status_err,
+            config.config_toml.clone(),
+            std::fs::read_to_string(dir.join("network.json")).unwrap(),
+        ] {
+            assert!(!text.contains("TOKEN-SECRETO"), "{text}");
+            for secret in &secrets {
+                assert!(!text.contains(secret), "clave privada en {text}");
+            }
+        }
+        // `start` fija lo suyo: el `config.toml` no puede repetirlo.
+        let table: toml::Table = toml::from_str(&config.config_toml).unwrap();
+        for key in FIXED_KEYS {
+            assert!(!table.contains_key(key), "{key}");
+        }
+        assert_eq!(config.state_dir, dir.to_string_lossy());
+
+        // Un segundo alta con el mismo código no cambia nada.
+        let again = join_code(&root.0, &code(&server.url, Some("T")), None).unwrap_err();
+        assert!(again.to_string().contains("ya estás unido"), "{again}");
+
+        // Salir: revoca en el servidor y borra el estado.
+        let left = network_leave(root_s.clone(), "0707".into(), false).unwrap();
+        assert!(left.contains("revocado=true"), "{left}");
+        assert!(!dir.exists());
+        assert!(
+            server
+                .requests
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|l| l.contains("POST /api/v1/device/leave"))
+        );
+        assert_eq!(network_list(root_s).unwrap(), "[]");
+    }
+
+    #[test]
+    fn a_rejected_join_leaves_nothing_and_never_echoes_the_server() {
+        let server = fake(409, ID);
+        let root = root();
+        let e = join_code(&root.0, &code(&server.url, None), Some("Móvil".into()))
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("no se ha dejado nada"), "{e}");
+        assert!(!e.contains("SECRETO"), "{e}");
+        assert!(std::fs::read_dir(&root.0).unwrap().next().is_none());
+        assert!(
+            server
+                .requests
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|l| l.contains(&format!("/api/v1/networks/{ID}/join-requests")))
+        );
+    }
+
+    #[test]
+    fn a_server_answering_for_another_network_keeps_the_keys_and_says_so() {
+        let server = fake(201, "99999999-9999-9999-9999-999999999999");
+        let root = root();
+        let e = join_code(&root.0, &code(&server.url, None), Some("Móvil".into()))
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("YA aceptó"), "{e}");
+        assert!(net_dir(&root.0, ID).join("identity.key").exists());
+        // Sin `network.json` no figura como red unida: no hay estado a medias que listar.
+        assert_eq!(
+            network_list(root.0.to_string_lossy().into_owned()).unwrap(),
+            "[]"
+        );
+    }
+
+    #[test]
+    fn inspect_and_client_status_match_the_spa_schemas() {
+        let text = code("https://panel.example.test", Some("TOKEN-SECRETO"))
+            .encode()
+            .unwrap();
+        let info = network_inspect(text).unwrap();
+        assert!(!info.contains("TOKEN-SECRETO"));
+        let v = json(&info);
+        assert_eq!(v["has_token"], true);
+        assert_eq!(v["network_id"], ID);
+        assert_eq!(v["server"], "panel.example.test");
+        for key in ["name", "root_fingerprint"] {
+            assert!(v[key].is_string(), "{key}");
+        }
+        assert!(
+            network_inspect("ATENEA1-nada".into())
+                .unwrap_err()
+                .to_string()
+                .contains("código no válido")
+        );
+        let c = json(&client_status());
+        assert!(c["os"].is_string());
+        for key in ["supported", "can_join", "installed"] {
+            assert_eq!(c[key], true, "{key}");
+        }
+    }
+
+    #[test]
+    fn unknown_networks_are_reported() {
+        let root = root();
+        let s = root.0.to_string_lossy().into_owned();
+        assert!(
+            network_status(s.clone(), "nada".into())
+                .unwrap_err()
+                .to_string()
+                .contains("ninguna red")
+        );
+        assert!(network_leave(s, "nada".into(), true).is_err());
+    }
+
+    /// Con el motor real: el `config.toml` que deja el alta lo acepta `start`, el estado sale con su salud y
+    /// una red en marcha no se puede abandonar. Es la única prueba que arranca el motor en este binario.
+    #[cfg(unix)]
+    #[test]
+    fn a_joined_network_starts_reports_health_and_cannot_be_left_while_running() {
+        let server = fake(201, ID);
+        let root = root();
+        let s = root.0.to_string_lossy().into_owned();
+        join_code(&root.0, &code(&server.url, None), Some("Móvil".into())).unwrap();
+        let session = crate::start(
+            network_start_config(s.clone(), ID.into()).unwrap(),
+            crate::TunChannels::new(),
+        )
+        .unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let reply = loop {
+            match network_status(s.clone(), ID.into()) {
+                Ok(r) => break r,
+                Err(e) => {
+                    assert!(std::time::Instant::now() < deadline, "sin estado: {e}");
+                    std::thread::sleep(std::time::Duration::from_millis(50));
+                }
+            }
+        };
+        let v = json(&reply);
+        assert!(v["status"]["public_key"].is_string(), "{reply}");
+        assert!(["ok", "degraded", "down"].contains(&v["health"]["level"].as_str().unwrap()));
+        assert!(v["health"]["reasons"].is_array());
+        assert_ne!(
+            json(&network_list(s.clone()).unwrap())[0]["state"],
+            "detenida"
+        );
+        let e = network_leave(s.clone(), ID.into(), true)
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("en marcha"), "{e}");
+        session.stop().unwrap();
+        assert_eq!(
+            json(&network_list(s.clone()).unwrap())[0]["state"],
+            "detenida"
+        );
+        network_leave(s, ID.into(), true).unwrap();
+    }
+}

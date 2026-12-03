@@ -96,12 +96,11 @@ pub use system::*;
 mod system {
     use super::{allocate_port, legacy_port, read_metas, result_json, valid_nonce};
     use crate::network_common::{
-        Meta, State, code_info, confirm, now, offline_warning, resolve, server_of, short,
-        state_from_status, write_code_info,
+        Meta, confirm, now, offline_warning, resolve, short, write_code_info,
     };
     use crate::network_service::Service;
-    use crate::{enroll, issue};
     use atenea_crypto::hex;
+    use atenea_enroll::{State, code_info, server_of, state_from_status};
     use atenea_identity::anchor_fingerprint;
     use atenea_identity::join_code::JoinCode;
     use atenea_windows::{

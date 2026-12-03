@@ -409,7 +409,13 @@ name = "atenea-mobile"
 version = "0.1.43"
 dependencies = [
  "atenea-core",
+ "atenea-crypto",
+ "atenea-enroll",
+ "atenea-identity",
+ "serde",
+ "serde_json",
  "tokio",
+ "toml 1.2.3+spec-1.1.0",
  "uniffi",
 ]
 

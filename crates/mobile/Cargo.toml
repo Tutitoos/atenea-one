@@ -16,6 +16,12 @@ crate-type = ["lib", "cdylib", "staticlib"]
 
 [dependencies]
 atenea-core.workspace = true
+atenea-crypto.workspace = true
+atenea-enroll.workspace = true
+atenea-identity.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
 tokio.workspace = true
 uniffi = { version = "0.33", features = ["cli"] }
 
