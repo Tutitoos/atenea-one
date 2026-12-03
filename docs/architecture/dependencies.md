@@ -107,6 +107,18 @@ cinco binarios de producto; Debian, macOS y Windows empaquetan exclusivamente
 
 Compatibilidad entre `react-router` 8.5.0, React 19.3.1 y el resto: **no verificada**; se comprueba al crear `apps/web`.
 
+### Cliente móvil: Capacitor (ADR-036; fase 4, tarea 1)
+
+Consultado el 2026-12-03 en npm. Entraron en `apps/mobile` en la tarea 5 de la fase 4 (PR #309).
+
+| Paquete | Versión observada | Licencia | Uso |
+| --- | --- | --- | --- |
+| `@capacitor/core` | 9.0.0 | MIT | Puente web↔nativo; es lo único de Capacitor que viaja dentro de la app |
+| `@capacitor/android`, `@capacitor/ios` | 9.0.0 | MIT | Bibliotecas nativas que cargan el WebView |
+| `@capacitor/cli` | 9.0.0 | MIT | Herramienta de desarrollo (`cap add`, `cap sync`); no viaja en la app |
+
+Estado a 2026-12-03 (fase 4, cierre): los cuatro paquetes están en `apps/mobile` (`@atenea/mobile`, versión fijada en `pnpm-lock.yaml`). `pnpm licenses list --filter @atenea/mobile` sobre el lockfile da MIT, ISC, Apache-2.0, 0BSD y **BlueOak-1.0.0 en 12 paquetes, todos marcados `dev`** (`glob`, `minimatch`, `tar`, `rimraf`, `lru-cache`, `sax`, `minipass`, `yallist`, `chownr`, `path-scurry`, `package-json-from-dist`, `@isaacs/nonrecursive-glob-match`): cuelgan de `@capacitor/cli` y no viajan en la app. BlueOak-1.0.0 (Blue Oak Model License) es permisiva, pero **no está en la lista de `deny.toml`**; esa lista solo aplica a crates de Rust y a este árbol no lo revisa ninguna comprobación de CI (`pnpm audit --prod` mira vulnerabilidades, no licencias). Queda anotada como excepción de desarrollo pendiente de que el responsable la acepte. **No revisado:** las licencias de lo que Gradle (Capacitor Android, AndroidX, JNA) y SwiftPM (Capacitor iOS) descargan al compilar las apps; hay que hacerlo antes de cualquier build que no sea de desarrollo.
+
 ## Pendiente
 
 - Avisos: el [`NOTICE`](../../NOTICE) del repositorio declara `Copyright 2026 Tutitoos` (2026-10-26) y remite a este documento para los avisos de terceros; el instalador de Windows conserva `WINTUN-LICENSE.txt` de WireGuard LLC.
