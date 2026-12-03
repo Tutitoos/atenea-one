@@ -4,6 +4,8 @@
 
 Registro de lo medido para [ADR-035](../architecture/ADR-035-cliente-movil.md). Cada dato lleva fecha, máquina y versión. Lo que no se probó está en su propia sección y no se da por hecho.
 
+> **Nota (fase 4):** `scripts/mobile/android-lab.sh`, `lab-lib.sh` e `ios-lab.sh`, citados en las mediciones de abajo, se retiraron cuando el alta pasó a la SPA; siguen en el historial de Git. Su papel de laboratorio lo cubre [`e2e-movil.md`](e2e-movil.md).
+
 ## 1. Línea base de compilación (2026-12-02, commit de `main` `d43c59b`)
 
 `cargo check -p atenea-agent` para los targets móviles, sin cambios en el código.
