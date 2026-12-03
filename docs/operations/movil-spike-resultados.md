@@ -175,3 +175,25 @@ Hallazgos:
 - **iOS:** la cabecera de la app queda bajo la barra de estado, falta aplicar las zonas seguras (`env(safe-area-inset-*)`).
 - **Alcance:** el puente era de mentira. No se probó el túnel, ninguna operación real, ni un dispositivo físico (iPhone o Android). El simulador de iOS no sirve para la extensión de túnel (ver sección 4), pero sí para el WebView.
 - Los proyectos de Capacitor del spike se borraron; lo que queda en el repositorio es este texto y la entrada de `dependencies.md`.
+
+## 7. Alta de un iPhone físico contra el piloto (2026-12-03)
+
+Prueba con el responsable presente: la app de desarrollo (`Atenea`, con la maqueta móvil de #316) se compiló en el Mac y se instaló en un iPhone 15 Pro Max con `devicectl`. La firma por SSH falla (`errSecInternalComponent`, ver §5); firmó bien un `xcodebuild -allowProvisioningUpdates` lanzado desde Terminal en la sesión gráfica del Mac (llavero desbloqueado), con un `.command` abierto con `open -a Terminal`. El responsable emitió un código de unión con token de un solo uso y 10 minutos de validez, lo pegó en la app (Redes → «Revisar código») y confirmó la unión.
+
+Lo verificado, leyendo el inventario de Atenea One sin modificarlo:
+
+| Comprobación | Resultado |
+|---|---|
+| Aparece un dispositivo nuevo en la red del piloto que no estaba antes | Sí; los otros cuatro no cambiaron |
+| `status` | `approved` (aprobado en el momento del alta) |
+| `join_origin` | `token` |
+| Nombre | `iPhone` más 4 caracteres (el sufijo de #313) |
+| `revoked_at` | vacío |
+| `last_config_at`, endpoints, conexión | vacíos / `unknown`: el túnel no se activó |
+
+Límites:
+
+- No se probó el túnel (`up`), ni tráfico, ni ping, ni el socket del motor entre app y extensión.
+- El laboratorio de red no sirvió para el iPhone: su control plane está en una red privada de contenedores y el código real exige `https`, así que se usó el piloto con la autorización del responsable.
+- Una sola prueba, un solo iPhone y una sola versión de iOS; no se midió la duración del alta.
+- El dispositivo queda unido al piloto hasta que el responsable lo retire (Redes → «Salir de la red…» o desde el panel).
