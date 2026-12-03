@@ -100,7 +100,6 @@ mod system {
         state_from_status, write_code_info,
     };
     use crate::network_service::Service;
-    use crate::{enroll, issue};
     use atenea_crypto::hex;
     use atenea_identity::anchor_fingerprint;
     use atenea_identity::join_code::JoinCode;
