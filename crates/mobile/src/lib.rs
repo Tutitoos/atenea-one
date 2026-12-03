@@ -15,6 +15,7 @@ use tokio::sync::{mpsc, watch};
 
 mod health;
 mod ops;
+pub use ops::install_storage_key;
 
 uniffi::setup_scaffolding!();
 
@@ -238,6 +239,7 @@ fn toml_string(path: &Path) -> String {
 
 #[uniffi::export]
 pub fn start(config: MobileConfig, tun: Arc<TunChannels>) -> Result<Arc<Session>, MobileError> {
+    ops::vault_ready()?;
     if socket_path_len(&config.state_dir) > MAX_SOCKET_PATH {
         return Err(MobileError::StateDirTooLong);
     }

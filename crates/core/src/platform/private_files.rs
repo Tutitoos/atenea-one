@@ -44,23 +44,27 @@ impl PrivateFiles {
         Ok(file)
     }
 
+    /// Nombre del fichero: dato asociado del cifrado en reposo (móviles), común a leer y a reemplazar.
+    fn name(path: &Path) -> String {
+        path.file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    }
+
     pub(crate) fn read(path: &Path) -> io::Result<Vec<u8>> {
         use std::io::Read;
 
         let mut bytes = Vec::new();
         Self::open_private(path)?.read_to_end(&mut bytes)?;
-        Ok(bytes)
+        atenea_crypto::vault::open(&Self::name(path), bytes).map_err(io::Error::other)
     }
 
     pub(crate) fn read_secret(path: &Path) -> Result<Zeroizing<String>, String> {
-        use std::io::Read;
-
         let fail = |e: io::Error| format!("{}: {e}", path.display());
-        let mut text = Zeroizing::new(String::new());
-        Self::open_private(path)
-            .and_then(|mut file| file.read_to_string(&mut text))
-            .map_err(fail)?;
-        Ok(text)
+        let bytes = Self::read(path).map_err(fail)?;
+        String::from_utf8(bytes)
+            .map(Zeroizing::new)
+            .map_err(|e| fail(io::Error::other(e)))
     }
 
     pub(crate) fn create_new(path: &Path) -> io::Result<File> {
@@ -80,9 +84,10 @@ impl PrivateFiles {
 
         let suffix = atenea_crypto::hex::encode(&atenea_identity::generate_seed()[..16]);
         let tmp = path.with_file_name(format!("{prefix}{suffix}.tmp"));
+        let body = atenea_crypto::vault::seal(&Self::name(path), body);
         let mut file = Self::create_new(&tmp)?;
         let result = (|| {
-            file.write_all(body)?;
+            file.write_all(&body)?;
             file.sync_all()?;
             std::fs::rename(&tmp, path)?;
             File::open(

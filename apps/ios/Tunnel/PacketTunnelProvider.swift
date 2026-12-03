@@ -24,6 +24,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         else { throw TunnelError.noGroupKey }
         guard let base = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
         else { throw TunnelError.noContainer(group) }
+        do { try StorageKey.ensure(root: base.path) }
+        catch { throw TunnelError.engine(error.localizedDescription) }
         // La app elige la red al encender el túnel (`TunnelControl.up`): su carpeta y su `config.toml` salen del núcleo.
         guard let network = (protocolConfiguration as? NETunnelProviderProtocol)?.providerConfiguration?["network"] as? String
         else { throw TunnelError.noNetwork }
