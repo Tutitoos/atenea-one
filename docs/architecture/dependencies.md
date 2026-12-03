@@ -109,7 +109,7 @@ Compatibilidad entre `react-router` 8.5.0, React 19.3.1 y el resto: **no verific
 
 ### Cliente móvil: Capacitor (ADR-036; fase 4, tarea 1)
 
-Consultado el 2026-12-03 en npm. Nada de esto está aún en el repositorio: se añade a un `package.json` en la tarea 5 de la fase 4.
+Consultado el 2026-12-03 en npm. Entraron en `apps/mobile` en la tarea 5 de la fase 4 (PR #309).
 
 | Paquete | Versión observada | Licencia | Uso |
 | --- | --- | --- | --- |
@@ -117,7 +117,7 @@ Consultado el 2026-12-03 en npm. Nada de esto está aún en el repositorio: se a
 | `@capacitor/android`, `@capacitor/ios` | 9.0.0 | MIT | Bibliotecas nativas que cargan el WebView |
 | `@capacitor/cli` | 9.0.0 | MIT | Herramienta de desarrollo (`cap add`, `cap sync`); no viaja en la app |
 
-El árbol npm de esos cuatro paquetes, escaneado con un script sobre `node_modules` (96 paquetes): MIT 69, BlueOak-1.0.0 12, ISC 10, Unlicense 2, Apache-2.0 2 y 0BSD 1. Son licencias permisivas y casi todo es del CLI (dependencia de desarrollo). **BlueOak-1.0.0** no está en la lista de licencias de `pnpm audit`/`deny.toml` y se revisará cuando entre en el lockfile.
+Estado a 2026-12-03 (fase 4, cierre): los cuatro paquetes están en `apps/mobile` (`@atenea/mobile`, versión fijada en `pnpm-lock.yaml`). `pnpm licenses list --filter @atenea/mobile` sobre el lockfile da MIT, ISC, Apache-2.0, 0BSD y **BlueOak-1.0.0 en 12 paquetes, todos marcados `dev`** (`glob`, `minimatch`, `tar`, `rimraf`, `lru-cache`, `sax`, `minipass`, `yallist`, `chownr`, `path-scurry`, `package-json-from-dist`, `@isaacs/nonrecursive-glob-match`): cuelgan de `@capacitor/cli` y no viajan en la app. BlueOak-1.0.0 (Blue Oak Model License) es permisiva, pero **no está en la lista de `deny.toml`**; esa lista solo aplica a crates de Rust y a este árbol no lo revisa ninguna comprobación de CI (`pnpm audit --prod` mira vulnerabilidades, no licencias). Queda anotada como excepción de desarrollo pendiente de que el responsable la acepte. **No revisado:** las licencias de lo que Gradle (Capacitor Android, AndroidX, JNA) y SwiftPM (Capacitor iOS) descargan al compilar las apps; hay que hacerlo antes de cualquier build que no sea de desarrollo.
 
 ## Pendiente
 

@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # ADR-036: La UI del móvil es la de escritorio en un WebView (Capacitor)
 
-- **Estado:** **Aceptado** el 2026-12-03 por el responsable («usa una UI multiplataforma»); la herramienta concreta (Capacitor) la propone este ADR y queda sujeta a la comprobación de la tarea 1 de la fase 4. Sin implementar.
+- **Estado:** **Aceptado** el 2026-12-03 por el responsable («usa una UI multiplataforma»); **implementado en parte** al cerrar la fase 4 (ver «Comprobado y pendiente»). La herramienta (Capacitor 9.0.0) la comprobó la tarea 1 de la fase 4.
 - **Sustituye:** la parte de ADR-035 §1 que fijaba dos interfaces nativas (SwiftUI y Compose). El túnel y el núcleo no cambian: siguen siendo nativos (extensión `NEPacketTunnelProvider` y `VpnService`) sobre `atenea-core` con UniFFI.
 - **Relacionados:** [ADR-035](ADR-035-cliente-movil.md), spec `docs/superpowers/specs/2026-12-02-movil-design.md` (objetivo 6, paridad con el escritorio).
 
@@ -37,3 +37,5 @@ Hechos leídos en el repositorio:
 
 - **Comprobado el 2026-12-03** (fase 4, tarea 1; `docs/operations/movil-spike-resultados.md` §6): la SPA tal cual, con un puente de mentira, carga y navega en un WebView de Android 14 (emulador) y en uno de iOS 27.0 (simulador) con Capacitor 9.0.0. No se probó con el puente real ni en un dispositivo físico.
 - **Pendiente:** que el WebView muestre las pantallas con ancho de teléfono. Con la maqueta actual se corta y falta aplicar las zonas seguras de iOS: hay que hacer una maqueta móvil, que es trabajo de la fase 4b y no se ha estimado.
+- **Implementado y comprobado al cerrar la fase 4** (2026-12-03): `bridge.ts` es una interfaz con implementaciones de Wails y de Capacitor (los tests de escritorio no cambiaron); el alta salió de la CLI a `atenea-enroll` (sus tests no cambiaron); `atenea-mobile` expone las operaciones de la SPA por UniFFI; Android e iOS son apps Capacitor con el plugin `Atenea`. En laboratorio Linux (`docs/operations/e2e-movil.md`) el núcleo móvil se une con un token, se aprueba, levanta el túnel por canales y hace ping a un agente real, y su salida pasa los esquemas zod de la SPA. En el emulador de Android las órdenes del puente responden con esa misma forma.
+- **Sigue pendiente:** nada de esto se ha probado en un dispositivo real; no se ha hecho el alta con un código real (`https`) ni contra el piloto; el socket del motor entre app y extensión de iOS sin probar; `up` desde la SPA sin probar; claves en ficheros y no en Keystore/Keychain; error de hidratación #418 en Capacitor sin investigar; revisión de licencias de Gradle y SwiftPM; BlueOak-1.0.0 (solo desarrollo) pendiente de aceptación.
