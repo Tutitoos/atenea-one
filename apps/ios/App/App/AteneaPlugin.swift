@@ -63,7 +63,7 @@ public class AteneaPlugin: CAPPlugin, CAPBridgedPlugin {
         let network = string(args, "network")
         switch string(args, "op") {
         case "join":
-            done(call, try networkJoin(root: try Self.appRoot(), code: string(args, "code"), deviceName: UIDevice.current.name))
+            done(call, try networkJoin(root: try Self.appRoot(), code: string(args, "code"), deviceName: Self.deviceName()))
         case "leave":
             done(call, try networkLeave(root: try Self.appRoot(), network: network, offline: false))
         case "up":
@@ -104,6 +104,17 @@ public class AteneaPlugin: CAPPlugin, CAPBridgedPlugin {
               let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
         else { throw AppGroupError() }
         return url.path
+    }
+
+    /// El nombre que verá el administrador al aprobar. Desde iOS 16, sin la entitlement de nombre asignado por el
+    /// usuario, `UIDevice.name` devuelve solo el modelo («iPhone») y todos los móviles saldrían iguales en el panel:
+    /// en ese caso se añade un sufijo estable de la instalación.
+    private static func deviceName() -> String {
+        let (name, model, vendor) = DispatchQueue.main.sync {
+            (UIDevice.current.name, UIDevice.current.model, UIDevice.current.identifierForVendor?.uuidString)
+        }
+        guard name == model, let vendor else { return name }
+        return "\(name) \(vendor.prefix(4).lowercased())"
     }
 
     /// El texto que ve el usuario: el de `Operation` tal cual, como en Android.
