@@ -762,4 +762,140 @@ mod tests {
         );
         network_leave(s, ID.into(), true).unwrap();
     }
+
+    fn env(name: &str) -> String {
+        std::env::var(name).unwrap_or_else(|_| panic!("falta {name}"))
+    }
+
+    fn until<T>(what: &str, secs: u64, mut f: impl FnMut() -> Option<T>) -> T {
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(secs);
+        loop {
+            if let Some(v) = f() {
+                return v;
+            }
+            assert!(std::time::Instant::now() < end, "tiempo agotado: {what}");
+            std::thread::sleep(std::time::Duration::from_millis(250));
+        }
+    }
+
+    fn checksum(data: &[u8]) -> u16 {
+        let mut sum: u32 = data
+            .chunks(2)
+            .map(|c| u32::from(c[0]) << 8 | u32::from(*c.get(1).unwrap_or(&0)))
+            .sum();
+        while sum > 0xffff {
+            sum = (sum & 0xffff) + (sum >> 16);
+        }
+        !(sum as u16)
+    }
+
+    /// Eco ICMP IPv4 mínimo (sin datos) de `src` a `dst`.
+    fn echo(src: [u8; 4], dst: [u8; 4], seq: u16) -> Vec<u8> {
+        let mut icmp = vec![8, 0, 0, 0, 0x42, 0x42, (seq >> 8) as u8, seq as u8];
+        let c = checksum(&icmp);
+        icmp[2..4].copy_from_slice(&c.to_be_bytes());
+        let mut ip = vec![0x45, 0, 0, 28, 0, 0, 0x40, 0, 64, 1, 0, 0];
+        ip.extend_from_slice(&src);
+        ip.extend_from_slice(&dst);
+        let c = checksum(&ip);
+        ip[10..12].copy_from_slice(&c.to_be_bytes());
+        ip.extend_from_slice(&icmp);
+        ip
+    }
+
+    /// Prueba de laboratorio (`tests/network-lab/e2e-mobile.sh`): alta con un coordinador real, aprobación fuera
+    /// del proceso, túnel por canales y ping a un par real. No corre en `cargo test` normal.
+    #[test]
+    #[ignore = "necesita el laboratorio: tests/network-lab/run-e2e.sh e2e-mobile.sh"]
+    fn lab_join_approve_tunnel_and_ping() {
+        let out = PathBuf::from(env("ATENEA_E2E_OUT"));
+        let root = env("ATENEA_E2E_ROOT");
+        let net: [u8; 16] = hex::decode::<16>(&env("ATENEA_E2E_NET")).unwrap();
+        let code = JoinCode {
+            url: env("ATENEA_E2E_URL"),
+            network_id: net,
+            root_anchor: hex::decode::<32>(&env("ATENEA_E2E_ANCHOR")).unwrap(),
+            name: "lab".into(),
+            token: Some(env("ATENEA_E2E_TOKEN")),
+            connectivity: None,
+        };
+        let joined = join_code(Path::new(&root), &code, Some("movil-lab".into())).unwrap();
+        std::fs::write(out.join("joined.txt"), &joined).unwrap();
+        let id = uuid(&net);
+        let pending = network_list(root.clone()).unwrap();
+        assert_eq!(json(&pending)[0]["join_status"], "pendiente_de_aprobacion");
+        std::fs::write(out.join("list-pending.json"), &pending).unwrap();
+
+        until("aprobación (fichero approved)", 120, || {
+            out.join("approved").exists().then_some(())
+        });
+        let config = network_start_config(root.clone(), id.clone()).unwrap();
+        let tun = crate::TunChannels::new();
+        let session = crate::start(config, tun.clone()).unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let reader = tun.clone();
+        std::thread::spawn(move || {
+            while let Some(p) = reader.next_outbound() {
+                if tx.send(p).is_err() {
+                    break;
+                }
+            }
+        });
+        let me = until("dirección del túnel", 90, || {
+            session
+                .network_state()
+                .addrs
+                .iter()
+                .find(|a| !a.contains(':'))
+                .map(|a| {
+                    a.split('/')
+                        .next()
+                        .unwrap()
+                        .parse::<std::net::Ipv4Addr>()
+                        .unwrap()
+                })
+        });
+        let peer: std::net::Ipv4Addr = env("ATENEA_E2E_PEER").parse().unwrap();
+        let mut seq = 0u16;
+        until("eco ICMP del par", 60, || {
+            seq += 1;
+            tun.push_packet(echo(me.octets(), peer.octets(), seq));
+            let end = std::time::Instant::now() + std::time::Duration::from_secs(1);
+            while let Some(left) = end.checked_duration_since(std::time::Instant::now()) {
+                let Ok(p) = rx.recv_timeout(left) else { break };
+                // Respuesta: IPv4, protocolo 1, origen = par, tipo ICMP 0.
+                if p.len() >= 28
+                    && p[0] >> 4 == 4
+                    && p[9] == 1
+                    && p[12..16] == peer.octets()
+                    && p[20] == 0
+                {
+                    return Some(());
+                }
+            }
+            None
+        });
+        let status = until("estado del agente", 10, || {
+            network_status(root.clone(), id.clone()).ok()
+        });
+        std::fs::write(out.join("status.json"), &status).unwrap();
+        std::fs::write(
+            out.join("list-running.json"),
+            network_list(root.clone()).unwrap(),
+        )
+        .unwrap();
+        assert!(
+            json(&status)["status"]["peers"]
+                .as_array()
+                .is_some_and(|p| !p.is_empty()),
+            "{status}"
+        );
+        session.stop().unwrap();
+        std::fs::write(
+            out.join("left.txt"),
+            network_leave(root.clone(), id, false).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(network_list(root).unwrap(), "[]");
+    }
 }
