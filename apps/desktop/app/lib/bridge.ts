@@ -13,6 +13,7 @@ export function setBridge(bridge: Bridge): void {
 
 /** Es la única superficie que la página invoca. La implementación de Wails se carga bajo demanda: una carcasa que instala la suya no la carga. */
 export async function invoke<T = string>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
+  // Import dinámico a propósito (módulo específico de plataforma): solo Wails carga @wailsio/runtime.
   current ??= (await import('./bridge-wails')).wailsBridge;
   return current<T>(cmd, args);
 }
