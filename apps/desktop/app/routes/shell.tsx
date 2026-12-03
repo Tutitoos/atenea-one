@@ -15,7 +15,7 @@ import type { Agent } from '../lib/live';
 import { Dot, Pill } from '../ui';
 
 const NETWORK_KEY = 'atenea.network';
-const link = ({ isActive }: { isActive: boolean }) => `cursor-default px-2.5 py-1.5 font-mono text-sm ${isActive ? 'bg-raise text-accent-200' : ''}`;
+const link = ({ isActive }: { isActive: boolean }) => `cursor-default whitespace-nowrap px-1.5 py-2.5 text-center font-mono text-[11px] max-md:flex-1 md:px-2.5 md:py-1.5 md:text-left md:text-sm ${isActive ? 'bg-raise text-accent-200' : ''}`;
 
 export default function Shell() {
   const { pathname } = useLocation();
@@ -92,12 +92,18 @@ export default function Shell() {
           {health.reasons.map((r, i) => <li key={`${i}-${r}`}>{r}</li>)}
         </ul>
       )}
-      <div className="flex min-h-0 flex-1">
-        <nav aria-label="Secciones" className="flex w-48 shrink-0 flex-col gap-0.5 border-r border-rule bg-panel p-2">
+      {networks.data && networks.data.length > 1 && (
+        // Con ancho de teléfono la lista de redes de la barra lateral no cabe: se elige aquí.
+        <select aria-label="Red" value={network} onChange={(e) => selectNetwork(e.target.value)} className="border-b border-rule bg-panel px-4 py-2 text-gray-100 md:hidden">
+          {networks.data.map((n) => <option key={n.network_id} value={n.network_id}>{`${n.name} · ${stateText[n.state]}`}</option>)}
+        </select>
+      )}
+      <div className="flex min-h-0 flex-1 flex-col-reverse md:flex-row">
+        <nav aria-label="Secciones" className="flex shrink-0 gap-0.5 overflow-x-auto border-t border-rule bg-panel p-1 md:w-48 md:flex-col md:overflow-x-visible md:border-r md:border-t-0 md:p-2">
           <NavLink to="/overview" className={link}>Resumen</NavLink>
           <NavLink to="/devices" className={link}>Dispositivos</NavLink>
           {inDevices && networks.data && networks.data.length > 0 && (
-            <div role="group" aria-label="Elegir red" className="mb-1 ml-4 flex flex-col border-l border-rule-strong pl-1.5">
+            <div role="group" aria-label="Elegir red" className="mb-1 ml-4 flex flex-col border-l border-rule-strong pl-1.5 max-md:hidden">
               {groupServers(networks.data).map((server) => (
                 <div key={server.host} role="group" aria-label={server.host} className="flex flex-col gap-0.5 pb-1">
                   <div aria-hidden="true" title={server.host} className="truncate px-2 pb-0.5 pt-1.5 text-[11px] font-medium text-gray-400">{server.host}</div>
@@ -110,7 +116,7 @@ export default function Shell() {
           <NavLink to="/networks" className={link}>Redes</NavLink>
           <NavLink to="/diagnostics" className={link}>Diagnóstico</NavLink>
         </nav>
-        <div className={`flex min-w-0 flex-1 stale-fade${stale ? ' stale' : ''}`} aria-busy={stale}><Outlet context={agent} /></div>
+        <div className={`flex min-h-0 min-w-0 flex-1 stale-fade${stale ? ' stale' : ''}`} aria-busy={stale}><Outlet context={agent} /></div>
         {help && <ShortcutsHelp onClose={() => setHelp(false)} />}
       </div>
     </div>

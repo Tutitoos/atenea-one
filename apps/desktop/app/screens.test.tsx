@@ -190,11 +190,20 @@ it('las redes cuelgan de Dispositivos: solo reales, abre con la primera y pide e
   const nets = within(await screen.findByRole('group', { name: 'Elegir red' }));
   expect(nets.getAllByRole('button').map((b) => b.textContent)).toEqual(['casa', 'trabajo']);
   expect(nets.getByRole('button', { name: 'casa' })).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.queryByRole('combobox', { name: 'Red' })).not.toBeInTheDocument();
   await waitFor(() => expect(calls('status')[0][1]).toEqual({ network: NET_ID }));
   await userEvent.click(nets.getByRole('button', { name: 'trabajo' }));
   await waitFor(() => expect(calls('status').at(-1)![1]).toEqual({ network: OTHER_ID }));
   expect(nets.getByRole('button', { name: 'trabajo' })).toHaveAttribute('aria-pressed', 'true');
+  expect(localStorage.getItem('atenea.network')).toBe(OTHER_ID);
+});
+
+it('con ancho de teléfono la red se elige en un selector y pide el estado de la elegida', async () => {
+  serve(agent(), [net(), net({ network_id: OTHER_ID, name: 'trabajo' })]);
+  app();
+  const select = await screen.findByRole('combobox', { name: 'Red' });
+  expect(select).toHaveValue(NET_ID);
+  await userEvent.selectOptions(select, OTHER_ID);
+  await waitFor(() => expect(calls('status').at(-1)![1]).toEqual({ network: OTHER_ID }));
   expect(localStorage.getItem('atenea.network')).toBe(OTHER_ID);
 });
 
