@@ -3,7 +3,7 @@
 //! Administración delegada desde la CLI (ADR-026, fase 4): órdenes bajo `atenea network` que ejercen, con la
 //! identidad de este dispositivo, los permisos que un administrador le concedió en una red. Solo hablan con
 //! `/api/v1/device/admin/`; el servidor decide permisos y alcance, aquí solo se traducen sus respuestas.
-use crate::enroll::signed;
+use atenea_enroll::signed;
 use clap::{Args, Subcommand, ValueEnum};
 use serde_json::{Value, json};
 use std::io::{BufRead, Write};
@@ -897,7 +897,7 @@ mod tests {
             let dir =
                 std::env::temp_dir().join(format!("atenea-admin-{tag}-{}", std::process::id()));
             std::fs::create_dir_all(&dir).unwrap();
-            crate::issue::write_secret(
+            atenea_enroll::write_secret(
                 &dir.join("identity.key"),
                 &atenea_crypto::hex::encode(&[42; 32]),
             )

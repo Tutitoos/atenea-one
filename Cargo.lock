@@ -260,6 +260,7 @@ name = "atenea-cli"
 version = "0.1.43"
 dependencies = [
  "atenea-crypto",
+ "atenea-enroll",
  "atenea-identity",
  "atenea-windows",
  "base64 0.23.1",
@@ -374,6 +375,22 @@ dependencies = [
  "proptest",
  "snow",
  "x25519-dalek",
+ "zeroize",
+]
+
+[[package]]
+name = "atenea-enroll"
+version = "0.1.43"
+dependencies = [
+ "atenea-crypto",
+ "atenea-identity",
+ "atenea-windows",
+ "base64 0.23.1",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "toml 1.2.3+spec-1.1.0",
+ "ureq",
  "zeroize",
 ]
 
