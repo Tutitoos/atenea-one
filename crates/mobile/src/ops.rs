@@ -569,6 +569,32 @@ pub fn admin_apply(root: String, network: String, op: String, params: String) ->
     atenea_enroll::admin::apply(&op, &target, &params).or_else(fail)
 }
 
+const NOTIFICATIONS_FILE: &str = "notifications.json";
+
+/// Preferencia de avisos del sistema. A diferencia del escritorio nace apagada: en el móvil activarla es lo que
+/// pide el permiso al sistema, y no debe aparecer ningún diálogo sin que el usuario lo haya pedido.
+#[uniffi::export]
+pub fn notifications_get(root: String) -> Res<bool> {
+    match std::fs::read(Path::new(&root).join(NOTIFICATIONS_FILE)) {
+        Ok(bytes) => serde_json::from_slice::<Value>(&bytes)
+            .ok()
+            .and_then(|v| v["notifications"].as_bool())
+            .map_or_else(|| fail("preferencia de notificaciones no válida"), Ok),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(e) => fail(format!("{NOTIFICATIONS_FILE}: {e}")),
+    }
+}
+
+#[uniffi::export]
+pub fn notifications_set(root: String, on: bool) -> Res<()> {
+    let root = Path::new(&root);
+    std::fs::create_dir_all(root).or_else(|e| fail(e.to_string()))?;
+    replace_text(
+        &root.join(NOTIFICATIONS_FILE),
+        &json!({ "notifications": on }).to_string(),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1102,6 +1128,25 @@ mod tests {
             std::fs::read_to_string(dir.join("config.toml"))
                 .unwrap()
                 .contains("publish = false")
+        );
+    }
+
+    #[test]
+    fn notifications_start_off_and_remember_the_choice() {
+        let root = std::env::temp_dir()
+            .join(format!("at-not-{}", std::process::id()))
+            .to_string_lossy()
+            .into_owned();
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(!notifications_get(root.clone()).unwrap());
+        notifications_set(root.clone(), true).unwrap();
+        assert!(notifications_get(root.clone()).unwrap());
+        notifications_set(root.clone(), false).unwrap();
+        assert!(!notifications_get(root.clone()).unwrap());
+        std::fs::write(std::path::Path::new(&root).join("notifications.json"), "{}").unwrap();
+        assert!(
+            notifications_get(root).is_err(),
+            "un fichero ilegible no se toma por apagado"
         );
     }
 

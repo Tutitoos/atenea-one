@@ -4,6 +4,7 @@ import Darwin
 import Foundation
 import NetworkExtension
 import os
+import UserNotifications
 
 /// Spike del ADR-035, ya en la app de Capacitor: el motor de `atenea-mobile` corre en este proceso y esta
 /// clase es el puente entre `packetFlow` y los canales de `TunChannels`.
@@ -94,6 +95,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         let monitor = Thread { [weak self] in self?.monitorLoop(s) }
         monitor.name = "atenea-monitor"
         monitor.start()
+        let notices = Thread { [weak self] in self?.noticesLoop(s, root: base.path) }
+        notices.name = "atenea-notices"
+        notices.start()
     }
 
     override func stopTunnel(with reason: NEProviderStopReason) async {
@@ -155,6 +159,25 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             metric("status=\(st)")
             Thread.sleep(forTimeInterval: 10)
         }
+    }
+
+    // Cada 5 s: `notices` siempre avanza su estado; solo se entregan si el usuario activó los avisos (la app ya
+    // pidió el permiso al sistema al activarlos).
+    private func noticesLoop(_ s: Session, root: String) {
+        while !stopping.withLock({ $0 }) {
+            let texts = s.notices()
+            if (try? notificationsGet(root: root)) == true {
+                for text in texts { Self.post(text) }
+            }
+            Thread.sleep(forTimeInterval: 5)
+        }
+    }
+
+    private static func post(_ text: String) {
+        let content = UNMutableNotificationContent()
+        content.title = "Atenea One"
+        content.body = text
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
     }
 
     private func metric(_ note: String) {

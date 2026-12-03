@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package one.atenea.spike
 
+import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -16,6 +17,11 @@ import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
+import com.getcapacitor.annotation.Permission
+import com.getcapacitor.annotation.PermissionCallback
+import com.getcapacitor.PermissionState
+import uniffi.atenea_mobile.notificationsGet
+import uniffi.atenea_mobile.notificationsSet
 import uniffi.atenea_mobile.MobileException
 import uniffi.atenea_mobile.adminApply
 import uniffi.atenea_mobile.clientStatus
@@ -35,7 +41,10 @@ import kotlin.concurrent.thread
  * resuelve el núcleo Rust por UniFFI. Las respuestas son el texto JSON que la SPA ya valida; los errores,
  * el texto que se muestra al usuario. Nunca sale una clave privada: el núcleo no las devuelve.
  */
-@CapacitorPlugin(name = "Atenea")
+@CapacitorPlugin(
+    name = "Atenea",
+    permissions = [Permission(strings = [Manifest.permission.POST_NOTIFICATIONS], alias = "notifications")],
+)
 class AteneaPlugin : Plugin() {
     private val root: String
         get() = File(context.filesDir, "atenea").apply { mkdirs() }.absolutePath
@@ -66,7 +75,7 @@ class AteneaPlugin : Plugin() {
             "network_inspect" -> done(call, networkInspect(args.getString("code") ?: ""))
             "status" -> done(call, networkStatus(root, args.getString("network") ?: ""))
             "network_apply" -> apply(call, args)
-            "notifications_get" -> done(call, false)
+            "notifications_get" -> done(call, notificationsGet(root) && Notices.allowed(context))
             "autostart_get" -> done(call, JSObject.NULL)
             "open_panel" -> openUrl(call, networkPanelUrl(root, args.getString("network") ?: "", args.getString("deviceId")))
             "open_service" -> openUrl(
@@ -83,7 +92,9 @@ class AteneaPlugin : Plugin() {
                 call,
                 adminApply(root, args.getString("network") ?: "", args.getString("op") ?: "", args.optJSONObject("params")?.toString() ?: "{}"),
             )
-            "notifications_set", "autostart_set" -> call.reject("No disponible todavía en el móvil.")
+            "notifications_set" -> setNotifications(call, args.optBoolean("on", false))
+            // No existe «abrir al iniciar sesión» en el móvil: `autostart_get` es null y la SPA oculta el interruptor.
+            "autostart_set" -> call.reject("No disponible en el móvil.")
             else -> call.reject("Operación desconocida.")
         }
     }
@@ -96,6 +107,30 @@ class AteneaPlugin : Plugin() {
         } catch (e: ActivityNotFoundException) {
             call.reject("No hay ningún navegador para abrir el enlace.")
         }
+    }
+
+    /** Activar pide el permiso de avisos si falta (Android 13+); sin él la preferencia no se enciende. */
+    private fun setNotifications(call: PluginCall, on: Boolean) {
+        if (!on) {
+            notificationsSet(root, false)
+            return done(call, JSObject.NULL)
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || getPermissionState("notifications") == PermissionState.GRANTED) {
+            return enableNotifications(call)
+        }
+        activity.runOnUiThread { requestPermissionForAlias("notifications", call, "notificationsPermission") }
+    }
+
+    @PermissionCallback
+    private fun notificationsPermission(call: PluginCall) {
+        if (getPermissionState("notifications") == PermissionState.GRANTED) enableNotifications(call)
+        else call.reject("Permite las notificaciones de Atenea One en los ajustes del sistema.")
+    }
+
+    private fun enableNotifications(call: PluginCall) {
+        if (!Notices.allowed(context)) return call.reject("Las notificaciones de Atenea One están desactivadas en los ajustes del sistema.")
+        notificationsSet(root, true)
+        done(call, JSObject.NULL)
     }
 
     private fun apply(call: PluginCall, args: JSObject) {
