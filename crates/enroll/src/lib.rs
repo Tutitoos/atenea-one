@@ -673,3 +673,185 @@ mod relay_ca_tests {
         assert_eq!(c.relay_ca, Some(PathBuf::from("/var/lib/atenea/ca.pem")));
     }
 }
+
+#[cfg(test)]
+mod alta_completa_tests {
+    use super::*;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::{Arc, Mutex};
+
+    /// Servidor loopback de un solo hilo: guarda cada petición entera y responde con `(estado, cuerpo)` según la ruta.
+    fn fake(
+        reply: impl Fn(&str) -> (u16, String) + Send + 'static,
+    ) -> (String, Arc<Mutex<Vec<String>>>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let store = seen.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut s) = stream else { return };
+                let mut buf = Vec::new();
+                let mut chunk = [0u8; 4096];
+                loop {
+                    let n = s.read(&mut chunk).unwrap_or(0);
+                    buf.extend_from_slice(&chunk[..n]);
+                    let text = String::from_utf8_lossy(&buf).into_owned();
+                    let Some(end) = text.find("\r\n\r\n") else {
+                        if n == 0 {
+                            break;
+                        }
+                        continue;
+                    };
+                    let length = text[..end]
+                        .lines()
+                        .find_map(|l| {
+                            l.to_lowercase()
+                                .strip_prefix("content-length:")
+                                .map(|v| v.trim().parse().unwrap_or(0))
+                        })
+                        .unwrap_or(0usize);
+                    if buf.len() >= end + 4 + length || n == 0 {
+                        break;
+                    }
+                }
+                let text = String::from_utf8_lossy(&buf).into_owned();
+                let (status, body) = reply(text.lines().next().unwrap_or_default());
+                store.lock().unwrap().push(text);
+                let _ = write!(
+                    s,
+                    "HTTP/1.1 {status} X\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            }
+        });
+        (url, seen)
+    }
+
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+
+    struct Dir(PathBuf);
+    impl Drop for Dir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    fn dir() -> Dir {
+        let d = std::env::temp_dir().join(format!(
+            "ae-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        Dir(d)
+    }
+
+    const DEVICE: &str = "11111111-2222-3333-4444-555555555555";
+    const NET: &str = "07070707-0707-0707-0707-070707070707";
+
+    #[test]
+    fn alta_con_token_y_baja_firmada_contra_un_coordinador_de_mentira() {
+        let (url, seen) = fake(|line| {
+            if line.contains("/device/leave") {
+                (200, "{}".into())
+            } else {
+                (
+                    201,
+                    format!(
+                        r#"{{"device_id":"{DEVICE}","network_id":"{NET}","status":"pending"}}"#
+                    ),
+                )
+            }
+        });
+        let d = dir();
+        let (_, _, fingerprint) = device_create(&d.0).unwrap();
+        let reg = register(
+            &url,
+            "/api/v1/enroll",
+            Some("TOKEN-DE-UN-USO"),
+            &d.0,
+            Some("Móvil"),
+            false,
+        )
+        .map_err(|e| e.message)
+        .unwrap();
+        assert_eq!(
+            (
+                reg.device_id.as_str(),
+                reg.network_id.as_str(),
+                reg.status.as_str()
+            ),
+            (DEVICE, NET, "pending")
+        );
+
+        let request = seen.lock().unwrap()[0].clone();
+        assert!(request.starts_with("POST /api/v1/enroll "), "{request}");
+        let body: serde_json::Value =
+            serde_json::from_str(request.split("\r\n\r\n").nth(1).unwrap()).unwrap();
+        assert_eq!(body["token"], "TOKEN-DE-UN-USO");
+        assert_eq!(body["name"], "Móvil");
+        // Lo que viaja es el bundle público: el que hay en disco, con su prueba de posesión.
+        assert_eq!(body["bundle"], hex::encode(&bundle(&d.0).unwrap().encode()));
+        assert!(fingerprint.len() > 8);
+        // Ningún fichero del dispositivo guarda el token.
+        for entry in std::fs::read_dir(&d.0).unwrap() {
+            let bytes = std::fs::read(entry.unwrap().path()).unwrap();
+            assert!(!String::from_utf8_lossy(&bytes).contains("TOKEN-DE-UN-USO"));
+        }
+
+        leave(&url, DEVICE, &d.0).unwrap();
+        let request = seen.lock().unwrap()[1].clone();
+        assert!(
+            request.starts_with("POST /api/v1/device/leave "),
+            "{request}"
+        );
+        assert!(
+            request.to_lowercase().contains("authorization: atdevice"),
+            "{request}"
+        );
+    }
+
+    #[test]
+    fn un_rechazo_del_servidor_no_cuenta_como_aceptado_y_una_respuesta_rota_si() {
+        let d = dir();
+        device_create(&d.0).unwrap();
+        let (url, _) = fake(|_| {
+            (
+                401,
+                r#"{"error":{"code":"invalid_token","message":"SECRETO"}}"#.into(),
+            )
+        });
+        let e = register(&url, "/api/v1/enroll", Some("t"), &d.0, Some("m"), false)
+            .err()
+            .unwrap();
+        assert!(!e.accepted && e.message.contains("caducado") && !e.message.contains("SECRETO"));
+
+        let (url, _) = fake(|_| (201, "no es JSON".into()));
+        let e = register(&url, "/api/v1/enroll", Some("t"), &d.0, Some("m"), false)
+            .err()
+            .unwrap();
+        assert!(
+            e.accepted,
+            "el servidor ya aceptó: hay estado remoto que el usuario debe poder revocar"
+        );
+
+        // Sin claves en disco no se llega a contactar con el servidor.
+        let vacio = dir();
+        let e = register(&url, "/api/v1/enroll", None, &vacio.0, Some("m"), false)
+            .err()
+            .unwrap();
+        assert!(!e.accepted && e.message.contains("bundle.bin"));
+    }
+
+    #[test]
+    fn leave_falla_si_el_servidor_no_responde_200() {
+        let d = dir();
+        device_create(&d.0).unwrap();
+        let (url, _) = fake(|_| (403, "{}".into()));
+        let e = leave(&url, DEVICE, &d.0).unwrap_err();
+        assert!(e.contains("HTTP 403"), "{e}");
+    }
+}
