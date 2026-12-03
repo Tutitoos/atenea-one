@@ -37,4 +37,21 @@ describe('bridge', () => {
     expect(custom).toHaveBeenCalledWith('status', { network: 'n' });
     expect(byName).not.toHaveBeenCalled();
   });
+
+  it('en el móvil llama al plugin nativo y rechaza con el texto del error', async () => {
+    const nativePromise = vi.fn().mockResolvedValue({ value: '[]' });
+    vi.stubGlobal('Capacitor', { isNativePlatform: () => true, nativePromise });
+    try {
+      const { invoke } = await import('./bridge');
+      expect(await invoke('network_list')).toBe('[]');
+      expect(nativePromise).toHaveBeenCalledWith('Atenea', 'call', { cmd: 'network_list', args: {} });
+      expect(byName).not.toHaveBeenCalled();
+      nativePromise.mockRejectedValueOnce({ message: 'código no válido' });
+      await expect(invoke('network_inspect', { code: 'x' })).rejects.toBe('código no válido');
+      nativePromise.mockRejectedValueOnce(undefined);
+      await expect(invoke('status', { network: 'n' })).rejects.toBe('La operación falló.');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

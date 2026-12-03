@@ -1,0 +1,8 @@
+// Copyright 2026 Tutitoos
+// SPDX-License-Identifier: Apache-2.0
+rootProject.name = 'atenea-android'
+include ':app'
+
+// La biblioteca de Capacitor sale de node_modules (`pnpm install`).
+include ':capacitor-android'
+project(':capacitor-android').projectDir = new File('../mobile/node_modules/@capacitor/android/capacitor')

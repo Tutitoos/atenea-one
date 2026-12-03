@@ -1,0 +1,21 @@
+// Copyright 2026 Tutitoos
+// SPDX-License-Identifier: Apache-2.0
+// La misma versión del plugin de Android que pide la biblioteca de Capacitor (ADR-036).
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:9.4.1'
+    }
+}
+
+apply from: "variables.gradle"
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}

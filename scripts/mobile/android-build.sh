@@ -25,7 +25,8 @@ require_tool cargo "instala Rust"
 require_tool cargo-ndk "cargo install cargo-ndk --locked"
 [ -n "${ANDROID_HOME:-}" ] && [ -d "$ANDROID_HOME" ] || { log "define ANDROID_HOME con el SDK de Android"; exit 1; }
 [ -n "${ANDROID_NDK_HOME:-}" ] && [ -d "$ANDROID_NDK_HOME" ] || { log "define ANDROID_NDK_HOME con el NDK"; exit 1; }
-require_tool java "instala un JDK 17 o 21"
+require_tool java "instala un JDK 21"
+require_tool pnpm "instala pnpm (scripts/install-pnpm.sh)"
 
 app=apps/android/app/src/main
 rm -rf "$app/jniLibs" "$app/java/uniffi"
@@ -43,7 +44,8 @@ lib=$(find "$app/jniLibs/$first" -name 'libatenea_mobile.so' | head -1)
 cargo run -q -p atenea-mobile --bin uniffi-bindgen --locked -- generate \
   --library "$lib" --language kotlin --no-format --out-dir "$app/java"
 
-log "construyendo el APK de depuración"
+log "empaquetando la SPA (Capacitor) y construyendo el APK de depuración"
+pnpm --filter @atenea/mobile run copy:android
 (cd apps/android && ./gradlew --no-daemon -q assembleDebug)
 apk=apps/android/app/build/outputs/apk/debug/app-debug.apk
 log "listo: $apk"
