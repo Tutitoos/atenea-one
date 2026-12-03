@@ -1,35 +1,19 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
-import { Call } from '@wailsio/runtime';
 
-/** Orden de la interfaz → método del servicio Go (`AteneaService`) y orden de sus argumentos. Es la única superficie que la página invoca. */
-const methods = {
-  client_status: ['ClientStatus', []],
-  status: ['Status', ['network']],
-  network_list: ['NetworkList', []],
-  network_legacy: ['NetworkLegacy', []],
-  network_inspect: ['NetworkInspect', ['code']],
-  network_apply: ['NetworkApply', ['op', 'network', 'code', 'name']],
-  device_ping: ['DevicePing', ['network', 'address']],
-  open_panel: ['OpenPanel', ['network', 'deviceId']],
-  open_service: ['OpenService', ['network', 'deviceId', 'port']],
-  services_publish_set: ['ServicesPublishSet', ['network', 'on']],
-  admin_apply: ['AdminApply', ['op', 'network', 'params']],
-  notifications_get: ['NotificationsGet', []],
-  notifications_set: ['NotificationsSet', ['on']],
-  autostart_get: ['AutostartGet', []],
-  autostart_set: ['AutostartSet', ['on']],
-} as const satisfies Record<string, readonly [string, readonly string[]]>;
+/** Una orden de la interfaz (`status`, `network_list`, …) con sus argumentos por nombre. Rechaza con el texto del error. */
+export type Bridge = <T = string>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
 
-/** Llama a una operación de Go. Rechaza con el texto del error (no con un objeto), como la versión de Tauri. */
+let current: Bridge | undefined;
+
+/** La carcasa móvil instala su implementación antes de arrancar la SPA; el escritorio no llama aquí y usa la de Wails (ADR-036). */
+export function setBridge(bridge: Bridge): void {
+  current = bridge;
+}
+
+/** Es la única superficie que la página invoca. La implementación de Wails se carga bajo demanda: una carcasa que instala la suya no la carga. */
 export async function invoke<T = string>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
-  const entry = (methods as Record<string, readonly [string, readonly string[]]>)[cmd];
-  if (!entry) throw 'Operación desconocida.';
-  const [method, names] = entry;
-  try {
-    // Un argumento omitido viaja como cadena vacía (Go no distingue ausente de vacío en estos campos).
-    return (await Call.ByName(`main.AteneaService.${method}`, ...names.map((n) => args[n] ?? (n === 'on' ? false : n === 'params' ? {} : '')))) as T;
-  } catch (e) {
-    throw e instanceof Error ? e.message : e;
-  }
+  // Import dinámico a propósito (módulo específico de plataforma): solo Wails carga @wailsio/runtime.
+  current ??= (await import('./bridge-wails')).wailsBridge;
+  return current<T>(cmd, args);
 }
