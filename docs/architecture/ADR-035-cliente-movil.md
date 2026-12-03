@@ -23,7 +23,7 @@ Hechos leídos en el repositorio:
 
 Swift en iOS (SwiftUI y una extensión de túnel `NEPacketTunnelProvider`) y Kotlin en Android (Compose y un `VpnService`). El núcleo es un crate de librería `atenea-core`, resultado de mover los módulos del agente sin refactorizar el motor. `atenea-agent` pasa a ser un binario fino. Los bindings de Swift y Kotlin los genera UniFFI desde un crate `atenea-mobile`.
 
-Se descartaron Flutter y otras interfaces multiplataforma bajo la premisa de que la UI era de unas cinco pantallas: el túnel sigue siendo nativo dos veces, así que ahorrarían poco y añadirían un runtime y canales entre la app y la extensión. **Esa premisa cambió el 2026-12-03:** el responsable pidió que la app móvil tenga todo lo que tiene la de escritorio (spec, objetivo 6). La decisión sigue en pie para el túnel y el núcleo, pero la de las dos UIs nativas queda reabierta y se decide con el responsable antes de la fase 4b.
+Se descartaron Flutter y otras interfaces multiplataforma bajo la premisa de que la UI era de unas cinco pantallas. **Esa premisa cambió el 2026-12-03:** el responsable pidió que la app móvil tenga todo lo que tiene la de escritorio (spec, objetivo 6) y una UI multiplataforma. El túnel y el núcleo siguen siendo nativos, como aquí se decide; la interfaz pasa a ser la SPA de escritorio en un WebView, según [ADR-036](ADR-036-ui-movil-multiplataforma.md), que sustituye la parte de este apartado sobre SwiftUI y Compose.
 
 ### 2. Solo cliente
 
@@ -89,7 +89,7 @@ Si alguna de ellas falla en iOS, se vuelve a la puerta de decisión original: (1
 
 - Una plataforma nueva sigue siendo un backend de las fronteras de ADR-008, no una bifurcación del agente.
 - Extraer `atenea-core` toca el agente de escritorio. El criterio de salida es que sus tests pasen sin cambiar ninguna aserción, en Linux, macOS y Windows.
-- Habrá dos bases de código de interfaz, en Swift y en Kotlin. Con la paridad con el escritorio (fase 4b) son las pantallas de la app de escritorio, no unas cinco, salvo que se reabra la decisión de la UI.
+- Una sola base de interfaz, la SPA de `apps/desktop` en un WebView (ADR-036), y código nativo solo para el túnel y el puente de plugins.
 - Sin cambios de protocolo, de formato firmado ni de servidor. Los pares 0.1.43 y los clientes móviles hablan igual.
 - El alta con el código de unión vive hoy en `apps/cli` y habrá que llevarla a una librería compartida. Es trabajo de la fase 4.
 - La beta de iOS depende de cerrar las condiciones de la puerta de decisión, no solo del spike.
