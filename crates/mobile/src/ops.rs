@@ -57,8 +57,20 @@ struct Meta {
     join_status: String,
 }
 
+/// Caracteres mínimos del nombre de la carpeta de una red (16 bits de identificador: la colisión se comprueba al unirse).
+const MIN_DIR_NAME: usize = 4;
+
+/// La carpeta de cada red es el `state_dir` del motor y su socket (`a.sock`) tiene que caber en `sun_path`
+/// (104 bytes en iOS): el nombre usa tantos dígitos del id como dejen la ruta de datos de la app (hasta 32).
+fn dir_name_len(root: &Path) -> usize {
+    (crate::MAX_SOCKET_PATH - crate::SOCKET_EXTRA)
+        .saturating_sub(root.as_os_str().len() + 1)
+        .min(32)
+}
+
 fn net_dir(root: &Path, network_id: &str) -> PathBuf {
-    root.join(network_id.replace('-', ""))
+    let id = network_id.replace('-', "");
+    root.join(&id[..dir_name_len(root).min(id.len())])
 }
 
 fn read_metas(root: &Path) -> Vec<Meta> {
@@ -219,9 +231,22 @@ fn join_code(root: &Path, code: &JoinCode, device_name: Option<String>) -> Res<S
     let id = uuid(&code.network_id);
     let net_hex = hex::encode(&code.network_id);
     // Todo lo que puede fallar sin tocar el disco ni el servidor va antes.
-    if read_metas(root).iter().any(|m| m.network_id == id) {
+    let metas = read_metas(root);
+    if metas.iter().any(|m| m.network_id == id) {
         return fail(format!(
             "ya estás unido a esta red ({id}); no se ha cambiado nada"
+        ));
+    }
+    if dir_name_len(root) < MIN_DIR_NAME {
+        return fail("la ruta de datos de la app es demasiado larga para el socket local");
+    }
+    if let Some(other) = metas
+        .iter()
+        .find(|m| net_dir(root, &m.network_id) == net_dir(root, &id))
+    {
+        return fail(format!(
+            "el identificador de esta red choca con el de «{}» en la carpeta de datos; no se ha cambiado nada",
+            other.name
         ));
     }
     let coordinator = code.connectivity.as_ref().map(Coordinator::from_code);
@@ -660,6 +685,38 @@ mod tests {
                 .contains("ninguna red")
         );
         assert!(network_leave(s, "nada".into(), true).is_err());
+    }
+
+    /// En iOS la ruta de datos ocupa casi todo `sun_path`: la carpeta de la red se acorta para que `start` la acepte,
+    /// y dos redes que acabarían en la misma carpeta no se mezclan.
+    #[test]
+    fn network_folders_shrink_to_fit_the_socket_path_and_never_collide() {
+        let base = root();
+        // Ruta de datos de 86 bytes: quedan 4 caracteres para la carpeta.
+        let pad = 86 - base.0.as_os_str().len() - 1;
+        let long = base.0.join("x".repeat(pad));
+        assert_eq!(long.as_os_str().len(), 86);
+        assert_eq!(dir_name_len(&long), 4);
+        assert_eq!(net_dir(&long, ID).file_name().unwrap(), "0707");
+        assert_eq!(dir_name_len(&base.0), 32);
+        let server = fake(201, ID);
+        join_code(&long, &code(&server.url, None), Some("Móvil".into())).unwrap();
+        let state_dir = network_start_config(long.to_string_lossy().into_owned(), ID.into())
+            .unwrap()
+            .state_dir;
+        assert!(
+            state_dir.len() + crate::SOCKET_EXTRA <= crate::MAX_SOCKET_PATH,
+            "{state_dir}"
+        );
+        let mut other = code(&server.url, None);
+        other.network_id[15] = 8;
+        let e = join_code(&long, &other, None).unwrap_err().to_string();
+        assert!(e.contains("choca"), "{e}");
+        // Una ruta que no deja ni 4 caracteres se rechaza antes de tocar nada.
+        let too_long = base.0.join("y".repeat(90 - base.0.as_os_str().len()));
+        let e = join_code(&too_long, &other, None).unwrap_err().to_string();
+        assert!(e.contains("demasiado larga"), "{e}");
+        assert!(!too_long.exists());
     }
 
     /// Con el motor real: el `config.toml` que deja el alta lo acepta `start`, el estado sale con su salud y
