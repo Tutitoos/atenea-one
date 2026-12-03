@@ -3,8 +3,6 @@
 //! Dispositivo L3: recibe y envía paquetes IP puros, sin cabecera de plataforma.
 
 use std::io;
-#[cfg(unix)]
-use std::os::fd::OwnedFd;
 use tokio::sync::{
     Mutex,
     mpsc::{Receiver, Sender, error::TrySendError},
@@ -14,18 +12,16 @@ use tokio::sync::{
 #[allow(dead_code)] // lo usa `atenea-mobile` (ADR-035)
 pub const CHANNEL_DEPTH: usize = 256;
 
-/// Dispositivo L3. Hay tres orígenes: el adaptador nativo del sistema, un descriptor ya abierto
-/// (Android `VpnService`) o un par de canales (iOS `NEPacketTunnelProvider`, y pruebas).
+/// Dispositivo L3. Hay dos orígenes: el adaptador nativo del sistema o un par de canales (iOS
+/// `NEPacketTunnelProvider`, Android `VpnService` y pruebas).
 pub struct TunDevice {
     inner: Inner,
 }
 
-#[allow(dead_code)] // `Fd` y `Channels` solo los construye el cliente móvil (ADR-035)
+#[allow(dead_code)] // `Channels` solo lo construye el cliente móvil (ADR-035)
 enum Inner {
     #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
     Native(atenea_tunnel::Tun),
-    #[cfg(unix)]
-    Fd(atenea_tunnel::FdTun),
     Channels {
         name: String,
         rx: Mutex<Receiver<Vec<u8>>>,
@@ -62,15 +58,6 @@ impl TunDevice {
         }
     }
 
-    /// Usa un descriptor ya abierto (lo entrega `VpnService` en Android). Pasa a ser nuestro.
-    #[allow(dead_code)]
-    #[cfg(unix)]
-    pub fn from_fd(name: &str, fd: OwnedFd) -> io::Result<Self> {
-        atenea_tunnel::FdTun::from_fd(name, fd).map(|t| Self {
-            inner: Inner::Fd(t),
-        })
-    }
-
     /// Usa dos canales acotados: `rx` trae los paquetes que salen de la app y `tx` lleva los que
     /// entran. Si `tx` está lleno, `send` descarta el paquete en vez de esperar o crecer.
     #[allow(dead_code)]
@@ -88,8 +75,6 @@ impl TunDevice {
         match &self.inner {
             #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
             Inner::Native(t) => t.name(),
-            #[cfg(unix)]
-            Inner::Fd(t) => t.name(),
             Inner::Channels { name, .. } => name,
         }
     }
@@ -100,8 +85,6 @@ impl TunDevice {
         match &self.inner {
             #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
             Inner::Native(t) => t.read_packet(buf).await,
-            #[cfg(unix)]
-            Inner::Fd(t) => t.read_packet(buf).await,
             Inner::Channels { rx, .. } => {
                 let pkt = rx
                     .lock()
@@ -121,8 +104,6 @@ impl TunDevice {
         match &self.inner {
             #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
             Inner::Native(t) => t.write_packet(packet).await,
-            #[cfg(unix)]
-            Inner::Fd(t) => t.write_packet(packet).await,
             Inner::Channels { tx, .. } => match tx.try_send(packet.to_vec()) {
                 Ok(()) | Err(TrySendError::Full(_)) => Ok(packet.len()),
                 Err(TrySendError::Closed(_)) => Err(io::ErrorKind::BrokenPipe.into()),

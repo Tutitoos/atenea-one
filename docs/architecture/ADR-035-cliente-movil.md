@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # ADR-035: Cliente móvil (Android e iPhone)
 
-- **Estado:** **Aceptado** el 2026-12-02 por el responsable, sin implementar. Se acepta la dirección (apps nativas sobre `atenea-core`). El spike de la fase 2 se midió con huecos (ver «Resultado del spike»); la puerta de decisión se cerró con datos parciales y condiciones para la fase 3.
+- **Estado:** **Aceptado** el 2026-12-02 por el responsable. Fases 0 a 2 implementadas (núcleo `atenea-core`, `atenea-mobile` con UniFFI y dos apps de spike); fases 3 en adelante pendientes. Se acepta la dirección (apps nativas sobre `atenea-core`). El spike de la fase 2 se midió con huecos (ver «Resultado del spike»); la puerta de decisión se cerró con datos parciales y condiciones para la fase 3.
 - **Relacionados:** [ADR-008](ADR-008-clientes-windows-macos.md) (cinco fronteras de plataforma, solo cliente), [ADR-018](ADR-018-union-solo-con-el-codigo.md) (alta con el código), [ADR-030](ADR-030-cambio-de-red-y-despertar.md) (cambio de red y despertar), [ADR-031](ADR-031-conexiones-automaticas-por-aprobacion.md) (quién se conecta con quién). Diseño y plan: `docs/superpowers/specs/2026-12-02-movil-design.md` y `docs/superpowers/plans/2026-12-02-movil-fases-0-a-2.md`.
 
 ## Contexto
@@ -29,14 +29,12 @@ Se descartan Flutter y otras interfaces multiplataforma: el túnel sigue siendo 
 
 Como macOS y Windows (ADR-008 §2), el móvil consume rutas y DNS y **no sirve subredes**. `advertise_routes` se rechaza al arrancar con un error que nombra el móvil. No se instala SNAT ni se cambia el reenvío. La administración de la red sigue en el panel.
 
-### 3. El TUN entra por descriptor o por canales
+### 3. El TUN entra por canales
 
-`TunDevice` gana dos orígenes, ambos con `recv` y `send` iguales a los de hoy:
+`TunDevice` gana un origen por **canales acotados**, con `recv` y `send` iguales a los de hoy: el cliente nativo empuja y recoge los paquetes y los canales descartan paquetes cuando se llenan en vez de crecer sin límite. Disponible en todas las plataformas, así se prueba en Linux.
 
-- **Descriptor de fichero** (Android): el que entrega `VpnService`. La conversión a un fichero Tokio es el único `unsafe` y vive en `crates/tunnel`.
-- **Canales acotados** (iOS): la extensión empuja y recoge los paquetes de `packetFlow`. Los canales descartan paquetes cuando se llenan en vez de crecer sin límite. Disponible en todas las plataformas, así se prueba en Linux.
-
-Para iOS el spike eligió los callbacks de `packetFlow` (ver «Resultado del spike»); no se ha medido su rendimiento máximo.
+- **iOS:** la extensión lee y escribe `packetFlow` (callbacks, ver «Resultado del spike»); no se ha medido su rendimiento máximo.
+- **Android:** `VpnService` entrega un descriptor, pero el puente lo lee y escribe en Kotlin (`Os.read`/`Os.write` con `poll`, porque el descriptor es no bloqueante) y lo conecta a los mismos canales. Se escribió y probó un origen por descriptor de fichero en Rust con `unsafe`, pero ningún cliente lo usa; se retiró y no queda `unsafe` nuevo en el núcleo.
 
 ### 4. Backend de red móvil que no ejecuta órdenes
 
@@ -71,10 +69,10 @@ Mediciones del 2026-12-02. Detalle, método y límites en `docs/operations/movil
 
 | Cuestión | Resultado |
 |---|---|
-| Memoria de la extensión de iOS con el motor completo | Huella 2,6 MB antes de `start()`, 3,2 MB en reposo, 6,2 MB tras una ráfaga de 2000 paquetes y 6,6 MB a los 28,5 min. Límite observado ≈ 50 MiB. Cabe con holgura. **Sin medir:** una hora; la huella creció 0,45 MB en 25 min tras la ráfaga y no se sabe si es fuga o ruido. |
+| Memoria de la extensión de iOS con el motor completo | Huella 2,6 MB antes de `start()`, 3,2 MB en reposo, 6,2 MB tras una ráfaga de 2000 paquetes y 6,6 MB a los ≈ 28,5 min. Límite observado ≈ 50 MiB. Cabe con holgura. **Sin medir:** una hora; la huella creció unos 0,4 MB en 25 min tras la ráfaga y no se sabe si es fuga o ruido. |
 | Lectura de paquetes en iOS | Callbacks de `packetFlow`. Ping 20/20 (rtt medio 4,9–7,5 ms) y ráfaga 2000/2000. **Sin medir:** rendimiento máximo. Aceptable para el spike; no se ha probado en TestFlight. |
 | `protect()` o `addDisallowedApplication` en Android | **`addDisallowedApplication(packageName)`.** Ping 20/20 y control negativo correcto. `SocketHook` no hace falta. |
-| Vida del túnel con pantalla bloqueada y ahorro de batería | Android (emulador): Doze profundo forzado con pantalla apagada 15/15; 20 min con ping cada 2 s, 600/600 y memoria estable. iOS: **sin verificar con pantalla bloqueada.** Batería **sin medir** en ambos. |
+| Vida del túnel con pantalla bloqueada y ahorro de batería | Android (emulador): Doze profundo forzado con pantalla apagada 15/15; 20 min con ping cada 2 s, 600/600 y memoria estable. iOS: **parcial**: 15 min 50 s con el teléfono bloqueado y la extensión viva (huella estable), sin tráfico verificado durante el bloqueo. Batería **sin medir** en ambos. |
 | Reconexión al pasar de Wi-Fi a datos | **Android (emulador): funciona.** Con el Wi-Fi apagado 30 s el túnel sigue por la red de datos, con rachas de ≈ 0,75 s perdidas en cada cambio. Una primera medición mostraba cortes de 43 s por un defecto del par de prueba, ya corregido (el motor detectaba el cambio y renegociaba). Sin medir con operador real. **iOS: sin medir.** |
 | Versiones mínimas de iOS y Android | iOS 17.0 (`IPHONEOS_DEPLOYMENT_TARGET`) y compilado con éxito; probado solo en iOS 27.2.1. Android probado solo en API 34. No se ha fijado un mínimo verificado. |
 

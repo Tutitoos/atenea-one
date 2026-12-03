@@ -50,6 +50,12 @@ fi
 XCODEGEN_VERSION=2.49.0
 XCODEGEN_SHA256=ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53
 team=${ATENEA_TEAM_ID:-}
+# Estos valores se insertan entre comillas simples en el script que corre el Mac: nada que pueda cerrarlas.
+for pair in "ATENEA_TEAM_ID=$team" "ATENEA_BUNDLE_PREFIX=${ATENEA_BUNDLE_PREFIX:-}" "--scheme=$scheme" "--configuration=$configuration"; do
+  case ${pair#*=} in
+    *[!A-Za-z0-9._-]*) log "${pair%%=*} solo admite letras, cifras, punto, guion y guion bajo"; exit 2 ;;
+  esac
+done
 log "compilando atenea-mobile para $TARGET en el Mac"
 mac "bash -s" <<REMOTE
 set -euo pipefail
@@ -69,13 +75,14 @@ xcodebuild -create-xcframework -library target/$TARGET/release/libatenea_mobile.
 if [ -n '$scheme' ]; then
   [ -d apps/ios ] || { echo "no hay apps/ios todavía: --scheme no aplica" >&2; exit 3; }
   # XcodeGen 2.49.0 (MIT) fijado por hash: el proyecto de Xcode no se versiona, se genera de project.yml.
-  xg=/tmp/atenea-xcodegen-$XCODEGEN_VERSION
-  if [ ! -x "\$xg/xcodegen/bin/xcodegen" ]; then
-    mkdir -p "\$xg"
-    curl -fsSL -o "\$xg/x.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
-    [ "\$(shasum -a 256 "\$xg/x.zip" | cut -d' ' -f1)" = '$XCODEGEN_SHA256' ] || { echo "XcodeGen: hash distinto" >&2; exit 4; }
-    unzip -q -o "\$xg/x.zip" -d "\$xg"
-  fi
+  # En el directorio del usuario (0700), no en /tmp: allí cualquiera podría plantar el binario. El hash se
+  # comprueba siempre sobre el zip que se va a descomprimir, no solo al descargarlo.
+  xg=\$HOME/.cache/atenea-xcodegen-$XCODEGEN_VERSION
+  mkdir -p -m 700 "\$xg"
+  [ -f "\$xg/x.zip" ] || curl -fsSL -o "\$xg/x.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+  [ "\$(shasum -a 256 "\$xg/x.zip" | cut -d' ' -f1)" = '$XCODEGEN_SHA256' ] || { rm -f "\$xg/x.zip"; echo "XcodeGen: hash distinto" >&2; exit 4; }
+  rm -rf "\$xg/xcodegen"
+  unzip -q -o "\$xg/x.zip" -d "\$xg"
   mkdir -p apps/ios/Generated apps/ios/SpikeConfig
   cp build/swift/atenea_mobile.swift apps/ios/Generated/
   export ATENEA_TEAM_ID='$team' ATENEA_BUNDLE_PREFIX='${ATENEA_BUNDLE_PREFIX:-invalid.example}'
