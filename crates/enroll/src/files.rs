@@ -9,10 +9,17 @@ use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 
-/// Escribe un fichero nuevo con permisos 0600; no sobrescribe. Con clave de almacenamiento instalada
-/// (móviles, `atenea_crypto::vault`) el contenido queda cifrado.
+/// Escribe un fichero nuevo con permisos 0600; no sobrescribe.
 #[cfg(unix)]
 pub fn write_secret(path: &Path, content: &str) -> Result<(), String> {
+    write_private(path, format!("{content}\n").as_bytes())
+}
+
+/// Como `write_secret`, pero con clave de almacenamiento instalada (móviles, `atenea_crypto::vault`) el
+/// contenido queda cifrado. Solo para lo que lee `read_seed` o el motor (`noise.key`, `identity.key`): el
+/// resto (`config.toml`, la CA del relay) lo leen otros como texto plano.
+#[cfg(unix)]
+pub fn write_sealed(path: &Path, content: &str) -> Result<(), String> {
     let name = path
         .file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
@@ -20,13 +27,24 @@ pub fn write_secret(path: &Path, content: &str) -> Result<(), String> {
         &name,
         zeroize::Zeroizing::new(format!("{content}\n")).as_bytes(),
     );
+    write_private(path, &body)
+}
+
+#[cfg(unix)]
+fn write_private(path: &Path, body: &[u8]) -> Result<(), String> {
     let mut f = fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .mode(0o600)
         .open(path)
         .map_err(|e| format!("{}: {e}", path.display()))?;
-    f.write_all(&body).map_err(|e| e.to_string())
+    f.write_all(body).map_err(|e| e.to_string())
+}
+
+/// Sin el almacén de claves de los móviles (Windows y el resto): igual que `write_secret`.
+#[cfg(not(unix))]
+pub fn write_sealed(path: &Path, content: &str) -> Result<(), String> {
+    write_secret(path, content)
 }
 
 /// Cifra un fichero privado escrito antes de que hubiera clave de almacenamiento. No hace nada sin clave,
@@ -146,11 +164,11 @@ pub fn device_create(dir: &Path) -> Result<([u8; 16], [u8; 32], String), String>
     let mut device_id = [0u8; 16];
     device_id.copy_from_slice(&generate_seed()[..16]);
     let bundle = DeviceBundle::create(device_id, noise.public, &identity);
-    write_secret(
+    write_sealed(
         &dir.join("noise.key"),
         &zeroize::Zeroizing::new(hex::encode(noise.private_bytes())),
     )?;
-    write_secret(
+    write_sealed(
         &dir.join("identity.key"),
         &zeroize::Zeroizing::new(hex::encode(&*seed)),
     )?;
