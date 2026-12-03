@@ -158,3 +158,20 @@ No probado:
 - Candidatos locales: el backend móvil no anuncia direcciones locales (`local_addrs` vacío, `platform/mobile.rs`), así que dos móviles en la misma Wi-Fi no se emparejan directamente por candidatos locales: solo el reflexivo de STUN y el relay. Es deliberado (el módulo no lee el estado del host) y el laboratorio no lo detecta, porque el par de prueba tiene una IP fija alcanzable.
 - La firma de una build de iOS por SSH sin sesión gráfica.
 - Los requisitos de TestFlight y Play interno para testers.
+
+## 6. Fase 4, tarea 1: la SPA de escritorio dentro de Capacitor (2026-12-03)
+
+Comprobación de lo que ADR-036 dejaba pendiente. Se construyó la SPA de `apps/desktop` tal cual (`react-router build`, ya en modo SPA: `ssr: false`), sustituyendo en tiempo de build `@wailsio/runtime` por un módulo con datos sintéticos (nombres de ejemplo, `10.77.0.0/24`, `192.0.2.0/24`), y se sirvió con Capacitor 9.0.0 desde un proyecto desechable fuera del repositorio. No se tocó ninguna línea de las pantallas.
+
+| Plataforma | Resultado |
+|---|---|
+| Android 14 (emulador `atenea34`, 320×640) | El APK de depuración compila (`BUILD SUCCESSFUL`, Gradle 9.8.2) y el WebView carga la SPA con su enrutado: Resumen, Dispositivos, Servidores, Redes y Diagnóstico aparecen y se navega entre ellas |
+| iOS 27.0, simulador iPhone 17 | `xcodebuild` sin firmar da `BUILD SUCCEEDED` (Capacitor usa Swift Package Manager) y el WKWebView muestra la SPA; la primera pintura tardó unos 6 s en el simulador |
+
+Hallazgos:
+
+- **Carga:** la SPA funciona sin cambios en los dos WebView. El primer pendiente de ADR-036 queda comprobado para estos dos casos.
+- **Maqueta:** la interfaz tiene barra lateral, lista y detalle a la vez; con ancho de teléfono se corta (la lista de dispositivos queda recortada a la derecha) y el texto se parte en columnas estrechas. Hace falta una maqueta móvil de una sola columna: es trabajo de la fase 4b, como ya decía el ADR.
+- **iOS:** la cabecera de la app queda bajo la barra de estado, falta aplicar las zonas seguras (`env(safe-area-inset-*)`).
+- **Alcance:** el puente era de mentira. No se probó el túnel, ninguna operación real, ni un dispositivo físico (iPhone o Android). El simulador de iOS no sirve para la extensión de túnel (ver sección 4), pero sí para el WebView.
+- Los proyectos de Capacitor del spike se borraron; lo que queda en el repositorio es este texto y la entrada de `dependencies.md`.
