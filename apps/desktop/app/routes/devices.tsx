@@ -1,7 +1,7 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router';
+import { NavLink, Outlet, useMatch, useNavigate } from 'react-router';
 import { ContextMenu, type MenuItem } from '../context-menu';
 import { bytes, levelTone, networkSummary, pathLabel, peerName, selfName, type Tone } from '../lib/format';
 import { useAgent } from '../lib/live';
@@ -88,6 +88,8 @@ export default function Devices() {
   const stale = agent.stale;
   const names = useNames();
   const navigate = useNavigate();
+  // Con ancho de teléfono cabe un panel: la lista, o el detalle del dispositivo abierto.
+  const open = useMatch('/devices/:id') !== null;
   const copy = useCopy();
   const [query, setQuery] = useState('');
   const [filter, setFilterState] = useState(readFilter);
@@ -143,7 +145,7 @@ export default function Devices() {
 
   return (
     <>
-      <div className="flex w-[300px] shrink-0 flex-col border-r border-rule px-3 py-4">
+      <div className={`${open ? 'max-md:hidden' : ''} flex w-full shrink-0 flex-col border-r border-rule px-3 py-4 md:w-[300px]`}>
         <h1 className="mb-1 text-xl font-semibold">Dispositivos</h1>
         {sample && <p aria-label="Resumen de la red" className="mb-3 text-xs text-gray-400"><span className="whitespace-nowrap">{`↓ ${bytes(summary.down)}/s · ↑ ${bytes(summary.up)}/s`}</span>{' · '}<span className="whitespace-nowrap">{`${summary.peers} ${summary.peers === 1 ? 'par' : 'pares'}${summary.peers ? ` (${[summary.direct && `${summary.direct} directo`, summary.relay && `${summary.relay} relay`, summary.other && `${summary.other} ${summary.other === 1 ? 'otro' : 'otros'}`].filter(Boolean).join(', ')})` : ''}`}</span></p>}
         <input
@@ -159,7 +161,7 @@ export default function Devices() {
         />
         <div role="group" aria-label="Filtrar por conexión" className="mt-2 flex flex-wrap gap-1">
           {FILTERS.map((f) => (
-            <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)} className={`cursor-default px-2 py-0.5 text-xs focus-visible:outline-2 focus-visible:outline-accent-200 ${filter === f.id ? 'bg-accent-200 text-shell' : 'border border-rule bg-panel'}`}>
+            <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)} className={`cursor-default px-2 py-1.5 text-xs focus-visible:outline-2 focus-visible:outline-accent-200 md:py-0.5 ${filter === f.id ? 'bg-accent-200 text-shell' : 'border border-rule bg-panel'}`}>
               {f.label} <span className="tabular-nums">{counts[f.id]}</span>
             </button>
           ))}
@@ -173,7 +175,10 @@ export default function Devices() {
           )}</> : agent.error ? <Empty>Sin datos del agente.</Empty> : <ListSkeleton />}
         </div>
       </div>
-      <main className="min-w-0 flex-1 overflow-y-auto px-6 py-5"><Outlet context={agent} /></main>
+      <main className={`${open ? '' : 'max-md:hidden'} min-w-0 flex-1 overflow-y-auto px-4 py-5 md:px-6`}>
+        <NavLink to="/devices" className="mb-3 inline-block py-1 font-mono text-xs text-accent-200 md:hidden">← Dispositivos</NavLink>
+        <Outlet context={agent} />
+      </main>
       {menu && target && <ContextMenu label={`Acciones de ${target.name}`} x={menu.x} y={menu.y} items={items(target)} onClose={closeMenu} />}
     </>
   );

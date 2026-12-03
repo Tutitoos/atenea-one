@@ -16,14 +16,14 @@ function NetworkCard({ net, busy, pending, manage, onChange }: { net: Network; b
   const stopped = net.state === 'detenida';
   return (
     <section aria-label={net.name} className="mb-4 bg-panel border border-rule px-3.5 py-3">
-      <div className="flex items-start gap-2">
+      <div className="flex flex-wrap items-start gap-2">
         <Dot tone={stateTone[net.state]} list />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-40">
           <h2 className="text-sm font-semibold">{net.name}</h2>
           <div className="text-xs text-gray-400">{stateText[net.state]} · {net.server}</div>
           {net.detail && <div className="mt-1 text-xs text-no">{net.detail}</div>}
         </div>
-        {manage && <div className="flex gap-2">
+        {manage && <div className="flex gap-2 max-md:basis-full">
           <button type="button" className={button} disabled={busy} onClick={() => onChange(stopped ? 'up' : 'down', net.network_id)}>
             {stopped ? 'Conectar' : 'Desconectar'}
           </button>
@@ -63,7 +63,7 @@ export default function Networks() {
   const canJoin = useQuery({ queryKey: ['client'], queryFn: readClient }).data?.can_join !== false;
 
   return (
-    <main className="min-w-0 flex-1 overflow-y-auto px-6 py-5">
+    <main className="min-w-0 flex-1 overflow-y-auto px-4 py-5 md:px-6">
       <h1 className="mb-3 text-xl font-semibold">Redes</h1>
       {legacy.data && <Legacy onDone={refresh} />}
       {change.error && <p role="alert" className="mb-3 text-sm text-no">{change.error.message}</p>}
