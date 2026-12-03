@@ -57,7 +57,16 @@ public class AteneaPlugin: CAPPlugin, CAPBridgedPlugin {
         case "open_service":
             try open(call, try networkServiceUrl(root: try Self.appRoot(), network: string(args, "network"), deviceId: string(args, "deviceId"), port: UInt32(exactly: args["port"] as? Int ?? 0) ?? 0))
         // Fase 4b: aún sin equivalente móvil. Se rechaza con el texto que la SPA muestra.
-        case "device_ping", "services_publish_set", "admin_apply", "notifications_set", "autostart_set":
+        case "services_publish_set":
+            try servicesPublishSet(root: try Self.appRoot(), network: string(args, "network"), on: args["on"] as? Bool ?? false)
+            done(call, NSNull())
+        case "device_ping":
+            let address = string(args, "address")
+            Task {
+                do { self.done(call, try await TunnelControl.ping(address: address)) }
+                catch { call.reject(Self.userText(error)) }
+            }
+        case "admin_apply", "notifications_set", "autostart_set":
             call.reject("No disponible todavía en el móvil.")
         default:
             call.reject("Operación desconocida.")

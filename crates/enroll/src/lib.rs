@@ -5,6 +5,7 @@
 mod files;
 mod info;
 mod panel;
+mod publish;
 // Mismo código que el agente: el nombre del sistema se lee igual al enrolar y al informar.
 #[path = "../../core/src/names.rs"]
 mod names;
@@ -12,6 +13,7 @@ mod names;
 pub use files::{device_create, read_seed, seal_existing, write_new, write_secret};
 pub use info::{CodeInfo, ConnectivityInfo, State, code_info, server_of, state_from_status, uuid};
 pub use panel::{panel_url, service_url, valid_uuid};
+pub use publish::set_publish;
 
 use atenea_crypto::hex;
 use atenea_identity::DeviceBundle;

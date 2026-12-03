@@ -105,6 +105,26 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         log.info("túnel parado (\(reason.rawValue))")
     }
 
+    /// `device_ping` de la app: la extensión es la dueña del túnel, así que el ping corre aquí. El mensaje es la
+    /// dirección del par; la respuesta, `{"ok": <resumen>}` o `{"error": <texto para el usuario>}`.
+    override func handleAppMessage(_ messageData: Data) async -> Data? {
+        let address = String(decoding: messageData, as: UTF8.self)
+        guard let s = session else {
+            return Self.reply(["error": "Conecta la red para probar la conexión."])
+        }
+        // El ping bloquea unos 5 s: fuera del hilo cooperativo.
+        let result: [String: String] = await Task.detached {
+            do { return ["ok": try s.ping(address: address)] }
+            catch MobileError.Operation(let reason) { return ["error": reason] }
+            catch { return ["error": "La operación falló."] }
+        }.value
+        return Self.reply(result)
+    }
+
+    private static func reply(_ value: [String: String]) -> Data? {
+        try? JSONSerialization.data(withJSONObject: value)
+    }
+
     // `readPackets` entrega lotes y hay que volver a pedirlos; termina solo cuando la extensión para.
     private func readLoop(_ tun: TunChannels) {
         packetFlow.readPackets { [weak self] packets, _ in

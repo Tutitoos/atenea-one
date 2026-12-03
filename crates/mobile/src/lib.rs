@@ -15,6 +15,7 @@ use tokio::sync::{mpsc, watch};
 
 mod health;
 mod ops;
+mod ping;
 pub use ops::install_storage_key;
 
 uniffi::setup_scaffolding!();
@@ -125,6 +126,8 @@ pub struct TunChannels {
     to_engine: Mutex<Option<mpsc::Sender<Vec<u8>>>>,
     from_engine: Mutex<mpsc::Receiver<Vec<u8>>>,
     engine_side: Mutex<Option<EngineSide>>,
+    /// Ping en curso: sus respuestas no se entregan al lado nativo.
+    tap: Mutex<Option<ping::Tap>>,
 }
 
 #[uniffi::export]
@@ -137,6 +140,7 @@ impl TunChannels {
             to_engine: Mutex::new(Some(to_engine)),
             from_engine: Mutex::new(from_engine),
             engine_side: Mutex::new(Some((engine_rx, engine_tx))),
+            tap: Mutex::new(None),
         })
     }
 
@@ -157,7 +161,28 @@ impl TunChannels {
     /// Espera el siguiente paquete que el motor manda a la app. Bloquea el hilo que lo llama (la app
     /// lo hace desde uno propio); devuelve `None` cuando la sesión termina.
     pub fn next_outbound(&self) -> Option<Vec<u8>> {
-        lock(&self.from_engine).blocking_recv()
+        loop {
+            let packet = lock(&self.from_engine).blocking_recv()?;
+            let tapped = lock(&self.tap).as_ref().is_some_and(|t| t.take(&packet));
+            if !tapped {
+                return Some(packet);
+            }
+        }
+    }
+}
+
+impl TunChannels {
+    fn set_tap(&self, tap: Option<ping::Tap>) {
+        *lock(&self.tap) = tap;
+    }
+
+    /// Instala el tap solo si no hay otro ping en curso.
+    fn set_tap_if_free(&self, tap: ping::Tap) -> bool {
+        let mut slot = lock(&self.tap);
+        slot.is_none() && {
+            *slot = Some(tap);
+            true
+        }
     }
 }
 
@@ -188,6 +213,7 @@ pub struct Session {
     thread: Mutex<Option<std::thread::JoinHandle<()>>>,
     /// Mantiene vivos los canales mientras dure la sesión, aunque la app suelte su referencia.
     _tun: Arc<TunChannels>,
+    socket: std::path::PathBuf,
 }
 
 impl Drop for Session {
@@ -221,6 +247,43 @@ impl Session {
         }
         let _ = handle.join();
         Ok(())
+    }
+
+    /// `device_ping`: cinco ecos ICMP al par cuya dirección de túnel es `address`, por el túnel de esta
+    /// sesión. Devuelve el resumen en JSON (el que valida `pingResult` de la SPA). Bloquea unos 5 s.
+    pub fn ping(&self, address: String) -> Result<String, MobileError> {
+        let fail = |reason: &str| {
+            Err(MobileError::Operation {
+                reason: reason.into(),
+            })
+        };
+        let Ok(peer) = address.parse::<std::net::Ipv4Addr>() else {
+            return fail("dirección IPv4 no válida");
+        };
+        let status =
+            ops::ask(&self.socket, "status").map_err(|reason| MobileError::Operation { reason })?;
+        let status: serde_json::Value = serde_json::from_str(&status).unwrap_or_default();
+        let is_peer = status["peers"].as_array().is_some_and(|peers| {
+            peers.iter().any(|p| {
+                p["addrs"].as_array().is_some_and(|addrs| {
+                    addrs
+                        .iter()
+                        .any(|a| a.as_str().and_then(|a| a.parse().ok()) == Some(peer))
+                })
+            })
+        });
+        if !is_peer {
+            return fail("la dirección no pertenece a un par de esta red");
+        }
+        let Some(me) = self.network_state().addrs.iter().find_map(|a| {
+            a.split('/')
+                .next()
+                .and_then(|ip| ip.parse::<std::net::Ipv4Addr>().ok())
+        }) else {
+            return fail("el túnel aún no tiene dirección");
+        };
+        ping::run(&self._tun, me, peer, ping::SLOT)
+            .map_err(|reason| MobileError::Operation { reason })
     }
 }
 
@@ -331,5 +394,6 @@ pub fn start(config: MobileConfig, tun: Arc<TunChannels>) -> Result<Arc<Session>
         stop: stop_tx,
         thread: Mutex::new(Some(thread)),
         _tun: tun,
+        socket: dir.join(SOCKET_NAME),
     }))
 }

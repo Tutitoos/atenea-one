@@ -24,6 +24,7 @@ import uniffi.atenea_mobile.networkLeave
 import uniffi.atenea_mobile.networkList
 import uniffi.atenea_mobile.networkPanelUrl
 import uniffi.atenea_mobile.networkServiceUrl
+import uniffi.atenea_mobile.servicesPublishSet
 import uniffi.atenea_mobile.networkStatus
 import java.io.File
 import kotlin.concurrent.thread
@@ -72,7 +73,12 @@ class AteneaPlugin : Plugin() {
                 networkServiceUrl(root, args.getString("network") ?: "", args.getString("deviceId") ?: "", args.optInt("port", 0).toUInt()),
             )
             // Fase 4b: aún sin equivalente móvil. Se rechaza con el texto que la SPA muestra.
-            "device_ping", "services_publish_set", "admin_apply",
+            "services_publish_set" -> {
+                servicesPublishSet(root, args.getString("network") ?: "", args.optBoolean("on", false))
+                done(call, JSObject.NULL)
+            }
+            "device_ping" -> done(call, AteneaVpnService.ping(args.getString("address") ?: ""))
+            "admin_apply",
             "notifications_set", "autostart_set" -> call.reject("No disponible todavía en el móvil.")
             else -> call.reject("Operación desconocida.")
         }

@@ -141,7 +141,7 @@ fn resolve<'a>(metas: &'a [Meta], query: &str) -> Res<&'a Meta> {
 
 /// Una línea de petición al motor por su socket local y una línea de respuesta.
 #[cfg(unix)]
-fn ask(socket: &Path, request: &str) -> Result<String, String> {
+pub(crate) fn ask(socket: &Path, request: &str) -> Result<String, String> {
     use std::io::{BufRead, BufReader, Write};
     use std::os::unix::net::UnixStream;
     let mut stream =
@@ -167,7 +167,7 @@ fn ask(socket: &Path, request: &str) -> Result<String, String> {
 }
 
 #[cfg(not(unix))]
-fn ask(_socket: &Path, _request: &str) -> Result<String, String> {
+pub(crate) fn ask(_socket: &Path, _request: &str) -> Result<String, String> {
     Err("IPC local no soportado en este sistema".into())
 }
 
@@ -494,6 +494,62 @@ pub fn network_service_url(
     let text = ask(&net_dir(root, &meta.network_id).join(SOCKET_NAME), "status").or_else(fail)?;
     let status: Value = serde_json::from_str(&text).or_else(|e| fail(e.to_string()))?;
     atenea_enroll::service_url(&status, &device_id, port).or_else(fail)
+}
+
+/// Sustituye un fichero de configuración de forma atómica (mismo directorio, luego renombrar).
+fn replace_text(path: &Path, text: &str) -> Res<()> {
+    let tmp = path.with_extension("tmp");
+    std::fs::write(&tmp, text)
+        .and_then(|()| std::fs::rename(&tmp, path))
+        .or_else(|e| fail(format!("{}: {e}", path.display())))
+}
+
+/// Activa o apaga la publicación de los servicios de este dispositivo en una red (`[services] publish`, ADR-024).
+/// Edita `config.toml` (lo que `start` mezcla) y `agent.toml` (lo que relee el motor en marcha); si corre,
+/// le pide `services-reload` y comprueba que lo adoptó; si no, deja los ficheros como estaban.
+#[uniffi::export]
+pub fn services_publish_set(root: String, network: String, on: bool) -> Res<()> {
+    let root = Path::new(&root);
+    let metas = read_metas(root);
+    let meta = resolve(&metas, &network)?;
+    let dir = net_dir(root, &meta.network_id);
+    let socket = dir.join(SOCKET_NAME);
+    let running = ask(&socket, "status").is_ok();
+    let mut changed: Vec<(PathBuf, String)> = Vec::new();
+    for name in ["config.toml", "agent.toml"] {
+        let path = dir.join(name);
+        let text = match std::fs::read_to_string(&path) {
+            Ok(t) => t,
+            // `agent.toml` nace en el primer arranque.
+            Err(e) if name == "agent.toml" && e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => return fail(format!("{name}: {e}")),
+        };
+        if let Some(new) = atenea_enroll::set_publish(&text, on).or_else(fail)? {
+            replace_text(&path, &new)?;
+            changed.push((path, text));
+        }
+    }
+    if !running || changed.is_empty() {
+        return Ok(());
+    }
+    let applied = ask(&socket, "services-reload").and_then(|_| {
+        // La orden responde antes de aplicarla: el estado confirma que se adoptó.
+        for _ in 0..25 {
+            let status: Value = serde_json::from_str(&ask(&socket, "status")?).unwrap_or_default();
+            if status["services_publish"].as_bool() == Some(on) {
+                return Ok(());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+        Err("el agente no adoptó el cambio".to_string())
+    });
+    if let Err(e) = applied {
+        for (path, text) in &changed {
+            replace_text(path, text)?;
+        }
+        return fail(format!("{e}; la configuración se ha dejado como estaba"));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -879,31 +935,6 @@ mod tests {
         }
     }
 
-    fn checksum(data: &[u8]) -> u16 {
-        let mut sum: u32 = data
-            .chunks(2)
-            .map(|c| u32::from(c[0]) << 8 | u32::from(*c.get(1).unwrap_or(&0)))
-            .sum();
-        while sum > 0xffff {
-            sum = (sum & 0xffff) + (sum >> 16);
-        }
-        !(sum as u16)
-    }
-
-    /// Eco ICMP IPv4 mínimo (sin datos) de `src` a `dst`.
-    fn echo(src: [u8; 4], dst: [u8; 4], seq: u16) -> Vec<u8> {
-        let mut icmp = vec![8, 0, 0, 0, 0x42, 0x42, (seq >> 8) as u8, seq as u8];
-        let c = checksum(&icmp);
-        icmp[2..4].copy_from_slice(&c.to_be_bytes());
-        let mut ip = vec![0x45, 0, 0, 28, 0, 0, 0x40, 0, 64, 1, 0, 0];
-        ip.extend_from_slice(&src);
-        ip.extend_from_slice(&dst);
-        let c = checksum(&ip);
-        ip[10..12].copy_from_slice(&c.to_be_bytes());
-        ip.extend_from_slice(&icmp);
-        ip
-    }
-
     /// Prueba de laboratorio (`tests/network-lab/e2e-mobile.sh`): alta con un coordinador real, aprobación fuera
     /// del proceso, túnel por canales y ping a un par real. No corre en `cargo test` normal.
     #[test]
@@ -960,7 +991,7 @@ mod tests {
         let mut seq = 0u16;
         until("eco ICMP del par", 60, || {
             seq += 1;
-            tun.push_packet(echo(me.octets(), peer.octets(), seq));
+            tun.push_packet(crate::ping::echo_request(me, peer, seq));
             let end = std::time::Instant::now() + std::time::Duration::from_secs(1);
             while let Some(left) = end.checked_duration_since(std::time::Instant::now()) {
                 let Ok(p) = rx.recv_timeout(left) else { break };
@@ -976,6 +1007,13 @@ mod tests {
             }
             None
         });
+        // El mismo camino que `device_ping`: eco con tap, validación del par y resumen.
+        let summary = session.ping(peer.to_string()).unwrap();
+        std::fs::write(out.join("ping.json"), &summary).unwrap();
+        assert!(
+            json(&summary)["received"].as_u64().unwrap() > 0,
+            "{summary}"
+        );
         let status = until("estado del agente", 10, || {
             network_status(root.clone(), id.clone()).ok()
         });
@@ -998,5 +1036,82 @@ mod tests {
         )
         .unwrap();
         assert_eq!(network_list(root).unwrap(), "[]");
+    }
+
+    /// Red unida de mentira bajo un `root` corto, con `config.toml` y `agent.toml`.
+    fn publish_fixture(tag: &str) -> (String, PathBuf) {
+        let root = std::env::temp_dir().join(format!("at-pub-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let id = "11111111-2222-3333-4444-555555555555";
+        let dir = net_dir(&root, id);
+        std::fs::create_dir_all(&dir).unwrap();
+        let meta = Meta {
+            network_id: id.into(),
+            name: "casa".into(),
+            server: "s".into(),
+            url: "https://panel.example.org".into(),
+            root_anchor_fingerprint: String::new(),
+            device_id: String::new(),
+            device_fingerprint: String::new(),
+            interface: "atenea0".into(),
+            listen_port: 0,
+            created: 1,
+            join_status: "aprobada".into(),
+        };
+        std::fs::write(dir.join("network.json"), serde_json::to_vec(&meta).unwrap()).unwrap();
+        for f in ["config.toml", "agent.toml"] {
+            std::fs::write(
+                dir.join(f),
+                "# nota\n[sync]\nurl = \"https://x.example.org\"\n",
+            )
+            .unwrap();
+        }
+        (root.to_string_lossy().into_owned(), dir)
+    }
+
+    #[test]
+    fn publish_set_edits_both_files_when_stopped() {
+        let (root, dir) = publish_fixture("stopped");
+        services_publish_set(root.clone(), "casa".into(), true).unwrap();
+        for f in ["config.toml", "agent.toml"] {
+            let text = std::fs::read_to_string(dir.join(f)).unwrap();
+            assert!(
+                text.contains("# nota") && text.contains("publish = true"),
+                "{text}"
+            );
+        }
+        services_publish_set(root, "casa".into(), false).unwrap();
+        assert!(
+            std::fs::read_to_string(dir.join("config.toml"))
+                .unwrap()
+                .contains("publish = false")
+        );
+    }
+
+    #[test]
+    fn publish_set_restores_files_when_the_agent_does_not_adopt_it() {
+        use std::io::{BufRead, BufReader};
+        use std::os::unix::net::UnixListener;
+        let (root, dir) = publish_fixture("rollback");
+        let before = std::fs::read_to_string(dir.join("agent.toml")).unwrap();
+        let listener = UnixListener::bind(dir.join(SOCKET_NAME)).unwrap();
+        // Agente que acepta todo pero nunca cambia `services_publish`.
+        std::thread::spawn(move || {
+            for s in listener.incoming().flatten() {
+                let mut line = String::new();
+                BufReader::new(&s).read_line(&mut line).unwrap();
+                let reply = if line.trim() == "status" {
+                    r#"{"services_publish":false}"#
+                } else {
+                    r"{}"
+                };
+                writeln!(&s, "{reply}").unwrap();
+            }
+        });
+        let err = services_publish_set(root, "casa".into(), true).unwrap_err();
+        assert!(err.to_string().contains("como estaba"), "{err}");
+        for f in ["config.toml", "agent.toml"] {
+            assert_eq!(std::fs::read_to_string(dir.join(f)).unwrap(), before);
+        }
     }
 }
