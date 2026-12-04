@@ -18,6 +18,8 @@ sh tests/ci/clippy-lints.sh
 sh tests/ci/allows.sh
 # Una dependencia ya declarada en `[workspace.dependencies]` se usa con `workspace = true`; la lista previa solo se encoge.
 sh tests/ci/workspace-deps.sh
+# Los errores públicos de crates/ implementan Display y std::error::Error; la lista previa solo se encoge.
+sh tests/ci/error-types.sh
 # Enlaces e higiene de docs/audit (y la prueba del propio comprobador).
 python3 scripts/audit/check-docs.py
 sh tests/ci/check-docs.sh

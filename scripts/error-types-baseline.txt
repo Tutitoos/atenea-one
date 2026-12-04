@@ -1,0 +1,10 @@
+# Tipos `*Error` públicos de crates/ sin Display/Error anteriores a la regla (check-error-types.py). Solo puede encogerse:
+# para migrar uno, implementa Display y std::error::Error y bórralo de aquí.
+crates/core/src/coord.rs:RequestError
+crates/crypto/src/cookie.rs:CookieError
+crates/enroll/src/lib.rs:RegisterError
+crates/nat-traversal/src/lib.rs:StunError
+crates/protocol/src/lib.rs:ParseError
+crates/relay-core/src/lib.rs:FrameError
+crates/relay-core/src/lib.rs:ParseError
+crates/relay-core/src/lib.rs:TokenError
