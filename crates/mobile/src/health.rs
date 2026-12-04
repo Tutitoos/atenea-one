@@ -250,4 +250,31 @@ mod tests {
             "Reconectando…"
         );
     }
+
+    /// Los mismos casos los recorre `apps/desktop/internal/health`: si los dos cálculos divergen, falla uno.
+    #[test]
+    fn shared_fixture_cases() {
+        let cases: Vec<Value> =
+            serde_json::from_str(include_str!("../../../tests/fixtures/health/cases.json"))
+                .unwrap();
+        assert!(!cases.is_empty());
+        for c in cases {
+            let name = c["name"].as_str().unwrap();
+            let a = assess_at(
+                &c["status"],
+                c["now"].as_i64().unwrap(),
+                c["lease_lost_since"].as_i64(),
+            );
+            let want = &c["want"];
+            let reasons: Vec<&str> = want["reasons"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|r| r.as_str().unwrap())
+                .collect();
+            assert_eq!(a.level(), want["level"].as_str().unwrap(), "{name}");
+            assert_eq!(a.text, want["text"].as_str().unwrap(), "{name}");
+            assert_eq!(a.reasons, reasons, "{name}");
+        }
+    }
 }

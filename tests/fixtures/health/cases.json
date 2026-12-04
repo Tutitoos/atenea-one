@@ -1,0 +1,860 @@
+[
+ {
+  "name": "directo",
+  "status": {
+   "config": {
+    "lease_active": true,
+    "last_error": null
+   },
+   "sync": {
+    "last_error": null
+   },
+   "coordinator": {
+    "last_error": null
+   },
+   "peers": [
+    {
+     "path": "direct"
+    }
+   ]
+  },
+  "now": 1800000000,
+  "lease_lost_since": null,
+  "want": {
+   "level": "ok",
+   "text": "Conectado",
+   "reasons": []
+  }
+ },
+ {
+  "name": "sin pares",
+  "status": {
+   "config": {
+    "lease_active": true,
+    "last_error": null
+   },
+   "sync": {
+    "last_error": null
+   },
+   "coordinator": {
+    "last_error": null
+   },
+   "peers": []
+  },
+  "now": 1800000000,
+  "lease_lost_since": null,
+  "want": {
+   "level": "ok",
+   "text": "Conectado (sin otros dispositivos)",
+   "reasons": []
+  }
+ },
+ {
+  "name": "sin campo peers",
+  "status": {
+   "config": {
+    "lease_active": true,
+    "last_error": null
+   },
+   "sync": {
+    "last_error": null
+   },
+   "coordinator": {
+    "last_error": null
+   }
+  },
+  "now": 1800000000,
+  "lease_lost_since": null,
+  "want": {
+   "level": "ok",
+   "text": "Conectado (sin otros dispositivos)",
+   "reasons": []
+  }
+ },
+ {
+  "name": "relay udp",
+  "status": {
+   "config": {
+    "lease_active": true,
+    "last_error": null
+   },
+   "sync": {
+    "last_error": null
+   },
+   "coordinator": {
+    "last_error": null
+   },
+   "peers": [
+    {
+     "path": "relay-udp"
+    }
+   ]
+  },
+  "now": 1800000000,
+  "lease_lost_since": null,
+  "want": {
+   "level": "degraded",
+   "text": "Degradado: algún dispositivo por relay",
+   "reasons": []
+  }
+ },
+ {
+  "name": "relay tls",
+  "status": {
+   "config": {
+    "lease_active": true,
+    "last_error": null
+   },
+   "sync": {
+    "last_error": null
+   },
+   "coordinator": {
+    "last_error": null
+   },
+   "peers": [
+    {
+     "path": "relay-tls"
+    }
+   ]
+  },
+  "now": 1800000000,
+  "lease_lost_since": null,
+  "want": {
+   "level": "degraded",
+   "text": "Degradado: algún dispositivo por relay",
+   "reasons": []
+  }
+ },
+ {
+  "name": "sondeando",
+  "status": {
+   "config": {
+    "lease_active": true,
+    "last_error": null
+   },
+   "sync": {
+    "last_error": null
+   },
+   "coordinator": {
+    "last_error": null
+   },
+   "peers": [
+    {
+     "path": "probing"
+    }
+   ]
+  },
+  "now": 1800000000,
+  "lease_lost_since": null,
+  "want": {
+   "level": "ok",
+   "text": "Conectado",
+   "reasons": []
+  }
+ },
+ {
+  "name": "lease perdido hace mucho",
+  "status": {
+   "config": {
+    "lease_active": false,
+    "last_error": null
+   },
+   "sync": {
+    "last_error": null
+   },
+   "coordinator": {
+    "last_error": null
+   },
+   "peers": [
+    {
+     "path": "direct"
+    }
+   ]
+  },
+  "now": 1800000000,
+  "lease_lost_since": 1799999000,
+  "want": {
+   "level": "down",
+   "text": "Sin conexión: sin lease activo",
+   "reasons": [
+    "sin lease activo"
+   ]
+  }
+ },
+ {
+  "name": "lease perdido sin marca",
+  "status": {
+   "config": {
+    "lease_active": false,
+    "last_error": null
+   },
+   "sync": {
+    "last_error": null
+   },
+   "coordinator": {
+    "last_error": null
+   },
+   "peers": [
+    {
+     "path": "direct"
+    }
+   ]
+  },
+  "now": 1800000000,
+  "lease_lost_since": null,
+  "want": {
+   "level": "down",
+   "text": "Sin conexión: sin lease activo",
+   "reasons": [
+    "sin lease activo"
+   ]
+  }
+ },
+ {
+  "name": "lease como texto no cuenta",
+  "status": {
+   "config": {
+    "lease_active": "true",
+    "last_error": null
+   },
+   "sync": {
+    "last_error": null
+   },
+   "coordinator": {
+    "last_error": null
+   },
+   "peers": [
+    {
+     "path": "direct"
+    }
+   ]
+  },
+  "now": 1800000000,
+  "lease_lost_since": null,
+  "want": {
+   "level": "down",
+   "text": "Sin conexión: sin lease activo",
+   "reasons": [
+    "sin lease activo"
+   ]
+  }
+ },
+ {
+  "name": "sin config",
+  "status": {
+   "peers": [
+    {
+     "path": "direct"
+    }
+   ]
+  },
+  "now": 1800000000,
+  "lease_lost_since": null,
+  "want": {
+   "level": "down",
+   "text": "Sin conexión: sin lease activo",
+   "reasons": [
+    "sin lease activo"
+   ]
+  }
+ },
+ {
+  "name": "reconectando",
+  "status": {
+   "config": {
+    "lease_active": false,
+    "last_error": null
+   },
+   "sync": {
+    "last_error": null
+   },
+   "coordinator": {
+    "last_error": null
+   },
+   "peers": [
+    {
+     "path": "direct"
+    }
+   ]
+  },
+  "now": 1800000000,
+  "lease_lost_since": 1799999990,
+  "want": {
+   "level": "degraded",
+   "text": "Reconectando…",
+   "reasons": []
+  }
+ },
+ {
+  "name": "reconectando en el último segundo de gracia",
+  "status": {
+   "config": {
+    "lease_active": false,
+    "last_error": null
+   },
+   "sync": {
+    "last_error": null
+   },
+   "coordinator": {
+    "last_error": null
+   },
+   "peers": [
+    {
+     "path": "direct"
+    }
+   ]
+  },
+  "now": 1800000000,
+  "lease_lost_since": 1799999911,
+  "want": {
+   "level": "degraded",
+   "text": "Reconectando…",
+   "reasons": []
+  }
+ },
+ {
+  "name": "fin de la gracia",
+  "status": {
+   "config": {
+    "lease_active": false,
+    "last_error": null
+   },
+   "sync": {
+    "last_error": null
+   },
+   "coordinator": {
+    "last_error": null
+   },
+   "peers": [
+    {
+     "path": "direct"
+    }
+   ]
+  },
+  "now": 1800000000,
+  "lease_lost_since": 1799999910,
+  "want": {
+   "level": "down",
+   "text": "Sin conexión: sin lease activo",
+   "reasons": [
+    "sin lease activo"
+   ]
+  }
+ },
+ {
+  "name": "reconectando con expired y error de sync",
+  "status": {
+   "config": {
+    "lease_active": false,
+    "last_error": "expired"
+   },
+   "sync": {
+    "last_error": "error de red"
+   },
+   "coordinator": {
+    "last_error": null
+   },
+   "peers": [
+    {
+     "path": "direct"
+    }
+   ]
+  },
+  "now": 1800000000,
+  "lease_lost_since": 1800000000,
+  "want": {
+   "level": "degraded",
+   "text": "Reconectando…",
+   "reasons": [
+    "control plane: error de red"
+   ]
+  }
+ },
+ {
+  "name": "reconectando con otro error de config",
+  "status": {
+   "config": {
+    "lease_active": false,
+    "last_error": "firma inválida"
+   },
+   "sync": {
+    "last_error": null
+   },
+   "coordinator": {
+    "last_error": null
+   },
+   "peers": [
+    {
+     "path": "direct"
+    }
+   ]
+  },
+  "now": 1800000000,
+  "lease_lost_since": 1800000000,
+  "want": {
+   "level": "down",
+   "text": "Sin conexión: configuración: firma inválida",
+   "reasons": [
+    "configuración: firma inválida"
+   ]
+  }
+ },
+ {
+  "name": "expired sin gracia",
+  "status": {
+   "config": {
+    "lease_active": false,
+    "last_error": "expired"
+   },
+   "sync": {
+    "last_error": null
+   },
+   "coordinator": {
+    "last_error": null
+   },
+   "peers": [
+    {
+     "path": "direct"
+    }
+   ]
+  },
+  "now": 1800000000,
+  "lease_lost_since": 1799999500,
+  "want": {
+   "level": "down",
+   "text": "Sin conexión: sin lease activo",
+   "reasons": [
+    "sin lease activo",
+    "configuración: expired"
+   ]
+  }
+ },
+ {
+  "name": "error de sync",
+  "status": {
+   "config": {
+    "lease_active": true,
+    "last_error": null
+   },
+   "sync": {
+    "last_error": "acceso denegado"
+   },
+   "coordinator": {
+    "last_error": null
+   },
+   "peers": [
+    {
+     "path": "direct"
+    }
+   ]
+  },
+  "now": 1800000000,
+  "lease_lost_since": null,
+  "want": {
+   "level": "degraded",
+   "text": "Degradado: control plane: acceso denegado",
+   "reasons": [
+    "control plane: acceso denegado"
+   ]
+  }
+ },
+ {
+  "name": "error de coordinator",
+  "status": {
+   "config": {
+    "lease_active": true,
+    "last_error": null
+   },
+   "sync": {
+    "last_error": null
+   },
+   "coordinator": {
+    "last_error": "caído"
+   },
+   "peers": [
+    {
+     "path": "direct"
+    }
+   ]
+  },
+  "now": 1800000000,
+  "lease_lost_since": null,
+  "want": {
+   "level": "degraded",
+   "text": "Degradado: coordinator: caído",
+   "reasons": [
+    "coordinator: caído"
+   ]
+  }
+ },
+ {
+  "name": "error que no es texto se ignora",
+  "status": {
+   "config": {
+    "lease_active": true,
+    "last_error": 5
+   },
+   "sync": {
+    "last_error": null
+   },
+   "coordinator": {
+    "last_error": null
+   },
+   "peers": [
+    {
+     "path": "direct"
+    }
+   ]
+  },
+  "now": 1800000000,
+  "lease_lost_since": null,
+  "want": {
+   "level": "ok",
+   "text": "Conectado",
+   "reasons": []
+  }
+ },
+ {
+  "name": "todo junto",
+  "status": {
+   "config": {
+    "lease_active": true,
+    "last_error": "mal"
+   },
+   "sync": {
+    "last_error": "s"
+   },
+   "coordinator": {
+    "last_error": "c"
+   },
+   "peers": [
+    {
+     "path": "relay-udp"
+    }
+   ]
+  },
+  "now": 1800000000,
+  "lease_lost_since": null,
+  "want": {
+   "level": "down",
+   "text": "Sin conexión: configuración: mal",
+   "reasons": [
+    "configuración: mal",
+    "control plane: s",
+    "coordinator: c"
+   ]
+  }
+ },
+ {
+  "name": "certificado caducado ahora",
+  "status": {
+   "config": {
+    "lease_active": true,
+    "last_error": null
+   },
+   "sync": {
+    "last_error": null
+   },
+   "coordinator": {
+    "last_error": null
+   },
+   "peers": [
+    {
+     "path": "direct"
+    }
+   ],
+   "server": {
+    "issuer_cert_not_after_unix": 1800000000
+   }
+  },
+  "now": 1800000000,
+  "lease_lost_since": null,
+  "want": {
+   "level": "down",
+   "text": "Sin conexión: El certificado de la red ha caducado",
+   "reasons": [
+    "El certificado de la red ha caducado"
+   ]
+  }
+ },
+ {
+  "name": "certificado caducado hace un segundo",
+  "status": {
+   "config": {
+    "lease_active": true,
+    "last_error": null
+   },
+   "sync": {
+    "last_error": null
+   },
+   "coordinator": {
+    "last_error": null
+   },
+   "peers": [
+    {
+     "path": "direct"
+    }
+   ],
+   "server": {
+    "issuer_cert_not_after_unix": 1799999999
+   }
+  },
+  "now": 1800000000,
+  "lease_lost_since": null,
+  "want": {
+   "level": "down",
+   "text": "Sin conexión: El certificado de la red ha caducado",
+   "reasons": [
+    "El certificado de la red ha caducado"
+   ]
+  }
+ },
+ {
+  "name": "certificado a 1 s",
+  "status": {
+   "config": {
+    "lease_active": true,
+    "last_error": null
+   },
+   "sync": {
+    "last_error": null
+   },
+   "coordinator": {
+    "last_error": null
+   },
+   "peers": [
+    {
+     "path": "direct"
+    }
+   ],
+   "server": {
+    "issuer_cert_not_after_unix": 1800000001
+   }
+  },
+  "now": 1800000000,
+  "lease_lost_since": null,
+  "want": {
+   "level": "degraded",
+   "text": "Degradado: El certificado de la red caduca en 1 días",
+   "reasons": [
+    "El certificado de la red caduca en 1 días"
+   ]
+  }
+ },
+ {
+  "name": "certificado a 3 días",
+  "status": {
+   "config": {
+    "lease_active": true,
+    "last_error": null
+   },
+   "sync": {
+    "last_error": null
+   },
+   "coordinator": {
+    "last_error": null
+   },
+   "peers": [
+    {
+     "path": "direct"
+    }
+   ],
+   "server": {
+    "issuer_cert_not_after_unix": 1800259200
+   }
+  },
+  "now": 1800000000,
+  "lease_lost_since": null,
+  "want": {
+   "level": "degraded",
+   "text": "Degradado: El certificado de la red caduca en 3 días",
+   "reasons": [
+    "El certificado de la red caduca en 3 días"
+   ]
+  }
+ },
+ {
+  "name": "certificado a 14 días justos",
+  "status": {
+   "config": {
+    "lease_active": true,
+    "last_error": null
+   },
+   "sync": {
+    "last_error": null
+   },
+   "coordinator": {
+    "last_error": null
+   },
+   "peers": [
+    {
+     "path": "direct"
+    }
+   ],
+   "server": {
+    "issuer_cert_not_after_unix": 1801209600
+   }
+  },
+  "now": 1800000000,
+  "lease_lost_since": null,
+  "want": {
+   "level": "degraded",
+   "text": "Degradado: El certificado de la red caduca en 14 días",
+   "reasons": [
+    "El certificado de la red caduca en 14 días"
+   ]
+  }
+ },
+ {
+  "name": "certificado a 14 días y 1 s",
+  "status": {
+   "config": {
+    "lease_active": true,
+    "last_error": null
+   },
+   "sync": {
+    "last_error": null
+   },
+   "coordinator": {
+    "last_error": null
+   },
+   "peers": [
+    {
+     "path": "direct"
+    }
+   ],
+   "server": {
+    "issuer_cert_not_after_unix": 1801209601
+   }
+  },
+  "now": 1800000000,
+  "lease_lost_since": null,
+  "want": {
+   "level": "ok",
+   "text": "Conectado",
+   "reasons": []
+  }
+ },
+ {
+  "name": "certificado nulo",
+  "status": {
+   "config": {
+    "lease_active": true,
+    "last_error": null
+   },
+   "sync": {
+    "last_error": null
+   },
+   "coordinator": {
+    "last_error": null
+   },
+   "peers": [
+    {
+     "path": "direct"
+    }
+   ],
+   "server": {
+    "issuer_cert_not_after_unix": null
+   }
+  },
+  "now": 1800000000,
+  "lease_lost_since": null,
+  "want": {
+   "level": "ok",
+   "text": "Conectado",
+   "reasons": []
+  }
+ },
+ {
+  "name": "certificado decimal se ignora",
+  "status": {
+   "config": {
+    "lease_active": true,
+    "last_error": null
+   },
+   "sync": {
+    "last_error": null
+   },
+   "coordinator": {
+    "last_error": null
+   },
+   "peers": [
+    {
+     "path": "direct"
+    }
+   ],
+   "server": {
+    "issuer_cert_not_after_unix": 1500000000.5
+   }
+  },
+  "now": 1800000000,
+  "lease_lost_since": null,
+  "want": {
+   "level": "ok",
+   "text": "Conectado",
+   "reasons": []
+  }
+ },
+ {
+  "name": "certificado en i64 mínimo",
+  "status": {
+   "config": {
+    "lease_active": true,
+    "last_error": null
+   },
+   "sync": {
+    "last_error": null
+   },
+   "coordinator": {
+    "last_error": null
+   },
+   "peers": [
+    {
+     "path": "direct"
+    }
+   ],
+   "server": {
+    "issuer_cert_not_after_unix": -9223372036854775808
+   }
+  },
+  "now": 1800000000,
+  "lease_lost_since": null,
+  "want": {
+   "level": "down",
+   "text": "Sin conexión: El certificado de la red ha caducado",
+   "reasons": [
+    "El certificado de la red ha caducado"
+   ]
+  }
+ },
+ {
+  "name": "certificado en i64 máximo",
+  "status": {
+   "config": {
+    "lease_active": true,
+    "last_error": null
+   },
+   "sync": {
+    "last_error": null
+   },
+   "coordinator": {
+    "last_error": null
+   },
+   "peers": [
+    {
+     "path": "direct"
+    }
+   ],
+   "server": {
+    "issuer_cert_not_after_unix": 9223372036854775807
+   }
+  },
+  "now": 1800000000,
+  "lease_lost_since": null,
+  "want": {
+   "level": "ok",
+   "text": "Conectado",
+   "reasons": []
+  }
+ }
+]
