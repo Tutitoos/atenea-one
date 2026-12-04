@@ -69,12 +69,15 @@ Dos pasadas independientes del método de la skill sobre el mismo código, una e
 - [x] Sin ganador, no se propone regla: ubicación de tests, `.get` frente a `try_get` de sqlx, idioma de los nombres de test, `refetch` frente a `invalidateQueries`, alias frente a `var(--color-*)` en `styles.css`.
 - [x] px frente a rem: fuera de alcance por decisión; sin regla.
 
-## Fase 4: cerrar lo pendiente de ADR-038
+## Fase 4: cerrar lo pendiente de ADR-038 (hecha, con límites)
 
-- [ ] Feature real con API y panel y dos fases, con el flujo OpenSpec completo.
-- [ ] Probar la skill `verify` (hay que activar el perfil).
-- [ ] Medir tiempo y líneas de documentación frente a código, contra las tareas de referencia.
-- [ ] Actualizar "Comprobado y pendiente" de ADR-038 y decidir: mantener, ajustar o descartar.
+La feature fue `notas-de-dispositivo` (API y panel, 2 fases), que ya estaba hecha con OpenSpec (PR #341): esta fase la revisó a posteriori, no la ejecutó de nuevo.
+
+- [x] Feature con API y panel y dos fases con el flujo OpenSpec completo: la de #341 (spec, plan, apply por fases, archive). El esquema no necesitó cambios.
+- [x] `verify`: aplicado a mano con la plantilla de la skill; no se activó el perfil porque `openspec config profile` escribe la configuración global. Cuatro hallazgos y las cinco pruebas de la API pasando con PostgreSQL real, en ADR-038.
+- [x] Líneas de documentación frente a código: 207 frente a 263 de producción y 330 de pruebas (ADR-038).
+- [ ] Tiempo frente al flujo anterior: sin dato. Sin línea base de la misma feature con el flujo antiguo, medirlo exigiría repetir una feature con cada flujo.
+- [x] ADR-038 actualizado: se mantiene, con un ajuste en la línea de verificación de la plantilla del plan.
 
 ## Fase 5: mantenimiento
 
@@ -82,5 +85,5 @@ Cada PR de deuda quita silenciamientos y no añade. Cada trimestre se repiten la
 
 ## Decisiones abiertas
 
-1. px o rem en el panel: se deja px por ahora; se retoma en la Fase 3 con los tokens de `packages/ui-tokens`.
-2. Cuándo hay una feature real para la Fase 4.
+1. px o rem en el panel: se deja px por ahora; se retoma con los tokens de `packages/ui-tokens`.
+2. Si merece la pena medir el tiempo del flujo OpenSpec frente al anterior con una feature repetida.

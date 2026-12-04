@@ -35,11 +35,20 @@ OpenSpec (CLI MIT, versión 2.3.0) guarda las specs vivas en `openspec/specs/` y
 
 ## Comprobado y pendiente
 
-- **Comprobado:** el ciclo propose, apply por fases y archive con dos cambios; `openspec validate` y `schema validate`; `scripts/check.sh` completo con ambos.
+Revisión del 2026-12-04, tras la primera feature con API y panel (`notas-de-dispositivo`, PR #341: 2 fases, 18 ficheros).
+
+- **Comprobado:**
+  - El ciclo propose, apply por fases y archive con tres cambios; `openspec validate` y `schema validate`; `scripts/check.sh` completo con todos.
+  - Una feature con API y panel en dos fases funcionó con el esquema tal cual. Los artefactos pesan 207 líneas (plan 103; spec 50 en el cambio y 52 ya sincronizada, duplicadas) frente a 263 de código de producción y 330 de pruebas (sin `openapi.json`, que se genera): unas 0,8 líneas de documentación por línea de código de producción, o 0,6 sin contar la spec duplicada. El filtro de conexión (una fase) salió a unas 1,8.
+  - El método de la skill `verify` se aplicó a mano sobre ese cambio (no se activó el perfil: `openspec config profile` escribe la configuración global del equipo). Encontró cuatro cosas que `check.sh` no veía: ver abajo.
+- **Hallazgos de `verify` sobre `notas-de-dispositivo`** (el código cumple sus cinco requisitos y las 10 tareas están hechas; las cinco pruebas de la API pasan con PostgreSQL real):
+  - La prueba de miembro por invitación acepta 403 o 404, así que no fija el «error de permiso» de la spec.
+  - Quitar la comprobación explícita `auth::bearer_service` de `device_notes.rs` deja las cinco pruebas en verde: la regla de token de servicio la cubre también `networks::access_as`, y el escenario no distingue cuál. Mutar la auditoría para guardar el texto sí hace fallar `la_auditoria_registra_el_cambio_sin_el_texto`.
+  - `DELETE` de una nota inexistente devuelve 404; el plan escribe `-> 204` sin ese caso. No se corrigió.
+  - Las pruebas de integración se saltan sin PostgreSQL y el comando del plan, `apps/control-plane/tests/run.sh device_notes`, filtra por nombre de test y ejecutó 0 pruebas de la suite. Se corrige en la plantilla del plan; los planes archivados no se tocan.
 - **No comprobado:**
-  - Una feature con API y panel, con varias fases; el esquema podría necesitar cambios.
-  - La skill `verify` (hay que activar el perfil).
-  - El tiempo: no se midió de forma controlada, así que no hay dato de si acelera o frena.
-  - Más de una persona trabajando con el flujo.
+  - El tiempo: el PR se abrió a las 13:26 y se fusionó a las 14:12 (46 min con CI), pero no hay una línea base de la misma feature con el flujo anterior, así que sigue sin haber dato de si acelera o frena.
+  - Más de una persona trabajando con el flujo (en este repositorio solo han participado sesiones de agente).
+  - La skill `verify` como tal, con su perfil activado.
 - **Defecto conocido:** con `core.ignorecase=true` (macOS y Windows por defecto), una regla de ignorado de `PLAN.md` también oculta `plan.md`. Hoy el repositorio no la tiene; solo afecta a quien la añada en su `.git/info/exclude`.
-- **Revisión:** tras la primera feature con API y panel. Si el flujo estorba o el plan se acaba escribiendo a mano, se descarta: basta borrar `.agents/skills`, `.claude/skills/openspec*` y `openspec/`, conservando los ADR.
+- **Decisión de la revisión:** se mantiene la adopción parcial, con un ajuste (la línea de verificación de la plantilla). El esquema no necesitó otros cambios. Si el flujo estorba o el plan se acaba escribiendo a mano, se descarta: basta borrar `.agents/skills`, `.claude/skills/openspec*` y `openspec/`, conservando los ADR.
