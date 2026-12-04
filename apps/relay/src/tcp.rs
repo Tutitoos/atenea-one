@@ -1,6 +1,5 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
-#![allow(clippy::unwrap_used)] // `Mutex::lock().unwrap()`: un envenenamiento es un fallo irrecuperable
 use crate::{Runtime, alloc::Binding, config::Config, limits::ip_group};
 use atenea_relay_core::{
     ALPN, ErrCode, FrameDecoder, MAGIC, Message, ParseError, VERSION, encode_alloc_err,
@@ -70,7 +69,7 @@ pub async fn proxy<R: tokio::io::AsyncRead + Unpin>(
             let mut b = [0; 36];
             stream.read_exact(&mut b).await?;
             Ok(IpAddr::V6(Ipv6Addr::from(
-                <[u8; 16]>::try_from(&b[..16]).unwrap(),
+                <[u8; 16]>::try_from(&b[..16]).expect("16 bytes leídos"),
             )))
         }
         _ => Err(io::Error::other("familia o longitud PROXY inválida")),
@@ -90,7 +89,7 @@ pub async fn connection(
         r = serve(&runtime,stream,source,id,rx,tls) => r,
     };
     let outputs = {
-        let mut s = runtime.shared.lock().unwrap();
+        let mut s = runtime.shared.lock().expect("mutex envenenado");
         s.clients.remove(&id);
         if result.is_err() {
             s.state.drop_packet("tcp_protocol");
@@ -115,7 +114,13 @@ async fn serve(
     mut rx: mpsc::Receiver<Vec<u8>>,
     tls: TlsAcceptor,
 ) -> io::Result<()> {
-    let c = runtime.shared.lock().unwrap().state.config.clone();
+    let c = runtime
+        .shared
+        .lock()
+        .expect("mutex envenenado")
+        .state
+        .config
+        .clone();
     let handshake = async {
         let ip = ip_group(if c.proxy_protocol {
             proxy(&mut stream, source).await?
@@ -123,7 +128,7 @@ async fn serve(
             source.ip()
         });
         {
-            let mut s = runtime.shared.lock().unwrap();
+            let mut s = runtime.shared.lock().expect("mutex envenenado");
             if s.clients
                 .iter()
                 .filter(|(n, (a, _))| **n != id && *a == ip)
@@ -173,7 +178,7 @@ async fn serve(
                     if let Err(error) = parsed {
                         let code = if error == ParseError::UnsupportedVersion { ErrCode::UnsupportedVersion } else { ErrCode::Malformed };
                         {
-                            let mut shared=runtime.shared.lock().unwrap();
+                            let mut shared=runtime.shared.lock().expect("mutex envenenado");
                             *shared.state.counters.rejects.entry(code as u8).or_default()+=1;
                         }
                         let frame = encode_frame(&encode_alloc_err(code)).expect("error acotado");
