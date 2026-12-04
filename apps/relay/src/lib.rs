@@ -1,6 +1,5 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
-#![allow(clippy::unwrap_used)] // `Mutex::lock().unwrap()`: un envenenamiento es un fallo irrecuperable
 pub mod alloc;
 pub mod config;
 pub mod limits;
@@ -69,14 +68,14 @@ impl Runtime {
                     .map(|_| ())
                     .map_err(|_| "udp_write"),
                 Binding::Tcp(id, _) => {
-                    let s = self.shared.lock().unwrap();
+                    let s = self.shared.lock().expect("mutex envenenado");
                     match s.clients.get(&id) {
                         Some((_, tx)) => tx.try_send(body).map_err(|_| "tcp_queue"),
                         None => Err("tcp_closed"),
                     }
                 }
             };
-            let mut s = self.shared.lock().unwrap();
+            let mut s = self.shared.lock().expect("mutex envenenado");
             if let Err(reason) = result {
                 s.state.drop_packet(reason);
             } else if forwarded {
@@ -98,12 +97,12 @@ impl Runtime {
     }
     /// Devuelve `true` si la respuesta incluye `ALLOC_OK` para `binding` (sin recorrer la tabla).
     pub(crate) async fn message(&self, binding: Binding, body: &[u8]) -> bool {
-        let outputs = self
-            .shared
-            .lock()
-            .unwrap()
-            .state
-            .process(binding, body, self.now());
+        let outputs =
+            self.shared
+                .lock()
+                .expect("mutex envenenado")
+                .state
+                .process(binding, body, self.now());
         let allocated = outputs.iter().any(|(to, out)| {
             *to == binding && out.get(2) == Some(&atenea_relay_core::ty::ALLOC_OK)
         });
@@ -112,7 +111,7 @@ impl Runtime {
     }
 
     pub(crate) fn snapshot(&self) -> serde_json::Value {
-        let s = self.shared.lock().unwrap();
+        let s = self.shared.lock().expect("mutex envenenado");
         let udp = s
             .state
             .table
@@ -134,7 +133,7 @@ impl Runtime {
         ] {
             let _ = writeln!(out, "# TYPE {name} gauge\n{name} {}", snapshot[key]);
         }
-        let s = self.shared.lock().unwrap();
+        let s = self.shared.lock().expect("mutex envenenado");
         let c = &s.state.counters;
         for (transport, direction, packets, bytes) in [
             ("udp", "egress", c.udp_packets, c.udp_bytes),
@@ -281,7 +280,7 @@ impl Relay {
                             accept_pause.as_mut().reset(tokio::time::Instant::now() + ERROR_PAUSE); accept_paused = true; continue;
                         }
                     };
-                    let mut s = self.runtime.shared.lock().unwrap(); let c = &s.state.config;
+                    let mut s = self.runtime.shared.lock().expect("mutex envenenado"); let c = &s.state.config;
                     let group = limits::ip_group(addr.ip());
                     if s.clients.len() >= c.tcp_total || s.clients.values().filter(|(ip,_)| *ip == group).count() >= c.tcp_per_ip {
                         s.state.drop_packet("tcp_capacity"); continue;
@@ -303,7 +302,7 @@ impl Relay {
                     // Una lectura lenta no ocupa una tarea ni bloquea el relay indefinidamente.
                     let _ = tokio::time::timeout(std::time::Duration::from_millis(100),stream.write_all(&body)).await;
                 },
-                _ = tick.tick() => { let out = self.runtime.shared.lock().unwrap().state.sweep(self.runtime.now()); self.runtime.dispatch(out).await; },
+                _ = tick.tick() => { let out = self.runtime.shared.lock().expect("mutex envenenado").state.sweep(self.runtime.now()); self.runtime.dispatch(out).await; },
                 Some(result) = tasks.join_next(), if !tasks.is_empty() => { if result.is_err() { tracing::warn!("tarea TCP terminada"); } },
             }
         }
