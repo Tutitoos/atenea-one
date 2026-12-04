@@ -1,0 +1,4 @@
+# Anteriores a la regla (docs/operations/plan-convenciones-deterministas.md, Fase 3). Solo puede encogerse.
+# No se ha revisado si son ids de entidad o secretos: si es un secreto, déjalo aquí con el motivo.
+apps/control-plane/src/accounts.rs:1
+apps/control-plane/src/auth.rs:1

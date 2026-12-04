@@ -20,6 +20,8 @@ sh tests/ci/allows.sh
 sh tests/ci/workspace-deps.sh
 # Los errores públicos de crates/ implementan Display y std::error::Error; la lista previa solo se encoge.
 sh tests/ci/error-types.sh
+# Los ids de entidad del control plane son UUID v7; la lista previa solo se encoge.
+sh tests/ci/uuid-v7.sh
 # `expect(` de producción: permitidos, pero su número no puede crecer (scripts/expect-used.limit).
 sh tests/ci/expect-ratchet.sh
 # Enlaces e higiene de docs/audit (y la prueba del propio comprobador).

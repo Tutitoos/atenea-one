@@ -59,14 +59,15 @@ Dos fallos vistos al principio no eran del repositorio:
 - [x] Revisados `core/relay.rs`, `private_files.rs` y `state.rs`: los `unwrap` eran de módulos de prueba o de un `#![allow]` con motivo (el de `relay.rs` y `apps/relay`, que #353 ya quitó migrándolos a `expect` con mensaje). Sin más cambios.
 - Verificar: `sh tests/ci/expect-ratchet.sh`, `cargo clippy --workspace --all-targets --locked -- -D warnings` y `scripts/check.sh`.
 
-## Fase 3: `deterministify` en modo convenciones
+## Fase 3: `deterministify` en modo convenciones (hecha)
 
-- [ ] Leer la skill y sus scripts y comprobar su licencia antes de ejecutarla (ADR-038 descartó `codely-spec-plan` por no declararla).
-- [ ] Ejecutar por ámbito: `apps/web`, `apps/control-plane`, `apps/agent` y `apps/cli`, crates de dominio.
-- [ ] Revisar cada tarjeta; descartar las que describan accidentes.
-- [ ] Candidatas, sin decidir: tipo de error por crate, `tracing` en lugar de `log`, nombres de tests, px/rem con `packages/ui-tokens`.
-- [ ] Cada regla aceptada se engancha donde ya corre (`clippy.toml`, `eslint.config.js`, `check-pure-crates.py`, `deny.toml`), con su caso malo y bueno en `tests/ci/` y una fila en la tabla de `AGENTS.md`.
-- [ ] Lo que ya incumpla se silencia en el ámbito mínimo con motivo; sin refactor.
+Dos pasadas independientes del método de la skill sobre el mismo código, una en #350 (reglas de `#[allow]`, `fs::rename`, mutex, `safeParse`, `ActionForm`, `PageHeader`, `workspace.dependencies`, tipos `*Error`) y esta, con tres áreas minadas por separado (web, servidor Rust, cliente Rust; ~6 semanas y 974 commits de historial). Coincidieron en `workspace-deps` con la misma lista base de 20; esta pasada aportó dos reglas más y la instalación de la skill.
+
+- [x] Skill leída (sin red ni ejecución remota) e instalada sin cambios en `.agents/skills/deterministify` con enlace en `.claude/skills/`. Su `SKILL.md` declara `license: MIT` (Codely), pero el repositorio de origen no tiene fichero LICENSE; el commit de origen está en `UPSTREAM.md`.
+- [x] `uuid-v7`: los ids de entidad del control plane con `Uuid::now_v7()`. `scripts/check-uuid-v7.py`, lista base de 2 (`accounts.rs`, `auth.rs`; no se revisó si son ids de entidad o secretos). Prueba: `tests/ci/uuid-v7.sh`.
+- [x] Estado de carga del panel con `<Status>` y no con un ternario sobre `isPending`: selector en `eslint.config.js`, 2 sitios de `join-network.tsx` en `eslint-suppressions.json`. Prueba: `apps/web/app/eslint-convenciones.test.ts`.
+- [x] Sin ganador, no se propone regla: ubicación de tests, `.get` frente a `try_get` de sqlx, idioma de los nombres de test, `refetch` frente a `invalidateQueries`, alias frente a `var(--color-*)` en `styles.css`.
+- [x] px frente a rem: fuera de alcance por decisión; sin regla.
 
 ## Fase 4: cerrar lo pendiente de ADR-038
 

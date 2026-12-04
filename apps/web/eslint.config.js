@@ -20,6 +20,10 @@ const rawForm = {
   selector: "JSXOpeningElement[name.name='form']",
   message: 'Los formularios usan `<ActionForm>` (app/ui.tsx, @tanstack/react-form; docs/architecture/dependencies.md). Ejemplo: app/service-tokens.tsx.',
 };
+const statusInline = {
+  selector: "ConditionalExpression[test.type='MemberExpression'][test.property.name='isPending'][consequent.type='JSXElement']",
+  message: 'El estado de carga y de error de una consulta es `<Status query>` (app/ui.tsx), no un ternario con `isPending` en línea. Ejemplo: app/overview.tsx.',
+};
 
 export default [
   { ignores: ['build/**', '.react-router/**', '**/schema.d.ts'] },
@@ -52,7 +56,7 @@ export default [
   {
     files: ['app/**/*.{ts,tsx}'],
     ignores: ['app/**/*.test.{ts,tsx}', 'app/domain.ts', 'app/ui.tsx', 'app/panel.tsx', 'app/root.tsx'],
-    rules: { 'no-restricted-syntax': ['error', zodParse, pageTitle, rawForm] },
+    rules: { 'no-restricted-syntax': ['error', zodParse, pageTitle, rawForm, statusInline] },
   },
   // `ui.tsx` define `PageHeader` y `ActionForm`.
   {
@@ -62,7 +66,7 @@ export default [
   // `panel.tsx` (acceso y sin sesión) y `root.tsx` (carga) son pantallas fuera del shell: sin `PageHeader`.
   {
     files: ['app/panel.tsx', 'app/root.tsx'],
-    rules: { 'no-restricted-syntax': ['error', zodParse, rawForm] },
+    rules: { 'no-restricted-syntax': ['error', zodParse, rawForm, statusInline] },
   },
   // `domain.ts` es lógica pura (validación y modelos): sin React ni router, para poder probarla sin DOM.
   {

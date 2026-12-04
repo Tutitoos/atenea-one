@@ -29,6 +29,11 @@
       "count": 1
     }
   },
+  "app/join-network.tsx": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
   "app/network-settings.tsx": {
     "no-restricted-syntax": {
       "count": 1
