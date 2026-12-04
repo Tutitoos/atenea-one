@@ -1,0 +1,44 @@
+name: atenea-spec-plan
+version: 1
+description: Specs de comportamiento breves y un único plan.md por fases que también es la lista de tareas
+artifacts:
+  - id: specs
+    generates: "specs/**/*.md"
+    description: Specs de comportamiento, una por capacidad
+    template: spec.md
+    instruction: |
+      Solo comportamiento observable: sin nombres de tipos, librerías ni pasos de implementación.
+
+      - Reutiliza las capacidades de `openspec list --specs`. Una capacidad nueva se nombra por un comportamiento duradero (`union-por-codigo`, no `anadir-boton`).
+      - Un comportamiento por requisito. Más escenarios solo para casos límite distintos.
+      - MODIFIED copia el requisito existente completo, con todos sus escenarios.
+      - Un escenario es una sola línea `**GIVEN** ..., **WHEN** ..., **THEN** ...` (el validador de OpenSpec exige las palabras clave en negrita y en inglés). Un requisito, dos frases como máximo.
+      - Las decisiones de protocolo, criptografía o seguridad no se toman aquí: van en un ADR de `docs/architecture/` antes del código. La spec describe lo observable que esa decisión produce.
+    requires: []
+
+  - id: plan
+    generates: plan.md
+    description: Objetivo, decisiones y fases en cortes verticales, con contratos, pruebas y tareas
+    template: plan.md
+    instruction: |
+      Planifica cómo implementar las specs. Es breve: se revisa junto con ellas.
+
+      - Decisiones: elecciones y supuestos que no están en la petición, una línea cada uno, nombrando la alternativa descartada cuando no sea obvia. Una línea `ADR:` indica el ADR existente que aplica, el que hay que escribir antes del código, o `ninguno`. Termina con lo que queda fuera de alcance.
+      - Fases: una por cada parte del cambio que valga por sí sola aunque el resto no se construyera. Cada fase es un corte vertical por todas las capas que necesite, compila, pasa su verificación y nunca deja el sistema en un estado de negocio incorrecto.
+      - Publicar, versionar, desplegar e instalar no son tareas de ninguna fase: son entregas separadas que exigen autorización expresa.
+      - Contratos: solo firmas públicas, en el lenguaje de cada una (Rust, TypeScript, OpenAPI, SQL), agrupadas por tipo. Omite los tipos sin cambios.
+      - Pruebas: la estrategia de la fase con el menor número de pruebas que demuestre su comportamiento. Una de aceptación por objetivo de usuario y pruebas unitarias para las reglas, con casos por particiones de equivalencia y valores límite. Lista cada suite con los comportamientos que cubre, no cada caso. Nunca pruebes lo mismo dos veces en niveles distintos.
+      - Tareas: cita el código existente del que copiar el patrón en la tarea que lo necesite. Respeta `AGENTS.md`: lints, crates puros y convenciones del panel ya las impone `scripts/check.sh`.
+      - Cada fase termina con la tarea de verificación de la plantilla.
+      - Solo las tareas de las fases son casillas: cada `- [ ]` de este fichero cuenta como tarea.
+    requires:
+      - specs
+
+apply:
+  requires: [plan]
+  tracks: plan.md
+  instruction: |
+    Implementa solo la primera fase con tareas sin marcar y marca cada tarea al terminarla.
+    Cuando pase la tarea de verificación de la fase, añade o actualiza `implemented_by` (misma forma que `created_by`) y `last_implementation_at` en el frontmatter y reescribe el Siguiente paso.
+    Después detente: la fase siguiente empieza solo cuando el usuario vuelva a ejecutar apply.
+    No hagas commit, push ni PR salvo que el usuario lo pida.

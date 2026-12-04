@@ -112,7 +112,7 @@ Notas:
 
 | Binario / librería | Entrada | Observación |
 | --- | --- | --- |
-| `atenea-agent` | [`crates/core/src/main.rs`](../../crates/core/src/main.rs) → [`run.rs` `main`](../../crates/core/src/run.rs) L52, `run` L278 | Bucle de configuración, red, IPC y motor. |
+| `atenea-agent` | [`apps/agent/src/main.rs`](../../apps/agent/src/main.rs) → [`run.rs` `main`](../../crates/core/src/run.rs) L55, `run` L386 | Bucle de configuración, red, IPC y motor. |
 | `atenea` (CLI) | [`apps/cli/src/main.rs`](../../apps/cli/src/main.rs), [`network.rs`](../../apps/cli/src/network.rs), [`network_service.rs`](../../apps/cli/src/network_service.rs) | `network join/list/up/down/leave/inspect/legacy/migrate-legacy`; claves, estado y servicio por red. |
 | Control plane | [`apps/control-plane/src/main.rs`](../../apps/control-plane/src/main.rs); rutas en [`api.rs`](../../apps/control-plane/src/api.rs) | Verificación de permisos de la clave de emisor al arrancar. |
 | Coordinator | [`apps/coordinator/src/main.rs`](../../apps/coordinator/src/main.rs); rutas en [`lib.rs`](../../apps/coordinator/src/lib.rs) | STUN en [`stun.rs`](../../apps/coordinator/src/stun.rs). |

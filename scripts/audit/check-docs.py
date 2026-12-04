@@ -3,11 +3,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """Comprueba enlaces locales e higiene del paquete; no modifica archivos ni usa red."""
 from pathlib import Path
+import os
 import re
 import sys
 from urllib.parse import unquote, urlsplit
 
-ROOT = Path(__file__).resolve().parents[2]
+# CHECK_DOCS_ROOT permite probar el script con un árbol temporal (tests/ci/check-docs.sh).
+ROOT = Path(os.environ.get('CHECK_DOCS_ROOT') or Path(__file__).resolve().parents[2]).resolve()
 LINK = re.compile(r'!?\[[^\]\n]*\]\(([^\s)]+)(?:\s+"[^"\n]*")?\)')
 REFERENCE = re.compile(r'^\s*\[[^\]]+\]:\s*(\S+)', re.MULTILINE)
 PATTERNS = {
@@ -69,6 +71,9 @@ def main():
                 continue
             links += 1
             target = (file.parent / unquote(url.path)).resolve() if url.path else file
+            # dist/ lo genera `scripts/release`: no existe en un clon limpio ni en CI.
+            if target.is_relative_to(ROOT / 'dist'):
+                continue
             if not target.is_relative_to(ROOT) or not target.exists():
                 errors.append(f'{relative}: destino inexistente o externo: {raw}')
             elif url.fragment and target.suffix == '.md':

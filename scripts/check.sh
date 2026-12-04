@@ -12,6 +12,9 @@ bash tests/mobile/ios-build-check.sh
 sh tests/ci/changes.sh
 # Los crates de lógica pura no dependen de tokio (se prueban sin red); cargo-deny no lo expresa por crate.
 sh tests/ci/pure-crates.sh
+# Enlaces e higiene de docs/audit (y la prueba del propio comprobador).
+python3 scripts/audit/check-docs.py
+sh tests/ci/check-docs.sh
 # Manifiesto, SBOM y entorno de release (sin Docker ni red): protegen la cadena de publicación.
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/release -p 'test_*.py'
 
