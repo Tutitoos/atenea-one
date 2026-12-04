@@ -59,3 +59,23 @@ Lo que enseña, y lo que no:
 | 2026-12-04 | `ecd30bb` | A (PR normal) | T1 | 6,7 min | 4 | 2 reglas (`cargo fmt`, test de la lista de GET del plugin MCP), ninguna en la 1.ª ejecución: esa se cortó en `tests/mobile/ios-build-check.sh` por el entorno del agente | 4/5 en pruebas (falta el miembro por invitación; el código lo cumple) | Sí | 27 / 48 / 0 | Tocó dos sitios no pedidos pero necesarios: el recuento de rutas del test de OpenAPI y la lista de GET del plugin MCP, que expone `device-counts` al asistente de IA sin que nadie lo decidiera. |
 | 2026-12-04 | `ecd30bb` | A (PR normal) | T2 | 3,7 min | 1 (las del agente fallaron por el entorno; la mía, con el entorno corregido, pasó a la primera) | 0 | 6/6 | Sí | 19 / 27 / 0 | La prueba cubre 299 y 401 s, no el límite exacto de 300. La vista no se probó dentro de `sections.tsx` (que esté en «Observabilidad»). |
 | 2026-12-04 | `ecd30bb` | A (PR normal) | T3 | 2,2 min | 2 | 1 (`cargo fmt`) | 5/5 (la prueba ejercita el cálculo, no que el worker lo refresque en cada ping) | Sí | 13 / 35 / 0 | |
+| 2026-12-04 | `ecd30bb` | B (OpenSpec) | T1 | 7,2 min | 4 | no recogidos (el informe del agente se perdió) | 5/5 | Sí | 30 / 79 / 104 | La prueba cubre al miembro por invitación porque la spec lo exigía. Mismo efecto no pedido que en A: añade la ruta a la lista de GET del plugin MCP. |
+| 2026-12-04 | `ecd30bb` | B (OpenSpec) | T2 | 3,5 min | 1 | 0 | 6/6 (la vista registrada en «Observabilidad» sigue sin prueba directa) | Sí | 24 / 23 / 78 | La prueba cubre el límite exacto (297 + 3 s = 300, no inactivo; 298 + 3 s = 301, inactivo). |
+
+### Comparación A (PR normal) frente a B (OpenSpec), T1 y T2
+
+| | T1 A | T1 B | T2 A | T2 B |
+|---|---|---|---|---|
+| Tiempo hasta verde | 6,7 min | 7,2 min | 3,7 min | 3,5 min |
+| Ejecuciones de `check.sh` | 4 | 4 | 1 | 1 |
+| Criterios cubiertos por las pruebas | 4/5 | 5/5 | 6/6 | 6/6 |
+| Mutación atrapada | sí | sí | sí | sí |
+| Líneas de producción / pruebas | 27 / 48 | 30 / 79 | 19 / 27 | 24 / 23 |
+| Líneas de documentación | 0 | 104 | 0 | 78 |
+
+- **Tiempo: sin diferencia medible.** Cambia menos de un 10 % en cada tarea, dentro del ruido de una sola pasada. B no frena de forma apreciable ni acelera.
+- **Calidad: B cerró los dos huecos de A.** La spec de T1 tenía un escenario de miembro por invitación y su prueba lo cubre (A no lo probó). La de T2 fijó el límite de 300 s con una prueba exacta (A probó 299 y 401). Es lo que se esperaba de escribir los escenarios antes, pero con una sola pasada por flujo no es concluyente: el texto de la tarea ya decía «cualquier miembro» y el agente de A tampoco lo probó, lo que apunta a que la spec lo empujó, no al azar.
+- **Coste: documentación.** B añade entre 78 y 104 líneas de spec, plan y spec viva por 50-110 de código y pruebas. Es el mismo orden que ya se vio con `notas-de-dispositivo` (unas 0,8 líneas por línea de producción).
+- **Lo que B no arregló:** ambos flujos añadieron `device-counts` a la lista de GET del plugin MCP, que lo expone al asistente de IA, sin que nadie lo decidiera. Ni la spec ni el plan de B lo mencionan.
+- **Ruido del proceso en B:** un agente marcó casillas del plan antes de hacer las tareas y lo corrigió; ambos dejaron la lista de tareas sin cerrar hasta que se les recordó.
+- **Límites:** una pasada por flujo y tarea, mismo modelo pequeño, T1 y T2 a la vez en la misma máquina, y el agente de B de T1 no devolvió el desglose de fallos. No hay base para decir que B es más rápido o más lento, solo que no hay un coste de tiempo grande.

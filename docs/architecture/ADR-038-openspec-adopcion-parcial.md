@@ -47,7 +47,7 @@ Revisión del 2026-12-04, tras la primera feature con API y panel (`notas-de-dis
   - `DELETE` de una nota inexistente devuelve 404; el plan escribe `-> 204` sin ese caso. No se corrigió.
   - Las pruebas de integración se saltan sin PostgreSQL y el comando del plan, `apps/control-plane/tests/run.sh device_notes`, filtra por nombre de test y ejecutó 0 pruebas de la suite. Se corrige en la plantilla del plan; los planes archivados no se tocan.
 - **No comprobado:**
-  - El tiempo: el PR se abrió a las 13:26 y se fusionó a las 14:12 (46 min con CI), pero no hay una línea base de la misma feature con el flujo anterior, así que sigue sin haber dato de si acelera o frena.
+  - El tiempo, en parte: la ronda B de [tareas-de-referencia.md](../operations/tareas-de-referencia.md) (2026-12-04, una pasada por tarea) no muestra diferencia de tiempo medible con el flujo normal en T1 y T2 (7,2 frente a 6,7 min y 3,5 frente a 3,7 min) y sí dos huecos de prueba cerrados, a cambio de 78-104 líneas de documentación. No basta para decir que B acelera.
   - Más de una persona trabajando con el flujo (en este repositorio solo han participado sesiones de agente).
   - La skill `verify` como tal, con su perfil activado.
 - **Defecto conocido:** con `core.ignorecase=true` (macOS y Windows por defecto), una regla de ignorado de `PLAN.md` también oculta `plan.md`. Hoy el repositorio no la tiene; solo afecta a quien la añada en su `.git/info/exclude`.
