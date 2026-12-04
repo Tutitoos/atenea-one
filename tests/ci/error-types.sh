@@ -30,6 +30,7 @@ if check; then echo "check-error-types.py no rechaza un error sin Display ni Err
 
 printf 'crates/a/src/lib.rs:BadError\n' >>scripts/error-types-baseline.txt
 check || { echo "no acepta una entrada de la lista base" >&2; exit 1; }
-printf 'pub enum GoodError { A }\nimpl std::fmt::Display for GoodError {\n    fn fmt(&self, f: &mut std::fmt::Formatter<\x27_>) -> std::fmt::Result { f.write_str("a") }\n}\nimpl std::error::Error for GoodError {}\npub enum BadError { A }\nimpl std::fmt::Display for BadError {\n    fn fmt(&self, f: &mut std::fmt::Formatter<\x27_>) -> std::fmt::Result { f.write_str("b") }\n}\nimpl std::error::Error for BadError {}\n' >crates/a/src/lib.rs
+# El script solo lee los `impl`; los cuerpos no importan.
+printf 'pub enum GoodError { A }\nimpl std::fmt::Display for GoodError {}\nimpl std::error::Error for GoodError {}\npub enum BadError { A }\nimpl std::fmt::Display for BadError {}\nimpl std::error::Error for BadError {}\n' >crates/a/src/lib.rs
 if check; then echo "check-error-types.py acepta una entrada de la lista base que ya cumple" >&2; exit 1; fi
 echo "error-types: ok"

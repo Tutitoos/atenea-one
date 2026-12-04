@@ -20,7 +20,7 @@ check || { echo "rechaza workspace = true con features" >&2; exit 1; }
 printf '[dependencies]\nserde = "1"\n' >"$tmp/crates/a/Cargo.toml"
 if check; then echo "check-workspace-deps.py no rechaza una versión repetida" >&2; exit 1; fi
 
-printf '[target.\x27cfg(unix)\x27.dependencies]\nserde = "1"\n' >"$tmp/crates/a/Cargo.toml"
+printf '[target."cfg(unix)".dependencies]\nserde = "1"\n' >"$tmp/crates/a/Cargo.toml"
 if check; then echo "check-workspace-deps.py no mira [target.*.dependencies]" >&2; exit 1; fi
 
 printf 'crates/a/Cargo.toml:serde\n' >>"$tmp/scripts/workspace-deps-baseline.txt"
