@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
 import { api, ApiError, result, type Model } from '@atenea/api-client';
-import { Button, Card, ConfirmDialog, CopyButton, EmptyState, RunButton, Select, Status, StatusBadge } from './ui';
+import { Button, Card, ConfirmDialog, CopyButton, EmptyState, PageHeader, RunButton, Select, Status, StatusBadge } from './ui';
 import { ranges } from './domain';
 
 type NetworkRole = Model<'NewInvitation'>['role'];
@@ -66,7 +66,7 @@ export function AcceptInvitation({ token, done, dismiss }: {
 /** Redes a las que la cuenta pertenece por invitación. */
 export function SharedNetworks({ choose }: { choose: (net: string) => void }) {
   const query = useQuery({ queryKey: ['shared-networks'], queryFn: () => result(api.GET('/api/v1/shared-networks')) });
-  return <section><h1>Compartidas conmigo</h1><Status query={query}/>
+  return <section><PageHeader title="Compartidas conmigo"/><Status query={query}/>
     {query.data?.length === 0 && <EmptyState message="Nadie ha compartido todavía una red contigo."
       action={<p>Cuando alguien te envíe un enlace de invitación, ábrelo en este navegador.</p>}/>}
     {query.data && query.data.length > 0 && <ul className="cards">{query.data.map(network => <li className="card" key={network.id}>

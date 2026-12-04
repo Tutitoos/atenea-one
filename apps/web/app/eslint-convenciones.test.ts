@@ -18,4 +18,11 @@ describe('convenciones del panel', () => {
     expect(await rules('export const a = nameSchema.safeParse(x);')).toEqual([]);
     expect(await rules('export const a = Date.parse(x) + Number(JSON.parse(y));')).toEqual([]);
   });
+
+  it('h1 a mano falla en una pantalla y no en ui.tsx, panel.tsx ni root.tsx', async () => {
+    const h1 = 'export const A = () => <h1>Hola</h1>;';
+    expect(await rules(h1, 'app/probe.tsx')).toContain('no-restricted-syntax');
+    expect(await rules('export const A = () => <PageHeader title="Hola"/>;', 'app/probe.tsx')).toEqual([]);
+    for (const exempt of ['app/ui.tsx', 'app/panel.tsx', 'app/root.tsx']) expect(await rules(h1, exempt)).toEqual([]);
+  });
 });

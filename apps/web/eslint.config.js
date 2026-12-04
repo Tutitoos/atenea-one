@@ -8,6 +8,15 @@ const browserGlobals = Object.fromEntries(
   ['window', 'document', 'navigator', 'localStorage', 'fetch', 'WebSocket', 'URL', 'Request', 'Response', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'File', 'FormData', 'console'].map((name) => [name, 'readonly']),
 );
 
+const zodParse = {
+  selector: "CallExpression[callee.property.name='parse']:not([callee.object.name=/^(JSON|Date)$/])",
+  message: 'Usa `safeParse` y lanza `issues[0].message`, como app/rename.tsx. `parse` lanza un ZodError cuyo mensaje es JSON, y `ActionForm`/`RunButton` muestran `error.message` tal cual.',
+};
+const pageTitle = {
+  selector: "JSXOpeningElement[name.name='h1']",
+  message: 'El título de página es `<PageHeader title>` (app/ui.tsx), que renderiza el h1.',
+};
+
 export default [
   { ignores: ['build/**', '.react-router/**', '**/schema.d.ts'] },
   js.configs.recommended,
@@ -32,19 +41,19 @@ export default [
       'no-console': 'error',
     },
   },
-  // Convention: validar con `safeParse` y lanzar `issues[0].message` (ejemplo: app/rename.tsx). `schema.parse` lanza un
-  // `ZodError` cuyo `.message` es un JSON, y `ActionForm`/`RunButton` muestran `error.message` tal cual.
-  // Las infracciones previas están en `eslint-suppressions.json`: solo puede encogerse. Tras migrar un fichero, ESLint
-  // falla hasta que se ejecuta `pnpm exec eslint . --prune-suppressions`.
+  // Convention: ver el mensaje de cada selector. Las infracciones previas están en `eslint-suppressions.json`: solo puede
+  // encogerse. Tras migrar un fichero, ESLint falla hasta que se ejecuta `pnpm exec eslint . --prune-suppressions`.
+  // Con varias reglas sobre los mismos ficheros, las opciones del último bloque que coincide sustituyen a las anteriores:
+  // por eso cada bloque repite la lista de selectores que le toca.
   {
     files: ['app/**/*.{ts,tsx}'],
-    ignores: ['app/**/*.test.{ts,tsx}', 'app/domain.ts'],
-    rules: {
-      'no-restricted-syntax': ['error', {
-        selector: "CallExpression[callee.property.name='parse']:not([callee.object.name=/^(JSON|Date)$/])",
-        message: 'Usa `safeParse` y lanza `issues[0].message`, como app/rename.tsx. `parse` lanza un ZodError cuyo mensaje es JSON.',
-      }],
-    },
+    ignores: ['app/**/*.test.{ts,tsx}', 'app/domain.ts', 'app/ui.tsx', 'app/panel.tsx', 'app/root.tsx'],
+    rules: { 'no-restricted-syntax': ['error', zodParse, pageTitle] },
+  },
+  // `ui.tsx` define `PageHeader`; `panel.tsx` (acceso y sin sesión) y `root.tsx` (carga) son pantallas fuera del shell.
+  {
+    files: ['app/ui.tsx', 'app/panel.tsx', 'app/root.tsx'],
+    rules: { 'no-restricted-syntax': ['error', zodParse] },
   },
   // `domain.ts` es lógica pura (validación y modelos): sin React ni router, para poder probarla sin DOM.
   {
