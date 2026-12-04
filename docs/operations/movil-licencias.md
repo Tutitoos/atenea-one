@@ -84,6 +84,8 @@ Revisión del 2026-12-03 de lo que las apps móviles (fase 4, ADR-036) enlazan o
 
 Repetir: `pnpm install --frozen-lockfile`, `cd apps/android && ./gradlew :app:dependencies --configuration debugRuntimeClasspath` y leer las licencias de los POM bajo `~/.gradle/caches/modules-2/files-2.1/`.
 
+**Classpath de `release` (2026-12-04):** `./gradlew --offline :app:dependencies --configuration releaseRuntimeClasspath` da exactamente los mismos 68 módulos y versiones que la tabla (comparados uno a uno con `debugRuntimeClasspath` y con esta tabla: ninguna diferencia en ningún sentido), así que la revisión de licencias vale también para release. No se ha construido ni inspeccionado un APK `release` firmado, ni con minificación: lo que acabe empaquetado solo se comprueba al preparar la distribución.
+
 ## iOS (SwiftPM)
 
 - `apps/ios/project.yml` declara un solo paquete, `Capacitor`, por **ruta local** (`apps/mobile/node_modules/@capacitor/ios`, MIT). Su `Package.swift` (tools 6.0) define solo destinos propios (`Capacitor`, `CapacitorObjC`, `CapacitorObjCShims`, `Cordova`, `CapacitorCordova`) y **no declara ninguna dependencia de SwiftPM externa**: no se descarga nada de otros repositorios al resolver.
@@ -91,4 +93,4 @@ Repetir: `pnpm install --frozen-lockfile`, `cd apps/android && ./gradlew :app:de
 
 ## Antes de distribuir
 
-Nada de esto obliga hoy (solo hay builds de desarrollo). Antes de subir a TestFlight o a Google Play hay que incluir en la app los avisos de atribución de Apache-2.0 (y el aviso de MIT de Capacitor), y repetir esta revisión con el classpath de `release`.
+Nada de esto obliga hoy (solo hay builds de desarrollo). Antes de subir a TestFlight o a Google Play hay que incluir en la app los avisos de atribución de Apache-2.0 (y el aviso de MIT de Capacitor). La comparación con el classpath de `release` ya está hecha (arriba).
