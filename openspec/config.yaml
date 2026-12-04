@@ -1,0 +1,18 @@
+schema: atenea-spec-plan
+
+context: |
+  Idioma: es. Todos los artefactos en español.
+  Mantén en inglés los encabezados estructurales de OpenSpec y las palabras SHALL/MUST.
+  Atenea One es una VPN P2P self-hosted: monorepo con Cargo Workspace y pnpm Workspace. Lee AGENTS.md antes de planificar.
+  Decisiones de protocolo, criptografía o seguridad: ADR en docs/architecture/ antes del código. Las specs describen el comportamiento; el porqué vive en el ADR.
+  El repositorio es público: ejemplos sintéticos, nunca IPs, alias, claves ni datos reales.
+  Publicar, versionar, desplegar e instalar son entregas separadas y no forman parte de ninguna fase.
+  Las comprobaciones son las de scripts/check.sh (mismo que CI): lints de clippy, crates puros y reglas del panel ya están ahí.
+
+operations:
+  apply:
+    guidance:
+      - Una fase por ejecución y detente; no hagas commit ni PR salvo petición expresa.
+  archive:
+    guidance:
+      - Resume el resultado del archivo antes de terminar.

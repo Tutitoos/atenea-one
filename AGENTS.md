@@ -58,8 +58,10 @@ Huecos conocidos: `crates/mobile` (UniFFI, sin lints del workspace) y `crates/wi
 | `packages/ai-atenea-one` | Plugin MCP de solo lectura (ADR-020) |
 | `docs/architecture` | ADR: el porqué de cada decisión |
 | `docs/superpowers` | Especificaciones y planes de trabajo |
+| `openspec` | Piloto de OpenSpec: esquema `atenea-spec-plan`, specs vivas y cambios archivados. Las skills están en `.agents/skills` |
 
 ## Comandos
 
 - `scripts/setup.sh`: prepara el entorno.
+- `OPENSPEC_TELEMETRY=0 npx @fission-ai/openspec@2.3.0 <comando>`: CLI de OpenSpec, sin instalarlo como dependencia y con la telemetría apagada.
 - `scripts/check.sh`: formato, clippy, tests, fuzz, cabeceras, comprobaciones web; es el mismo que ejecuta CI.
