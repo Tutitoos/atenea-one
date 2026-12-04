@@ -11,6 +11,7 @@
 | El inventario del control plane muestra al dispositivo; reutilizar el token con otro dispositivo (claves ya creadas) | correcto; el servidor responde «token inválido, caducado o ya utilizado». (En la primera versión del script esta comprobación pasaba porque faltaban las claves, no porque el servidor rechazara el token; corregido) |
 | Aprobación en el panel de laboratorio; el núcleo arranca con `network_start_config` + `start` y canales | `Running`, direcciones IPv4+IPv6 por IPAM, lease vigente |
 | Ping ICMP IPv4 desde los canales del núcleo hasta A (agente real) | respuesta recibida |
+| `Session::ping` (la orden `device_ping`: cinco ecos inyectados en los canales, ranura de 1 s) hacia A, con su IP validada contra el estado del agente (2026-12-04) | resumen con respuestas; ejecutado en el laboratorio, no en un teléfono |
 | `network_status` (estado + salud) y `network_list` en marcha | salud `ok`, estado `conectada`; ambos pasan los esquemas zod de la SPA |
 | Baja (`network_leave`) tras parar la sesión | el dispositivo queda `revoked` en el control plane y la carpeta local se borra |
 
