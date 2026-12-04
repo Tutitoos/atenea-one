@@ -33,10 +33,12 @@ Medida sobre `origin/main` (`0accb99`) en un worktree limpio, el 2026-12-04. Los
 
 Los 125 `unwrap` y 40 `println!` conviven con `unwrap_used` y `print_*` en deny: pasan porque están en binarios o módulos exentos (`#![allow]`) o dentro de bloques de prueba que el conteo no separa. Hay que revisar cuáles son silenciamientos reales antes de la Fase 2.
 
-**Resultado de `scripts/check.sh` en esta máquina (no verde en `main`):**
+**Resultado de `scripts/check.sh` sobre `main`:** verde, 63 s, exit 0, con `/usr/sbin/bash scripts/check.sh` (Rust ya compilado, 226 tests del panel en 4 s).
 
-- `tests/mobile/ios-build-check.sh` falla 6 casos (`--check con todo correcto sale con 0`, `--scheme …`, "otra en curso"). Causa sin investigar; sospecha: el `PATH` mínimo del test no encuentra `cargo` (`/usr/sbin/cargo` aquí). Detiene `check.sh` en su paso 2.
-- Saltando ese paso, el resto llega a `pnpm test`: formato, clippy y tests de Rust pasan, 225 de 226 tests del panel pasan y `app/screens.test.tsx > valida el prefijo de origen y los puertos antes de confirmar` agota los 5 s (posible prueba lenta por carga, sin confirmar). Tiempo total: 2 min 4 s, con la compilación de Rust incluida.
+Dos fallos vistos al principio no eran del repositorio:
+
+- `tests/mobile/ios-build-check.sh` fallaba 6 casos al lanzarlo desde la shell integrada del agente: allí `command -v awk` devuelve `awk` (un builtin) y `make_path` crea enlaces `awk -> awk` rotos, así que el falso `ssh` no encuentra `awk` y la comprobación de disco da 0. Con bash real pasa entero. El test supone que `command -v` devuelve una ruta.
+- `app/screens.test.tsx > valida el prefijo de origen…` agotó los 5 s una vez, en una ejecución de 15 s (carga alta de la máquina). Solo, tarda 0,4 s; en 3 ejecuciones aisladas y 2 de la suite entera pasó. No se tocó.
 
 **Tareas de referencia** para comparar tiempo y calidad antes y después (se fijan, no se ejecutan aquí):
 
@@ -83,4 +85,3 @@ Cada PR de deuda quita silenciamientos y no añade. Cada trimestre se repiten la
 1. `expect_used`: `warn`, `deny` o fuera.
 2. px o rem en el panel.
 3. Cuándo hay una feature real para la Fase 4.
-4. Arreglar `tests/mobile/ios-build-check.sh` y la prueba lenta del panel (fuera de este plan).
