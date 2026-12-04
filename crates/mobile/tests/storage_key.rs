@@ -3,6 +3,7 @@
 //! La capa nativa entrega la clave de almacenamiento (ADR-037): las claves y el estado de las redes ya
 //! unidas se cifran in situ y lo demás de la carpeta no se toca. Proceso propio: la clave es una por proceso.
 #![cfg(unix)]
+#![allow(clippy::unwrap_used)] // prueba de integración: un fallo de preparación debe abortar la prueba
 
 use atenea_crypto::vault;
 use atenea_mobile::{MobileError, install_storage_key};
