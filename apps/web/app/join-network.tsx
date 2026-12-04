@@ -87,6 +87,7 @@ export function JoinNetwork({ net, canEdit, policy }: { net: string; canEdit: bo
     <Card title="Código de la red">
       <p>Comparte este código sin token para identificar la red. El código no autentica.</p>
       {canEdit ? <>
+        {/* eslint-disable-next-line no-restricted-syntax -- línea base: migrar a <Status> */}
         {query.isPending ? <p role="status">Cargando código de red…</p> : query.isError ?
           <p role="alert">{error}</p> : query.data && <>
             <CopyCode code={query.data.code} label="Código de red"/>
@@ -94,6 +95,7 @@ export function JoinNetwork({ net, canEdit, policy }: { net: string; canEdit: bo
             {query.data.connectivity && <div>
               <label><input type="checkbox" checked={legacy} onChange={event => setLegacy(event.target.checked)}/>
                 Código para un equipo con un CLI anterior a la 0.1.9 (sin conectividad)</label>
+              {/* eslint-disable-next-line no-restricted-syntax -- línea base: migrar a <Status> */}
               {legacy && (legacyQuery.isPending ? <p role="status">Cargando código sin conectividad…</p> : legacyQuery.isError ?
                 <p role="alert">{explain(legacyQuery.error)}</p> : legacyQuery.data && <>
                   <CopyCode code={legacyQuery.data.code} label="Código sin conectividad"/>

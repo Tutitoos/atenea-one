@@ -32,6 +32,20 @@ export default [
       'no-console': 'error',
     },
   },
+  // El estado de carga y de error de una consulta lo pinta `<Status query={…}/>` (app/ui.tsx), no un ternario con
+  // `isPending` en línea. Convención: AGENTS.md. Línea base: los dos sitios de join-network.tsx, con su
+  // `eslint-disable-next-line`; `reportUnusedDisableDirectives` falla cuando uno ya no incumple (solo encoge).
+  {
+    files: ['app/**/*.{ts,tsx}'],
+    ignores: ['app/ui.tsx', 'app/**/*.test.{ts,tsx}'],
+    linterOptions: { reportUnusedDisableDirectives: 'error' },
+    rules: {
+      'no-restricted-syntax': ['error', {
+        selector: "ConditionalExpression[test.type='MemberExpression'][test.property.name='isPending'][consequent.type='JSXElement']",
+        message: 'Usa <Status query={…}/> de ui.tsx para el estado de carga y de error. Convención: AGENTS.md.',
+      }],
+    },
+  },
   // `domain.ts` es lógica pura (validación y modelos): sin React ni router, para poder probarla sin DOM.
   {
     files: ['app/domain.ts'],

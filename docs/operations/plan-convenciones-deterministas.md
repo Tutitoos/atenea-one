@@ -59,14 +59,16 @@ Dos fallos vistos al principio no eran del repositorio:
 - [x] Revisados `core/relay.rs`, `private_files.rs` y `state.rs`: los `unwrap` son de módulos de prueba o de un `#![allow]` con motivo (`Mutex::lock().unwrap()` en `relay.rs`, que es de todo el fichero). Sin cambios.
 - Verificar: `sh tests/ci/expect-ratchet.sh`, `cargo clippy --workspace --all-targets --locked -- -D warnings` y `scripts/check.sh`.
 
-## Fase 3: `deterministify` en modo convenciones
+## Fase 3: `deterministify` en modo convenciones (hecha)
 
-- [ ] Leer la skill y sus scripts y comprobar su licencia antes de ejecutarla (ADR-038 descartó `codely-spec-plan` por no declararla).
-- [ ] Ejecutar por ámbito: `apps/web`, `apps/control-plane`, `apps/agent` y `apps/cli`, crates de dominio.
-- [ ] Revisar cada tarjeta; descartar las que describan accidentes.
-- [ ] Candidatas, sin decidir: tipo de error por crate, `tracing` en lugar de `log`, nombres de tests, px/rem con `packages/ui-tokens`.
-- [ ] Cada regla aceptada se engancha donde ya corre (`clippy.toml`, `eslint.config.js`, `check-pure-crates.py`, `deny.toml`), con su caso malo y bueno en `tests/ci/` y una fila en la tabla de `AGENTS.md`.
-- [ ] Lo que ya incumpla se silencia en el ámbito mínimo con motivo; sin refactor.
+- [x] Skill leída: sin red, sin ejecución remota, sin instalaciones propias. Su `SKILL.md` declara `license: MIT` (autor Codely) pero el repositorio de origen no tiene fichero LICENSE; instalada sin cambios en `.agents/skills/deterministify` (commit de origen en `UPSTREAM.md`), con enlace en `.claude/skills/`.
+- [x] Minado en 3 áreas (web, servidor Rust, cliente y dominio Rust) con el método de `references/patterns.md`: ~6 semanas y 974 commits de historial, ninguna señal de intención (`@deprecated`, ADR) que nombre un ganador en ningún trabajo, así que 0 «claros».
+- [x] Reglas aceptadas (una por convención, con línea base que solo encoge y prueba rojo/verde):
+  - `workspace-deps`: una dependencia que `[workspace.dependencies]` ya declara se hereda con `workspace = true`. `scripts/check-conventions.py`, 20 en la línea base. Prueba: `tests/ci/conventions.py`.
+  - `uuid-v7`: ids de entidad del control plane con `Uuid::now_v7()`. Mismo script, 2 en la línea base (`accounts.rs:232`, `auth.rs:322`; no es seguro que ambos sean ids de entidad, no se revisó). Misma prueba.
+  - Estado de carga del panel con `<Status>`: `no-restricted-syntax` en `apps/web/eslint.config.js`, 2 sitios de `join-network.tsx` con `eslint-disable-next-line` (el aviso por directiva sin uso hace que la línea base encoja). Prueba: `apps/web/app/lint-rules.test.ts`.
+- [x] Sin ganador, no se propone regla: mutex envenenado, tipo de error, ubicación de tests, `.get` frente a `try_get` de sqlx, idioma de los nombres de test, `ActionForm` frente a `<form>`, `refetch` frente a `invalidateQueries`, alias frente a `var(--color-*)` en `styles.css` (necesitaría script propio; 6 líneas).
+- [x] px frente a rem: fuera de alcance por decisión; sin regla.
 
 ## Fase 4: cerrar lo pendiente de ADR-038
 
