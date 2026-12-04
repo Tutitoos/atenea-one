@@ -23,7 +23,7 @@ No se repiten aquí: el linter y CI las aplican. Si una regla molesta, se discut
 | Rust | Sin `std::fs::rename` suelto: el reemplazo de ficheros es duradero (`create_new`, `sync_all`, `rename`, limpiar el temporal; ADR-008). Los sitios previos llevan `#[expect(clippy::disallowed_methods, reason)]`, que falla cuando sobra | `clippy.toml` (`disallowed-methods`), `tests/ci/clippy-lints.sh` |
 | Rust | `protocol`, `crypto`, `identity`, `policies` y `relay-core` no dependen de tokio ni de E/S | `scripts/check-pure-crates.py` |
 | Dependencias | Licencias, avisos, fuentes y versiones duplicadas | `deny.toml` |
-| Panel (`apps/web`) | Sin `fetch` directo (salvo `accounts.tsx`); `domain.ts` sin React; sin `any`, `@ts-ignore`, `console` ni imports de tipos sin `import type`. Se mantiene `px` en el CSS | `apps/web/eslint.config.js` |
+| Panel (`apps/web`) | Sin `fetch` directo (salvo `accounts.tsx`); `domain.ts` sin React; sin `any`, `@ts-ignore`, `console` ni imports de tipos sin `import type`; validar con `safeParse`, título de página con `<PageHeader>` y formularios con `<ActionForm>`. Las infracciones previas están en `eslint-suppressions.json`, que solo se encoge (`pnpm exec eslint . --prune-suppressions`). Se mantiene `px` en el CSS | `apps/web/eslint.config.js`, `apps/web/app/eslint-convenciones.test.ts` |
 | Todo | Cabeceras de licencia | `scripts/check-headers.py` |
 
 Huecos conocidos: `crates/windows` (`cfg(windows)`) no está cubierto por los lints de Rust (sin job de CI en Windows). `expect` y `panic!` están permitidos (invariantes con mensaje): medidos el 2026-12-04, unos 125 `expect` y 2 `panic!` en producción, repartidos por casi todos los crates; no compensa prohibirlos. El panel aún tiene 11 `!` (aserción no nula) sin regla.

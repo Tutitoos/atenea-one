@@ -1,12 +1,42 @@
 {
+  "app/accounts.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
   "app/device-detail.tsx": {
     "no-restricted-syntax": {
       "count": 2
     }
   },
-  "app/new-network.tsx": {
+  "app/device-grants.tsx": {
     "no-restricted-syntax": {
       "count": 1
+    }
+  },
+  "app/devices.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "app/dns.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "app/enrollment.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "app/network-settings.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "app/new-network.tsx": {
+    "no-restricted-syntax": {
+      "count": 2
     }
   },
   "app/organizations.tsx": {
@@ -16,10 +46,15 @@
   },
   "app/policies.tsx": {
     "no-restricted-syntax": {
-      "count": 1
+      "count": 2
     }
   },
   "app/service-tokens.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "app/sharing.tsx": {
     "no-restricted-syntax": {
       "count": 1
     }

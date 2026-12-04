@@ -21,8 +21,16 @@ describe('convenciones del panel', () => {
 
   it('h1 a mano falla en una pantalla y no en ui.tsx, panel.tsx ni root.tsx', async () => {
     const h1 = 'export const A = () => <h1>Hola</h1>;';
-    expect(await rules(h1, 'app/probe.tsx')).toContain('no-restricted-syntax');
-    expect(await rules('export const A = () => <PageHeader title="Hola"/>;', 'app/probe.tsx')).toEqual([]);
+    expect(await rules(h1)).toContain('no-restricted-syntax');
+    expect(await rules('export const A = () => <PageHeader title="Hola"/>;')).toEqual([]);
     for (const exempt of ['app/ui.tsx', 'app/panel.tsx', 'app/root.tsx']) expect(await rules(h1, exempt)).toEqual([]);
+  });
+
+  it('<form> a mano falla en una pantalla y ActionForm o ui.tsx no', async () => {
+    const form = 'export const A = () => <form onSubmit={go}><input/></form>;';
+    expect(await rules(form)).toContain('no-restricted-syntax');
+    expect(await rules('export const A = () => <ActionForm fields={[]} submit={go}/>;')).toEqual([]);
+    expect(await rules(form, 'app/ui.tsx')).toEqual([]);
+    expect(await rules(form, 'app/panel.tsx')).toContain('no-restricted-syntax');
   });
 });
