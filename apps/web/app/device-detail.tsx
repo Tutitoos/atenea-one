@@ -82,7 +82,9 @@ function DeviceNote({ device, net }: { device: Model<'Device'>; net: string }) {
       <Dialog trigger={note ? 'Editar nota' : 'Añadir nota'} title={`Nota de ${device.name}`}
         description="Solo la ven los administradores. No forma parte de la configuración de la red; máximo 500 caracteres.">
         <ActionForm label="Guardar nota" fields={[{ name: 'note', label: 'Nota', value: note ?? '' }]} submit={async values => {
-          await api.PUT('/api/v1/networks/{net}/devices/{dev}/note', { params, body: { note: noteSchema.parse(values.note) } });
+          const parsed = noteSchema.safeParse(values.note);
+          if (!parsed.success) throw new Error(parsed.error.issues[0].message);
+          await api.PUT('/api/v1/networks/{net}/devices/{dev}/note', { params, body: { note: parsed.data } });
           await query.refetch();
         }}/>
       </Dialog>
