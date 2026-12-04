@@ -34,11 +34,31 @@ def workspace_deps(root: pathlib.Path) -> dict[str, int]:
     return found
 
 
+def uuid_v7(root: pathlib.Path) -> dict[str, int]:
+    """El control plane genera ids de entidad con `Uuid::now_v7()` (docs/protocol/signed-config-v1.md), no `new_v4`.
+
+    Solo `src/` y solo hasta el primer `#[cfg(test)]`: las pruebas usan v4 sin consecuencias.
+    """
+    found: dict[str, int] = {}
+    for path in sorted((root / "apps/control-plane/src").rglob("*.rs")):
+        production = path.read_text().split("#[cfg(test)]")[0]
+        code = "\n".join(line for line in production.splitlines() if not line.lstrip().startswith("//"))
+        if count := code.count("Uuid::new_v4("):
+            found[path.relative_to(root).as_posix()] = count
+    return found
+
+
 RULES = {
     "workspace-deps": (
         workspace_deps,
         "declara la dependencia con `<nombre>.workspace = true` (versión y funciones en [workspace.dependencies] de Cargo.toml). "
         "Convención: AGENTS.md, tabla de convenciones comprobadas.",
+    ),
+    "uuid-v7": (
+        uuid_v7,
+        "usa `Uuid::now_v7()`. Si necesitas un valor aleatorio sin orden temporal (un secreto, no un id), "
+        "no es un id de entidad: añade la excepción a la línea base con el motivo en el mensaje de la PR. "
+        "Convención: AGENTS.md y docs/protocol/signed-config-v1.md.",
     ),
 }
 

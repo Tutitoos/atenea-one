@@ -25,6 +25,7 @@ No se repiten aquí: el linter y CI las aplican. Si una regla molesta, se discut
 | Rust | `protocol`, `crypto`, `identity`, `policies` y `relay-core` no dependen de tokio ni de E/S | `scripts/check-pure-crates.py` |
 | Dependencias | Licencias, avisos, fuentes y versiones duplicadas | `deny.toml` |
 | Dependencias | Una dependencia que `[workspace.dependencies]` ya declara se hereda con `workspace = true`, no con versión propia. Los 20 incumplimientos de hoy están en la línea base, que solo encoge | `scripts/check-conventions.py`, `scripts/conventions-baseline.json` |
+| Servidor | El control plane crea ids de entidad con `Uuid::now_v7()` (`docs/protocol/signed-config-v1.md`), no `Uuid::new_v4()`, en `apps/control-plane/src`. Los 2 incumplimientos de hoy están en la línea base | `scripts/check-conventions.py` |
 | Panel (`apps/web`) | Sin `fetch` directo (salvo `accounts.tsx`); `domain.ts` sin React; sin `any`, `@ts-ignore`, `console` ni imports de tipos sin `import type`. Se mantiene `px` en el CSS | `apps/web/eslint.config.js` |
 | Todo | Cabeceras de licencia | `scripts/check-headers.py` |
 

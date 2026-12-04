@@ -20,5 +20,9 @@
     "apps/relay tracing-subscriber": 1,
     "crates/enroll serde_json": 1,
     "crates/identity proptest": 1
+  },
+  "uuid-v7": {
+    "apps/control-plane/src/accounts.rs": 1,
+    "apps/control-plane/src/auth.rs": 1
   }
 }
