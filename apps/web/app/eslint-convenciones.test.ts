@@ -33,4 +33,12 @@ describe('convenciones del panel', () => {
     expect(await rules(form, 'app/ui.tsx')).toEqual([]);
     expect(await rules(form, 'app/panel.tsx')).toContain('no-restricted-syntax');
   });
+
+  it('un ternario con isPending que pinta un bloque falla; Status, un texto o ui.tsx no', async () => {
+    const q = (body: string) => `export const A = () => ${body};`;
+    expect(await rules(q('q.isPending ? <p>Cargando</p> : <p>Listo</p>'))).toContain('no-restricted-syntax');
+    expect(await rules(q('<Status query={q}/>'))).toEqual([]);
+    expect(await rules(q("<p>{q.isPending ? 'Consultando' : 'Listo'}</p>"))).toEqual([]);
+    expect(await rules(q('q.isPending ? <p>Cargando</p> : <p>Listo</p>'), 'app/ui.tsx')).toEqual([]);
+  });
 });
