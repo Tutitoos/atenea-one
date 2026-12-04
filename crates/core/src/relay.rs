@@ -1,6 +1,5 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
-#![allow(clippy::unwrap_used)] // `Mutex::lock().unwrap()`: un envenenamiento es un fallo irrecuperable
 //! Cliente de relay del agente (docs/protocol/relay-v2.md §6).
 
 use atenea_identity::{DeviceId, SigningKey};
@@ -9,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, HashMap},
     future::Future,
-    net::SocketAddr,
+    net::{Ipv6Addr, SocketAddr},
     path::Path,
     pin::Pin,
     sync::{Arc, Mutex},
@@ -169,7 +168,7 @@ async fn bind_hub_socket() -> Result<UdpSocket, &'static str> {
             .set_nonblocking(true)
             .map_err(|_| "udp_nonblocking")?;
         socket
-            .bind(&"[::]:0".parse::<SocketAddr>().unwrap().into())
+            .bind(&SocketAddr::from((Ipv6Addr::UNSPECIFIED, 0)).into())
             .map_err(|_| "udp_bind")?;
         let socket = UdpSocket::from_std(socket.into()).map_err(|_| "udp_socket")?;
         // En el último intento se usa tal cual: sin un bucle local utilizable no se puede comprobar, y un hub sin
@@ -248,7 +247,7 @@ async fn read_hub(
             ) => Some(*alloc_id),
             _ => None,
         };
-        let table = routes.lock().unwrap();
+        let table = routes.lock().expect("mutex envenenado");
         let route = table.values().find(|route| {
             route.addr == src
                 && if let Some(id) = id {
@@ -259,11 +258,14 @@ async fn read_hub(
         });
         if let Some(route) = route {
             if route.input.try_send(buf[..n].to_vec()).is_err() {
-                count(&mut route.status.lock().unwrap().drops, "input_queue_full");
+                count(
+                    &mut route.status.lock().expect("mutex envenenado").drops,
+                    "input_queue_full",
+                );
             }
         } else {
             count(
-                &mut drops.lock().unwrap(),
+                &mut drops.lock().expect("mutex envenenado"),
                 if msg.is_err() {
                     "malformed"
                 } else {
@@ -353,7 +355,7 @@ impl RelayClient {
     }
 
     pub fn open(&self, peer: DeviceId, grants: Vec<RelayEndpoint>) {
-        let mut entries = self.entries.lock().unwrap();
+        let mut entries = self.entries.lock().expect("mutex envenenado");
         if let Some(entry) = entries.get(&peer).filter(|e| !e.task.is_finished()) {
             entry.grants.send_replace(grants);
             return;
@@ -405,12 +407,15 @@ impl RelayClient {
     }
 
     pub fn send(&self, peer: DeviceId, relay_id: [u8; 16], kind: RelayKind, datagram: Vec<u8>) {
-        let entries = self.entries.lock().unwrap();
+        let entries = self.entries.lock().expect("mutex envenenado");
         let Some(entry) = entries.get(&peer) else {
-            count(&mut self.drops.lock().unwrap(), "not_ready");
+            count(
+                &mut self.drops.lock().expect("mutex envenenado"),
+                "not_ready",
+            );
             return;
         };
-        let mut s = entry.status.lock().unwrap();
+        let mut s = entry.status.lock().expect("mutex envenenado");
         let reason = if datagram.len() > wire::MAX_RELAYED_DATAGRAM {
             Some("oversized")
         } else if s.state != "ready"
@@ -431,10 +436,10 @@ impl RelayClient {
     }
 
     pub fn close(&self, peer: DeviceId) {
-        if let Some(entry) = self.entries.lock().unwrap().remove(&peer) {
+        if let Some(entry) = self.entries.lock().expect("mutex envenenado").remove(&peer) {
             entry.task.abort();
             if let Some(hub) = self.hub.get() {
-                hub.routes.lock().unwrap().remove(&peer);
+                hub.routes.lock().expect("mutex envenenado").remove(&peer);
             }
         }
     }
@@ -443,32 +448,32 @@ impl RelayClient {
     pub fn renewal_requests(&self, unix: u64) -> Vec<DeviceId> {
         self.entries
             .lock()
-            .unwrap()
+            .expect("mutex envenenado")
             .iter()
             .filter_map(|(peer, entry)| {
-                let status = entry.status.lock().unwrap();
+                let status = entry.status.lock().expect("mutex envenenado");
                 (status.state == "ready" && unix >= status.renew_at).then_some(*peer)
             })
             .collect()
     }
 
     pub fn status(&self) -> RelayStatus {
-        let entries = self.entries.lock().unwrap();
+        let entries = self.entries.lock().expect("mutex envenenado");
         let mut statuses: Vec<_> = entries
             .values()
-            .map(|e| e.status.lock().unwrap().clone())
+            .map(|e| e.status.lock().expect("mutex envenenado").clone())
             .collect();
         statuses.sort_by(|a, b| a.peer.cmp(&b.peer));
         RelayStatus {
             allocations: statuses.len(),
             entries: statuses,
-            drops: self.drops.lock().unwrap().clone(),
+            drops: self.drops.lock().expect("mutex envenenado").clone(),
         }
     }
 }
 impl Drop for RelayClient {
     fn drop(&mut self) {
-        for entry in self.entries.get_mut().unwrap().values() {
+        for entry in self.entries.get_mut().expect("mutex envenenado").values() {
             entry.task.abort();
         }
     }
@@ -561,7 +566,10 @@ impl Worker {
     }
     fn event(&self, event: RelayEvent) {
         if self.events.try_send(event).is_err() {
-            count(&mut self.status.lock().unwrap().drops, "event_queue_full");
+            count(
+                &mut self.status.lock().expect("mutex envenenado").drops,
+                "event_queue_full",
+            );
         }
     }
     fn alloc(&self, token: &[u8], cookie: &[u8; 16]) -> Vec<u8> {
@@ -601,7 +609,7 @@ impl Worker {
         // El ID menor solicita primero; el otro toma el relevo si pierde el evento inverso.
         let margin = if self.device < self.peer { 60 } else { 30 };
         let jitter = u64::from(token.token_id[0] % 6);
-        self.status.lock().unwrap().renew_at = token
+        self.status.lock().expect("mutex envenenado").renew_at = token
             .not_after
             .saturating_sub((margin + jitter).min(life / 3));
     }
@@ -640,7 +648,7 @@ impl Worker {
         // ALLOC_OK no lleva audiencia: una negociación UDP a la vez por cliente.
         let _guard = hub.gate.lock().await;
         let (tx, input) = mpsc::channel(QUEUE);
-        hub.routes.lock().unwrap().insert(
+        hub.routes.lock().expect("mutex envenenado").insert(
             self.peer,
             Route {
                 addr,
@@ -673,7 +681,7 @@ impl Worker {
                         link.send(&self.alloc(token, &c)).await?;
                     }
                     Ok(wire::Message::AllocOk { alloc_id, .. }) if let Some(cookie) = cookie => {
-                        let mut routes = hub.routes.lock().unwrap();
+                        let mut routes = hub.routes.lock().expect("mutex envenenado");
                         let route = routes.get_mut(&self.peer).ok_or("closed")?;
                         route.id = Some(alloc_id);
                         route.awaiting = false;
@@ -682,11 +690,17 @@ impl Worker {
                     Ok(wire::Message::AllocErr { code }) if cookie.is_some() => {
                         return Err(alloc_error(code));
                     }
-                    _ => count(&mut self.status.lock().unwrap().drops, "unexpected"),
+                    _ => count(
+                        &mut self.status.lock().expect("mutex envenenado").drops,
+                        "unexpected",
+                    ),
                 }
             }
         }
-        hub.routes.lock().unwrap().remove(&self.peer);
+        hub.routes
+            .lock()
+            .expect("mutex envenenado")
+            .remove(&self.peer);
         Err("udp_timeout")
     }
 
@@ -765,13 +779,13 @@ impl Worker {
                 }
             };
             {
-                let mut status = self.status.lock().unwrap();
+                let mut status = self.status.lock().expect("mutex envenenado");
                 status.relay = endpoint.name.clone();
                 status.relay_id = atenea_crypto::hex::encode(&self.relay_id);
                 status.state = "connecting".into();
             }
             if let Some(addr) = &endpoint.udp {
-                self.status.lock().unwrap().transport = RelayKind::Udp;
+                self.status.lock().expect("mutex envenenado").transport = RelayKind::Udp;
                 match self.udp(addr, &bytes).await {
                     Ok((link, first, _)) => {
                         error = self
@@ -785,7 +799,10 @@ impl Worker {
                     }
                 }
                 if let Some(hub) = self.hub.get() {
-                    hub.routes.lock().unwrap().remove(&self.peer);
+                    hub.routes
+                        .lock()
+                        .expect("mutex envenenado")
+                        .remove(&self.peer);
                 }
                 if matches!(error, "token_expired" | "token_identity") {
                     return;
@@ -793,7 +810,7 @@ impl Worker {
             }
             if endpoint.tls.is_some() {
                 {
-                    let mut s = self.status.lock().unwrap();
+                    let mut s = self.status.lock().expect("mutex envenenado");
                     s.transport = RelayKind::Tls;
                     s.state = "connecting".into();
                 }
@@ -822,7 +839,10 @@ impl Worker {
                 }
                 // Si el enlace acabó en UDP tras volver a negociarlo, su ruta no debe quedar en el hub.
                 if let Some(hub) = self.hub.get() {
-                    hub.routes.lock().unwrap().remove(&self.peer);
+                    hub.routes
+                        .lock()
+                        .expect("mutex envenenado")
+                        .remove(&self.peer);
                 }
                 self.down(error);
                 if matches!(error, "token_expired" | "token_identity") {
@@ -835,7 +855,7 @@ impl Worker {
 
     fn down(&self, error: &str) {
         let kind = {
-            let mut s = self.status.lock().unwrap();
+            let mut s = self.status.lock().expect("mutex envenenado");
             if s.state == "down" {
                 return;
             }
@@ -863,7 +883,7 @@ impl Worker {
                 .map_err(|_| "renew_busy")?;
             hub.routes
                 .lock()
-                .unwrap()
+                .expect("mutex envenenado")
                 .get_mut(&self.peer)
                 .ok_or("closed")?
                 .awaiting = true;
@@ -875,7 +895,12 @@ impl Worker {
             .map_err(|_| "renew_timeout")
             .and_then(|result| result);
             if let Err(error) = result {
-                if let Some(route) = hub.routes.lock().unwrap().get_mut(&self.peer) {
+                if let Some(route) = hub
+                    .routes
+                    .lock()
+                    .expect("mutex envenenado")
+                    .get_mut(&self.peer)
+                {
                     route.awaiting = false;
                 }
                 return Err(error);
@@ -912,7 +937,7 @@ impl Worker {
                 ttl_secs,
                 peer_ready,
             }) if ttl_secs > 0 && ttl_secs <= 120 => {
-                let mut s = self.status.lock().unwrap();
+                let mut s = self.status.lock().expect("mutex envenenado");
                 s.state = "ready".into();
                 s.peer_ready = peer_ready;
                 s.last_error = None;
@@ -925,7 +950,7 @@ impl Worker {
             _ => return "alloc_response",
         };
         self.confirmed_token(&active);
-        let mut kind = self.status.lock().unwrap().transport;
+        let mut kind = self.status.lock().expect("mutex envenenado").transport;
         self.event(RelayEvent::Ready {
             peer: self.peer,
             relay_id: self.relay_id,
@@ -967,7 +992,7 @@ impl Worker {
                         Err(_) => None,
                     };
                     let Some((new_link, alloc_id, ttl_secs, peer_ready)) = upgraded else {
-                        if let Some(hub) = self.hub.get() { hub.routes.lock().unwrap().remove(&self.peer); }
+                        if let Some(hub) = self.hub.get() { hub.routes.lock().expect("mutex envenenado").remove(&self.peer); }
                         probe_every = (probe_every * 2).min(self.timing.upgrade_max);
                         next_probe = Instant::now() + probe_every;
                         continue;
@@ -980,13 +1005,13 @@ impl Worker {
                     kind = RelayKind::Udp;
                     udp_probe_addr = None;
                     candidate = None; renewal = None; pending = None; missed = 0;
-                    { let mut s = self.status.lock().unwrap(); s.transport = RelayKind::Udp; s.peer_ready = peer_ready; s.last_error = None; s.rtt_ms = None; }
+                    { let mut s = self.status.lock().expect("mutex envenenado"); s.transport = RelayKind::Udp; s.peer_ready = peer_ready; s.last_error = None; s.rtt_ms = None; }
                     self.event(RelayEvent::Ready { peer: self.peer, relay_id: self.relay_id, kind: RelayKind::Udp });
                     self.event(RelayEvent::Down { peer: self.peer, relay_id: self.relay_id, kind: RelayKind::Tls });
                 }
                 _ = tokio::time::sleep_until(renewal_until), if candidate.is_some() => {
                     candidate = None; renewal = None;
-                    if let Some(hub) = self.hub.get() && let Some(route) = hub.routes.lock().unwrap().get_mut(&self.peer) { route.awaiting = false; }
+                    if let Some(hub) = self.hub.get() && let Some(route) = hub.routes.lock().expect("mutex envenenado").get_mut(&self.peer) { route.awaiting = false; }
                     renew.reset_after(Duration::from_secs(5));
                 }
                 changed = token.changed() => {
@@ -997,7 +1022,7 @@ impl Worker {
                     if candidate.is_none() && let Ok(bytes) = updated {
                         match self.renew(&mut link, &bytes).await {
                             Ok(guard) => { renewal = guard; candidate = Some(bytes); renewal_until = Instant::now() + self.timing.connect; }
-                            Err(e) => { self.status.lock().unwrap().last_error = Some(e.into()); }
+                            Err(e) => { self.status.lock().expect("mutex envenenado").last_error = Some(e.into()); }
                         }
                     }
                 }
@@ -1006,21 +1031,21 @@ impl Worker {
                         let bytes = self.grant_token(&token.borrow()).unwrap_or_else(|_| active.clone());
                         match self.renew(&mut link, &bytes).await {
                             Ok(guard) => { renewal = guard; candidate = Some(bytes); renewal_until = Instant::now() + self.timing.connect; }
-                            Err(e) => { self.status.lock().unwrap().last_error = Some(e.into()); }
+                            Err(e) => { self.status.lock().expect("mutex envenenado").last_error = Some(e.into()); }
                         }
                     }
                 }
                 _ = ping.tick() => {
-                    { let mut s = self.status.lock().unwrap(); if pending.is_some() { s.pings_lost += 1; missed += 1; } s.pings_sent += 1; }
+                    { let mut s = self.status.lock().expect("mutex envenenado"); if pending.is_some() { s.pings_lost += 1; missed += 1; } s.pings_sent += 1; }
                     nonce = nonce.wrapping_add(1); pending = Some((nonce, Instant::now()));
                     if timeout(self.timing.connect, link.send(&wire::encode_ping(id, nonce, false))).await != Ok(Ok(())) { return "ping_write"; }
                     if missed >= 3 { return "ping_timeout"; }
                 }
                 data = out.recv() => {
                     let Some((relay_id, requested, data)) = data else { return "closed"; };
-                    if relay_id != self.relay_id || requested != kind { count(&mut self.status.lock().unwrap().drops, "not_ready"); continue; }
+                    if relay_id != self.relay_id || requested != kind { count(&mut self.status.lock().expect("mutex envenenado").drops, "not_ready"); continue; }
                     if timeout(self.timing.connect, link.send(&wire::encode_data(id, &data))).await != Ok(Ok(())) { return "data_write"; }
-                    let mut s = self.status.lock().unwrap(); s.tx_packets += 1; s.tx_bytes += data.len() as u64;
+                    let mut s = self.status.lock().expect("mutex envenenado"); s.tx_packets += 1; s.tx_bytes += data.len() as u64;
                 }
                 body = link.recv() => {
                     let body = match body { Ok(b) => b, Err(e) => return e };
@@ -1035,33 +1060,33 @@ impl Worker {
                             let bytes = candidate.take().expect("pending renewal");
                             if self.valid_token(&bytes).is_err() { renewal = None; continue; }
                             active = bytes; self.confirmed_token(&active);
-                            id = alloc_id; deadline = Instant::now() + Duration::from_secs(ttl_secs.into()); self.status.lock().unwrap().peer_ready = peer_ready;
-                            if let Some(hub) = self.hub.get() && let Some(route) = hub.routes.lock().unwrap().get_mut(&self.peer) { route.id = Some(id); route.awaiting = false; }
+                            id = alloc_id; deadline = Instant::now() + Duration::from_secs(ttl_secs.into()); self.status.lock().expect("mutex envenenado").peer_ready = peer_ready;
+                            if let Some(hub) = self.hub.get() && let Some(route) = hub.routes.lock().expect("mutex envenenado").get_mut(&self.peer) { route.id = Some(id); route.awaiting = false; }
                             renewal = None;
-                            self.status.lock().unwrap().last_error = None;
+                            self.status.lock().expect("mutex envenenado").last_error = None;
                             if self.grant_token(&token.borrow()).is_ok_and(|latest| latest != active) {
                                 renew.reset_immediately();
                             }
                         }
                         Ok(wire::Message::AllocErr { code }) if candidate.is_some() => {
-                            self.status.lock().unwrap().last_error = Some(alloc_error(code).into());
+                            self.status.lock().expect("mutex envenenado").last_error = Some(alloc_error(code).into());
                             candidate = None; renewal = None;
-                            if let Some(hub) = self.hub.get() && let Some(route) = hub.routes.lock().unwrap().get_mut(&self.peer) { route.awaiting = false; }
+                            if let Some(hub) = self.hub.get() && let Some(route) = hub.routes.lock().expect("mutex envenenado").get_mut(&self.peer) { route.awaiting = false; }
                             renew.reset_after(Duration::from_secs(5));
                         }
                         Ok(wire::Message::Data { alloc_id, datagram }) if alloc_id == id && datagram.len() <= wire::MAX_RELAYED_DATAGRAM => {
-                            { let mut s = self.status.lock().unwrap(); s.rx_packets += 1; s.rx_bytes += datagram.len() as u64; }
+                            { let mut s = self.status.lock().expect("mutex envenenado"); s.rx_packets += 1; s.rx_bytes += datagram.len() as u64; }
                             self.event(RelayEvent::Rx { peer: self.peer, relay_id: self.relay_id, kind, datagram: datagram.to_vec() });
                         }
-                        Ok(wire::Message::PeerState { alloc_id, ready }) if alloc_id == id => self.status.lock().unwrap().peer_ready = ready,
+                        Ok(wire::Message::PeerState { alloc_id, ready }) if alloc_id == id => self.status.lock().expect("mutex envenenado").peer_ready = ready,
                         Ok(wire::Message::Pong { alloc_id, nonce }) if alloc_id == id => {
                             if let Some((expected, sent)) = pending { if expected == nonce {
                                 let measured = sent.elapsed().as_millis().min(u128::from(u32::MAX)) as u32;
-                                let ms = { let mut s = self.status.lock().unwrap(); let ms = s.rtt_ms.map_or(measured, |old| ((u64::from(old) * 7 + u64::from(measured)) / 8) as u32); s.rtt_ms = Some(ms); ms };
+                                let ms = { let mut s = self.status.lock().expect("mutex envenenado"); let ms = s.rtt_ms.map_or(measured, |old| ((u64::from(old) * 7 + u64::from(measured)) / 8) as u32); s.rtt_ms = Some(ms); ms };
                                 pending = None; missed = 0; self.event(RelayEvent::Rtt { peer: self.peer, relay_id: self.relay_id, kind, ms });
-                            } else { count(&mut self.status.lock().unwrap().drops, "unexpected_pong"); } }
+                            } else { count(&mut self.status.lock().expect("mutex envenenado").drops, "unexpected_pong"); } }
                         }
-                        _ => count(&mut self.status.lock().unwrap().drops, "invalid_message_or_allocation"),
+                        _ => count(&mut self.status.lock().expect("mutex envenenado").drops, "invalid_message_or_allocation"),
                     }
                 }
             }
