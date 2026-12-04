@@ -55,7 +55,7 @@ Dos fallos vistos al principio no eran del repositorio:
 
 - [x] `crates/windows`: copia las reglas de clippy del workspace en su `[lints.clippy]` (no puede usar `workspace = true`: su `unsafe_code` es `deny`, no `forbid`). Sin ocurrencias en su código; solo lo revisa el job `windows` de CI, no se compiló aquí.
 - [x] `crates/mobile`: `[lints.clippy]` con las reglas del workspace y sin `unsafe_code` (UniFFI, ADR-035). El código generado no dispara nada; los dos tests de integración llevan `#![allow(clippy::unwrap_used)]` con motivo.
-- [x] `expect_used`: como `-D warnings` convierte un `warn` en error, va como trinquete (`scripts/check-expect.sh`, límite en `scripts/expect-used.limit`, 134 al medirlo y 137 tras fusionar `main`, que trajo 3 nuevos; prueba en `tests/ci/expect-ratchet.sh`). Cuenta `--all-targets`: incluye `testpeer`, ejemplos y ayudantes de `tests/`.
+- [x] `expect_used`: como `-D warnings` convierte un `warn` en error, va como trinquete (`scripts/check-expect.sh`, límite en `scripts/expect-used.limit`; prueba en `tests/ci/expect-ratchet.sh`). Cuenta `--all-targets`: incluye `testpeer`, ejemplos y ayudantes de `tests/`. El límite fue 134 al medirlo, 137 tras fusionar `main` y 197 tras #353, que migró `unwrap` a `expect` con mensaje en `core/relay` y `apps/relay`: el trinquete no distingue un `expect` nuevo de un `unwrap` migrado, así que mide mal ese progreso.
 - [x] Revisados `core/relay.rs`, `private_files.rs` y `state.rs`: los `unwrap` son de módulos de prueba o de un `#![allow]` con motivo (`Mutex::lock().unwrap()` en `relay.rs`, que es de todo el fichero). Sin cambios.
 - Verificar: `sh tests/ci/expect-ratchet.sh`, `cargo clippy --workspace --all-targets --locked -- -D warnings` y `scripts/check.sh`.
 
