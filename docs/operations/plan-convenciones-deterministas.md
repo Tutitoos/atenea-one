@@ -95,4 +95,4 @@ Esto es una revisión humana: ninguna comprobación la fuerza. La próxima es 20
 ## Decisiones abiertas
 
 1. px o rem en el panel: decidido. Tipografía en `rem` (impuesto por `scripts/check-css-units.py`); espaciado, bordes y anchuras pueden seguir en `px`.
-2. Medir el flujo OpenSpec frente al anterior: la línea base del flujo A está en [tareas-de-referencia.md](tareas-de-referencia.md); falta la ronda del flujo B (OpenSpec) con T1 y T2, y decidir con ella si la adopción parcial de ADR-038 se mantiene.
+2. Medir el flujo OpenSpec frente al anterior: hecho una vez (ronda B en [tareas-de-referencia.md](tareas-de-referencia.md)): sin coste de tiempo apreciable y con dos huecos de prueba cerrados; se mantiene la adopción parcial de ADR-038. Se repite con más pasadas antes de ampliarla.
