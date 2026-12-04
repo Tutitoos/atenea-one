@@ -35,11 +35,12 @@ impl Drop for Dir {
 fn state_dir(tag: &str) -> Dir {
     let dir = std::env::temp_dir().join(format!("am-{}-{tag}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::create_dir_all(&dir).expect("crear el directorio de estado");
     for (name, seed) in [("noise.key", "11"), ("identity.key", "22")] {
         let path = dir.join(name);
-        std::fs::write(&path, seed.repeat(32)).unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        std::fs::write(&path, seed.repeat(32)).expect("escribir la clave de prueba");
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))
+            .expect("fijar permisos 0600");
     }
     Dir(dir)
 }
