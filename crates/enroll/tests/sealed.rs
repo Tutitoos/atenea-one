@@ -1,5 +1,6 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
+#![allow(clippy::unwrap_used, clippy::print_stdout, clippy::print_stderr)] // soporte de pruebas
 //! Cifrado en reposo de las claves del dispositivo (ADR-037). Proceso propio: la clave de almacenamiento
 //! es una por proceso y no debe afectar a los demás tests de la librería.
 #![cfg(unix)]

@@ -1,5 +1,6 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
+#![allow(clippy::unwrap_used, clippy::print_stdout, clippy::print_stderr)] // soporte de pruebas
 //! ADR-018 fase 2: el código de unión lleva el STUN y el hash de la CA del relay, y la CA se sirve en
 //! `GET /api/v1/relay-ca`. Sin configuración el servidor se comporta como la v0.1.8.
 mod common;

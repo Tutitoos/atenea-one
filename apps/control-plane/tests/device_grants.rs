@@ -1,5 +1,6 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
+#![allow(clippy::unwrap_used, clippy::print_stdout, clippy::print_stderr)] // soporte de pruebas
 //! ADR-026, fase 2: concesiones de administración delegada gestionadas por un administrador.
 mod common;
 

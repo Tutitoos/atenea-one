@@ -51,6 +51,16 @@ exceptions = [
 multiple-versions = "warn"
 wildcards = "deny"
 allow-wildcard-paths = true
+# AGENTS.md: sin WireGuard como protocolo. Es una barrera por nombre de crate: no detecta una reimplementación propia.
+deny = [
+    { crate = "boringtun" },
+    { crate = "defguard_wireguard_rs" },
+    { crate = "wireguard-control" },
+    { crate = "wireguard-uapi" },
+    { crate = "wireguard-nt" },
+    { crate = "wireguard-keys" },
+    { crate = "wireguard-rs" },
+]
 
 [sources]
 unknown-registry = "deny"

@@ -180,6 +180,7 @@ impl PrivateFiles {
 
 #[cfg(all(test, unix))]
 mod tests {
+    #![allow(clippy::unwrap_used)] // soporte de pruebas (clippy no reconoce `cfg(all(test, unix))`)
     use super::*;
     use std::os::unix::fs::PermissionsExt;
 

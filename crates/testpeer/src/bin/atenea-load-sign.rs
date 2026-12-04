@@ -1,5 +1,6 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
+#![allow(clippy::print_stdout, clippy::print_stderr)] // salida de CLI/arranque intencionada
 //! Fixtures y firmas del laboratorio de carga; nunca usar estas claves fuera del lab.
 use atenea_identity::{self as id, DeviceConfig, DnsConfig, Peer, Prefix};
 use ed25519_dalek::Signer;

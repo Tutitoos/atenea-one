@@ -1,5 +1,6 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
+#![allow(clippy::unwrap_used, clippy::print_stdout, clippy::print_stderr)] // soporte de pruebas
 //! ADR-018 fase 5: lectura interna de las raíces de las redes para el coordinator. Va en un router y un listener
 //! distintos del público, con secreto Bearer; el router público no la sirve nunca.
 mod common;

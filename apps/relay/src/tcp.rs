@@ -1,5 +1,6 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
+#![allow(clippy::unwrap_used)] // `Mutex::lock().unwrap()`: un envenenamiento es un fallo irrecuperable
 use crate::{Runtime, alloc::Binding, config::Config, limits::ip_group};
 use atenea_relay_core::{
     ALPN, ErrCode, FrameDecoder, MAGIC, Message, ParseError, VERSION, encode_alloc_err,

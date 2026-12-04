@@ -1,5 +1,6 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
+#![allow(clippy::unwrap_used)] // `Mutex::lock().unwrap()`: un envenenamiento es un fallo irrecuperable
 //! Cliente de relay del agente (docs/protocol/relay-v2.md §6).
 
 use atenea_identity::{DeviceId, SigningKey};

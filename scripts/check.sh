@@ -10,6 +10,8 @@ python3 scripts/check-headers.py
 bash tests/mobile/ios-build-check.sh
 # Las reglas que deciden qué jobs de plataforma corre la CI: si fallan, se saltan comprobaciones en silencio.
 sh tests/ci/changes.sh
+# Los crates de lógica pura no dependen de tokio (se prueban sin red); cargo-deny no lo expresa por crate.
+sh tests/ci/pure-crates.sh
 # Manifiesto, SBOM y entorno de release (sin Docker ni red): protegen la cadena de publicación.
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/release -p 'test_*.py'
 

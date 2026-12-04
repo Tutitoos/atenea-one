@@ -1,5 +1,6 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
+#![allow(clippy::unwrap_used, clippy::print_stdout, clippy::print_stderr)] // soporte de pruebas
 use atenea_coordinator::{Coordinator, config::Config, router};
 use atenea_identity::{api_auth::sign_request, *};
 use axum::{
