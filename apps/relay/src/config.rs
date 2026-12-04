@@ -1,6 +1,5 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
-#![allow(clippy::unwrap_used)] // direcciones literales válidas
 use figment::{
     Figment,
     providers::{Env, Format, Serialized, Toml},
@@ -39,8 +38,8 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             relay_id: String::new(),
-            udp_listen: "0.0.0.0:443".parse().unwrap(),
-            tcp_listen: "127.0.0.1:8443".parse().unwrap(),
+            udp_listen: SocketAddr::from(([0, 0, 0, 0], 443)),
+            tcp_listen: SocketAddr::from(([127, 0, 0, 1], 8443)),
             metrics_listen: "127.0.0.1:9103".into(),
             coordinator_keys: vec![],
             tls_cert_file: String::new(),

@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, HashMap},
     future::Future,
-    net::SocketAddr,
+    net::{Ipv6Addr, SocketAddr},
     path::Path,
     pin::Pin,
     sync::{Arc, Mutex},
@@ -168,12 +168,7 @@ async fn bind_hub_socket() -> Result<UdpSocket, &'static str> {
             .set_nonblocking(true)
             .map_err(|_| "udp_nonblocking")?;
         socket
-            .bind(
-                &"[::]:0"
-                    .parse::<SocketAddr>()
-                    .expect("dirección literal")
-                    .into(),
-            )
+            .bind(&SocketAddr::from((Ipv6Addr::UNSPECIFIED, 0)).into())
             .map_err(|_| "udp_bind")?;
         let socket = UdpSocket::from_std(socket.into()).map_err(|_| "udp_socket")?;
         // En el último intento se usa tal cual: sin un bucle local utilizable no se puede comprobar, y un hub sin
@@ -1557,16 +1552,7 @@ mod tests {
         assert!(serde_json::to_value(status).unwrap()["entries"][0]["peer"].is_string());
         client.close(peer);
         assert_eq!(client.status().allocations, 0);
-        assert!(
-            client
-                .hub
-                .get()
-                .unwrap()
-                .routes
-                .lock()
-                .expect("mutex envenenado")
-                .is_empty()
-        );
+        assert!(client.hub.get().unwrap().routes.lock().unwrap().is_empty());
         server.abort();
     }
 

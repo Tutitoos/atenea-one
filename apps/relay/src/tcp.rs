@@ -68,9 +68,9 @@ pub async fn proxy<R: tokio::io::AsyncRead + Unpin>(
         (0x21, 36) => {
             let mut b = [0; 36];
             stream.read_exact(&mut b).await?;
-            Ok(IpAddr::V6(Ipv6Addr::from(
-                <[u8; 16]>::try_from(&b[..16]).expect("16 bytes leídos"),
-            )))
+            let mut ip = [0; 16];
+            ip.copy_from_slice(&b[..16]);
+            Ok(IpAddr::V6(Ipv6Addr::from(ip)))
         }
         _ => Err(io::Error::other("familia o longitud PROXY inválida")),
     }

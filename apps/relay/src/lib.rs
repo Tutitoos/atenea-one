@@ -355,13 +355,7 @@ mod tests {
         assert_eq!(rx.recv().await.unwrap(), body);
         assert!(rx.try_recv().is_err());
         assert_eq!(
-            runtime
-                .shared
-                .lock()
-                .expect("mutex envenenado")
-                .state
-                .counters
-                .drops["tcp_queue"],
+            runtime.shared.lock().unwrap().state.counters.drops["tcp_queue"],
             1
         );
     }
