@@ -12,6 +12,8 @@ bash tests/mobile/ios-build-check.sh
 sh tests/ci/changes.sh
 # Los crates de lógica pura no dependen de tokio (se prueban sin red); cargo-deny no lo expresa por crate.
 sh tests/ci/pure-crates.sh
+# Las reglas de clippy del workspace (unwrap, print, dbg, todo) fallan donde deben y se permiten en tests.
+sh tests/ci/clippy-lints.sh
 # Enlaces e higiene de docs/audit (y la prueba del propio comprobador).
 python3 scripts/audit/check-docs.py
 sh tests/ci/check-docs.sh
