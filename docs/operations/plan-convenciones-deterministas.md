@@ -79,9 +79,22 @@ La feature fue `notas-de-dispositivo` (API y panel, 2 fases), que ya estaba hech
 - [ ] Tiempo frente al flujo anterior: sin dato. Sin línea base de la misma feature con el flujo antiguo, medirlo exigiría repetir una feature con cada flujo.
 - [x] ADR-038 actualizado: se mantiene, con un ajuste en la línea de verificación de la plantilla del plan.
 
-## Fase 5: mantenimiento
+## Fase 5: mantenimiento (en marcha, sin fecha de fin)
 
-Cada PR de deuda quita silenciamientos y no añade. Cada trimestre se repiten las tareas de referencia y se revisan las reglas más silenciadas.
+Cada PR de deuda quita silenciamientos y no añade: las listas base y el límite de `expect` solo bajan, y `check.sh` falla si crecen o si una entrada ya no hace falta.
+
+Cada trimestre, con `python3 scripts/report-silences.py`:
+
+1. Anotar abajo las cifras y compararlas con el trimestre anterior.
+2. Repetir las tareas de referencia de la Fase 0 y comparar con la línea base.
+3. Revisar la regla más silenciada: arreglar el código, afinar la regla o quitarla. Una regla que se silencia más de lo que ayuda sobra.
+4. Buscar convenciones nuevas con `deterministify` (solo las que tengan un ganador claro).
+
+Esto es una revisión humana: ninguna comprobación la fuerza. La próxima es 2027-03.
+
+| Fecha | `expect` (límite) | base `allows` | base `error-types` | base `uuid-v7` | base `workspace-deps` | ESLint suprimido |
+|---|---|---|---|---|---|---|
+| 2026-12-04 | 197 | 9 | 8 | 2 | 20 | 22 |
 
 ## Decisiones abiertas
 
