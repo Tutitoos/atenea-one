@@ -41,7 +41,7 @@ created_by:
 - `<!-- suite de pruebas -->`: <!-- comportamientos que cubre -->
 
 - [ ] <!-- tarea -->
-- [ ] Verificar con `scripts/check.sh` (o los comandos acotados que cubran lo tocado) y comprobar el comportamiento de la fase en la aplicación en ejecución. Corregir lo que falle.
+- [ ] Verificar con `scripts/check.sh` (o los comandos acotados que cubran lo tocado). Si hay un entorno barato, comprobar además el comportamiento de la fase en la aplicación en ejecución; si no, anotar aquí qué no se comprobó y por qué. Corregir lo que falle.
 
 ## Next step
 
