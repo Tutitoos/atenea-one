@@ -8,6 +8,7 @@ pub mod config;
 pub mod connectivity;
 pub mod db;
 pub mod delegated;
+pub mod device_notes;
 pub mod devices;
 pub mod dns;
 pub mod grants;
