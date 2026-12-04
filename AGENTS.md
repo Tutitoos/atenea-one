@@ -6,11 +6,12 @@ Monorepo de Atenea One (VPN P2P self-hosted). Un historial Git, Cargo Workspace 
 
 Lo que una máquina no puede comprobar vive aquí; lo que sí, está enlazado a su comprobación.
 
-- Repositorio público: nunca commitear secretos, claves, `.env`, inventarios, IPs o alias de servidores reales, volcados, logs ni capturas reales. Solo ejemplos sintéticos. *(Parcial y manual: `scripts/audit/check-docs.py` revisa `docs/audit/`; no está en `check.sh`.)*
+- Repositorio público: nunca commitear secretos, claves, `.env`, inventarios, IPs o alias de servidores reales, volcados, logs ni capturas reales. Solo ejemplos sintéticos. *(Parcial: `scripts/audit/check-docs.py` revisa `docs/audit/` y corre en `check.sh`; el resto del repositorio no se comprueba.)*
 - Sin WireGuard como protocolo ni servicios externos de coordinación como dependencia operativa. *(Los crates de WireGuard están vetados en `[bans]` de `deny.toml`; no detecta una reimplementación propia.)*
 - No inventar primitivas criptográficas. Decisiones de protocolo/seguridad: ADR en `docs/architecture/` antes del código.
 - Publicar código, publicar artefactos, desplegar e instalar son entregas separadas; nada se despliega sin autorización explícita.
 - Crea un directorio o crate solo cuando tenga una responsabilidad implementada. Sin proyectos vacíos, sin `common/` ni `packages/config/` sin consumidores concretos. Añade miembros a `Cargo.toml` y `pnpm-workspace.yaml` al crearlos.
+- Features con comportamiento observable no trivial (ADR-038): spec y `plan.md` en `openspec/changes/`, aunque `brainstorming` o `writing-plans` propongan `docs/superpowers/` (histórico, no se amplía). Cambios pequeños no llevan spec.
 
 ## Convenciones comprobadas
 

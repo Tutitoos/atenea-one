@@ -1,0 +1,86 @@
+<!-- Copyright 2026 Tutitoos -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+# Plan: convenciones deterministas y cierre de ADR-038
+
+Estado: fases 0 y 1 hechas el 2026-12-04; el resto, pendiente. Una fase por rama y PR; nada se publica ni se despliega sin orden expresa.
+
+**Meta.** Que las convenciones que hoy solo viven en la cabeza de quien las conoce las compruebe una máquina (`scripts/check.sh`, el mismo que CI), y cerrar lo que ADR-038 dejó como "no comprobado".
+
+**Origen.** Tres vídeos de CodelyTV: OpenSpec, esquema propio de OpenSpec y la skill `deterministify` en modo convenciones. Buena parte ya estaba aplicada antes de este plan:
+
+| Idea | Estado |
+|---|---|
+| Spec viva + plan por fases | Hecho: `openspec/` con el esquema `atenea-spec-plan` (ADR-038) |
+| Lints de Rust (`unwrap`, `print`, `dbg`, `todo`) | Hecho: `[workspace.lints.clippy]` y `clippy.toml` |
+| Crates puros sin tokio | Hecho: `scripts/check-pure-crates.py` |
+| Panel: sin `fetch` directo, `domain.ts` sin React | Hecho: `apps/web/eslint.config.js` |
+| Crates de WireGuard vetados | Hecho: `[bans]` de `deny.toml` |
+| `no-explicit-any`, `ban-ts-comment` | Ya incluidos en `typescript-eslint` recommended |
+
+## Fase 0: línea base (hecha)
+
+Medida sobre `origin/main` (`0accb99`) en un worktree limpio, el 2026-12-04. Los conteos de Rust excluyen `tests/`, `examples/`, `tests.rs`, `*_tests.rs`, `crates/testpeer` y todo lo que sigue al primer `#[cfg(test)]` de cada fichero; son aproximados.
+
+| Medida | Valor |
+|---|---|
+| `unwrap()` en producción | 125 (51 en `crates/core/src/relay.rs`, 33 en `crates/core/src/platform/private_files.rs`, 17 en `crates/core/src/state.rs`; algunos son `testutil` y no producción) |
+| `expect(` en producción | 89 (21 en `apps/coordinator`, 18 en `crates/core`, 15 en `crates/relay-core`) |
+| `panic!` en producción | 0 |
+| `println!`/`eprintln!` en producción | 40 (20 en `apps/cli/src/network_windows.rs`, 7 en `apps/cli/src/issue.rs`; el resto en los `main.rs`) |
+| `#[allow(...)]` | 34, de ellos 20 `clippy::` |
+| `eslint-disable` en `apps/web/app` | 0 |
+| `px` frente a `rem` en `apps/web/app` | 236 frente a 23 (sin separar tokens de uso directo) |
+
+Los 125 `unwrap` y 40 `println!` conviven con `unwrap_used` y `print_*` en deny: pasan porque están en binarios o módulos exentos (`#![allow]`) o dentro de bloques de prueba que el conteo no separa. Hay que revisar cuáles son silenciamientos reales antes de la Fase 2.
+
+**Resultado de `scripts/check.sh` en esta máquina (no verde en `main`):**
+
+- `tests/mobile/ios-build-check.sh` falla 6 casos (`--check con todo correcto sale con 0`, `--scheme …`, "otra en curso"). Causa sin investigar; sospecha: el `PATH` mínimo del test no encuentra `cargo` (`/usr/sbin/cargo` aquí). Detiene `check.sh` en su paso 2.
+- Saltando ese paso, el resto llega a `pnpm test`: formato, clippy y tests de Rust pasan, 225 de 226 tests del panel pasan y `app/screens.test.tsx > valida el prefijo de origen y los puertos antes de confirmar` agota los 5 s (posible prueba lenta por carga, sin confirmar). Tiempo total: 2 min 4 s, con la compilación de Rust incluida.
+
+**Tareas de referencia** para comparar tiempo y calidad antes y después (se fijan, no se ejecutan aquí):
+
+1. Un endpoint nuevo en `apps/control-plane` con su prueba de integración.
+2. Una pantalla nueva en `apps/web` con su prueba.
+3. Un cambio de comportamiento en `apps/agent` o `crates/core`.
+
+## Fase 1: correcciones baratas (hecha)
+
+- `AGENTS.md`: la regla de repositorio público decía que `check-docs.py` no estaba en `check.sh`; sí lo está.
+- `AGENTS.md`: nueva regla para que las skills de superpowers escriban en `openspec/` en las features de ADR-038 y no en `docs/superpowers/`.
+
+## Fase 2: cobertura de lints Rust
+
+- [ ] `crates/windows`: `[lints] workspace = true`. Lo revisa el job `windows` de CI.
+- [ ] `crates/mobile`: tabla `[lints.clippy]` propia con las reglas del workspace y sin `unsafe_code` (UniFFI, ADR-035); comprobar que el código generado no dispara nada.
+- [ ] Decidir con la Fase 0 si `expect_used` entra como `warn`, `deny` o se queda fuera (89 casos).
+- [ ] Revisar los 34 `#[allow]` y los `unwrap` de `core/relay.rs` y `private_files.rs`: silenciamientos con motivo, o migrar.
+- [ ] Un caso que viole y otro que no por cada regla nueva en `tests/ci/clippy-lints.sh`.
+- Verificar: `sh tests/ci/clippy-lints.sh` y `cargo clippy --workspace --all-targets --locked -- -D warnings`.
+
+## Fase 3: `deterministify` en modo convenciones
+
+- [ ] Leer la skill y sus scripts y comprobar su licencia antes de ejecutarla (ADR-038 descartó `codely-spec-plan` por no declararla).
+- [ ] Ejecutar por ámbito: `apps/web`, `apps/control-plane`, `apps/agent` y `apps/cli`, crates de dominio.
+- [ ] Revisar cada tarjeta; descartar las que describan accidentes.
+- [ ] Candidatas, sin decidir: tipo de error por crate, `tracing` en lugar de `log`, nombres de tests, px/rem con `packages/ui-tokens`.
+- [ ] Cada regla aceptada se engancha donde ya corre (`clippy.toml`, `eslint.config.js`, `check-pure-crates.py`, `deny.toml`), con su caso malo y bueno en `tests/ci/` y una fila en la tabla de `AGENTS.md`.
+- [ ] Lo que ya incumpla se silencia en el ámbito mínimo con motivo; sin refactor.
+
+## Fase 4: cerrar lo pendiente de ADR-038
+
+- [ ] Feature real con API y panel y dos fases, con el flujo OpenSpec completo.
+- [ ] Probar la skill `verify` (hay que activar el perfil).
+- [ ] Medir tiempo y líneas de documentación frente a código, contra las tareas de referencia.
+- [ ] Actualizar "Comprobado y pendiente" de ADR-038 y decidir: mantener, ajustar o descartar.
+
+## Fase 5: mantenimiento
+
+Cada PR de deuda quita silenciamientos y no añade. Cada trimestre se repiten las tareas de referencia y se revisan las reglas más silenciadas.
+
+## Decisiones abiertas
+
+1. `expect_used`: `warn`, `deny` o fuera.
+2. px o rem en el panel.
+3. Cuándo hay una feature real para la Fase 4.
+4. Arreglar `tests/mobile/ios-build-check.sh` y la prueba lenta del panel (fuera de este plan).
