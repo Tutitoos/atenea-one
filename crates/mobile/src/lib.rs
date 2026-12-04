@@ -248,6 +248,22 @@ impl Session {
         lock(&self.notify).sample(status.as_ref(), now)
     }
 
+    /// La capa nativa entrega los prefijos (`10.0.0.0/24`, `fd00::/64`) de las redes locales del teléfono: el
+    /// motor los trata como rutas de otra interfaz, así que una ruta aprobada que solape una LAN local queda
+    /// en `conflict` (la LAN gana) y no la tapa. Se puede llamar en cualquier momento: el cambio se aplica en
+    /// el siguiente refresco de la configuración. Un prefijo mal escrito rechaza toda la lista.
+    pub fn set_local_prefixes(&self, prefixes: Vec<String>) -> Result<(), MobileError> {
+        let parsed = prefixes
+            .iter()
+            .map(|text| parse_prefix(text))
+            .collect::<Option<Vec<_>>>()
+            .ok_or_else(|| MobileError::Operation {
+                reason: "prefijo local no válido".into(),
+            })?;
+        self.shared.net.set_host_routes(parsed);
+        Ok(())
+    }
+
     /// Pide la parada y espera hasta cinco segundos a que el motor libere sus recursos.
     pub fn stop(&self) -> Result<(), MobileError> {
         let handle = lock(&self.thread).take().ok_or(MobileError::NotRunning)?;
@@ -313,6 +329,13 @@ fn toml_string(path: &Path) -> String {
         .replace('\\', "\\\\")
         .replace('"', "\\\"");
     format!("\"{s}\"")
+}
+
+fn parse_prefix(text: &str) -> Option<atenea_identity::Prefix> {
+    let (addr, len) = text.split_once('/')?;
+    let addr: std::net::IpAddr = addr.parse().ok()?;
+    let len: u8 = len.parse().ok()?;
+    (len <= if addr.is_ipv4() { 32 } else { 128 }).then_some(atenea_identity::Prefix { addr, len })
 }
 
 #[uniffi::export]

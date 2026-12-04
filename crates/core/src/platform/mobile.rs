@@ -26,6 +26,9 @@ pub struct Binaries;
 #[derive(Clone, Default)]
 pub struct Network {
     state: Arc<Mutex<NetworkState>>,
+    /// Prefijos de las redes locales del teléfono (Wi-Fi, datos), que solo conoce la capa nativa. Aparte de
+    /// `state`: `cleanup` no los borra, son del entorno y no de la VPN.
+    host_routes: Arc<Mutex<Vec<Prefix>>>,
 }
 
 impl Network {
@@ -41,6 +44,13 @@ impl Network {
     #[allow(dead_code)] // lo lee `atenea-mobile` (ADR-035)
     pub fn snapshot(&self) -> NetworkState {
         self.lock().clone()
+    }
+
+    /// La app entrega los prefijos de las redes locales del teléfono; sirven para que una ruta aprobada que
+    /// solape una LAN local quede en `conflict` y no la tape (igual que en escritorio). Se lee en cada
+    /// aplicación de la configuración, así que un cambio de red se nota en el siguiente refresco.
+    pub fn set_host_routes(&self, routes: Vec<Prefix>) {
+        *self.host_routes.lock().unwrap_or_else(|e| e.into_inner()) = routes;
     }
 
     fn lock(&self) -> MutexGuard<'_, NetworkState> {
@@ -60,7 +70,11 @@ impl HostNetwork for Network {
         Ok(())
     }
     fn existing_routes(&self) -> Result<Vec<Prefix>, String> {
-        Ok(Vec::new())
+        Ok(self
+            .host_routes
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone())
     }
     fn tunnel_routes(&self) -> Result<Vec<Prefix>, String> {
         Ok(Vec::new())
@@ -162,6 +176,19 @@ mod tests {
         assert_eq!(app_side.snapshot().routes.len(), 1);
         h.cleanup().unwrap();
         assert_eq!(app_side.snapshot(), NetworkState::default());
+    }
+
+    #[test]
+    fn mobile_host_routes_come_from_the_app_and_survive_cleanup() {
+        let h = host();
+        let lan = Prefix {
+            addr: IpAddr::V4(Ipv4Addr::new(192, 168, 1, 0)),
+            len: 24,
+        };
+        h.clone().set_host_routes(vec![lan.clone()]);
+        assert_eq!(h.existing_routes().unwrap(), vec![lan.clone()]);
+        h.cleanup().unwrap();
+        assert_eq!(h.existing_routes().unwrap(), vec![lan]);
     }
 
     #[tokio::test]
