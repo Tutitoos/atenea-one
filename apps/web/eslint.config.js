@@ -32,6 +32,20 @@ export default [
       'no-console': 'error',
     },
   },
+  // Convention: validar con `safeParse` y lanzar `issues[0].message` (ejemplo: app/rename.tsx). `schema.parse` lanza un
+  // `ZodError` cuyo `.message` es un JSON, y `ActionForm`/`RunButton` muestran `error.message` tal cual.
+  // Las infracciones previas están en `eslint-suppressions.json`: solo puede encogerse. Tras migrar un fichero, ESLint
+  // falla hasta que se ejecuta `pnpm exec eslint . --prune-suppressions`.
+  {
+    files: ['app/**/*.{ts,tsx}'],
+    ignores: ['app/**/*.test.{ts,tsx}', 'app/domain.ts'],
+    rules: {
+      'no-restricted-syntax': ['error', {
+        selector: "CallExpression[callee.property.name='parse']:not([callee.object.name=/^(JSON|Date)$/])",
+        message: 'Usa `safeParse` y lanza `issues[0].message`, como app/rename.tsx. `parse` lanza un ZodError cuyo mensaje es JSON.',
+      }],
+    },
+  },
   // `domain.ts` es lógica pura (validación y modelos): sin React ni router, para poder probarla sin DOM.
   {
     files: ['app/domain.ts'],

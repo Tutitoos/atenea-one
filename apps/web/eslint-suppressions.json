@@ -1,0 +1,27 @@
+{
+  "app/device-detail.tsx": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "app/new-network.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "app/organizations.tsx": {
+    "no-restricted-syntax": {
+      "count": 6
+    }
+  },
+  "app/policies.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "app/service-tokens.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  }
+}
