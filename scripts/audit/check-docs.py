@@ -71,6 +71,9 @@ def main():
                 continue
             links += 1
             target = (file.parent / unquote(url.path)).resolve() if url.path else file
+            # dist/ lo genera `scripts/release`: no existe en un clon limpio ni en CI.
+            if target.is_relative_to(ROOT / 'dist'):
+                continue
             if not target.is_relative_to(ROOT) or not target.exists():
                 errors.append(f'{relative}: destino inexistente o externo: {raw}')
             elif url.fragment and target.suffix == '.md':
