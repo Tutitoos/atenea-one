@@ -59,6 +59,16 @@ export function relays(devices: Model<'Device'>[], elapsed = 0) {
   }
   return [...observed.values()];
 }
+/** Un aprobado que lleva más de esto sin informar (o nunca informó) cuenta como inactivo. Es una declaración del agente, no un sondeo. */
+export const INACTIVE_AFTER_SECS = 300;
+/** Aprobados sin informe (`age: null`, primero) o con informe de más de `INACTIVE_AFTER_SECS`; el resto, de mayor a menor antigüedad. */
+export function inactive(devices: Model<'Device'>[], elapsed = 0) {
+  return devices.filter(device => device.status === 'approved')
+    .map(device => ({ device, age: device.report ? device.report.age_secs + elapsed : null }))
+    .filter(row => row.age === null || row.age > INACTIVE_AFTER_SECS)
+    // Sin informe cuenta como la mayor antigüedad; el orden entre iguales lo conserva el de la lista.
+    .sort((a, b) => Number(b.age === null) - Number(a.age === null) || (b.age ?? 0) - (a.age ?? 0));
+}
 export function secondsSince(updatedAt: number, now = Date.now()) { return updatedAt ? Math.max(0, Math.floor((now - updatedAt) / 1000)) : 0; }
 export function shellQuote(value: string) { return `'${value.replaceAll("'", "'\\''")}'`; }
 /** Rangos de una red para mostrar: una red solo IPv4 no tiene bloque IPv6. */
