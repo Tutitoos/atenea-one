@@ -305,3 +305,72 @@ async fn si_la_red_no_cabe_se_rechaza_entera_sin_cambios_parciales() {
     assert!(audits(&t, net).await.is_empty());
     t.finish().await;
 }
+
+/// La acción y una aprobación compiten por el mismo bloqueo de red: gane quien gane, el resultado es coherente.
+/// Si la acción va primero, la aprobación posterior sigue el ajuste de la red (desactivado: sin conexiones);
+/// si la aprobación va primero, la confirmación queda obsoleta (`stale_preview`) y no cambia nada.
+#[tokio::test]
+async fn la_accion_y_una_aprobacion_concurrentes_no_dejan_estados_intermedios() {
+    let Some(t) = TestApp::new().await else {
+        return;
+    };
+    let s = t.user().await;
+    let mut applied = 0;
+    for round in 0..12_u8 {
+        let net = network(
+            &t,
+            &s,
+            false,
+            &format!("10.{}.0.0/16", 150 + round),
+            &format!("fd{:02x}::/64", 0x50 + round),
+        )
+        .await;
+        let a = approved(&t, &s, net, false).await;
+        let b = approved(&t, &s, net, false).await;
+        let c = approved(&t, &s, net, false).await;
+        let newcomer = Device::new();
+        let token = t.token(&s, net, true).await;
+        let url = path(net);
+        let (action, enrolled) = tokio::join!(
+            t.json("POST", &url, Some(&s), json!({"approved":3})),
+            t.enroll(&token, &newcomer)
+        );
+        assert_eq!(enrolled.status, StatusCode::CREATED);
+        let orders: Vec<i64> = sqlx::query_scalar(
+            "SELECT approval_order FROM devices WHERE network_id=$1 AND status='approved' ORDER BY approval_order",
+        )
+        .bind(net)
+        .fetch_all(&t.pool)
+        .await
+        .unwrap();
+        assert_eq!(orders.len(), 4, "ronda {round}");
+        assert!(
+            orders.windows(2).all(|w| w[0] < w[1]) && orders[0] > 0,
+            "órdenes repetidos o sin asignar: {orders:?} (ronda {round})"
+        );
+        if action.status == StatusCode::OK {
+            applied += 1;
+            assert_eq!(action.json["applied"], true);
+            assert_eq!(auto_peers(&t, &s, net, &a).await, sorted(&[&b, &c]));
+            assert_eq!(auto_peers(&t, &s, net, &b).await, sorted(&[&a, &c]));
+            assert_eq!(auto_peers(&t, &s, net, &c).await, sorted(&[&a, &b]));
+            assert!(
+                auto_peers(&t, &s, net, &newcomer).await.is_empty(),
+                "la aprobación posterior debe seguir el ajuste desactivado (ronda {round})"
+            );
+            assert_eq!(audits(&t, net).await.len(), 1);
+        } else {
+            action.error(StatusCode::CONFLICT, "stale_preview");
+            for d in [&a, &b, &c, &newcomer] {
+                assert!(auto_peers(&t, &s, net, d).await.is_empty(), "ronda {round}");
+                assert!(!order(&t, d).await.1, "ronda {round}");
+            }
+            assert!(audits(&t, net).await.is_empty());
+        }
+    }
+    println!(
+        "acción primero: {applied} de 12 rondas; aprobación primero: {}",
+        12 - applied
+    );
+    t.finish().await;
+}

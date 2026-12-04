@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # ADR-034: Conectar de una vez los dispositivos ya aprobados de una red
 
-**Estado:** aceptado el 2026-12-02; publicado en la 0.1.43. Sin formato firmado nuevo ni migración. Verificado: pruebas de integración contra PostgreSQL (ejemplo con manuales, anteriores a ADR-031 y excepciones; idempotencia; auditoría; `stale_preview`; permisos; rechazo atómico sin `config_v3`) y de panel; ensayo de laboratorio (`tests/network-lab/e2e-adr034.sh`) y de retroceso a la 0.1.42 (`tests/stack/rollback-0043.sh`), ver [v0.1.43](../operations/v0.1.43.md). **Sin hacer todavía:** una prueba de concurrencia con una aprobación. Complementa [ADR-031](ADR-031-conexiones-automaticas-por-aprobacion.md).
+**Estado:** aceptado el 2026-12-02; publicado en la 0.1.43. Sin formato firmado nuevo ni migración. Verificado: pruebas de integración contra PostgreSQL (ejemplo con manuales, anteriores a ADR-031 y excepciones; idempotencia; auditoría; `stale_preview`; permisos; rechazo atómico sin `config_v3`) y de panel; ensayo de laboratorio (`tests/network-lab/e2e-adr034.sh`) y de retroceso a la 0.1.42 (`tests/stack/rollback-0043.sh`), ver [v0.1.43](../operations/v0.1.43.md). Concurrencia con una aprobación (`la_accion_y_una_aprobacion_concurrentes_no_dejan_estados_intermedios`): sin órdenes repetidos, y o bien la acción gana y la aprobación posterior sigue el ajuste, o bien la confirmación queda en `409 stale_preview` sin cambios. Complementa [ADR-031](ADR-031-conexiones-automaticas-por-aprobacion.md).
 
 ## Problema
 
