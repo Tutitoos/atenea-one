@@ -35,6 +35,7 @@ print_stderr|eprintln!("x");
 dbg_macro|dbg!(1);
 todo|todo!();
 unimplemented|unimplemented!();
+disallowed_methods|let _ = std::fs::rename("a", "b");
 EOF
 
 # Las pruebas quedan exentas por clippy.toml.
@@ -53,6 +54,13 @@ echo "  ok   permite unwrap, println! y dbg! en tests"
 printf '%s\n' '#![allow(clippy::print_stdout)] // salida intencionada' 'pub fn f() { println!("x"); }' >"$tmp/src/lib.rs"
 run >/dev/null || { echo "el #![allow] documentado no silencia la regla" >&2; exit 1; }
 echo "  ok   el #![allow] con motivo silencia la regla"
+
+# `#[expect]` con motivo exime el helper de reemplazo duradero y falla si deja de hacer falta (la lista solo se encoge).
+printf '%s\n' '#[expect(clippy::disallowed_methods, reason = "helper")]' 'pub fn f() { let _ = std::fs::rename("a", "b"); }' >"$tmp/src/lib.rs"
+run >/dev/null || { echo "#[expect] con motivo no exime rename" >&2; run >&2; exit 1; }
+printf '%s\n' '#[expect(clippy::disallowed_methods, reason = "helper")]' 'pub fn f() {}' >"$tmp/src/lib.rs"
+if run >/dev/null; then echo "un #[expect] ya innecesario no falla" >&2; exit 1; fi
+echo "  ok   #[expect] exime rename y falla cuando sobra"
 
 # `crates/mobile` no puede usar `[lints] workspace = true` (UniFFI genera `unsafe`) y `crates/windows` solo permite
 # `unsafe` donde lo declara: su copia de las reglas de clippy no debe divergir de la del workspace.

@@ -497,6 +497,10 @@ pub fn network_service_url(
 }
 
 /// Sustituye un fichero de configuración de forma atómica (mismo directorio, luego renombrar).
+#[expect(
+    clippy::disallowed_methods,
+    reason = "reimplementa el reemplazo duradero (create_new, sync_all, rename) porque PrivateFiles es pub(crate) (ADR-008)"
+)]
 fn replace_text(path: &Path, text: &str) -> Res<()> {
     let tmp = path.with_extension("tmp");
     std::fs::write(&tmp, text)

@@ -584,6 +584,10 @@ mod imp {
         Ok(file)
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "mueve o reemplaza sin sync_all ni limpieza del temporal; pendiente de migrar al reemplazo duradero (ADR-008)"
+    )]
     fn save_backend(ctx: &Ctx, meta: &Meta, service: Service) -> Result<(), String> {
         let mut meta = meta.clone();
         meta.service_backend = Some(service);
@@ -608,6 +612,10 @@ mod imp {
     }
 
     // Migra configuraciones de fase 2 al arrancar; solo para redes gestionadas (nunca legacy).
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "mueve o reemplaza sin sync_all ni limpieza del temporal; pendiente de migrar al reemplazo duradero (ADR-008)"
+    )]
     fn ensure_resolver_owner(ctx: &Ctx, id: &str) -> Result<(), String> {
         let path = ctx.device_dir(id).join("agent.toml");
         let text = std::fs::read_to_string(&path).map_err(|e| io_err(&path, &e))?;
@@ -977,6 +985,10 @@ mod imp {
     }
 
     /// Sustituye el fichero de forma atómica con el mismo modo, propietario y grupo.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "mueve o reemplaza sin sync_all ni limpieza del temporal; pendiente de migrar al reemplazo duradero (ADR-008)"
+    )]
     fn replace_file(path: &Path, content: &str) -> Result<(), String> {
         use std::os::unix::fs::MetadataExt;
         let meta = std::fs::metadata(path).map_err(|e| io_err(path, &e))?;
@@ -1472,6 +1484,10 @@ mod imp {
     }
 
     /// Todo lo que sigue a parar la heredada. Los movimientos hechos se anotan en `moved` para deshacerlos.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "mueve los ficheros del esquema anterior; el rollback los devuelve"
+    )]
     fn apply(
         ctx: &Ctx,
         l: &Legacy,
@@ -1531,6 +1547,10 @@ mod imp {
     }
 
     /// Devuelve los errores de la restauración (vacío si quedó todo como antes).
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "deshace los movimientos de apply"
+    )]
     fn rollback(ctx: &Ctx, l: &Legacy, prior: Prior, moved: &[(PathBuf, PathBuf)]) -> Vec<String> {
         let mut errors = Vec::new();
         if let Some(m) = read_metas(ctx)

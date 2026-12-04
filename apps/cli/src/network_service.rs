@@ -200,6 +200,10 @@ mod unix {
                 .ok_or("ruta no UTF-8")?)
         ))
     }
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "reimplementa el reemplazo duradero (create_new, sync_all, rename) porque PrivateFiles es pub(crate) (ADR-008)"
+    )]
     fn write_managed(path: &Path, text: &str, marker: &str) -> Result<(), String> {
         let parent = path.parent().ok_or("falta directorio padre")?;
         trusted(parent)?;

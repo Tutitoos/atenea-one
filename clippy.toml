@@ -3,3 +3,9 @@ allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-print-in-tests = true
 allow-dbg-in-tests = true
+
+# Reemplazo duradero de ficheros: `create_new` + `sync_all` + `rename` + limpiar el temporal, como
+# crates/core/src/platform/private_files.rs (ADR-008). `rename` suelto deja ficheros a medio escribir tras un corte.
+disallowed-methods = [
+    { path = "std::fs::rename", reason = "Usa el reemplazo duradero de crates/core/src/platform/private_files.rs (ADR-008); si ya es ese helper, #[expect(clippy::disallowed_methods, reason = \"...\")]" },
+]

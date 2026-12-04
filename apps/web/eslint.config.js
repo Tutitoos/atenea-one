@@ -8,6 +8,19 @@ const browserGlobals = Object.fromEntries(
   ['window', 'document', 'navigator', 'localStorage', 'fetch', 'WebSocket', 'URL', 'Request', 'Response', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'File', 'FormData', 'console'].map((name) => [name, 'readonly']),
 );
 
+const zodParse = {
+  selector: "CallExpression[callee.property.name='parse']:not([callee.object.name=/^(JSON|Date)$/])",
+  message: 'Usa `safeParse` y lanza `issues[0].message`, como app/rename.tsx. `parse` lanza un ZodError cuyo mensaje es JSON, y `ActionForm`/`RunButton` muestran `error.message` tal cual.',
+};
+const pageTitle = {
+  selector: "JSXOpeningElement[name.name='h1']",
+  message: 'El título de página es `<PageHeader title>` (app/ui.tsx), que renderiza el h1.',
+};
+const rawForm = {
+  selector: "JSXOpeningElement[name.name='form']",
+  message: 'Los formularios usan `<ActionForm>` (app/ui.tsx, @tanstack/react-form; docs/architecture/dependencies.md). Ejemplo: app/service-tokens.tsx.',
+};
+
 export default [
   { ignores: ['build/**', '.react-router/**', '**/schema.d.ts'] },
   js.configs.recommended,
@@ -31,6 +44,25 @@ export default [
       '@typescript-eslint/consistent-type-imports': 'error',
       'no-console': 'error',
     },
+  },
+  // Convention: ver el mensaje de cada selector. Las infracciones previas están en `eslint-suppressions.json`: solo puede
+  // encogerse. Tras migrar un fichero, ESLint falla hasta que se ejecuta `pnpm exec eslint . --prune-suppressions`.
+  // Con varias reglas sobre los mismos ficheros, las opciones del último bloque que coincide sustituyen a las anteriores:
+  // por eso cada bloque repite la lista de selectores que le toca.
+  {
+    files: ['app/**/*.{ts,tsx}'],
+    ignores: ['app/**/*.test.{ts,tsx}', 'app/domain.ts', 'app/ui.tsx', 'app/panel.tsx', 'app/root.tsx'],
+    rules: { 'no-restricted-syntax': ['error', zodParse, pageTitle, rawForm] },
+  },
+  // `ui.tsx` define `PageHeader` y `ActionForm`.
+  {
+    files: ['app/ui.tsx'],
+    rules: { 'no-restricted-syntax': ['error', zodParse] },
+  },
+  // `panel.tsx` (acceso y sin sesión) y `root.tsx` (carga) son pantallas fuera del shell: sin `PageHeader`.
+  {
+    files: ['app/panel.tsx', 'app/root.tsx'],
+    rules: { 'no-restricted-syntax': ['error', zodParse, rawForm] },
   },
   // `domain.ts` es lógica pura (validación y modelos): sin React ni router, para poder probarla sin DOM.
   {
