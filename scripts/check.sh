@@ -16,6 +16,9 @@ sh tests/ci/pure-crates.sh
 sh tests/ci/clippy-lints.sh
 # `expect(` de producción: permitidos, pero su número no puede crecer (scripts/expect-used.limit).
 sh tests/ci/expect-ratchet.sh
+# Convenciones que ni clippy, cargo-deny ni ESLint expresan (scripts/check-conventions.py) y sus pruebas rojo/verde.
+python3 scripts/check-conventions.py
+python3 tests/ci/conventions.py
 # Enlaces e higiene de docs/audit (y la prueba del propio comprobador).
 python3 scripts/audit/check-docs.py
 sh tests/ci/check-docs.sh

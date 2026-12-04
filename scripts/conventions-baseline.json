@@ -1,0 +1,24 @@
+{
+  "workspace-deps": {
+    "apps/cli atenea-windows": 1,
+    "apps/cli serde_json": 1,
+    "apps/control-plane serde": 1,
+    "apps/control-plane serde_json": 1,
+    "apps/control-plane tokio": 1,
+    "apps/control-plane tracing": 1,
+    "apps/control-plane tracing-subscriber": 1,
+    "apps/control-plane zeroize": 1,
+    "apps/coordinator serde": 1,
+    "apps/coordinator serde_json": 1,
+    "apps/coordinator tokio": 1,
+    "apps/coordinator tracing": 1,
+    "apps/coordinator tracing-subscriber": 1,
+    "apps/relay serde": 1,
+    "apps/relay serde_json": 1,
+    "apps/relay tokio": 1,
+    "apps/relay tracing": 1,
+    "apps/relay tracing-subscriber": 1,
+    "crates/enroll serde_json": 1,
+    "crates/identity proptest": 1
+  }
+}

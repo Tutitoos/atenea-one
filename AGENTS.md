@@ -24,6 +24,7 @@ No se repiten aquí: el linter y CI las aplican. Si una regla molesta, se discut
 | Rust | Los silenciamientos van en el ámbito mínimo y con el motivo en una línea (`#![allow(...)] // motivo`) | — |
 | Rust | `protocol`, `crypto`, `identity`, `policies` y `relay-core` no dependen de tokio ni de E/S | `scripts/check-pure-crates.py` |
 | Dependencias | Licencias, avisos, fuentes y versiones duplicadas | `deny.toml` |
+| Dependencias | Una dependencia que `[workspace.dependencies]` ya declara se hereda con `workspace = true`, no con versión propia. Los 20 incumplimientos de hoy están en la línea base, que solo encoge | `scripts/check-conventions.py`, `scripts/conventions-baseline.json` |
 | Panel (`apps/web`) | Sin `fetch` directo (salvo `accounts.tsx`); `domain.ts` sin React; sin `any`, `@ts-ignore`, `console` ni imports de tipos sin `import type`. Se mantiene `px` en el CSS | `apps/web/eslint.config.js` |
 | Todo | Cabeceras de licencia | `scripts/check-headers.py` |
 
