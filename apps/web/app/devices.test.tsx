@@ -70,6 +70,36 @@ it('busca por nombre, IP y huella, filtra estado y tipo y ordena ambas direccion
   expect(within(screen.getAllByRole('row')[1]).getByText(device.name)).toBeVisible();
 });
 
+const reportOf = (age_secs: number) => ({ reported_at: '2026-01-01T00:00:00Z', age_secs, nat_mapping: null, paths: [],
+  forwarding_ok: null, dns: null, routes: null });
+const online = { ...approved, name: 'Beta', report: reportOf(5) };
+const offline = { ...approved, id: '33333333-3333-4333-8333-333333333333', name: 'Gamma', report: reportOf(900) };
+
+it('filtra el inventario por conexión y el estado se recalcula con el tiempo transcurrido', async () => {
+  const user = userEvent.setup();
+  const { rerender } = render(<Devices {...base} devices={[online, offline]}/>);
+  await choose(user, screen.getByRole('combobox', { name: 'Conexión' }), 'offline');
+  expect(screen.getAllByRole('row')).toHaveLength(2);
+  expect(screen.getByRole('button', { name: 'Ver detalle de Gamma' })).toBeVisible();
+  await choose(user, screen.getByRole('combobox', { name: 'Conexión' }), 'online');
+  expect(screen.getByRole('button', { name: 'Ver detalle de Beta' })).toBeVisible();
+  rerender(<Devices {...base} elapsed={100} devices={[online, offline]}/>);
+  expect(screen.getByText('Ningún resultado para el filtro.')).toBeVisible();
+  await choose(user, screen.getByRole('combobox', { name: 'Conexión' }), 'stale');
+  expect(screen.getByRole('button', { name: 'Ver detalle de Beta' })).toBeVisible();
+});
+
+it('combina el filtro de conexión con la búsqueda y «Limpiar filtros» lo restablece', async () => {
+  const user = userEvent.setup();
+  render(<Devices {...base} devices={[online, offline]}/>);
+  await choose(user, screen.getByRole('combobox', { name: 'Conexión' }), 'offline');
+  await user.type(screen.getByRole('searchbox', { name: 'Buscar dispositivos' }), 'Beta');
+  expect(screen.getByText('Ningún resultado para el filtro.')).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
+  expect(screen.getByRole('combobox', { name: 'Conexión' })).toHaveTextContent('Todas');
+  expect(screen.getAllByRole('row')).toHaveLength(3);
+});
+
 it('distingue inventario vacío, solicitudes pendientes y ausencia por filtros sin ofrecer tokens a member', () => {
   const { rerender } = render(<Devices {...base} devices={[]}/>);
   expect(screen.getByText('No hay dispositivos.')).toBeVisible();
