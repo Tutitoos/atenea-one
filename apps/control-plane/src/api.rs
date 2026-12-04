@@ -184,6 +184,16 @@ pub fn router(s: AppState) -> Router {
             "/api/v1/networks/{net}/devices/{dev}/grant",
             put(crate::grants::set).delete(crate::grants::remove),
         )
+        .route(
+            "/api/v1/networks/{net}/device-notes",
+            get(crate::device_notes::list),
+        )
+        .route(
+            "/api/v1/networks/{net}/devices/{dev}/note",
+            get(crate::device_notes::get)
+                .put(crate::device_notes::set)
+                .delete(crate::device_notes::remove),
+        )
         .route("/api/v1/networks/{net}/grants", get(crate::grants::list))
         .route(
             "/api/v1/networks/{net}/policies",

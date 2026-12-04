@@ -32,6 +32,9 @@ function DeviceSection(props: SectionProps) {
   // Un servidor anterior no tiene la ruta: la consulta falla y el panel omite la sección de permisos.
   const grants = useQuery({ queryKey: ['network', props.net, 'grants'], retry: false,
     queryFn: () => result(api.GET('/api/v1/networks/{net}/grants', { params: { path: { net: props.net } } })) });
+  // Las notas son solo de administradores: un miembro ni las pide.
+  const notes = useQuery({ queryKey: ['network', props.net, 'device-notes'], enabled: props.role !== 'member', retry: false,
+    queryFn: () => result(api.GET('/api/v1/networks/{net}/device-notes', { params: { path: { net: props.net } } })) });
   const pendingOnly = params.get('status') === 'pending';
   return <><Status query={props.devices}/><Status query={props.routes}/>
     {pendingOnly && <p>Solicitudes pendientes · <Link to={`/?org=${props.network.data?.org_id ?? ''}&net=${props.net}&view=Dispositivos`}>Ver todos los dispositivos</Link></p>}
@@ -39,7 +42,7 @@ function DeviceSection(props: SectionProps) {
     {props.devices.data && <Devices key={pendingOnly ? 'pending' : 'all'}
       devices={props.devices.data} status={pendingOnly ? 'pending' : 'all'}
       accessRole={props.role} net={props.net} elapsed={props.elapsed} enroll={props.enroll}
-      refresh={props.refresh} routes={props.routes.data} grants={grants.data} autoConnections/>}</>;
+      refresh={props.refresh} routes={props.routes.data} grants={grants.data} autoConnections deviceNotes notes={notes.data}/>}</>;
 }
 function EnrollmentSection({ network, net, canEdit, enroll }: SectionProps) {
   return <>{network.data && <JoinNetwork net={net} canEdit={canEdit} policy={network.data.join_policy}/>}

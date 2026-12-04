@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { api, ApiError, result, type Model } from '@atenea/api-client';
 import { ActionForm, ConfirmDialog, CopyButton, Dialog, RunButton, ShortId, Status } from './ui';
-import { endpointsSchema, nameSchema } from './domain';
+import { endpointsSchema, nameSchema, noteSchema } from './domain';
 import { Author, Delegation } from './device-grants';
 
 const components = [['agent', 'Versión del agente'], ['cli', 'Versión de la CLI'], ['desktop', 'Versión de la aplicación']] as const;
@@ -68,10 +68,38 @@ function AutoConnections({ device, devices, net, canEdit, refresh }: {
   </>;
 }
 
-export function DeviceDetail({ device, devices, net, elapsed, routes, canEdit, refresh, grants, autoConnections }: {
+/** Nota privada de los administradores: solo se consulta con `canEdit` y nunca sale en la lista general de dispositivos. */
+function DeviceNote({ device, net }: { device: Model<'Device'>; net: string }) {
+  const params = { path: { net, dev: device.id } };
+  const query = useQuery({ queryKey: ['network', net, 'devices', device.id, 'note'],
+    queryFn: () => result(api.GET('/api/v1/networks/{net}/devices/{dev}/note', { params })) });
+  const note = query.data?.note;
+  return <>
+    <h4>Nota del administrador</h4>
+    <Status query={query}/>
+    {query.data && (note ? <p className="devices-note">{note}</p> : <p>Sin nota.</p>)}
+    {query.data && <div className="actions">
+      <Dialog trigger={note ? 'Editar nota' : 'Añadir nota'} title={`Nota de ${device.name}`}
+        description="Solo la ven los administradores. No forma parte de la configuración de la red; máximo 500 caracteres.">
+        <ActionForm label="Guardar nota" fields={[{ name: 'note', label: 'Nota', value: note ?? '' }]} submit={async values => {
+          await api.PUT('/api/v1/networks/{net}/devices/{dev}/note', { params, body: { note: noteSchema.parse(values.note) } });
+          await query.refetch();
+        }}/>
+      </Dialog>
+      {note && <ConfirmDialog trigger="Borrar nota" title={`Borrar la nota de ${device.name}`}
+        description="La nota se borra para todos los administradores."
+        label="Confirmar borrado de la nota" confirm={async () => {
+          await api.DELETE('/api/v1/networks/{net}/devices/{dev}/note', { params });
+          await query.refetch();
+        }}/>}
+    </div>}
+  </>;
+}
+
+export function DeviceDetail({ device, devices, net, elapsed, routes, canEdit, refresh, grants, autoConnections, deviceNotes }: {
   device: Model<'Device'>; devices: Model<'Device'>[]; net: string; elapsed: number;
   routes: Model<'Route'>[]; canEdit: boolean; refresh: () => Promise<unknown>;
-  grants?: Model<'DeviceGrant'>[]; autoConnections?: boolean;
+  grants?: Model<'DeviceGrant'>[]; autoConnections?: boolean; deviceNotes?: boolean;
 }) {
   const report = device.report;
   const params = { path: { net, dev: device.id } };
@@ -90,6 +118,7 @@ export function DeviceDetail({ device, devices, net, elapsed, routes, canEdit, r
     <Services device={device}/>
     <Delegation device={device} devices={devices} net={net} grants={grants} canEdit={canEdit} refresh={refresh}/>
     {autoConnections && device.status === 'approved' && <AutoConnections device={device} devices={devices} net={net} canEdit={canEdit} refresh={refresh}/>}
+    {deviceNotes && canEdit && <DeviceNote device={device} net={net}/>}
     <p className="devices-fingerprint"><strong>Huella completa: </strong><code>{device.fingerprint}</code>
       <CopyButton value={device.fingerprint} label={`Copiar huella del detalle de ${device.name}`}/></p>
     {report ? <>
