@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Ciclo de vida de la sesión con el motor real y un TUN por canales. Solo Unix: el IPC es un socket local.
 #![cfg(unix)]
+#![allow(clippy::unwrap_used)] // prueba de integración: un fallo de preparación debe abortar la prueba
 
 use atenea_mobile::{MobileConfig, MobileError, StatusSnapshot, TunChannels, start};
 use std::os::unix::fs::PermissionsExt;
