@@ -29,6 +29,13 @@ else
   cargo fmt --all --check
   cargo clippy --workspace --all-targets --locked -- -D warnings
   cargo test --workspace --locked
+  # atenea-windows es todo `cfg(windows)`: en Linux el clippy del workspace no lo ve. Con el target instalado se
+  # comprueba aquí (clippy solo compila, no enlaza); si falta, lo cubre el job `windows` de CI.
+  if rustup target list --installed 2>/dev/null | grep -q '^x86_64-pc-windows-msvc$'; then
+    cargo clippy -p atenea-windows --target x86_64-pc-windows-msvc --all-targets --locked -- -D warnings
+  else
+    echo "clippy de atenea-windows omitido: falta el target x86_64-pc-windows-msvc (lo cubre el job windows de CI)"
+  fi
 fi
 
 # Workspace de fuzz (excluido del raíz): solo se compila, con la toolchain fijada (no exige nightly ni

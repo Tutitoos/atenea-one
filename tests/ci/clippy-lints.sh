@@ -54,8 +54,8 @@ printf '%s\n' '#![allow(clippy::print_stdout)] // salida intencionada' 'pub fn f
 run >/dev/null || { echo "el #![allow] documentado no silencia la regla" >&2; exit 1; }
 echo "  ok   el #![allow] con motivo silencia la regla"
 
-# `crates/mobile` (UniFFI genera `unsafe`) y `crates/windows` (`unsafe_code = deny`) no pueden usar
-# `[lints] workspace = true`: su copia de las reglas de clippy no debe divergir de la del workspace.
+# `crates/mobile` no puede usar `[lints] workspace = true` (UniFFI genera `unsafe`) y `crates/windows` solo permite
+# `unsafe` donde lo declara: su copia de las reglas de clippy no debe divergir de la del workspace.
 python3 - "$root" <<'PY'
 import sys, tomllib
 root = sys.argv[1]
