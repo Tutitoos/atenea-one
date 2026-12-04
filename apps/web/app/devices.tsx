@@ -51,6 +51,7 @@ export function Devices({ devices, accessRole, net, elapsed, refresh, routes = [
   const [search, setSearch] = useState('');
   const [stateFilter, setStateFilter] = useState(status);
   const [typeFilter, setTypeFilter] = useState('all');
+  const [connectionFilter, setConnectionFilter] = useState('all');
   const [sort, setSort] = useState<{ column: SortColumn; descending: boolean }>({ column: 'name', descending: false });
   const [expanded, setExpanded] = useState<string[]>([]);
   const canEdit = accessRole !== 'member';
@@ -59,6 +60,7 @@ export function Devices({ devices, accessRole, net, elapsed, refresh, routes = [
   const rows = devices.filter(device =>
     (stateFilter === 'all' || device.status === stateFilter) &&
     (typeFilter === 'all' || device.role === typeFilter) &&
+    (connectionFilter === 'all' || connection(device.report, elapsed) === connectionFilter) &&
     [device.name, device.ipv4, device.ipv6, device.fingerprint].some(value => value?.toLocaleLowerCase('es').includes(query)),
   );
   const sortValue = (device: Model<'Device'>) => {
@@ -109,11 +111,14 @@ export function Devices({ devices, accessRole, net, elapsed, refresh, routes = [
         <Field label="Tipo">{props => <Select {...props} value={typeFilter} onChange={setTypeFilter}
           options={[{ value: 'all', label: 'Todos los tipos' }, { value: 'device', label: 'Dispositivo' },
             { value: 'server', label: 'Servidor' }]}/>}</Field>
+        <Field label="Conexión">{props => <Select {...props} value={connectionFilter} onChange={setConnectionFilter}
+          options={[{ value: 'all', label: 'Todas' },
+            ...Object.entries(connectionLabels).map(([value, label]) => ({ value, label }))]}/>}</Field>
       </div>
       {!devices.length ? <EmptyState message="No hay dispositivos."
         action={canEdit ? 'Crea un token en Incorporar para añadir el primero.' : 'Pide a un administrador que incorpore un dispositivo.'}/>
         : !rows.length ? <EmptyState message="Ningún resultado para el filtro." action={
-          <Button onClick={() => { setSearch(''); setStateFilter('all'); setTypeFilter('all'); }}>Limpiar filtros</Button>
+          <Button onClick={() => { setSearch(''); setStateFilter('all'); setTypeFilter('all'); setConnectionFilter('all'); }}>Limpiar filtros</Button>
         }/> : <>
           {devices.every(device => device.status === 'pending') &&
             <p>Hay solicitudes pendientes de revisión.</p>}
