@@ -3,11 +3,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """Comprueba enlaces locales e higiene del paquete; no modifica archivos ni usa red."""
 from pathlib import Path
+import os
 import re
 import sys
 from urllib.parse import unquote, urlsplit
 
-ROOT = Path(__file__).resolve().parents[2]
+# CHECK_DOCS_ROOT permite probar el script con un árbol temporal (tests/ci/check-docs.sh).
+ROOT = Path(os.environ.get('CHECK_DOCS_ROOT') or Path(__file__).resolve().parents[2]).resolve()
 LINK = re.compile(r'!?\[[^\]\n]*\]\(([^\s)]+)(?:\s+"[^"\n]*")?\)')
 REFERENCE = re.compile(r'^\s*\[[^\]]+\]:\s*(\S+)', re.MULTILINE)
 PATTERNS = {
