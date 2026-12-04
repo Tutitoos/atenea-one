@@ -19,14 +19,15 @@ No se repiten aquí: el linter y CI las aplican. Si una regla molesta, se discut
 
 | Dónde | Qué se impone | Fichero |
 |---|---|---|
-| Rust | `unsafe_code` prohibido; clippy `all` en deny; sin `unwrap`, `println!`/`eprintln!`, `dbg!`, `todo!` ni `unimplemented!` en código de producción | `[workspace.lints]` de `Cargo.toml`, `clippy.toml` |
+| Rust | `unsafe_code` prohibido; clippy `all` en deny; sin `unwrap`, `println!`/`eprintln!`, `dbg!`, `todo!` ni `unimplemented!` en código de producción (también en `crates/mobile` y `crates/windows`, que repiten la tabla porque no pueden heredar `unsafe_code = forbid`) | `[workspace.lints]` de `Cargo.toml`, `[lints.clippy]` de esos dos crates, `clippy.toml` |
+| Rust | El número de `expect(` en producción no crece (no es `warn` en `Cargo.toml` porque `-D warnings` lo haría error) | `scripts/check-expect.sh`, límite en `scripts/expect-used.limit` |
 | Rust | Los silenciamientos van en el ámbito mínimo y con el motivo en una línea (`#![allow(...)] // motivo`) | — |
 | Rust | `protocol`, `crypto`, `identity`, `policies` y `relay-core` no dependen de tokio ni de E/S | `scripts/check-pure-crates.py` |
 | Dependencias | Licencias, avisos, fuentes y versiones duplicadas | `deny.toml` |
 | Panel (`apps/web`) | Sin `fetch` directo (salvo `accounts.tsx`); `domain.ts` sin React | `apps/web/eslint.config.js` |
 | Todo | Cabeceras de licencia | `scripts/check-headers.py` |
 
-Huecos conocidos: `crates/mobile` (UniFFI, sin lints del workspace) y `crates/windows` (`cfg(windows)`) no están cubiertos por los lints de Rust; `expect` y `panic!` están permitidos (invariantes con mensaje).
+Huecos conocidos: `crates/windows` (`cfg(windows)`) solo se comprueba en el job `windows` de CI; `panic!` está permitido y `expect` está limitado por el trinquete, no prohibido (invariantes con mensaje).
 
 ## Mapa
 

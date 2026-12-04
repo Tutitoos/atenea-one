@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Plan: convenciones deterministas y cierre de ADR-038
 
-Estado: fases 0 y 1 hechas el 2026-12-04; el resto, pendiente. Una fase por rama y PR; nada se publica ni se despliega sin orden expresa.
+Estado: fases 0 a 2 hechas el 2026-12-04; el resto, pendiente. Una fase por rama y PR; nada se publica ni se despliega sin orden expresa.
 
 **Meta.** Que las convenciones que hoy solo viven en la cabeza de quien las conoce las compruebe una máquina (`scripts/check.sh`, el mismo que CI), y cerrar lo que ADR-038 dejó como "no comprobado".
 
@@ -51,14 +51,13 @@ Dos fallos vistos al principio no eran del repositorio:
 - `AGENTS.md`: la regla de repositorio público decía que `check-docs.py` no estaba en `check.sh`; sí lo está.
 - `AGENTS.md`: nueva regla para que las skills de superpowers escriban en `openspec/` en las features de ADR-038 y no en `docs/superpowers/`.
 
-## Fase 2: cobertura de lints Rust
+## Fase 2: cobertura de lints Rust (hecha)
 
-- [ ] `crates/windows`: `[lints] workspace = true`. Lo revisa el job `windows` de CI.
-- [ ] `crates/mobile`: tabla `[lints.clippy]` propia con las reglas del workspace y sin `unsafe_code` (UniFFI, ADR-035); comprobar que el código generado no dispara nada.
-- [ ] Decidir con la Fase 0 si `expect_used` entra como `warn`, `deny` o se queda fuera (89 casos).
-- [ ] Revisar los 34 `#[allow]` y los `unwrap` de `core/relay.rs` y `private_files.rs`: silenciamientos con motivo, o migrar.
-- [ ] Un caso que viole y otro que no por cada regla nueva en `tests/ci/clippy-lints.sh`.
-- Verificar: `sh tests/ci/clippy-lints.sh` y `cargo clippy --workspace --all-targets --locked -- -D warnings`.
+- [x] `crates/windows`: copia las reglas de clippy del workspace en su `[lints.clippy]` (no puede usar `workspace = true`: su `unsafe_code` es `deny`, no `forbid`). Sin ocurrencias en su código; solo lo revisa el job `windows` de CI, no se compiló aquí.
+- [x] `crates/mobile`: `[lints.clippy]` con las reglas del workspace y sin `unsafe_code` (UniFFI, ADR-035). El código generado no dispara nada; los dos tests de integración llevan `#![allow(clippy::unwrap_used)]` con motivo.
+- [x] `expect_used`: como `-D warnings` convierte un `warn` en error, va como trinquete (`scripts/check-expect.sh`, límite 134 en `scripts/expect-used.limit`, prueba en `tests/ci/expect-ratchet.sh`). Cuenta `--all-targets`: incluye `testpeer`, ejemplos y ayudantes de `tests/`.
+- [x] Revisados `core/relay.rs`, `private_files.rs` y `state.rs`: los `unwrap` son de módulos de prueba o de un `#![allow]` con motivo (`Mutex::lock().unwrap()` en `relay.rs`, que es de todo el fichero). Sin cambios.
+- Verificar: `sh tests/ci/expect-ratchet.sh`, `cargo clippy --workspace --all-targets --locked -- -D warnings` y `scripts/check.sh`.
 
 ## Fase 3: `deterministify` en modo convenciones
 
@@ -82,6 +81,5 @@ Cada PR de deuda quita silenciamientos y no añade. Cada trimestre se repiten la
 
 ## Decisiones abiertas
 
-1. `expect_used`: `warn`, `deny` o fuera.
-2. px o rem en el panel.
-3. Cuándo hay una feature real para la Fase 4.
+1. px o rem en el panel: se deja px por ahora; se retoma en la Fase 3 con los tokens de `packages/ui-tokens`.
+2. Cuándo hay una feature real para la Fase 4.
