@@ -40,11 +40,7 @@ Dos fallos vistos al principio no eran del repositorio:
 - `tests/mobile/ios-build-check.sh` fallaba 6 casos al lanzarlo desde la shell integrada del agente: allí `command -v awk` devuelve `awk` (un builtin) y `make_path` crea enlaces `awk -> awk` rotos, así que el falso `ssh` no encuentra `awk` y la comprobación de disco da 0. Con bash real pasa entero. El test supone que `command -v` devuelve una ruta.
 - `app/screens.test.tsx > valida el prefijo de origen…` agotó los 5 s una vez, en una ejecución de 15 s (carga alta de la máquina). Solo, tarda 0,4 s; en 3 ejecuciones aisladas y 2 de la suite entera pasó. No se tocó.
 
-**Tareas de referencia** para comparar tiempo y calidad antes y después (se fijan, no se ejecutan aquí):
-
-1. Un endpoint nuevo en `apps/control-plane` con su prueba de integración.
-2. Una pantalla nueva en `apps/web` con su prueba.
-3. Un cambio de comportamiento en `apps/agent` o `crates/core`.
+**Tareas de referencia** para comparar tiempo y calidad: definidas, con su protocolo y la línea base del flujo actual, en [tareas-de-referencia.md](tareas-de-referencia.md).
 
 ## Fase 1: correcciones baratas (hecha)
 
@@ -86,7 +82,7 @@ Cada PR de deuda quita silenciamientos y no añade: las listas base y el límite
 Cada trimestre, con `python3 scripts/report-silences.py`:
 
 1. Anotar abajo las cifras y compararlas con el trimestre anterior.
-2. Repetir las tareas de referencia de la Fase 0 y comparar con la línea base.
+2. Repetir las tareas de [tareas-de-referencia.md](tareas-de-referencia.md) y comparar con la línea base.
 3. Revisar la regla más silenciada: arreglar el código, afinar la regla o quitarla. Una regla que se silencia más de lo que ayuda sobra.
 4. Buscar convenciones nuevas con `deterministify` (solo las que tengan un ganador claro).
 
@@ -98,5 +94,5 @@ Esto es una revisión humana: ninguna comprobación la fuerza. La próxima es 20
 
 ## Decisiones abiertas
 
-1. px o rem en el panel: se deja px por ahora; se retoma con los tokens de `packages/ui-tokens`.
-2. Si merece la pena medir el tiempo del flujo OpenSpec frente al anterior con una feature repetida.
+1. px o rem en el panel: decidido. Tipografía en `rem` (impuesto por `scripts/check-css-units.py`); espaciado, bordes y anchuras pueden seguir en `px`.
+2. Medir el flujo OpenSpec frente al anterior: la línea base del flujo A está en [tareas-de-referencia.md](tareas-de-referencia.md); falta la ronda del flujo B (OpenSpec) con T1 y T2, y decidir con ella si la adopción parcial de ADR-038 se mantiene.
