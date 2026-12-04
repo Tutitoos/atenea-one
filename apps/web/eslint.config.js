@@ -3,4 +3,32 @@
 import js from '@eslint/js';
 import ts from 'typescript-eslint';
 import a11y from 'eslint-plugin-jsx-a11y';
-export default [{ ignores: ['build/**', '.react-router/**', '**/schema.d.ts'] }, js.configs.recommended, ...ts.configs.recommended, { files: ['**/*.{ts,tsx}'], languageOptions: { globals: { window: 'readonly', document: 'readonly', navigator: 'readonly', localStorage: 'readonly', fetch: 'readonly', WebSocket: 'readonly', URL: 'readonly', Request: 'readonly', Response: 'readonly', setTimeout: 'readonly', clearTimeout: 'readonly', setInterval: 'readonly', clearInterval: 'readonly', File: 'readonly', FormData: 'readonly', console: 'readonly' } } }, { files: ['**/*.tsx'], plugins: { 'jsx-a11y': a11y }, rules: a11y.flatConfigs.recommended.rules }, { files: ['scripts/*.mjs'], languageOptions: { globals: { process: 'readonly' } } }];
+
+const browserGlobals = Object.fromEntries(
+  ['window', 'document', 'navigator', 'localStorage', 'fetch', 'WebSocket', 'URL', 'Request', 'Response', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'File', 'FormData', 'console'].map((name) => [name, 'readonly']),
+);
+
+export default [
+  { ignores: ['build/**', '.react-router/**', '**/schema.d.ts'] },
+  js.configs.recommended,
+  ...ts.configs.recommended,
+  { files: ['**/*.{ts,tsx}'], languageOptions: { globals: browserGlobals } },
+  { files: ['**/*.tsx'], plugins: { 'jsx-a11y': a11y }, rules: a11y.flatConfigs.recommended.rules },
+  { files: ['scripts/*.mjs'], languageOptions: { globals: { process: 'readonly' } } },
+  // Convenciones del panel. Las llamadas a la API pasan por `@atenea/api-client` (CSRF, errores y 401 en un solo sitio).
+  {
+    files: ['app/**/*.{ts,tsx}'],
+    // accounts.tsx: sin sesión no hay CSRF y esas rutas no pasan por el cliente (ver su comentario).
+    ignores: ['app/**/*.test.{ts,tsx}', 'app/accounts.tsx'],
+    rules: {
+      'no-restricted-globals': ['error', { name: 'fetch', message: 'Usa el cliente de @atenea/api-client en lugar de fetch directo.' }],
+    },
+  },
+  // `domain.ts` es lógica pura (validación y modelos): sin React ni router, para poder probarla sin DOM.
+  {
+    files: ['app/domain.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [{ group: ['react', 'react-dom', 'react-dom/*', 'react-router', 'react-router/*', '@react-router/*', 'radix-ui', 'motion', 'recharts'], message: 'domain.ts debe seguir libre de UI.' }] }],
+    },
+  },
+];

@@ -1,5 +1,6 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
+#![allow(clippy::print_stdout, clippy::print_stderr)] // salida de CLI/arranque intencionada
 //! Bucle de E/S: TUN, UDP, temporizador, recarga de configuración firmada e IPC.
 //! Toda la lógica de protocolo vive en `engine`; la verificación, en `atenea-identity`.
 

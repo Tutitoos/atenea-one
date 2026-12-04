@@ -1,5 +1,6 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
+#![allow(clippy::unwrap_used, clippy::print_stdout, clippy::print_stderr)] // soporte de pruebas
 //! ADR-028 fase 2b: miembros por red, invitaciones por enlace y cuotas de las organizaciones personales.
 mod common;
 use atenea_control_plane::{accounts, config::Config};

@@ -1,5 +1,6 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
+#![allow(clippy::unwrap_used, clippy::print_stdout, clippy::print_stderr)] // soporte de pruebas
 //! ADR-031: conexiones automáticas por aprobación, orden de aprobación, excepciones y capacidad config_v3.
 mod common;
 

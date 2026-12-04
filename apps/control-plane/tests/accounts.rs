@@ -1,5 +1,6 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
+#![allow(clippy::unwrap_used, clippy::print_stdout, clippy::print_stderr)] // soporte de pruebas
 //! ADR-028 fase 2: cuentas propias (registro, inicio de sesión, recuperación) y organización personal.
 mod common;
 use atenea_control_plane::{accounts, config::Config};

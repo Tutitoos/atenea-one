@@ -1,5 +1,6 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
+#![allow(clippy::print_stdout, clippy::print_stderr)] // salida de CLI/arranque intencionada
 mod peer;
 
 use atenea_crypto::{StaticKeypair, hex};

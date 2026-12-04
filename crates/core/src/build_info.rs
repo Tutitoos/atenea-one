@@ -1,5 +1,6 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
+#![allow(clippy::print_stdout, clippy::print_stderr)] // salida de CLI/arranque intencionada
 //! Identidad embebida; una compilación de desarrollo no pretende ser un release.
 pub(crate) const COMMIT: &str = match option_env!("ATENEA_BUILD_COMMIT") {
     Some(commit) => commit,

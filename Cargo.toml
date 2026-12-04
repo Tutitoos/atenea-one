@@ -33,6 +33,14 @@ unsafe_code = "forbid"
 
 [workspace.lints.clippy]
 all = { level = "deny", priority = -1 }
+# Las librerías no abortan ni imprimen: errores como `Result`, salida por `tracing`. Los binarios y las pruebas
+# quedan exentos en su ámbito (`#![allow]` en main.rs, `clippy.toml` para pruebas).
+unwrap_used = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
 
 [workspace.dependencies]
 atenea-protocol = { path = "crates/protocol" }

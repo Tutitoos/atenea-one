@@ -1,5 +1,6 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
+#![allow(clippy::unwrap_used, clippy::print_stdout, clippy::print_stderr)] // soporte de pruebas
 mod common;
 
 use atenea_identity::{AgentState, LocalKeys, generate_seed, signing_key, verify_config};

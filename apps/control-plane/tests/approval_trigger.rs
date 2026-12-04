@@ -1,5 +1,6 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
+#![allow(clippy::unwrap_used, clippy::print_stdout, clippy::print_stderr)] // soporte de pruebas
 //! ADR-031, adenda (migración 0020): una aprobación escrita por un binario anterior, que solo hace
 //! `UPDATE devices SET status='approved'`, recibe igualmente el orden de aprobación y el ajuste vigente.
 mod common;
