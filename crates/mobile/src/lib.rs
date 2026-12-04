@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 use tokio::sync::{mpsc, watch};
 
 mod health;
+mod notify;
 mod ops;
 mod ping;
 pub use ops::install_storage_key;
@@ -214,6 +215,7 @@ pub struct Session {
     /// Mantiene vivos los canales mientras dure la sesión, aunque la app suelte su referencia.
     _tun: Arc<TunChannels>,
     socket: std::path::PathBuf,
+    notify: Mutex<notify::State>,
 }
 
 impl Drop for Session {
@@ -231,6 +233,19 @@ impl Session {
 
     pub fn network_state(&self) -> NetworkSnapshot {
         self.shared.net.snapshot().into()
+    }
+
+    /// Avisos que merece el estado actual del agente (red caída o recuperada, par por relay, certificado por
+    /// caducar). La capa nativa lo llama cada pocos segundos y entrega cada texto al sistema si el usuario
+    /// activó los avisos; la primera llamada solo toma la referencia y no avisa de nada.
+    pub fn notices(&self) -> Vec<String> {
+        let status = ops::ask(&self.socket, "status")
+            .ok()
+            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX));
+        lock(&self.notify).sample(status.as_ref(), now)
     }
 
     /// Pide la parada y espera hasta cinco segundos a que el motor libere sus recursos.
@@ -395,5 +410,6 @@ pub fn start(config: MobileConfig, tun: Arc<TunChannels>) -> Result<Arc<Session>
         thread: Mutex::new(Some(thread)),
         _tun: tun,
         socket: dir.join(SOCKET_NAME),
+        notify: Mutex::default(),
     }))
 }

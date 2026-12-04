@@ -3,6 +3,7 @@
 import Capacitor
 import Foundation
 import UIKit
+import UserNotifications
 
 /// Puente de la SPA (ADR-036): `call({cmd, args})` es la misma orden que el escritorio manda a Go, y la resuelve
 /// el núcleo Rust (`atenea-mobile`) por UniFFI. Las respuestas son el texto JSON que la SPA ya valida; los
@@ -49,7 +50,13 @@ public class AteneaPlugin: CAPPlugin, CAPBridgedPlugin {
         case "network_apply":
             try apply(call, args: args)
         case "notifications_get":
-            done(call, false)
+            let root = try Self.appRoot()
+            Task {
+                do {
+                    let allowed = await Self.notificationsAllowed()
+                    self.done(call, try notificationsGet(root: root) && allowed)
+                } catch { call.reject(Self.userText(error)) }
+            }
         case "autostart_get":
             done(call, NSNull())
         case "open_panel":
@@ -69,8 +76,23 @@ public class AteneaPlugin: CAPPlugin, CAPBridgedPlugin {
         case "admin_apply":
             let params = try JSONSerialization.data(withJSONObject: args["params"] ?? [String: Any]())
             done(call, try adminApply(root: try Self.appRoot(), network: string(args, "network"), op: string(args, "op"), params: String(decoding: params, as: UTF8.self)))
-        case "notifications_set", "autostart_set":
-            call.reject("No disponible todavía en el móvil.")
+        case "notifications_set":
+            let on = args["on"] as? Bool ?? false
+            let root = try Self.appRoot()
+            Task {
+                do {
+                    // Activar es lo que pide el permiso al sistema; sin él la preferencia no se enciende.
+                    if on, !(try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) {
+                        call.reject("Permite las notificaciones de Atenea One en Ajustes del sistema.")
+                        return
+                    }
+                    try notificationsSet(root: root, on: on)
+                    self.done(call, NSNull())
+                } catch { call.reject(Self.userText(error)) }
+            }
+        // No existe «abrir al iniciar sesión» en el móvil: `autostart_get` es null y la SPA oculta el interruptor.
+        case "autostart_set":
+            call.reject("No disponible en el móvil.")
         default:
             call.reject("Operación desconocida.")
         }
@@ -84,6 +106,11 @@ public class AteneaPlugin: CAPPlugin, CAPBridgedPlugin {
                 if ok { self.done(call, NSNull()) } else { call.reject("No se pudo abrir el enlace.") }
             }
         }
+    }
+
+    private static func notificationsAllowed() async -> Bool {
+        let status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+        return status == .authorized || status == .provisional || status == .ephemeral
     }
 
     private func apply(_ call: CAPPluginCall, args: JSObject) throws {

@@ -16,6 +16,7 @@ import uniffi.atenea_mobile.Session
 import uniffi.atenea_mobile.StatusSnapshot
 import uniffi.atenea_mobile.TunChannels
 import uniffi.atenea_mobile.networkStartConfig
+import uniffi.atenea_mobile.notificationsGet
 import uniffi.atenea_mobile.start
 import java.io.File
 import kotlin.concurrent.thread
@@ -168,9 +169,17 @@ class AteneaVpnService : VpnService() {
         }
         thread(name = "atenea-status") {
             var last: Any? = null
+            var tick = 0
             while (!stopping) {
                 val st = s.status()
                 if (st != last) { Log.i(TAG, "estado: $st"); last = st }
+                // Cada 5 s: `notices` siempre avanza su estado; solo se muestran si el usuario los activó.
+                if (tick++ % 5 == 0) {
+                    runCatching {
+                        val texts = s.notices()
+                        if (notificationsGet(root.absolutePath)) texts.forEach { Notices.show(this, it) }
+                    }.onFailure { Log.w(TAG, "avisos", it) }
+                }
                 Thread.sleep(1000)
             }
         }
