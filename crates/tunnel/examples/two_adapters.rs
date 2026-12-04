@@ -1,5 +1,6 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
+#![allow(clippy::print_stdout)] // ensayo para el runner de CI: la salida es el resultado
 //! Ensayo de ADR-017 fase 1, SOLO para el runner elevado y desechable de CI: dos adaptadores Wintun
 //! simultáneos con GUID propio (el UUID de cada red) y sin tocar nada más. Exige `ATENEA_WINTUN_DLL`.
 #[cfg(windows)]
