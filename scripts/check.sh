@@ -18,6 +18,8 @@ sh tests/ci/clippy-lints.sh
 sh tests/ci/allows.sh
 # Una dependencia ya declarada en `[workspace.dependencies]` se usa con `workspace = true`; la lista previa solo se encoge.
 sh tests/ci/workspace-deps.sh
+# Tipografía del panel en rem (respeta el tamaño de letra del navegador).
+sh tests/ci/css-units.sh
 # Los errores públicos de crates/ implementan Display y std::error::Error; la lista previa solo se encoge.
 sh tests/ci/error-types.sh
 # Los ids de entidad del control plane son UUID v7; la lista previa solo se encoge.

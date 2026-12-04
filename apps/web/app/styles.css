@@ -36,12 +36,12 @@ h1,h2,h3 {
 
 body {
   margin: 0;
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1.6;
 }
 
 h1 {
-  font-size: 26px;
+  font-size: 1.625rem;
   line-height: 1.2;
   font-weight: 600;
   letter-spacing: -.02em;
@@ -49,14 +49,14 @@ h1 {
 }
 
 h2 {
-  font-size: 17px;
+  font-size: 1.0625rem;
   font-weight: 600;
   margin: 24px 0 14px;
 }
 
 h3 {
   font-weight: 600;
-  font-size: 16px;
+  font-size: 1rem;
   margin: 0 0 8px;
 }
 
@@ -73,7 +73,7 @@ fieldset {
 
 legend {
   padding: 0 6px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   letter-spacing: .1em;
   text-transform: uppercase;
   color: var(--muted);
@@ -94,7 +94,7 @@ button,.button {
   background: var(--surface);
   padding: 7px 13px;
   color: var(--fg);
-  font: 500 13px/1.6 var(--font-mono);
+  font: 500 0.8125rem/1.6 var(--font-mono);
   cursor: pointer;
   text-decoration: none;
   display: inline-block;
@@ -125,7 +125,7 @@ input,textarea,.select {
   border-radius: 0;
   background: var(--bg);
   color: var(--fg);
-  font: 400 13px/1.6 var(--font-mono);
+  font: 400 0.8125rem/1.6 var(--font-mono);
   padding: 8px 10px;
   margin: 5px 0 12px;
   min-height: 40px;
@@ -195,7 +195,7 @@ input:disabled,.select:disabled {
 .select-item {
   padding: 7px 10px;
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--color-gray-300);
   cursor: pointer;
   outline: none;
@@ -264,7 +264,7 @@ input[type=radio]:checked::before {
 
 dt {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 500;
   letter-spacing: .08em;
   text-transform: uppercase;
@@ -287,7 +287,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,
 
 code,pre {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 0.75rem;
   overflow-wrap: anywhere;
 }
 
@@ -304,7 +304,7 @@ small,.muted,.status {
 }
 
 .eyebrow {
-  font-size: 10px;
+  font-size: 0.625rem;
   letter-spacing: .15em;
   color: var(--muted);
   font-weight: 650;
@@ -330,7 +330,7 @@ small,.muted,.status {
 }
 
 .brand {
-  font-size: 20px;
+  font-size: 1.25rem;
   font-weight: 650;
   text-decoration: none;
   letter-spacing: -.04em;
@@ -348,7 +348,7 @@ small,.muted,.status {
   padding: 6px 10px;
   border-left: 2px solid transparent;
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .shell > .sidebar footer {
@@ -370,7 +370,7 @@ small,.muted,.status {
 }
 
 .status {
-  font-size: 12px;
+  font-size: 0.75rem;
   margin: 10px 0;
   min-height: 20px;
 }
@@ -420,7 +420,7 @@ table {
   font-variant-numeric: tabular-nums;
   border-collapse: collapse;
   width: 100%;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 caption {
@@ -432,7 +432,7 @@ caption {
 th {
   text-align: left;
   font-weight: 500;
-  font-size: 11px;
+  font-size: 0.6875rem;
   letter-spacing: .08em;
   text-transform: uppercase;
   color: var(--muted);
@@ -548,7 +548,7 @@ td {
 }
 
 .login h1 {
-  font-size: 38px;
+  font-size: 2.375rem;
 }
 
 .skip {
@@ -681,7 +681,7 @@ summary {
   }
 
   h1 {
-    font-size: 26px;
+    font-size: 1.625rem;
   }
 
   .dialog {
@@ -734,7 +734,7 @@ summary {
 
 .field-help,
 .field-error {
-  font-size: 12px;
+  font-size: 0.75rem;
   margin: -6px 0 12px;
 }
 
@@ -753,7 +753,7 @@ summary {
   border: 1px solid var(--line);
   border-radius: 0;
   padding: 2px 8px;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .badge::before {
@@ -796,7 +796,7 @@ svg.copy-icon {
   list-style: none;
   padding: 0;
   margin: 0 0 24px;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .breadcrumbs li {
@@ -856,7 +856,7 @@ svg.copy-icon {
 
 .card h2 {
   margin: 0 0 14px;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 500;
   letter-spacing: .1em;
   text-transform: uppercase;
@@ -881,7 +881,7 @@ svg.copy-icon {
 
 .counts dd {
   margin: 0;
-  font-size: 26px;
+  font-size: 1.625rem;
   font-weight: 600;
 }
 
@@ -1018,7 +1018,7 @@ svg.copy-icon {
   background: transparent;
   color: color-mix(in srgb, var(--bad) 65%, var(--fg));
   padding: 4px 10px;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .policies-page .card > .button.danger:hover {
@@ -1066,7 +1066,7 @@ svg.copy-icon {
 .overview-audit summary,
 .obs-audit summary {
   margin: 0;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .obs-audit td details {
@@ -1139,7 +1139,7 @@ svg.copy-icon {
 
 .dns-group h3 {
   margin: 20px 0 10px;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 500;
   letter-spacing: .1em;
   text-transform: uppercase;
