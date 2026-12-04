@@ -173,8 +173,10 @@ class AteneaVpnService : VpnService() {
             while (!stopping) {
                 val st = s.status()
                 if (st != last) { Log.i(TAG, "estado: $st"); last = st }
-                // Cada 5 s: `notices` siempre avanza su estado; solo se muestran si el usuario los activó.
+                // Cada 5 s: las redes locales (el núcleo cede ante ellas) y `notices`, que siempre avanza su estado
+                // y solo se muestra si el usuario lo activó.
                 if (tick++ % 5 == 0) {
+                    runCatching { s.setLocalPrefixes(LocalNetworks.prefixes(this)) }.onFailure { Log.w(TAG, "redes locales", it) }
                     runCatching {
                         val texts = s.notices()
                         if (notificationsGet(root.absolutePath)) texts.forEach { Notices.show(this, it) }

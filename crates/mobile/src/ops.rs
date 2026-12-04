@@ -1131,6 +1131,143 @@ mod tests {
         );
     }
 
+    /// Fase 5 (`tests/network-lab/e2e-mobile-red.sh`): un núcleo móvil con configuración firmada recibe rutas
+    /// aprobadas y DNS dividido, las rutas ceden ante una LAN local que las solapa, una configuración sin ellas
+    /// las retira y un cambio de dirección de origen (Wi-Fi → otra red) no corta el túnel. El guion marca cada
+    /// paso con ficheros en `ATENEA_E2E_OUT`.
+    #[test]
+    #[ignore = "necesita el laboratorio: tests/network-lab/run-mobile-red.sh"]
+    fn lab_routes_dns_conflict_and_roaming() {
+        use std::sync::mpsc;
+        use std::time::{Duration, Instant};
+        let out = PathBuf::from(env("ATENEA_E2E_OUT"));
+        let state_dir = env("ATENEA_E2E_STATE");
+        let socket = Path::new(&state_dir).join(SOCKET_NAME);
+        let lan_host: std::net::Ipv4Addr = env("ATENEA_E2E_LAN_HOST").parse().unwrap();
+        let router: std::net::Ipv4Addr = env("ATENEA_E2E_ROUTER").parse().unwrap();
+        let tun = crate::TunChannels::new();
+        let session = crate::start(
+            MobileConfig {
+                state_dir,
+                config_toml: env("ATENEA_E2E_CONFIG_TOML"),
+            },
+            tun.clone(),
+        )
+        .unwrap();
+        let (tx, rx) = mpsc::channel();
+        let reader = tun.clone();
+        std::thread::spawn(move || {
+            while let Some(p) = reader.next_outbound() {
+                if tx.send(p).is_err() {
+                    break;
+                }
+            }
+        });
+        let signal = |name: &str| std::fs::write(out.join(name), "").unwrap();
+        let wait_file = |name: &str, secs: u64| {
+            until(name, secs, || out.join(name).exists().then_some(()));
+        };
+        let has_route = |prefix: &str| session.network_state().routes.iter().any(|r| r == prefix);
+        let route_state = |prefix: &str| -> Option<String> {
+            let status: Value = serde_json::from_str(&ask(&socket, "status").ok()?).ok()?;
+            status["routes"]
+                .as_array()?
+                .iter()
+                .find(|r| r["prefix"] == prefix)
+                .and_then(|r| r["state"].as_str().map(str::to_owned))
+        };
+        let me = until("dirección del túnel", 90, || {
+            session.network_state().addrs.iter().find_map(|a| {
+                a.split('/')
+                    .next()
+                    .and_then(|ip| ip.parse::<std::net::Ipv4Addr>().ok())
+            })
+        });
+        // Un eco por segundo hasta recibir respuesta de `dst`; `false` si no llega en `secs`.
+        let probe = |dst: std::net::Ipv4Addr, secs: u64| -> bool {
+            let end = Instant::now() + Duration::from_secs(secs);
+            let mut seq = 0u16;
+            while Instant::now() < end {
+                seq += 1;
+                tun.push_packet(crate::ping::echo_request(me, dst, seq));
+                let slot = Instant::now() + Duration::from_secs(1);
+                while let Some(left) = slot.checked_duration_since(Instant::now()) {
+                    let Ok(p) = rx.recv_timeout(left) else { break };
+                    if crate::ping::echo_reply_seq(&p, dst).is_some() {
+                        return true;
+                    }
+                }
+            }
+            false
+        };
+
+        // 1. Rutas aprobadas y DNS dividido llegan a la capa nativa.
+        until("rutas aprobadas", 90, || {
+            has_route("192.168.50.0/24").then_some(())
+        });
+        assert!(has_route("fd50::/64"), "{:?}", session.network_state());
+        let net = session.network_state();
+        assert_eq!(net.dns_servers, ["10.77.0.2"], "{net:?}");
+        assert_eq!(net.dns_domains, ["lab.internal"], "{net:?}");
+        assert!(
+            probe(lan_host, 60),
+            "sin eco de la VM de la LAN por la ruta aprobada"
+        );
+        signal("routed");
+
+        // 2. Una LAN local que solapa la ruta gana: la ruta queda en conflicto y se retira del sistema.
+        session
+            .set_local_prefixes(vec!["192.168.50.0/24".into()])
+            .unwrap();
+        until("ruta en conflicto", 60, || {
+            (!has_route("192.168.50.0/24")).then_some(())
+        });
+        until("estado conflict en el informe del agente", 30, || {
+            (route_state("192.168.50.0/24").as_deref() == Some("conflict")).then_some(())
+        });
+        // Aquí no se sondea: el motor encamina por la configuración firmada y esta prueba inyecta paquetes en los
+        // canales sin pasar por la tabla de rutas del sistema; lo que corta el tráfico es que la app no declare la
+        // ruta en la VPN, y eso es `network_state().routes` (ya comprobado arriba).
+        // Al volver a una red sin solape, la ruta regresa sola.
+        session.set_local_prefixes(vec![]).unwrap();
+        until("ruta recuperada", 60, || {
+            has_route("192.168.50.0/24").then_some(())
+        });
+        assert!(probe(lan_host, 30));
+        assert!(
+            session
+                .set_local_prefixes(vec!["no es un prefijo".into()])
+                .is_err()
+        );
+        signal("conflict-checked");
+
+        // 3. Un cambio de dirección de origen (el guion lo hace) no corta el túnel; se anota lo que tarda.
+        assert!(
+            probe(router, 30),
+            "sin eco del router antes del cambio de red"
+        );
+        signal("roam");
+        wait_file("roamed", 30);
+        let changed = Instant::now();
+        assert!(
+            probe(router, 60),
+            "el túnel no se recuperó tras cambiar de red"
+        );
+        let ms = changed.elapsed().as_millis();
+        std::fs::write(out.join("roam.ms"), ms.to_string()).unwrap();
+
+        // 4. Una configuración nueva sin rutas ni DNS los retira.
+        signal("roamed-ok");
+        wait_file("retire", 60);
+        until("rutas y DNS retirados", 90, || {
+            let n = session.network_state();
+            (n.routes.is_empty() && n.dns_servers.is_empty()).then_some(())
+        });
+        assert!(!probe(lan_host, 4), "sin ruta no debe haber eco de la LAN");
+        signal("retired");
+        session.stop().unwrap();
+    }
+
     #[test]
     fn notifications_start_off_and_remember_the_choice() {
         let root = std::env::temp_dir()

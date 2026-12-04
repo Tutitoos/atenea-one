@@ -161,10 +161,11 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         }
     }
 
-    // Cada 5 s: `notices` siempre avanza su estado; solo se entregan si el usuario activó los avisos (la app ya
-    // pidió el permiso al sistema al activarlos).
+    // Cada 5 s: las redes locales (el núcleo cede ante ellas) y `notices`, que siempre avanza su estado y solo se
+    // entrega si el usuario activó los avisos (la app ya pidió el permiso al sistema al activarlos).
     private func noticesLoop(_ s: Session, root: String) {
         while !stopping.withLock({ $0 }) {
+            try? s.setLocalPrefixes(prefixes: LocalNetworks.prefixes())
             let texts = s.notices()
             if (try? notificationsGet(root: root)) == true {
                 for text in texts { Self.post(text) }
