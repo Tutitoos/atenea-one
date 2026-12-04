@@ -8,9 +8,9 @@ repository.workspace = true
 rust-version.workspace = true
 description = "Puente UniFFI entre las apps móviles de Atenea One y el motor atenea-core"
 
-# Sin `[lints] workspace = true` a propósito: UniFFI genera código `unsafe` (FFI) y el workspace lo
-# prohíbe. Todo el código escrito a mano aquí es seguro. Ver ADR-035. Las reglas de clippy sí son las del
-# workspace (Cargo.toml raíz), copiadas porque `workspace = true` arrastra también `unsafe_code`.
+# `[lints] workspace = true` no sirve aquí: UniFFI genera código `unsafe` (FFI) y el workspace prohíbe `unsafe_code`.
+# Todo el código escrito a mano es seguro (ADR-035). Por eso solo se repiten las reglas de clippy de
+# `[workspace.lints.clippy]`; `tests/ci/clippy-lints.sh` comprueba que no divergen.
 [lints.clippy]
 all = { level = "deny", priority = -1 }
 unwrap_used = "deny"

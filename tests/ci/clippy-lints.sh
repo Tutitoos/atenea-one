@@ -53,4 +53,17 @@ echo "  ok   permite unwrap, println! y dbg! en tests"
 printf '%s\n' '#![allow(clippy::print_stdout)] // salida intencionada' 'pub fn f() { println!("x"); }' >"$tmp/src/lib.rs"
 run >/dev/null || { echo "el #![allow] documentado no silencia la regla" >&2; exit 1; }
 echo "  ok   el #![allow] con motivo silencia la regla"
+
+# `crates/mobile` (UniFFI genera `unsafe`) y `crates/windows` (`unsafe_code = deny`) no pueden usar
+# `[lints] workspace = true`: su copia de las reglas de clippy no debe divergir de la del workspace.
+python3 - "$root" <<'PY'
+import sys, tomllib
+root = sys.argv[1]
+ws = tomllib.load(open(f"{root}/Cargo.toml", "rb"))["workspace"]["lints"]["clippy"]
+for crate in ("mobile", "windows"):
+    copy = tomllib.load(open(f"{root}/crates/{crate}/Cargo.toml", "rb"))["lints"]["clippy"]
+    if ws != copy:
+        sys.exit(f"crates/{crate} [lints.clippy] diverge del workspace: {copy} != {ws}")
+PY
+echo "  ok   crates/mobile y crates/windows repiten las reglas del workspace"
 echo "clippy-lints: ok"

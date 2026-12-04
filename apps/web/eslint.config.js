@@ -24,6 +24,14 @@ export default [
       'no-restricted-globals': ['error', { name: 'fetch', message: 'Usa el cliente de @atenea/api-client en lugar de fetch directo.' }],
     },
   },
+  // Ya se cumplen en todo el panel (0 infracciones al activarlas): se fijan para que no se pierdan.
+  {
+    files: ['app/**/*.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/consistent-type-imports': 'error',
+      'no-console': 'error',
+    },
+  },
   // `domain.ts` es lógica pura (validación y modelos): sin React ni router, para poder probarla sin DOM.
   {
     files: ['app/domain.ts'],

@@ -19,15 +19,15 @@ No se repiten aquí: el linter y CI las aplican. Si una regla molesta, se discut
 
 | Dónde | Qué se impone | Fichero |
 |---|---|---|
-| Rust | `unsafe_code` prohibido; clippy `all` en deny; sin `unwrap`, `println!`/`eprintln!`, `dbg!`, `todo!` ni `unimplemented!` en código de producción (también en `crates/mobile` y `crates/windows`, que repiten la tabla porque no pueden heredar `unsafe_code = forbid`) | `[workspace.lints]` de `Cargo.toml`, `[lints.clippy]` de esos dos crates, `clippy.toml` |
+| Rust | `unsafe_code` prohibido; clippy `all` en deny; sin `unwrap`, `println!`/`eprintln!`, `dbg!`, `todo!` ni `unimplemented!` en código de producción (también en `crates/mobile` y `crates/windows`, que repiten las reglas de clippy porque UniFFI genera `unsafe` y el segundo usa `unsafe_code = deny`) | `[workspace.lints]` de `Cargo.toml`, `clippy.toml`, `tests/ci/clippy-lints.sh` |
 | Rust | El número de `expect(` en producción no crece (no es `warn` en `Cargo.toml` porque `-D warnings` lo haría error) | `scripts/check-expect.sh`, límite en `scripts/expect-used.limit` |
 | Rust | Los silenciamientos van en el ámbito mínimo y con el motivo en una línea (`#![allow(...)] // motivo`) | — |
 | Rust | `protocol`, `crypto`, `identity`, `policies` y `relay-core` no dependen de tokio ni de E/S | `scripts/check-pure-crates.py` |
 | Dependencias | Licencias, avisos, fuentes y versiones duplicadas | `deny.toml` |
-| Panel (`apps/web`) | Sin `fetch` directo (salvo `accounts.tsx`); `domain.ts` sin React | `apps/web/eslint.config.js` |
+| Panel (`apps/web`) | Sin `fetch` directo (salvo `accounts.tsx`); `domain.ts` sin React; sin `any`, `@ts-ignore`, `console` ni imports de tipos sin `import type`. Se mantiene `px` en el CSS | `apps/web/eslint.config.js` |
 | Todo | Cabeceras de licencia | `scripts/check-headers.py` |
 
-Huecos conocidos: `crates/windows` (`cfg(windows)`) solo se comprueba en el job `windows` de CI; `panic!` está permitido y `expect` está limitado por el trinquete, no prohibido (invariantes con mensaje).
+Huecos conocidos: `crates/windows` (`cfg(windows)`) solo se comprueba en el job `windows` de CI. `panic!` está permitido y `expect` está limitado por el trinquete, no prohibido (invariantes con mensaje; unos 2 `panic!` en producción). El panel aún tiene 11 `!` (aserción no nula) sin regla.
 
 ## Mapa
 
