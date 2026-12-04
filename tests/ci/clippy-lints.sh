@@ -54,15 +54,16 @@ printf '%s\n' '#![allow(clippy::print_stdout)] // salida intencionada' 'pub fn f
 run >/dev/null || { echo "el #![allow] documentado no silencia la regla" >&2; exit 1; }
 echo "  ok   el #![allow] con motivo silencia la regla"
 
-# `crates/mobile` no puede usar `[lints] workspace = true` (UniFFI genera `unsafe`): su copia de las reglas de
-# clippy no debe divergir de la del workspace.
+# `crates/mobile` no puede usar `[lints] workspace = true` (UniFFI genera `unsafe`) y `crates/windows` solo permite
+# `unsafe` donde lo declara: su copia de las reglas de clippy no debe divergir de la del workspace.
 python3 - "$root" <<'PY'
 import sys, tomllib
 root = sys.argv[1]
 ws = tomllib.load(open(f"{root}/Cargo.toml", "rb"))["workspace"]["lints"]["clippy"]
-mobile = tomllib.load(open(f"{root}/crates/mobile/Cargo.toml", "rb"))["lints"]["clippy"]
-if ws != mobile:
-    sys.exit(f"crates/mobile [lints.clippy] diverge del workspace: {mobile} != {ws}")
+for crate in ("mobile", "windows"):
+    copy = tomllib.load(open(f"{root}/crates/{crate}/Cargo.toml", "rb"))["lints"]["clippy"]
+    if ws != copy:
+        sys.exit(f"crates/{crate} [lints.clippy] diverge del workspace: {copy} != {ws}")
 PY
-echo "  ok   crates/mobile repite las reglas del workspace"
+echo "  ok   crates/mobile y crates/windows repiten las reglas del workspace"
 echo "clippy-lints: ok"
