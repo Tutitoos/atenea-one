@@ -16,6 +16,8 @@ sh tests/ci/pure-crates.sh
 sh tests/ci/clippy-lints.sh
 # Cada `#[allow]` de Rust lleva su motivo (AGENTS.md); la lista de excepciones previas solo se encoge.
 sh tests/ci/allows.sh
+# Una dependencia ya declarada en `[workspace.dependencies]` se usa con `workspace = true`; la lista previa solo se encoge.
+sh tests/ci/workspace-deps.sh
 # Enlaces e higiene de docs/audit (y la prueba del propio comprobador).
 python3 scripts/audit/check-docs.py
 sh tests/ci/check-docs.sh
