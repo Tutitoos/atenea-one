@@ -1,0 +1,56 @@
+#!/bin/sh
+# Copyright 2026 Tutitoos
+# SPDX-License-Identifier: Apache-2.0
+# Prueba las reglas de clippy del workspace (`[workspace.lints]` de Cargo.toml y `clippy.toml`) sobre un crate
+# temporal que las copia tal cual: cada macro o método prohibido debe fallar en una librería, y el mismo código
+# debe pasar dentro de un test o con el `#![allow]` documentado. Sin red: el crate no tiene dependencias.
+set -eu
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/src"
+cp "$root/clippy.toml" "$tmp/clippy.toml"
+cp "$root/rust-toolchain.toml" "$tmp/" 2>/dev/null || true
+python3 - "$root/Cargo.toml" "$tmp/Cargo.toml" <<'PY'
+import re, sys
+src = open(sys.argv[1]).read()
+lints = re.search(r'^\[workspace\.lints\.rust\].*?(?=^\[workspace\.dependencies\])', src, re.S | re.M).group(0)
+open(sys.argv[2], 'w').write(
+    '[package]\nname = "lintprobe"\nversion = "0.0.0"\nedition = "2024"\npublish = false\n\n'
+    '[lints]\nworkspace = true\n\n[workspace]\n\n' + lints)
+PY
+
+run() { (cd "$tmp" && CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$tmp/target}" cargo clippy --offline --all-targets -q -- -D warnings 2>&1); }
+
+# Cada línea: lint esperado | código de producción que lo dispara.
+while IFS='|' read -r lint code; do
+  printf '%s\n' "pub fn f() { $code }" >"$tmp/src/lib.rs"
+  if out=$(run); then echo "clippy no rechaza $lint en una librería" >&2; exit 1; fi
+  echo "$out" | grep -q "$lint" || { echo "falló, pero no por $lint:" >&2; echo "$out" >&2; exit 1; }
+  echo "  ok   rechaza $lint"
+done <<'EOF'
+unwrap_used|let _ = "1".parse::<u8>().unwrap();
+print_stdout|println!("x");
+print_stderr|eprintln!("x");
+dbg_macro|dbg!(1);
+todo|todo!();
+unimplemented|unimplemented!();
+EOF
+
+# Las pruebas quedan exentas por clippy.toml.
+cat >"$tmp/src/lib.rs" <<'EOF'
+pub fn f() -> u8 { 1 }
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn t() { let n: u8 = "1".parse().unwrap(); println!("{n}"); dbg!(n); assert_eq!(super::f(), n); }
+}
+EOF
+run >/dev/null || { echo "clippy rechaza código de pruebas permitido" >&2; run >&2; exit 1; }
+echo "  ok   permite unwrap, println! y dbg! en tests"
+
+# El silenciamiento en el ámbito mínimo sigue funcionando.
+printf '%s\n' '#![allow(clippy::print_stdout)] // salida intencionada' 'pub fn f() { println!("x"); }' >"$tmp/src/lib.rs"
+run >/dev/null || { echo "el #![allow] documentado no silencia la regla" >&2; exit 1; }
+echo "  ok   el #![allow] con motivo silencia la regla"
+echo "clippy-lints: ok"
