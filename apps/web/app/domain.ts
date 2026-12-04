@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { Model } from '@atenea/api-client';
 // La CSP no permite eval; incluso el sondeo JIT de Zod genera una infracción.
 z.config({ ...z.locales.es(), jitless: true });
+export const noteSchema = z.string().trim().min(1, 'Escribe una nota.').max(500, 'Máximo 500 caracteres.');
 export const nameSchema = z.string().trim().min(1, 'Indica un nombre.').refine(v => new TextEncoder().encode(v).length <= 255, 'Máximo 255 bytes UTF-8.');
 function networkAddress(value: string) {
   if (!z.union([z.cidrv4(), z.cidrv6()]).safeParse(value).success) return false;

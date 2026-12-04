@@ -203,6 +203,8 @@ fn schemas() -> ComponentsBuilder {
         ("DeviceState", complete(&[("device_id", uuid()), ("status", named("DeviceStatus"))])),
         ("DeviceGrantPermission", choices(&crate::grants::SCOPES)),
         ("DeviceGrantScope", complete(&[("kind", choices(&["enrolled", "devices", "network"])), ("devices", ArrayBuilder::new().items(uuid()).max_items(Some(64)).description(Some("Solo con kind=devices (de 1 a 64, sin repetir, de esta red y no revocados); vacía en los demás.")).into())])),
+        ("DeviceNoteInput", object(&[("note", ObjectBuilder::new().schema_type(Type::String).min_length(Some(1)).max_length(Some(500)).description(Some("Se recorta; 1 a 500 caracteres, 400 invalid_note si no cumple.")).into())], &["note"])),
+        ("DeviceNote", complete(&[("device_id", uuid()), ("note", nullable_text()), ("updated_at", nullable_timestamp())])),
         ("DeviceGrantInput", object(&[("scopes", ArrayBuilder::new().items(named("DeviceGrantPermission")).min_items(Some(1)).max_items(Some(7)).into()), ("scope", object(&[("kind", choices(&["enrolled", "devices", "network"])), ("devices", ArrayBuilder::new().items(uuid()).max_items(Some(64)).into())], &["kind"]))], &["scopes", "scope"])),
         ("DeviceGrant", complete(&[("device_id", uuid()), ("scopes", ArrayBuilder::new().items(named("DeviceGrantPermission")).into()), ("scope", named("DeviceGrantScope")), ("granted_by", uuid()), ("granted_by_device", nullable_uuid("Dispositivo que la concedió (ADR-027); null si fue un administrador.")), ("granted_at", timestamp())])),
         ("DelegatedGrant", complete(&[("device_id", uuid()), ("network_id", uuid()), ("scopes", ArrayBuilder::new().items(named("DeviceGrantPermission")).into()), ("scope", named("DeviceGrantScope")), ("granted_at", timestamp())])),
@@ -709,6 +711,46 @@ pub fn document() -> OpenApi {
             "/api/v1/networks/{net}/devices/{dev}/grant",
             "removeDeviceGrant",
             "Retira la concesión de un dispositivo; requiere admin u owner",
+            "write",
+            "204",
+            "",
+            "",
+        ),
+        (
+            Get,
+            "/api/v1/networks/{net}/device-notes",
+            "listDeviceNotes",
+            "Notas existentes de la red, por device_id; requiere admin u owner, un token de servicio recibe 403",
+            "read",
+            "200",
+            "",
+            "[]DeviceNote",
+        ),
+        (
+            Get,
+            "/api/v1/networks/{net}/devices/{dev}/note",
+            "getDeviceNote",
+            "Nota del dispositivo (note nulo si no tiene); requiere admin u owner, un token de servicio recibe 403",
+            "read",
+            "200",
+            "",
+            "DeviceNote",
+        ),
+        (
+            Put,
+            "/api/v1/networks/{net}/devices/{dev}/note",
+            "setDeviceNote",
+            "Guarda o sustituye la nota del dispositivo; requiere admin u owner; auditada sin el texto (device.note)",
+            "write",
+            "200",
+            "DeviceNoteInput",
+            "DeviceNote",
+        ),
+        (
+            Delete,
+            "/api/v1/networks/{net}/devices/{dev}/note",
+            "removeDeviceNote",
+            "Borra la nota del dispositivo (404 si no tiene); requiere admin u owner",
             "write",
             "204",
             "",
@@ -1538,7 +1580,7 @@ mod tests {
     #[test]
     fn contract_covers_routes_and_security() {
         let document = serde_json::to_value(super::document()).unwrap();
-        assert_eq!(document["paths"].as_object().unwrap().len(), 67);
+        assert_eq!(document["paths"].as_object().unwrap().len(), 69);
         let relay_ca = &document["paths"]["/api/v1/relay-ca"]["get"];
         assert!(relay_ca.get("security").is_none());
         assert!(relay_ca["responses"]["200"]["content"]["application/x-pem-file"].is_object());

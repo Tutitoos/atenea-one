@@ -43,10 +43,12 @@ function ApproveByFingerprint({ device, net, refresh }: { device: Model<'Device'
   </Dialog>;
 }
 
-export function Devices({ devices, accessRole, net, elapsed, refresh, routes = [], status = 'all', grants, enroll = false, autoConnections = false }: {
+export function Devices({ devices, accessRole, net, elapsed, refresh, routes = [], status = 'all', grants, enroll = false, autoConnections = false, deviceNotes = false, notes }: {
   devices: Model<'Device'>[]; accessRole: Model<'Role'>; net: string; elapsed: number;
   refresh: () => Promise<unknown>; routes?: Model<'Route'>[]; status?: string;
-  grants?: Model<'DeviceGrant'>[]; enroll?: boolean; autoConnections?: boolean;
+  grants?: Model<'DeviceGrant'>[]; enroll?: boolean; autoConnections?: boolean; deviceNotes?: boolean;
+  /** Notas de los administradores (solo se pasan a quien puede leerlas): marcan el inventario y entran en la búsqueda. */
+  notes?: Model<'DeviceNote'>[];
 }) {
   const [search, setSearch] = useState('');
   const [stateFilter, setStateFilter] = useState(status);
@@ -56,12 +58,13 @@ export function Devices({ devices, accessRole, net, elapsed, refresh, routes = [
   const [expanded, setExpanded] = useState<string[]>([]);
   const canEdit = accessRole !== 'member';
   const pending = devices.filter(device => device.status === 'pending');
+  const noteOf = (id: string) => notes?.find(item => item.device_id === id)?.note ?? null;
   const query = search.trim().toLocaleLowerCase('es');
   const rows = devices.filter(device =>
     (stateFilter === 'all' || device.status === stateFilter) &&
     (typeFilter === 'all' || device.role === typeFilter) &&
     (connectionFilter === 'all' || connection(device.report, elapsed) === connectionFilter) &&
-    [device.name, device.ipv4, device.ipv6, device.fingerprint].some(value => value?.toLocaleLowerCase('es').includes(query)),
+    [device.name, device.ipv4, device.ipv6, device.fingerprint, noteOf(device.id)].some(value => value?.toLocaleLowerCase('es').includes(query)),
   );
   const sortValue = (device: Model<'Device'>) => {
     switch (sort.column) {
@@ -103,7 +106,7 @@ export function Devices({ devices, accessRole, net, elapsed, refresh, routes = [
     </Card>}
     <Card title="Inventario">
       <div className="devices-filters">
-        <Field label="Buscar dispositivos" help="Por nombre, IP o huella completa.">{props =>
+        <Field label="Buscar dispositivos" help="Por nombre, IP, huella completa o nota.">{props =>
           <input {...props} type="search" value={search} onChange={event => setSearch(event.target.value)}/>}</Field>
         <Field label="Estado">{props => <Select {...props} value={stateFilter} onChange={setStateFilter}
           options={[{ value: 'all', label: 'Todos los estados' },
@@ -137,7 +140,8 @@ export function Devices({ devices, accessRole, net, elapsed, refresh, routes = [
                 <td><Button variant="link" aria-label={`Ver detalle de ${device.name}`}
                   aria-expanded={isExpanded} aria-controls={`device-${device.id}`} onClick={() =>
                     setExpanded(current => isExpanded ? current.filter(id => id !== device.id) : [...current, device.id])}>
-                  {device.name}</Button><br/><StatusBadge>{device.role === 'server' ? 'Servidor' : 'Dispositivo'}</StatusBadge></td>
+                  {device.name}</Button><br/><StatusBadge>{device.role === 'server' ? 'Servidor' : 'Dispositivo'}</StatusBadge>
+                  {noteOf(device.id) && <> <StatusBadge>Con nota</StatusBadge></>}</td>
                 <td><StatusBadge tone={device.status === 'approved' ? 'ok' : device.status === 'pending' ? 'warn' : 'bad'}>
                   {states[device.status]}</StatusBadge></td>
                 <td><StatusBadge tone={tones[state]}>{connectionLabels[state]}</StatusBadge></td>
@@ -147,7 +151,7 @@ export function Devices({ devices, accessRole, net, elapsed, refresh, routes = [
               </tr>
               {isExpanded && <tr id={`device-${device.id}`}><td colSpan={5}>
                 <DeviceDetail device={device} devices={devices} net={net} elapsed={elapsed} routes={routes}
-                  canEdit={canEdit} refresh={refresh} grants={grants} autoConnections={autoConnections}/>
+                  canEdit={canEdit} refresh={refresh} grants={grants} autoConnections={autoConnections} deviceNotes={deviceNotes}/>
               </td></tr>}
               </Fragment>;
             })}</tbody>
