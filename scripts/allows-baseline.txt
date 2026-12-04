@@ -1,0 +1,11 @@
+# Ficheros Rust con `#[allow]` sin motivo anteriores a la regla (check-allows.py). Solo puede encogerse:
+# para migrar uno, añade el motivo y bórralo de aquí.
+apps/cli/src/enroll.rs
+apps/cli/src/main.rs
+apps/control-plane/src/audit.rs
+apps/control-plane/src/devices.rs
+apps/control-plane/tests/common/mod.rs
+crates/core/src/engine.rs
+crates/identity/src/lib.rs
+crates/tunnel/src/linux.rs
+fuzz/fuzz_targets/agent_engine.rs

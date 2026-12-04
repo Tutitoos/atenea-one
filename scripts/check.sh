@@ -14,6 +14,8 @@ sh tests/ci/changes.sh
 sh tests/ci/pure-crates.sh
 # Las reglas de clippy del workspace (unwrap, print, dbg, todo) fallan donde deben y se permiten en tests.
 sh tests/ci/clippy-lints.sh
+# Cada `#[allow]` de Rust lleva su motivo (AGENTS.md); la lista de excepciones previas solo se encoge.
+sh tests/ci/allows.sh
 # Enlaces e higiene de docs/audit (y la prueba del propio comprobador).
 python3 scripts/audit/check-docs.py
 sh tests/ci/check-docs.sh
