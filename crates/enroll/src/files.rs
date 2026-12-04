@@ -50,6 +50,10 @@ pub fn write_sealed(path: &Path, content: &str) -> Result<(), String> {
 /// Cifra un fichero privado escrito antes de que hubiera clave de almacenamiento. No hace nada sin clave,
 /// sin fichero o si ya está cifrado; el reemplazo es atómico y 0600.
 #[cfg(unix)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "reimplementa el reemplazo duradero (create_new, sync_all, rename) porque PrivateFiles es pub(crate) (ADR-008)"
+)]
 pub fn seal_existing(path: &Path) -> Result<(), String> {
     let fail = |e: std::io::Error| format!("{}: {e}", path.display());
     if !atenea_crypto::vault::installed() {

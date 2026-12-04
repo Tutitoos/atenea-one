@@ -47,6 +47,10 @@ mod unix {
             result
         }
 
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "renombra el socket Unix ya enlazado a su ruta final; no es un reemplazo de contenido"
+        )]
         fn bind_in(
             parent: &Path,
             scratch: &Path,

@@ -28,6 +28,10 @@ fn now_millis() -> u64 {
 }
 
 /// Escritura atómica (temporal + rename): el agente nunca lee un fichero a medias.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "mueve o reemplaza sin sync_all ni limpieza del temporal; pendiente de migrar al reemplazo duradero (ADR-008)"
+)]
 fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
     let tmp = path.with_extension("tmp");
     fs::write(&tmp, bytes).map_err(|e| format!("{}: {e}", tmp.display()))?;

@@ -20,6 +20,7 @@ No se repiten aquí: el linter y CI las aplican. Si una regla molesta, se discut
 |---|---|---|
 | Rust | `unsafe_code` prohibido; clippy `all` en deny; sin `unwrap`, `println!`/`eprintln!`, `dbg!`, `todo!` ni `unimplemented!` en código de producción (también en `crates/mobile`, que repite las reglas de clippy porque UniFFI genera `unsafe`) | `[workspace.lints]` de `Cargo.toml`, `clippy.toml`, `tests/ci/clippy-lints.sh` |
 | Rust | Los silenciamientos van en el ámbito mínimo y con el motivo en una línea (`#![allow(...)] // motivo`). 9 ficheros anteriores a la regla están en la lista base, que solo se encoge | `scripts/check-allows.py`, `scripts/allows-baseline.txt` |
+| Rust | Sin `std::fs::rename` suelto: el reemplazo de ficheros es duradero (`create_new`, `sync_all`, `rename`, limpiar el temporal; ADR-008). Los sitios previos llevan `#[expect(clippy::disallowed_methods, reason)]`, que falla cuando sobra | `clippy.toml` (`disallowed-methods`), `tests/ci/clippy-lints.sh` |
 | Rust | `protocol`, `crypto`, `identity`, `policies` y `relay-core` no dependen de tokio ni de E/S | `scripts/check-pure-crates.py` |
 | Dependencias | Licencias, avisos, fuentes y versiones duplicadas | `deny.toml` |
 | Panel (`apps/web`) | Sin `fetch` directo (salvo `accounts.tsx`); `domain.ts` sin React; sin `any`, `@ts-ignore`, `console` ni imports de tipos sin `import type`. Se mantiene `px` en el CSS | `apps/web/eslint.config.js` |

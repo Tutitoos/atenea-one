@@ -79,6 +79,10 @@ impl PrivateFiles {
 
     /// Escribe `body` en un temporal exclusivo y lo promueve a `path` (fsync, rename, fsync del
     /// directorio); el temporal se retira si algo falla.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "es el reemplazo duradero canónico (ADR-008)"
+    )]
     fn replace_at(path: &Path, prefix: &str, body: &[u8]) -> io::Result<()> {
         use std::io::Write;
 
