@@ -63,10 +63,13 @@ export default function Panel() {
       org: sharedNets.data?.some(network => network.id === net) ? SHARED : owner.data.org_id, net, view: section.id,
     }, { replace: true });
   }, [owner.data, sharedNets.isPending, sharedNets.data, net, section.id, setParams]);
-  // Una cuenta nueva solo tiene su organización personal: se abre sin pedir que la elija.
+  // Una cuenta nueva solo tiene su organización personal: se abre sin pedir que la elija. Un invitado sin organizaciones
+  // abre «Compartidas conmigo», que es lo único que tiene.
   useEffect(() => {
-    if (!params.get('org') && !net && orgs.data?.length === 1) setParams({ org: orgs.data[0].id }, { replace: true });
-  }, [orgs.data, params, net, setParams]);
+    if (params.get('org') || net) return;
+    if (orgs.data?.length === 1) setParams({ org: orgs.data[0].id }, { replace: true });
+    else if (orgs.data?.length === 0 && sharedNets.data?.length) setParams({ org: SHARED }, { replace: true });
+  }, [orgs.data, sharedNets.data, params, net, setParams]);
   if (session.error instanceof ApiError && session.error.status === 401) return <Login expired/>;
   if (!session.data) return <main><h1>Atenea One</h1><Status query={session}/>
     {session.isError && <RunButton run={() => session.refetch()}>Reintentar</RunButton>}</main>;
