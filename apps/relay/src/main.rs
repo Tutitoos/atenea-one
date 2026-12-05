@@ -26,9 +26,8 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let relay = Relay::bind(Config::load()?).await?;
     tracing::info!("relay escuchando");
     let (tx, rx) = tokio::sync::watch::channel(false);
+    let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
     tokio::spawn(async move {
-        let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
-            .expect("señal SIGTERM");
         tokio::select! { _ = tokio::signal::ctrl_c() => {}, _ = term.recv() => {} }
         let _ = tx.send(true);
     });

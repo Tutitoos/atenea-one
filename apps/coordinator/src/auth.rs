@@ -75,14 +75,12 @@ impl Nonces {
                 if *end > now {
                     return true;
                 }
-                *self
-                    .device_counts
-                    .get_mut(device)
-                    .expect("cuota registrada") -= 1;
-                *self
-                    .network_counts
-                    .get_mut(network)
-                    .expect("cuota registrada") -= 1;
+                if let Some(count) = self.device_counts.get_mut(device) {
+                    *count -= 1;
+                }
+                if let Some(count) = self.network_counts.get_mut(network) {
+                    *count -= 1;
+                }
                 false
             });
             self.device_counts.retain(|_, count| *count > 0);

@@ -120,7 +120,7 @@ async fn serve(
     let c = runtime
         .shared
         .lock()
-        .expect("mutex envenenado")
+        .unwrap_or_else(PoisonError::into_inner)
         .state
         .config
         .clone();
