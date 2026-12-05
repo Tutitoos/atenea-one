@@ -221,14 +221,14 @@ pub fn network_list(root: String) -> Res<String> {
         .iter()
         .zip(states)
         .map(|(m, state)| {
-            let mut v = serde_json::to_value(m).expect("serializable");
+            let mut v = serde_json::to_value(m).or_else(|e| fail(e.to_string()))?;
             v["state"] = state.code().into();
             if let State::Conflict(d) | State::Unknown(d) = &state {
                 v["detail"] = d.clone().into();
             }
-            v
+            Ok(v)
         })
-        .collect();
+        .collect::<Res<_>>()?;
     Ok(Value::Array(entries).to_string())
 }
 

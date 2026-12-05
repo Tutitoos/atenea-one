@@ -834,23 +834,27 @@ mod imp {
     /// lo que una sola red lenta bastaba para pasar el plazo de la aplicación.
     pub fn list_json(ctx: &Ctx) -> Result<serde_json::Value, String> {
         let metas = read_metas(ctx)?;
-        let entry = |m: &Meta| {
+        let entry = |m: &Meta| -> Result<serde_json::Value, String> {
             let state = probe(ctx, m);
-            let mut v = serde_json::to_value(m).expect("serializable");
+            let mut v = serde_json::to_value(m).map_err(|e| e.to_string())?;
             v["state"] = state.code().into();
             v["backend"] = backend(ctx, m).name().into();
             if let State::Conflict(d) | State::Unknown(d) = &state {
                 v["detail"] = d.clone().into();
             }
-            v
+            Ok(v)
         };
-        Ok(std::thread::scope(|scope| {
+        let entries = std::thread::scope(|scope| {
             let tasks: Vec<_> = metas.iter().map(|m| scope.spawn(|| entry(m))).collect();
             tasks
                 .into_iter()
-                .map(|task| task.join().expect("sondeo de la red"))
-                .collect()
-        }))
+                .map(|task| {
+                    task.join()
+                        .unwrap_or_else(|_| Err("el sondeo de la red falló".into()))
+                })
+                .collect::<Result<Vec<_>, String>>()
+        })?;
+        Ok(serde_json::Value::Array(entries))
     }
 
     pub fn list(ctx: &Ctx, json: bool) -> Result<(), String> {
