@@ -460,7 +460,7 @@ impl RelayClient {
     pub fn renewal_requests(&self, unix: u64) -> Vec<DeviceId> {
         self.entries
             .lock()
-            .expect("mutex envenenado")
+            .unwrap_or_else(PoisonError::into_inner)
             .iter()
             .filter_map(|(peer, entry)| {
                 let status = entry.status.lock().unwrap_or_else(PoisonError::into_inner);
@@ -634,7 +634,9 @@ impl Worker {
     }
 
     fn confirmed_token(&self, bytes: &[u8]) {
-        let token = wire::RelayToken::parse(bytes).expect("validated token");
+        let Ok(token) = wire::RelayToken::parse(bytes) else {
+            return;
+        };
         let life = token.not_after.saturating_sub(token.not_before);
         // El ID menor solicita primero; el otro toma el relevo si pierde el evento inverso.
         let margin = if self.device < self.peer { 60 } else { 30 };
@@ -739,7 +741,7 @@ impl Worker {
         }
         hub.routes
             .lock()
-            .expect("mutex envenenado")
+            .unwrap_or_else(PoisonError::into_inner)
             .remove(&self.peer);
         Err("udp_timeout")
     }
@@ -844,7 +846,7 @@ impl Worker {
                 if let Some(hub) = self.hub.get() {
                     hub.routes
                         .lock()
-                        .expect("mutex envenenado")
+                        .unwrap_or_else(PoisonError::into_inner)
                         .remove(&self.peer);
                 }
                 if matches!(error, "token_expired" | "token_identity") {
@@ -884,7 +886,7 @@ impl Worker {
                 if let Some(hub) = self.hub.get() {
                     hub.routes
                         .lock()
-                        .expect("mutex envenenado")
+                        .unwrap_or_else(PoisonError::into_inner)
                         .remove(&self.peer);
                 }
                 self.down(error);
@@ -926,7 +928,7 @@ impl Worker {
                 .map_err(|_| "renew_busy")?;
             hub.routes
                 .lock()
-                .expect("mutex envenenado")
+                .unwrap_or_else(PoisonError::into_inner)
                 .get_mut(&self.peer)
                 .ok_or("closed")?
                 .awaiting = true;
@@ -941,7 +943,7 @@ impl Worker {
                 if let Some(route) = hub
                     .routes
                     .lock()
-                    .expect("mutex envenenado")
+                    .unwrap_or_else(PoisonError::into_inner)
                     .get_mut(&self.peer)
                 {
                     route.awaiting = false;
@@ -1026,10 +1028,11 @@ impl Worker {
                 _ = tokio::time::sleep_until(deadline) => return "allocation_expired",
                 // Sondeo de UDP como futuro propio: el tráfico TLS sigue fluyendo mientras dura.
                 _ = tokio::time::sleep_until(next_probe), if udp_probe_addr.is_some() && probe.is_none() && candidate.is_none() => {
-                    let (addr, probe_token) = (udp_probe_addr.expect("UDP anunciado"), active.clone());
+                    let Some(addr) = udp_probe_addr else { continue };
+                    let probe_token = active.clone();
                     probe = Some(Box::pin(async move { self.udp(addr, &probe_token).await }));
                 }
-                result = async { probe.as_mut().expect("sondeo").await }, if probe.is_some() => {
+                result = async { match probe.as_mut() { Some(p) => p.await, None => std::future::pending().await } }, if probe.is_some() => {
                     probe = None;
                     let upgraded = match result {
                         Ok((new_link, first, _)) => match wire::parse(&first) {
@@ -1104,7 +1107,7 @@ impl Worker {
                             }
                         }
                         Ok(wire::Message::AllocOk { alloc_id, ttl_secs, peer_ready }) if candidate.is_some() && ttl_secs > 0 && ttl_secs <= 120 => {
-                            let bytes = candidate.take().expect("pending renewal");
+                            let Some(bytes) = candidate.take() else { continue };
                             if self.valid_token(&bytes).is_err() { renewal = None; continue; }
                             active = bytes; self.confirmed_token(&active);
                             id = alloc_id; deadline = Instant::now() + Duration::from_secs(ttl_secs.into()); self.status.lock().unwrap_or_else(PoisonError::into_inner).peer_ready = peer_ready;
