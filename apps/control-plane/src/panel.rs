@@ -495,7 +495,15 @@ pub async fn events(
         .map_err(|_| ApiError::internal())?
         .origin()
         .ascii_serialization();
-    if h.get("origin").and_then(|v| v.to_str().ok()) != Some(origin.as_str()) {
+    let received = h.get("origin").and_then(|v| v.to_str().ok());
+    if received != Some(origin.as_str()) {
+        // Causa habitual de «Desconectado» en el panel: PUBLIC_URL no coincide con el origen con el que se abrió. Los orígenes no
+        // son secretos; `received` lo envía el cliente, así que se recorta y se registra con `?` (escapado).
+        tracing::warn!(
+            expected = %origin,
+            received = ?received.map(|o| o.chars().take(200).collect::<String>()),
+            "WebSocket de eventos rechazado: el Origin no coincide con PUBLIC_URL"
+        );
         return Err(ApiError::forbidden("invalid_origin"));
     }
     {
