@@ -17,6 +17,7 @@ async function open(props: Partial<React.ComponentProps<typeof Devices>> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><Devices {...base} deviceNotes devices={[device]} {...props}/></QueryClientProvider>);
   await userEvent.setup().click(screen.getByRole('button', { name: `Ver detalle de ${device.name}` }));
+  return client;
 }
 const reply = (note: string | null) => ({ data: { device_id: device.id, note, updated_at: note ? '2026-12-04T10:00:00Z' : null }, response: new Response() });
 
@@ -44,6 +45,28 @@ it('un administrador ve la nota, la guarda recortada y la borra con confirmació
   await user.click(screen.getByRole('button', { name: 'Confirmar borrado de la nota' }));
   await waitFor(() => expect(del).toHaveBeenCalledOnce());
   expect(await screen.findByText('Sin nota.')).toBeVisible();
+});
+
+it('al guardar o borrar la nota se refresca la lista de notas (marca «Con nota» y búsqueda)', async () => {
+  let current: string | null = 'Router del almacén';
+  vi.spyOn(api, 'GET').mockImplementation((async () => reply(current)) as never);
+  vi.spyOn(api, 'PUT').mockImplementation((async (_p: string, init: { body: { note: string } }) => { current = init.body.note; return reply(current); }) as never);
+  vi.spyOn(api, 'DELETE').mockImplementation((async () => { current = null; return { response: new Response(null, { status: 204 }) }; }) as never);
+  const user = userEvent.setup();
+  const client = await open();
+  const invalidate = vi.spyOn(client, 'invalidateQueries');
+  await screen.findByText('Router del almacén');
+  await user.click(screen.getByRole('button', { name: 'Editar nota' }));
+  const field = screen.getByRole('textbox', { name: 'Nota' });
+  await user.clear(field);
+  await user.type(field, 'Otra');
+  await user.click(screen.getByRole('button', { name: 'Guardar nota' }));
+  await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['network', 'red', 'device-notes'] }));
+  await user.keyboard('{Escape}');
+  invalidate.mockClear();
+  await user.click(screen.getByRole('button', { name: 'Borrar nota' }));
+  await user.click(screen.getByRole('button', { name: 'Confirmar borrado de la nota' }));
+  await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['network', 'red', 'device-notes'] }));
 });
 
 it('una nota de más de 500 caracteres no se envía', async () => {
