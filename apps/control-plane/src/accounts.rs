@@ -229,7 +229,7 @@ pub async fn register(
         crate::orgs::name(name)?;
     }
     let password_hash = hash_password(&state, body.password).await?;
-    let user = Uuid::new_v4();
+    let user = Uuid::now_v7();
     let codes: Vec<String> = (0..RECOVERY_CODES)
         .map(|_| CsrfToken::new_random_len(16).secret().clone())
         .collect();
