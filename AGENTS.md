@@ -19,7 +19,7 @@ No se repiten aquí: el linter y CI las aplican. Si una regla molesta, se discut
 
 | Dónde | Qué se impone | Fichero |
 |---|---|---|
-| Rust | `unsafe_code` prohibido; clippy `all` en deny; sin `unwrap`, `println!`/`eprintln!`, `dbg!`, `todo!` ni `unimplemented!` en código de producción (también en `crates/mobile` y `crates/windows`, que repiten las reglas de clippy porque UniFFI genera `unsafe` y el segundo usa `unsafe_code = deny`) | `[workspace.lints]` de `Cargo.toml`, `clippy.toml`, `tests/ci/clippy-lints.sh` |
+| Rust | `unsafe_code` prohibido; clippy `all` en deny; sin `unwrap`, `panic!`, `println!`/`eprintln!`, `dbg!`, `todo!` ni `unimplemented!` en código de producción (también en `crates/mobile` y `crates/windows`, que repiten las reglas de clippy porque UniFFI genera `unsafe` y el segundo usa `unsafe_code = deny`). Los ayudantes de prueba que abortan con `panic!` llevan `#[allow(clippy::panic)] // motivo` | `[workspace.lints]` de `Cargo.toml`, `clippy.toml`, `tests/ci/clippy-lints.sh` |
 | Rust | El número de `expect(` en producción no crece (no es `warn` en `Cargo.toml` porque `-D warnings` lo haría error) | `scripts/check-expect.sh`, límite en `scripts/expect-used.limit` |
 | Rust | Los silenciamientos van en el ámbito mínimo y con el motivo en una línea (`#![allow(...)] // motivo`). 9 ficheros anteriores a la regla están en la lista base, que solo se encoge | `scripts/check-allows.py`, `scripts/allows-baseline.txt` |
 | Rust | Sin `std::fs::rename` suelto: el reemplazo de ficheros es duradero (`create_new`, `sync_all`, `rename`, limpiar el temporal; ADR-008). Los sitios previos llevan `#[expect(clippy::disallowed_methods, reason)]`, que falla cuando sobra | `clippy.toml` (`disallowed-methods`), `tests/ci/clippy-lints.sh` |
@@ -32,7 +32,7 @@ No se repiten aquí: el linter y CI las aplican. Si una regla molesta, se discut
 | Panel (`apps/web`) | Tamaños de letra en `rem`, no en `px` (respeta el tamaño de letra del navegador); espaciado y bordes pueden ir en `px` | `scripts/check-css-units.py` |
 | Todo | Cabeceras de licencia | `scripts/check-headers.py` |
 
-Huecos conocidos: `crates/windows` (`cfg(windows)`) se comprueba en `scripts/check.sh` con el target `x86_64-pc-windows-msvc` si está instalado; si no, solo lo cubre el job `windows` de CI. `panic!` está permitido y `expect` está limitado por el trinquete, no prohibido (invariantes con mensaje; unos 2 `panic!` en producción). El panel aún tiene 11 `!` (aserción no nula) sin regla.
+Huecos conocidos: `crates/windows` (`cfg(windows)`) se comprueba en `scripts/check.sh` con el target `x86_64-pc-windows-msvc` si está instalado; si no, solo lo cubre el job `windows` de CI. `expect` está limitado por el trinquete, no prohibido (invariantes con mensaje). Las macros `assert!` y `unreachable!` no se vigilan. El panel aún tiene 11 `!` (aserción no nula) sin regla.
 
 ## Mapa
 

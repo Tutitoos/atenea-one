@@ -35,6 +35,7 @@ print_stderr|eprintln!("x");
 dbg_macro|dbg!(1);
 todo|todo!();
 unimplemented|unimplemented!();
+panic|panic!("x");
 disallowed_methods|let _ = std::fs::rename("a", "b");
 EOF
 
@@ -44,11 +45,11 @@ pub fn f() -> u8 { 1 }
 #[cfg(test)]
 mod tests {
     #[test]
-    fn t() { let n: u8 = "1".parse().unwrap(); println!("{n}"); dbg!(n); assert_eq!(super::f(), n); }
+    fn t() { let n: u8 = "1".parse().unwrap(); println!("{n}"); dbg!(n); if n == 0 { panic!("x"); } assert_eq!(super::f(), n); }
 }
 EOF
 run >/dev/null || { echo "clippy rechaza código de pruebas permitido" >&2; run >&2; exit 1; }
-echo "  ok   permite unwrap, println! y dbg! en tests"
+echo "  ok   permite unwrap, panic!, println! y dbg! en tests"
 
 # El silenciamiento en el ámbito mínimo sigue funcionando.
 printf '%s\n' '#![allow(clippy::print_stdout)] // salida intencionada' 'pub fn f() { println!("x"); }' >"$tmp/src/lib.rs"

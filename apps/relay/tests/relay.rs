@@ -150,6 +150,7 @@ impl Client {
                 .is_err()
         );
     }
+    #[allow(clippy::panic)] // ayudante de prueba: un mensaje inesperado es el fallo
     async fn cookie(&mut self) -> [u8; 16] {
         match self {
             Self::Tls(_) => [0; 16],
@@ -167,6 +168,7 @@ impl Client {
             }
         }
     }
+    #[allow(clippy::panic)] // ayudante de prueba: un mensaje inesperado es el fallo
     async fn alloc(&mut self, src: u8, dst: u8) -> u64 {
         let cookie = self.cookie().await;
         let t = token(src, dst, [7; 16], sec(), &sk(1));

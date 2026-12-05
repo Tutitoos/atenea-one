@@ -163,6 +163,7 @@ async fn ready(
     .await
     .unwrap()
 }
+#[allow(clippy::panic)] // ayudante de prueba: un evento inesperado es el fallo
 async fn received(events: &mut mpsc::Receiver<RelayEvent>, payload: &[u8]) {
     timeout(Duration::from_secs(4), async {
         loop {

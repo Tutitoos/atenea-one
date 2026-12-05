@@ -59,7 +59,7 @@ fn main() -> R {
             let atenea_protocol::Packet::Init { sender_index, .. } =
                 atenea_protocol::parse(&init).map_err(|e| format!("INIT: {e:?}"))?
             else {
-                panic!("INIT requerido")
+                return Err("INIT requerido".into());
             };
             let cookie = atenea_crypto::cookie::open_reply(
                 &reply,
@@ -208,7 +208,11 @@ fn main() -> R {
                 }
             }
         }
-        _ => panic!("fixtures COUNT PER_NETWORK DIR | sign | wire-cookie PUB INIT REPLY"),
+        _ => {
+            return Err(
+                "fixtures COUNT PER_NETWORK DIR | sign | wire-cookie PUB INIT REPLY".into(),
+            );
+        }
     }
     Ok(())
 }

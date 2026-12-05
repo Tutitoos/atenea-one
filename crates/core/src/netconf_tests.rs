@@ -87,6 +87,7 @@ if [ -f "$base/dns-fail" ]; then exit 1; fi
         crate::testutil::fake_binary(&self.root.join(name), text);
     }
 
+    #[allow(clippy::panic)] // ayudante de prueba: un error de lectura es el fallo
     fn log(&self, name: &str) -> String {
         match fs::read_to_string(self.root.join(name)) {
             Ok(text) => text,

@@ -19,6 +19,7 @@ print_stderr = "deny"
 dbg_macro = "deny"
 todo = "deny"
 unimplemented = "deny"
+panic = "deny"
 
 [lib]
 crate-type = ["lib", "cdylib", "staticlib"]
