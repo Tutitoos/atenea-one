@@ -11,7 +11,7 @@ use axum::{
 use std::{
     collections::BTreeMap,
     fmt::Write,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, PoisonError},
     time::Instant,
 };
 const BUCKETS: [f64; 6] = [0.005, 0.025, 0.1, 0.5, 2.0, 30.0];
@@ -56,7 +56,7 @@ struct Sample {
 pub struct Metrics(Arc<Mutex<HttpSamples>>);
 impl Metrics {
     fn observe(&self, route: String, method: &'static str, code: u16, seconds: f64) {
-        let mut data = self.0.lock().expect("métricas");
+        let mut data = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let sample = data.entry((route, method, code)).or_default();
         sample.count += 1;
         sample.sum += seconds;
@@ -70,7 +70,9 @@ impl Metrics {
         let mut out = String::from(
             "# HELP atenea_http_requests_total Peticiones HTTP por plantilla de ruta.\n# TYPE atenea_http_requests_total counter\n# HELP atenea_http_duration_seconds Duración HTTP.\n# TYPE atenea_http_duration_seconds histogram\n",
         );
-        for ((route, method, code), sample) in self.0.lock().expect("métricas").iter() {
+        for ((route, method, code), sample) in
+            self.0.lock().unwrap_or_else(PoisonError::into_inner).iter()
+        {
             let labels = format!("route=\"{route}\",method=\"{method}\",code=\"{code}\"");
             let _ = writeln!(
                 out,

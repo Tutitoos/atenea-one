@@ -25,7 +25,7 @@ use serde_json::{Value, json};
 use std::{
     collections::{HashMap, VecDeque},
     net::SocketAddr,
-    sync::{Arc, Mutex, RwLock},
+    sync::{Arc, Mutex, PoisonError, RwLock},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use tokio::sync::{Semaphore, watch};
@@ -89,7 +89,11 @@ struct PollGuard {
 }
 impl Drop for PollGuard {
     fn drop(&mut self) {
-        let mut m = self.state.memory.lock().expect("memoria");
+        let mut m = self
+            .state
+            .memory
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         if let Some(count) = m.polls_device.get_mut(&self.device) {
             *count -= 1;
             if *count == 0 {
@@ -148,7 +152,11 @@ impl Coordinator {
     }
     pub fn sweep(&self) {
         presence::sweep(
-            &mut self.memory.lock().expect("memoria de presencia").presences,
+            &mut self
+                .memory
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .presences,
             (self.clock)(),
         );
     }
@@ -175,7 +183,10 @@ impl Coordinator {
             .ok_or("anchors_source no configurado")?;
         let list = anchors::fetch(source)?;
         let n = list.len();
-        *self.remote_anchors.write().expect("anclas remotas") = list;
+        *self
+            .remote_anchors
+            .write()
+            .unwrap_or_else(PoisonError::into_inner) = list;
         Ok(n)
     }
     /// Sondeo periódico; sin `anchors_source` termina de inmediato. Falla estática: ante error conserva la lista.
@@ -215,7 +226,11 @@ impl Coordinator {
         format!(
             "{}# TYPE atenea_presences gauge\natenea_presences {}\n# TYPE atenea_long_polls gauge\natenea_long_polls {}\n",
             self.metrics.encode(),
-            self.memory.lock().expect("memoria").presences.len(),
+            self.memory
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .presences
+                .len(),
             self.config.max_long_polls - self.polls.available_permits()
         )
     }
@@ -276,7 +291,9 @@ fn decode<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, ApiError> {
 }
 async fn health(State(s): State<Arc<Coordinator>>) -> Json<Value> {
     s.sweep();
-    Json(json!({"status":"ok","presence":s.memory.lock().expect("memoria").presences.len()}))
+    Json(
+        json!({"status":"ok","presence":s.memory.lock().unwrap_or_else(PoisonError::into_inner).presences.len()}),
+    )
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -311,7 +328,7 @@ async fn announce(
         return Err(ApiError::auth());
     }
     let candidates = atenea_nat_traversal::sanitize_candidates(data.candidates, 8);
-    let mut m = s.memory.lock().expect("memoria");
+    let mut m = s.memory.lock().unwrap_or_else(PoisonError::into_inner);
     presence::sweep(&mut m.presences, now);
     // La presencia va por `device_id`: otra red no puede quedarse con la de un dispositivo conectado.
     if m.presences
@@ -405,7 +422,7 @@ async fn rendezvous(
         .ok()
         .and_then(|p| p.try_into().ok())
         .ok_or_else(ApiError::unavailable)?;
-    let mut m = s.memory.lock().expect("memoria");
+    let mut m = s.memory.lock().unwrap_or_else(PoisonError::into_inner);
     let id = authenticate(&mut m, &headers, &method, &uri, &bytes, now)?;
     if !m.device.allow(
         id,
@@ -467,7 +484,7 @@ async fn relay(
         .ok()
         .and_then(|p| p.try_into().ok())
         .ok_or_else(ApiError::unavailable)?;
-    let mut m = s.memory.lock().expect("memoria");
+    let mut m = s.memory.lock().unwrap_or_else(PoisonError::into_inner);
     let id = authenticate(&mut m, &headers, &method, &uri, &bytes, now)?;
     let signer = s
         .relay_signer
@@ -555,7 +572,7 @@ async fn events(
     };
     let deadline = tokio::time::Instant::now() + Duration::from_secs(wait);
     let (id, _permit, _quota) = {
-        let mut m = s.memory.lock().expect("memoria");
+        let mut m = s.memory.lock().unwrap_or_else(PoisonError::into_inner);
         let id = authenticate(&mut m, &headers, &method, &uri, &bytes, (s.clock)())?;
         let network = m.presences.get(&id).expect("autenticado").network_id;
         if m.polls_device.get(&id).copied().unwrap_or(0) >= 2
@@ -576,7 +593,7 @@ async fn events(
     };
     loop {
         let notify = {
-            let m = s.memory.lock().expect("memoria");
+            let m = s.memory.lock().unwrap_or_else(PoisonError::into_inner);
             m.presences
                 .get(&id)
                 .map(|p| p.notify.clone())
@@ -587,7 +604,7 @@ async fn events(
         tokio::pin!(notified);
         notified.as_mut().enable();
         let (queued, expires) = {
-            let mut m = s.memory.lock().expect("memoria");
+            let mut m = s.memory.lock().unwrap_or_else(PoisonError::into_inner);
             presence::sweep(&mut m.presences, (s.clock)());
             let p = m
                 .presences

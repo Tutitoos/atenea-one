@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 use sqlx::Row;
 use std::{
     collections::HashMap,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, PoisonError},
     time::Duration,
 };
 use tokio::sync::broadcast;
@@ -41,7 +41,11 @@ impl Default for Live {
 }
 impl Live {
     pub fn connection_count(&self) -> usize {
-        self.connections.lock().expect("conexiones").values().sum()
+        self.connections
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .values()
+            .sum()
     }
     pub fn changed(&self, net: Uuid, scope: &str) {
         let Ok(mut seqs) = self.seq.lock() else {
