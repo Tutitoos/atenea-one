@@ -20,7 +20,8 @@ $device = Join-Path $dir 'device'
 $public = Join-Path $data 'public'
 $statusPipe = "\\.\pipe\atenea-$short-status"
 function Assert-True($Condition, [string]$Message) { if (-not $Condition) { throw "FALLO: $Message" } }
-function Wait-Until([scriptblock]$Check, [int]$Seconds = 40) {
+# 120 s: el primer adaptador de una VM fría llegó a tardar ~59 s en arrancar el agente (dos fallos intermitentes de CI con 40 s).
+function Wait-Until([scriptblock]$Check, [int]$Seconds = 120) {
     $deadline = (Get-Date).AddSeconds($Seconds)
     while ((Get-Date) -lt $deadline) { if (& $Check) { return $true }; Start-Sleep -Milliseconds 300 }
     return $false
