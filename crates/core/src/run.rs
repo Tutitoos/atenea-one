@@ -1388,10 +1388,9 @@ impl RelayRequests {
     }
     pub(crate) fn want_renewal(&mut self, peer: atenea_identity::DeviceId) {
         self.want(peer);
-        self.peers
-            .get_mut(&peer)
-            .expect("pending request")
-            .pending_renewal = true;
+        if let Some(request) = self.peers.get_mut(&peer) {
+            request.pending_renewal = true;
+        }
     }
     pub(crate) fn take(&mut self, now: Instant) -> Vec<atenea_identity::DeviceId> {
         self.attempts

@@ -352,7 +352,10 @@ pub async fn create(
     let v6 = match (b.ipv6.unwrap_or(true), given_v6) {
         (false, Some(_)) => return Err(ApiError::bad("invalid_cidr")),
         (false, None) => None,
-        (true, given) => Some(given.unwrap_or_else(|| auto_v6(id))),
+        (true, given) => Some(match given {
+            Some(given) => given,
+            None => auto_v6(id)?,
+        }),
     };
     let prefix = |n: &IpNet| atenea_identity::Prefix {
         addr: n.addr(),
@@ -450,11 +453,13 @@ async fn auto_v4(tx: &mut PgConnection) -> Result<IpNet, ApiError> {
 }
 /// ULA /64 derivado de bits aleatorios del identificador (`fd` + 40 bits): sin consultar la base, con colisión
 /// despreciable; si ocurriera, el solape se rechaza como cualquier otro.
-fn auto_v6(id: Uuid) -> IpNet {
+fn auto_v6(id: Uuid) -> Result<IpNet, ApiError> {
     let mut bytes = [0u8; 16];
     bytes[0] = 0xfd;
     bytes[1..6].copy_from_slice(&id.as_bytes()[9..14]);
-    IpNet::V6(ipnet::Ipv6Net::new(std::net::Ipv6Addr::from(bytes), 64).expect("prefijo 64 válido"))
+    ipnet::Ipv6Net::new(std::net::Ipv6Addr::from(bytes), 64)
+        .map(IpNet::V6)
+        .map_err(|_| ApiError::internal())
 }
 pub async fn list(
     State(s): State<AppState>,
