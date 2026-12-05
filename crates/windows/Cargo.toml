@@ -17,6 +17,7 @@ print_stderr = "deny"
 dbg_macro = "deny"
 todo = "deny"
 unimplemented = "deny"
+panic = "deny"
 
 [target.'cfg(windows)'.dependencies]
 tokio.workspace = true

@@ -41,6 +41,7 @@ print_stderr = "deny"
 dbg_macro = "deny"
 todo = "deny"
 unimplemented = "deny"
+panic = "deny"
 
 [workspace.dependencies]
 atenea-protocol = { path = "crates/protocol" }

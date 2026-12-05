@@ -389,6 +389,7 @@ async fn event(socket: &mut Socket) -> Value {
     .expect("evento WebSocket en plazo")
 }
 
+#[allow(clippy::panic)] // ayudante de prueba: un handshake inesperado es el fallo
 fn rejected(result: Result<Socket, Error>, status: u16) {
     match result {
         Err(Error::Http(response)) => assert_eq!(response.status().as_u16(), status),
