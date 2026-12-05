@@ -319,7 +319,7 @@ pub async fn callback(
          ON CONFLICT (oidc_issuer, oidc_subject) DO UPDATE \
          SET email = EXCLUDED.email, display_name = EXCLUDED.display_name RETURNING id",
     )
-    .bind(Uuid::new_v4())
+    .bind(Uuid::now_v7())
     .bind(claims.issuer().as_str())
     .bind(claims.subject().as_str())
     .bind(email)
