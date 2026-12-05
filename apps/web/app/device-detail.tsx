@@ -1,6 +1,6 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, result, type Model } from '@atenea/api-client';
 import { ActionForm, ConfirmDialog, CopyButton, Dialog, RunButton, ShortId, Status } from './ui';
 import { endpointsSchema, nameSchema, noteSchema } from './domain';
@@ -71,8 +71,11 @@ function AutoConnections({ device, devices, net, canEdit, refresh }: {
 /** Nota privada de los administradores: solo se consulta con `canEdit` y nunca sale en la lista general de dispositivos. */
 function DeviceNote({ device, net }: { device: Model<'Device'>; net: string }) {
   const params = { path: { net, dev: device.id } };
+  const cache = useQueryClient();
   const query = useQuery({ queryKey: ['network', net, 'devices', device.id, 'note'],
     queryFn: () => result(api.GET('/api/v1/networks/{net}/devices/{dev}/note', { params })) });
+  // La lista de notas (marca «Con nota» y búsqueda) es otra consulta: si no se invalida, queda vieja hasta recargar.
+  const changed = async () => { await query.refetch(); await cache.invalidateQueries({ queryKey: ['network', net, 'device-notes'] }); };
   const note = query.data?.note;
   return <>
     <h4>Nota del administrador</h4>
@@ -85,14 +88,14 @@ function DeviceNote({ device, net }: { device: Model<'Device'>; net: string }) {
           const parsed = noteSchema.safeParse(values.note);
           if (!parsed.success) throw new Error(parsed.error.issues[0].message);
           await api.PUT('/api/v1/networks/{net}/devices/{dev}/note', { params, body: { note: parsed.data } });
-          await query.refetch();
+          await changed();
         }}/>
       </Dialog>
       {note && <ConfirmDialog trigger="Borrar nota" title={`Borrar la nota de ${device.name}`}
         description="La nota se borra para todos los administradores."
         label="Confirmar borrado de la nota" confirm={async () => {
           await api.DELETE('/api/v1/networks/{net}/devices/{dev}/note', { params });
-          await query.refetch();
+          await changed();
         }}/>}
     </div>}
   </>;
