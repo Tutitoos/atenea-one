@@ -77,7 +77,8 @@ fn hash(b: &[u8]) -> [u8; 32] {
     Blake2s256::digest(b).into()
 }
 pub fn key_id(public: &PublicKey) -> [u8; 8] {
-    hash(public)[..8].try_into().expect("longitud fija")
+    let digest = hash(public);
+    std::array::from_fn(|i| digest[i])
 }
 fn message(domain: &[u8], b: &[u8]) -> Vec<u8> {
     let mut m = Vec::with_capacity(domain.len() + b.len());
@@ -221,7 +222,9 @@ impl IssuerCert {
         b.extend_from_slice(&self.issuer_pubkey);
         b.extend_from_slice(&self.next_anchor);
         b.extend_from_slice(&self.signature);
-        b.try_into().expect("longitud fija")
+        let mut out = [0u8; 178];
+        out.copy_from_slice(&b);
+        out
     }
     pub fn parse(b: &[u8]) -> Result<Self, Error> {
         let mut r = Reader::new(b);

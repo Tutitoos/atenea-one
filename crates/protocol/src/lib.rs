@@ -76,8 +76,16 @@ pub enum ParseError {
     BadLength,
 }
 
+/// Copia un campo de longitud fija. El llamador ya comprobó el tamaño del paquete: con otra longitud
+/// entra en pánico igual que el corte de rango que lo precede.
+pub fn fixed<const N: usize>(b: &[u8]) -> [u8; N] {
+    let mut out = [0u8; N];
+    out.copy_from_slice(b);
+    out
+}
+
 fn be32(b: &[u8]) -> u32 {
-    u32::from_be_bytes([b[0], b[1], b[2], b[3]])
+    u32::from_be_bytes(fixed(&b[..4]))
 }
 
 /// Parsea un datagrama sin copiar. Estricto: longitudes de handshake exactas.
@@ -99,12 +107,12 @@ pub fn parse(buf: &[u8]) -> Result<Packet<'_>, ParseError> {
             Ok(Packet::Init {
                 sender_index: be32(&buf[2..6]),
                 noise: &buf[6..INIT_MAC1_OFFSET],
-                mac1: buf[INIT_MAC1_OFFSET..INIT_MAC2_OFFSET]
-                    .try_into()
-                    .expect("longitud comprobada"),
+                mac1: buf[INIT_MAC1_OFFSET..]
+                    .first_chunk()
+                    .ok_or(ParseError::BadLength)?,
                 mac2: buf[INIT_MAC2_OFFSET..]
-                    .try_into()
-                    .expect("longitud comprobada"),
+                    .first_chunk()
+                    .ok_or(ParseError::BadLength)?,
             })
         }
         TYPE_RESP => {
@@ -135,8 +143,8 @@ pub fn parse(buf: &[u8]) -> Result<Packet<'_>, ParseError> {
             }
             Ok(Packet::CookieReply {
                 receiver_index: be32(&buf[2..6]),
-                nonce: buf[6..30].try_into().expect("longitud comprobada"),
-                encrypted_cookie: buf[30..62].try_into().expect("longitud comprobada"),
+                nonce: buf[6..].first_chunk().ok_or(ParseError::BadLength)?,
+                encrypted_cookie: buf[30..].first_chunk().ok_or(ParseError::BadLength)?,
             })
         }
         _ => Err(ParseError::UnknownType),

@@ -10,9 +10,9 @@ impl<'a> Reader<'a> {
         Self { b }
     }
     pub fn array<const N: usize>(&mut self) -> Result<[u8; N], Error> {
-        let (a, b) = self.b.split_at_checked(N).ok_or(Error::Malformed)?;
-        self.b = b;
-        Ok(a.try_into().expect("longitud comprobada"))
+        let (a, rest) = self.b.split_first_chunk::<N>().ok_or(Error::Malformed)?;
+        self.b = rest;
+        Ok(*a)
     }
     pub fn u8(&mut self) -> Result<u8, Error> {
         Ok(self.array::<1>()?[0])

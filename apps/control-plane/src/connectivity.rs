@@ -42,8 +42,9 @@ impl RelayCa {
             return Err("la CA no es un certificado DER íntegro");
         }
         let mut pem = format!("{BEGIN}\n");
-        for line in STANDARD.encode(&der).as_bytes().chunks(64) {
-            pem.push_str(std::str::from_utf8(line).expect("base64 es ASCII"));
+        let b64 = STANDARD.encode(&der);
+        for start in (0..b64.len()).step_by(64) {
+            pem.push_str(&b64[start..(start + 64).min(b64.len())]);
             pem.push('\n');
         }
         pem.push_str(END);
