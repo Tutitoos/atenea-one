@@ -1133,13 +1133,9 @@ impl Engine {
         }
         if let Some(k) = relay
             && let Some(id) = peer.stat[k.idx()].relay_id
-            && let Some(o) = peer.send_init(
-                Via::Relay(k.relay().expect("relay"), id),
-                &self.net,
-                &self.device,
-                now,
-                false,
-            )
+            && let Some(kind) = k.relay()
+            && let Some(o) =
+                peer.send_init(Via::Relay(kind, id), &self.net, &self.device, now, false)
         {
             out.push(o);
         }
@@ -1226,12 +1222,14 @@ impl Engine {
                         let quota_source = match via {
                             Via::Direct(addr) => {
                                 Source::direct(SocketAddr::new(origin_key(addr.ip()), 0))
-                                    .expect("origen validado")
+                                    .unwrap_or(source)
                             }
                             _ => source,
                         };
                         if self.cookie_reply_allow(via, hint, quota_source, now) {
-                            let secrets = self.cookie_secrets.as_ref().expect("inicializado");
+                            let Some(secrets) = self.cookie_secrets.as_ref() else {
+                                return out;
+                            };
                             let Some(mac1) = dg[114..].first_chunk() else {
                                 return out;
                             };
@@ -1268,8 +1266,7 @@ impl Engine {
                             && self
                                 .cookie_secrets
                                 .as_ref()
-                                .expect("inicializado")
-                                .verify_mac2(dg, &source)
+                                .is_some_and(|secrets| secrets.verify_mac2(dg, &source))
                         {
                             self.counters.inc("mac2_accepted");
                         }
@@ -1514,18 +1511,16 @@ impl Engine {
         }
         self.counters.inc("handshakes_initiator");
         // Keepalive inmediato: confirma la sesión en el respondedor.
-        let s = peer.current.as_mut().expect("recién creada");
-        if let Ok(dg) = s.encrypt(&[], now) {
+        if let Some(s) = peer.current.as_mut()
+            && let Ok(dg) = s.encrypt(&[], now)
+        {
             peer.stat[kind.idx()].last_tx = Some(now);
             out.push(peer.reply(via, dg));
         }
         if let Some((pkt, at)) = peer.queued.take()
             && now.duration_since(at) < QUEUE_TTL
-            && let Ok(dg) = peer
-                .current
-                .as_mut()
-                .expect("recién creada")
-                .encrypt(&pkt, now)
+            && let Some(s) = peer.current.as_mut()
+            && let Ok(dg) = s.encrypt(&pkt, now)
         {
             peer.tx_bytes += pkt.len() as u64;
             peer.note_data_tx(now);
@@ -1557,10 +1552,11 @@ impl Engine {
             self.counters.inc("rx_unknown_index");
             return;
         };
-        let res = peer
-            .session(slot)
-            .expect("slot válido")
-            .decrypt(counter, ct, now);
+        let Some(session) = peer.session(slot) else {
+            self.counters.inc("rx_unknown_index");
+            return;
+        };
+        let res = session.decrypt(counter, ct, now);
         let plain = match res {
             Ok(p) => p,
             Err(e) => {
