@@ -9,7 +9,7 @@ import { JoinNetwork } from './join-network';
 import { Policies } from './policies';
 import { Subnets } from './subnets';
 import { NetworkSettings } from './network-settings';
-import { Audit, Metrics, Relays, Topology } from './observability';
+import { Audit, Inactive, Metrics, Relays, Topology } from './observability';
 import { Overview } from './overview';
 import { Sharing } from './sharing';
 import { Status } from './ui';
@@ -78,6 +78,11 @@ export const sections: { id: string; label: string; group: string; Component: Re
     id: 'Relays', label: 'Relays', group: 'Observabilidad',
     Component: props => <><Status query={props.devices}/>{props.devices.data &&
       <Relays devices={props.devices.data} elapsed={props.elapsed}/>}</>,
+  },
+  {
+    id: 'Inactivos', label: 'Inactivos', group: 'Observabilidad',
+    Component: props => <><Status query={props.devices}/>{props.devices.data &&
+      <Inactive devices={props.devices.data} elapsed={props.elapsed}/>}</>,
   },
   { id: 'Auditoría', label: 'Auditoría', group: 'Observabilidad',
     Component: props => <Audit net={props.net} devices={props.devices.data ?? []}/> },

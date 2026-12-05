@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api, result, type Model } from '@atenea/api-client';
 import { LineChart, Line, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { Button, Empty, Field, ShortId, Status, StatusBadge } from './ui';
-import { relays } from './domain';
+import { INACTIVE_AFTER_SECS, inactive, relays } from './domain';
 
 const auditActions: Record<string, string> = {
   'token.create': 'Token de incorporación creado',
@@ -71,6 +71,15 @@ export function Relays({ devices, elapsed }: { devices: Model<'Device'>[]; elaps
       </StatusBadge>
       <p>Observación más reciente hace {row.age} s</p><p>{[...row.devices].join(', ')}</p>
     </li>)}</ul> : <Empty>Ningún agente ha declarado un relay.</Empty>}
+  </section>;
+}
+export function Inactive({ devices, elapsed }: { devices: Model<'Device'>[]; elapsed: number }) {
+  const rows = inactive(devices, elapsed);
+  return <section><h2>Dispositivos inactivos</h2>
+    <p>Aprobados sin informe del agente o con el último informe de hace más de {INACTIVE_AFTER_SECS} s. Es lo que declara el agente, no una comprobación de que el equipo esté caído.</p>
+    {rows.length ? <ul className="cards">{rows.map(row => <li className="card" key={row.device.id}>
+      <h3>{row.device.name}</h3><p>{row.age === null ? 'Sin informe' : `Último informe hace ${row.age} s`}</p>
+    </li>)}</ul> : <Empty>Todos los dispositivos aprobados han informado.</Empty>}
   </section>;
 }
 export function Topology({ devices, elapsed }: { devices: Model<'Device'>[]; elapsed: number }) {
