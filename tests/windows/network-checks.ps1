@@ -35,6 +35,21 @@ function Invoke-Cli {
 }
 function Service-Info-Of([string]$Name) { Get-CimInstance Win32_Service -Filter "Name='$Name'" }
 function Service-Info { Service-Info-Of $svc }
+# El `finally` borra servicios y directorios (con su agent.log) antes de que diagnostics.ps1 pueda leerlos: ante un fallo
+# se vuelca aquí el estado que explica por qué un servicio por red murió (código de salida y registro del agente).
+function Show-NetworkState {
+    Write-Output '=== estado de las redes de prueba antes de limpiar ==='
+    try {
+        Get-CimInstance Win32_Service -Filter "Name LIKE 'AteneaNetwork-%'" |
+            Select-Object Name, State, ProcessId, ExitCode, ServiceSpecificExitCode, PathName | Format-List | Out-String -Width 240 | Write-Output
+        Get-ChildItem -Path (Join-Path $data 'networks/*/device/agent.log') -ErrorAction SilentlyContinue | ForEach-Object {
+            Write-Output "--- $($_.FullName)"
+            Get-Content -LiteralPath $_.FullName -Encoding UTF8 -Tail 80
+        }
+        Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Service Control Manager'; StartTime = (Get-Date).AddMinutes(-10) } -MaxEvents 30 -ErrorAction SilentlyContinue |
+            Format-List TimeCreated, Id, Message | Out-String -Width 240 | Write-Output
+    } catch { Write-Output "No se pudo volcar el estado: $_" }
+}
 $script:servers = @()
 
 try {
@@ -301,6 +316,9 @@ trust_anchor = "$anchor"
     Assert-True (@(Get-Service 'AteneaNetwork-*' -ErrorAction SilentlyContinue).Count -eq 0) '/PURGE /FORCE dejó servicios de red'
     Assert-True ((Setup $Installer @('/S')) -eq 0) 'reinstalación final'
     Write-Output 'NETWORK INSTALADOR: OK'
+} catch {
+    Show-NetworkState
+    throw
 } finally {
     foreach ($p in $script:servers) { try { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } catch {} }
     foreach ($name in @($svc) + @(Get-CimInstance Win32_Service -Filter "Name LIKE 'AteneaNetwork-%'" | ForEach-Object { $_.Name })) {
