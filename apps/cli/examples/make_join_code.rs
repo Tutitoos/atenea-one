@@ -1,6 +1,6 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
-#![allow(clippy::unwrap_used, clippy::print_stdout, clippy::print_stderr)] // soporte de pruebas
+#![allow(clippy::print_stdout, clippy::print_stderr)] // soporte de pruebas
 //! Solo para las pruebas de aceptación (`tests/windows/network-checks.ps1`): emite un código de unión sintético
 //! para un control plane falso. Uso: `make_join_code <url> <network_id_hex32> <nombre> <token>`.
 use atenea_crypto::hex;
