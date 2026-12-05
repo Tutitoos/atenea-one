@@ -188,3 +188,14 @@ it('«Crear organización» sigue disponible dentro de una red, donde no hay cab
   expect(await screen.findByRole('heading', { level: 1, name: /Red sintética/ })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Crear organización' })).toBeVisible();
 });
+
+it('un invitado sin organizaciones abre «Compartidas conmigo» sin elegirla', async () => {
+  vi.spyOn(api, 'GET').mockImplementation((async (path: string) => {
+    if (path === '/api/v1/session') return { data: { user: { display_name: 'Invitado' }, memberships: [] } };
+    if (path === '/api/v1/shared-networks') return { data: [{ ...network, role: 'viewer' }] };
+    return { data: [] };
+  }) as never);
+  wrap(<Panel/>);
+  expect(await screen.findByRole('link', { name: network.name })).toBeVisible();
+  expect(screen.getByRole('combobox', { name: 'Organización' })).toHaveTextContent('Compartidas conmigo');
+});
