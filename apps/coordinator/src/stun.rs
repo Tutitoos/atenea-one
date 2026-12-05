@@ -5,7 +5,7 @@ use atenea_nat_traversal::{Message, encode_binding_success, looks_like_stun, par
 use std::{
     io,
     net::IpAddr,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, PoisonError},
     time::Instant,
 };
 use tokio::{net::UdpSocket, sync::watch};
@@ -41,7 +41,7 @@ async fn socket_loop(
         let Ok(Message::BindingRequest { tx }) = parse(data) else {
             continue;
         };
-        if !limits.lock().expect("límites STUN").allow(
+        if !limits.lock().unwrap_or_else(PoisonError::into_inner).allow(
             source.ip(),
             start.elapsed().as_secs(),
             f64::from(config.stun_per_second),

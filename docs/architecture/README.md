@@ -40,6 +40,7 @@
 | [036](ADR-036-ui-movil-multiplataforma.md) | La UI del móvil es la SPA de escritorio en un WebView (Capacitor); el backend de la SPA se implementa en Rust sobre una librería compartida con la CLI; sustituye la parte de ADR-035 sobre dos UIs nativas | Aceptado el 2026-12-03 (sin implementar; compatibilidad de Capacitor con la SPA pendiente de comprobar) |
 | [037](ADR-037-clave-de-almacenamiento-movil.md) | Clave de almacenamiento del móvil: 32 bytes custodiados por el Android Keystore y el Keychain de iOS cifran las claves privadas y el estado de cada red (XChaCha20-Poly1305); sin clave instalada el escritorio no cambia; concreta ADR-035 §5 | Implementado el 2026-12-03 (Android probado en emulador; iOS compilado y firmado, sin ejecutar) |
 | [038](ADR-038-openspec-adopcion-parcial.md) | OpenSpec para features con comportamiento observable (spec viva + plan por fases), no para cambios pequeños; no sustituye a los ADR; `docs/superpowers/` queda como histórico | Aceptado el 2026-12-04 (dos cambios de prueba; falta una feature con API y panel) |
+| [039](ADR-039-mutex-envenenado.md) | Un mutex envenenado no tumba el servicio: `lock().unwrap_or_else(PoisonError::into_inner)` en lugar de `expect` (67 sitios), con el riesgo de estado a medias acotado | Aceptado el 2026-12-05 |
 
 Contratos: [Configuración firmada v1](../protocol/signed-config-v1.md) (aceptado). Seguridad: [Modelo de amenazas](../security/threat-model.md) (aceptado). [Inventario de dependencias](dependencies.md).
 

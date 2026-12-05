@@ -10,7 +10,7 @@ use std::{
     fs::File,
     io,
     net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
-    sync::Arc,
+    sync::{Arc, PoisonError},
     time::Duration,
 };
 use tokio::{
@@ -89,7 +89,10 @@ pub async fn connection(
         r = serve(&runtime,stream,source,id,rx,tls) => r,
     };
     let outputs = {
-        let mut s = runtime.shared.lock().expect("mutex envenenado");
+        let mut s = runtime
+            .shared
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         s.clients.remove(&id);
         if result.is_err() {
             s.state.drop_packet("tcp_protocol");
@@ -128,7 +131,10 @@ async fn serve(
             source.ip()
         });
         {
-            let mut s = runtime.shared.lock().expect("mutex envenenado");
+            let mut s = runtime
+                .shared
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
             if s.clients
                 .iter()
                 .filter(|(n, (a, _))| **n != id && *a == ip)
@@ -178,7 +184,7 @@ async fn serve(
                     if let Err(error) = parsed {
                         let code = if error == ParseError::UnsupportedVersion { ErrCode::UnsupportedVersion } else { ErrCode::Malformed };
                         {
-                            let mut shared=runtime.shared.lock().expect("mutex envenenado");
+                            let mut shared=runtime.shared.lock().unwrap_or_else(PoisonError::into_inner);
                             *shared.state.counters.rejects.entry(code as u8).or_default()+=1;
                         }
                         let frame = encode_frame(&encode_alloc_err(code)).expect("error acotado");
