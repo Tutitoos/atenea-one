@@ -312,7 +312,7 @@ small,.muted,.status {
 
 .shell {
   display: grid;
-  grid-template-columns: 245px minmax(0,1fr);
+  grid-template-columns: 15.3rem minmax(0,1fr);
   min-height: 100vh;
 }
 
@@ -979,12 +979,14 @@ svg.copy-icon {
   flex-shrink: 0;
 }
 .devices-filters {
-  display: grid;
-  grid-template-columns: minmax(12rem, 2fr) repeat(2, minmax(9rem, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 1rem;
   align-items: start;
   margin-bottom: 0;
 }
+.devices-filters > * { flex: 1 1 14rem; min-width: 0; }
+.devices-filters > :first-child { flex-grow: 2; }
 .devices-table .button.link { padding-inline: 0; text-align: left; }
 .devices-table td { vertical-align: top; }
 .devices-detail { padding: .75rem; min-width: 0; }
@@ -995,9 +997,6 @@ svg.copy-icon {
 }
 .devices-metadata dd { margin: .3rem 0 0; overflow-wrap: anywhere; }
 .devices-actions { margin-top: 1.25rem; }
-@media (max-width: 640px) {
-  .devices-filters { grid-template-columns: 1fr; }
-}
 
 /* PanelIncorporarRed: incorporación y ajustes de red. */
 .incorporar-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
