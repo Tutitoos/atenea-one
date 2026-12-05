@@ -383,7 +383,19 @@ impl Stop {
     }
 }
 
+/// Registra lo que tarda cada fase del arranque y reinicia el cronómetro. En Windows el agente de una red llegó a tardar
+/// ~60 s en estar en marcha sin que el registro dijera dónde se iba el tiempo.
+fn boot_phase(phase: &str, since: &mut Instant) {
+    tracing::info!(
+        fase = phase,
+        elapsed_ms = since.elapsed().as_millis() as u64,
+        "arranque"
+    );
+    *since = Instant::now();
+}
+
 pub(crate) async fn run(path: PathBuf) -> Result<(), String> {
+    let mut mark = Instant::now();
     let cfg = Config::load(&path)?;
     if !cfg.advertise_routes.is_empty()
         && !Platform::new(cfg.interface.clone(), Default::default()).supports_subnet_routing()
@@ -393,15 +405,19 @@ pub(crate) async fn run(path: PathBuf) -> Result<(), String> {
         );
     }
     Platform::ensure_available()?;
+    boot_phase("configuracion_y_plataforma", &mut mark);
     run_loop(
         path,
         cfg,
         |cfg| {
             // Antes de crear TUN, sockets o DNS: una parada que llegue durante el arranque (la primera aplicación de la
             // configuración puede tardar más de un segundo) debe esperar al bucle y limpiar, no matar el proceso a medias.
+            let mut mark = Instant::now();
             let lifecycle = Lifecycle::new().map_err(|e| e.to_string())?;
+            boot_phase("ciclo_de_vida", &mut mark);
             let tun = TunDevice::open(&cfg.interface, cfg.network_id)
                 .map_err(|e| format!("TUN {}: {e}", cfg.interface))?;
+            boot_phase("tun_open", &mut mark);
             let netconf = crate::netconf::NetConf::new(
                 tun.name().into(),
                 Default::default(),
@@ -460,6 +476,8 @@ async fn run_loop<H: HostNetwork>(
     open: impl FnOnce(&Config) -> Result<Parts<H>, String>,
     on_ready: impl FnOnce(),
 ) -> Result<(), String> {
+    let mut mark = Instant::now();
+    let boot = mark;
     let noise = load_noise_key(&cfg.noise_key_file)?;
     let identity = load_identity_key(&cfg.identity_key_file)?;
     let local = LocalKeys {
@@ -476,6 +494,7 @@ async fn run_loop<H: HostNetwork>(
         }
     };
     let store = state::Store::new(cfg.state_dir.clone(), state, unix_now());
+    boot_phase("claves_y_estado", &mut mark);
     // Antes de crear TUN, sockets o DNS: una parada que llegue durante el arranque (la primera aplicación de la
     // configuración puede tardar más de un segundo) debe esperar al bucle y limpiar, no matar el proceso a medias.
     let Parts {
@@ -483,16 +502,20 @@ async fn run_loop<H: HostNetwork>(
         mut netconf,
         mut stop,
     } = open(&cfg)?;
+    boot_phase("apertura_tun", &mut mark);
     let udp = UdpSocket::bind(cfg.listen)
         .await
         .map_err(|e| format!("UDP {}: {e}", cfg.listen))?;
+    boot_phase("udp", &mut mark);
     let ipc = crate::ipc::bind(&cfg.ipc_socket, None, false)?;
     let status_ipc = cfg
         .status_socket
         .as_ref()
         .map(|p| crate::ipc::bind(p, cfg.status_gid, true))
         .transpose()?;
+    boot_phase("ipc", &mut mark);
     netconf.cleanup()?;
+    boot_phase("netconf_cleanup", &mut mark);
     let resolved_endpoints = if cfg.sync.is_none() && cfg.coordinator.is_none() {
         Some(Vec::new())
     } else {
@@ -789,7 +812,8 @@ async fn run_loop<H: HostNetwork>(
         candidate_exclusions: Vec::new(),
         tunnel_only: Vec::new(),
     };
-    tracing::info!(interface = %rt.tun.name(), listen = %rt.cfg.listen, "agente en marcha; sin tráfico hasta cargar una configuración vigente");
+    boot_phase("preparacion_del_bucle", &mut mark);
+    tracing::info!(interface = %rt.tun.name(), listen = %rt.cfg.listen, arranque_ms = boot.elapsed().as_millis() as u64, "agente en marcha; sin tráfico hasta cargar una configuración vigente");
     rt.poll_config(unix_now());
     on_ready();
     // Despertar y cambio de red (ADR-030): se muestrea cada segundo dentro del bucle, sin tarea ni dependencias.
