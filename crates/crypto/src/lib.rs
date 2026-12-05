@@ -9,11 +9,16 @@ pub mod hex;
 pub mod replay;
 pub mod vault;
 
+/// Bytes aleatorios del sistema. Un fallo del RNG del sistema no se puede recuperar: abortar es lo seguro.
+pub fn random_bytes<const N: usize>() -> [u8; N] {
+    let mut b = [0u8; N];
+    getrandom::fill(&mut b).expect("RNG del sistema");
+    b
+}
+
 /// Entero aleatorio del sistema (índices de sesión).
 pub fn random_u32() -> u32 {
-    let mut b = [0u8; 4];
-    getrandom::fill(&mut b).expect("RNG del sistema");
-    u32::from_be_bytes(b)
+    u32::from_be_bytes(random_bytes())
 }
 
 use atenea_protocol as proto;
@@ -75,12 +80,7 @@ pub struct StaticKeypair {
 
 impl StaticKeypair {
     pub fn generate() -> Self {
-        let kp = Builder::new(NOISE_PARAMS.parse().expect("parámetros fijos"))
-            .generate_keypair()
-            .expect("RNG del sistema");
-        let mut private = Zeroizing::new([0u8; 32]);
-        private.copy_from_slice(&kp.private);
-        Self::from_private(&private)
+        Self::from_private(&Zeroizing::new(random_bytes()))
     }
 
     pub fn from_private(private: &[u8; 32]) -> Self {
