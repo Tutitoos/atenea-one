@@ -238,7 +238,7 @@ async fn real_coordinator_and_relay_renew_before_expiry_without_down() {
             )],
             relay_signing_key_file: Some(signer_path),
             relays: vec![atenea_coordinator::config::Relay {
-                relay_id: "06".repeat(16),
+                relay_id: atenea_coordinator::config::RelayId([0x06; 16]),
                 name: "real".into(),
                 udp: Some(relay_addr.clone()),
                 tls: None,

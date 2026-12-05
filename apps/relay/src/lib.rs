@@ -208,6 +208,7 @@ impl Relay {
         clock: Arc<dyn Fn() -> u64 + Send + Sync>,
     ) -> io::Result<Self> {
         let keys = config.validate().map_err(io::Error::other)?;
+        let relay_id = config.id().map_err(io::Error::other)?;
         let tls = tcp::tls_config(&config)?;
         let udp = UdpSocket::bind(config.udp_listen).await?;
         let tcp = TcpListener::bind(config.tcp_listen).await?;
@@ -223,7 +224,7 @@ impl Relay {
             udp,
             clock,
             shared: Mutex::new(Shared {
-                state: State::new(config, keys, secret),
+                state: State::new(relay_id, config, keys, secret),
                 clients: HashMap::new(),
             }),
         });
@@ -335,6 +336,7 @@ mod tests {
             clock: Arc::new(now),
             shared: Mutex::new(Shared {
                 state: State::new(
+                    [0x11; 16],
                     Config {
                         relay_id: "11".repeat(16),
                         ..Config::default()

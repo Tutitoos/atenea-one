@@ -165,7 +165,7 @@ fuzz_target!(|data: &[u8]| {
         ..Config::default()
     };
     let mut h = Harness {
-        state: State::new(config, vec![key(1).verifying_key().to_bytes()], SECRET),
+        state: State::new(RELAY, config, vec![key(1).verifying_key().to_bytes()], SECRET),
         cookies: CookieMaker::new(SECRET, RELAY),
         now: START_SEC * 1000,
         known: Vec::new(),
