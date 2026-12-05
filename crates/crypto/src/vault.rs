@@ -76,8 +76,7 @@ pub fn seal(aad: &str, plain: &[u8]) -> Vec<u8> {
 }
 
 fn seal_with(key: &[u8; 32], aad: &str, plain: &[u8]) -> Vec<u8> {
-    let mut nonce = [0u8; NONCE];
-    getrandom::fill(&mut nonce).expect("RNG del sistema");
+    let nonce = crate::random_bytes::<NONCE>();
     let mut body = Zeroizing::new(plain.to_vec());
     let tag = XChaCha20Poly1305::new(key.into())
         .encrypt_inout_detached(

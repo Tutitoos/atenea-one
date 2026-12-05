@@ -5,7 +5,6 @@ use crate::{
     limits::{Bucket, ip_group},
 };
 use atenea_relay_core::{ErrCode, RelayToken};
-use rand::{TryRng, rngs::SysRng};
 use std::{
     collections::HashMap,
     net::{IpAddr, SocketAddr},
@@ -84,7 +83,8 @@ impl Table {
         }
         let id = old.unwrap_or_else(|| {
             loop {
-                let id = SysRng.try_next_u64().expect("RNG del sistema");
+                let [a, b, c, d, e, f, g, h, ..] = atenea_identity::generate_seed();
+                let id = u64::from_le_bytes([a, b, c, d, e, f, g, h]);
                 if id != 0 && !self.entries.contains_key(&id) {
                     break id;
                 }

@@ -166,7 +166,7 @@ impl Coordinator {
         if let Some(k) = self
             .remote_anchors
             .read()
-            .expect("anclas remotas")
+            .unwrap_or_else(PoisonError::into_inner)
             .get(network)
             && !all.contains(k)
         {
@@ -446,10 +446,9 @@ async fn rendezvous(
         candidates: own_candidates,
         seq: m.seq,
     };
-    m.presences
-        .get_mut(&peer)
-        .expect("par autorizado")
-        .enqueue(event, now);
+    if let Some(target) = m.presences.get_mut(&peer) {
+        target.enqueue(event, now);
+    }
     Ok(Json(
         json!({"peer":hex::encode(peer),"candidates":candidates}),
     ))
@@ -459,7 +458,7 @@ fn authorized_pair(
     id: DeviceId,
     peer: DeviceId,
 ) -> Result<(&Presence, &Presence), ApiError> {
-    let own = m.presences.get(&id).expect("autenticado");
+    let own = m.presences.get(&id).ok_or_else(ApiError::auth)?;
     let target = m
         .presences
         .get(&peer)
@@ -548,10 +547,9 @@ async fn relay(
         ttl_secs: s.config.relay_token_ttl_secs,
         seq: m.seq,
     };
-    m.presences
-        .get_mut(&peer)
-        .expect("par autorizado")
-        .enqueue(event, now);
+    if let Some(target) = m.presences.get_mut(&peer) {
+        target.enqueue(event, now);
+    }
     Ok(Json(
         json!({"relays":relays,"ttl_secs":s.config.relay_token_ttl_secs}),
     ))
@@ -574,7 +572,7 @@ async fn events(
     let (id, _permit, _quota) = {
         let mut m = s.memory.lock().unwrap_or_else(PoisonError::into_inner);
         let id = authenticate(&mut m, &headers, &method, &uri, &bytes, (s.clock)())?;
-        let network = m.presences.get(&id).expect("autenticado").network_id;
+        let network = m.presences.get(&id).ok_or_else(ApiError::auth)?.network_id;
         if m.polls_device.get(&id).copied().unwrap_or(0) >= 2
             || m.polls_network.get(&network).copied().unwrap_or(0)
                 >= s.config.max_long_polls.div_ceil(4).max(1)
