@@ -146,6 +146,7 @@ Los límites por IP usan la IP cliente: `X-Real-IP` solo si el peer TCP está en
 ## 7. Configuración y operación
 
 - Variables `ATENEA_CP_*` (Figment; también fichero TOML opcional): `DATABASE_URL`, `LISTEN`, `PUBLIC_URL`, `OIDC_*`, `ISSUER_KEY_FILE` (semilla hex 0600, mismo formato que `atenea issuer-init`), `CONFIG_VALIDITY_SECS` (300), `DEV_INSECURE_COOKIES` (desactiva `Secure` solo en desarrollo; por defecto falso y se registra un aviso al activarlo).
+- **`PUBLIC_URL` debe ser el origen exacto con el que los navegadores abren el panel** (esquema, host y puerto; el valor por defecto es `http://127.0.0.1:8080`). Se usa para las URL de los códigos de unión y para validar `Origin` en el WebSocket de eventos (§10.3): con otro origen, por ejemplo detrás de un proxy con otro host o puerto, el WebSocket responde `403 invalid_origin` y el panel muestra «Desconectado» de forma permanente (el navegador no expone el motivo). El servidor registra un aviso con el origen esperado y el recibido.
 - Registro con `tracing`; no se registran tokens, cookies, claves ni cuerpos de configuración.
 - `/healthz` y migraciones automáticas al arrancar con `--migrate` (no por defecto).
 - El rol de base de datos de la aplicación no es propietario del esquema ni puede modificar `audit_events`.
@@ -202,7 +203,7 @@ El agente informa cada 15 s mientras tenga `[sync]` configurado y configuración
 
 ### 10.3 Eventos en vivo (WebSocket)
 
-`GET /api/v1/networks/{net}/events` con `Upgrade: websocket`, autenticado por la cookie de sesión (member o superior; red ajena `404`). Se exige que `Origin` coincida con el origen de `PUBLIC_URL` (`403` si no), por ser una petición con cookies sin CSRF. Mensajes JSON del servidor, uno por trama de texto:
+`GET /api/v1/networks/{net}/events` con `Upgrade: websocket`, autenticado por la cookie de sesión (member o superior; red ajena `404`). Se exige que `Origin` coincida con el origen de `PUBLIC_URL` (`403 invalid_origin` si no, con un aviso en el registro del servidor: «WebSocket de eventos rechazado…», con `expected` y `received`), por ser una petición con cookies sin CSRF. Mensajes JSON del servidor, uno por trama de texto:
 
 - `{"type":"hello","seq":N}` al conectar.
 - `{"type":"changed","scope":"devices|policies|audit|network|metrics","seq":N}` cuando cambia ese recurso. `seq` es un contador por red: crece con los cambios de esa red dentro del proceso, vuelve a 0 al reiniciarlo y no refleja la actividad de otras redes. El panel **no reconstruye estado a partir de eventos**: ante cualquier evento, o al reconectar, vuelve a pedir el recurso por REST (resincronización). Ping del servidor cada 25 s; el cliente reconecta con retardo exponencial y jitter. Máximo 8 conexiones por usuario y 64 por proceso (`429`). Un solo proceso: la difusión es en memoria (con varias instancias hará falta LISTEN/NOTIFY o equivalente, fase 9).
