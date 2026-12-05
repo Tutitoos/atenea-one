@@ -174,9 +174,9 @@ case_run() {  # case_run <etiqueta> <agente A> <agente B> <coordinator> <relay>
   stop_services
 }
 
-case_run "A 0.1.42, B 0.1.43, coordinator y relay 0.1.43" $OLD/atenea $NEW/atenea $NEW/atenea-coordinator $NEW/atenea-relay
-case_run "A 0.1.43, B 0.1.42, coordinator y relay 0.1.42" $NEW/atenea $OLD/atenea $OLD/atenea-coordinator $OLD/atenea-relay
-case_run "A y B 0.1.42, coordinator y relay 0.1.43" $OLD/atenea $OLD/atenea $NEW/atenea-coordinator $NEW/atenea-relay
+case_run "A anterior, B nueva, coordinator y relay nuevos" $OLD/atenea $NEW/atenea $NEW/atenea-coordinator $NEW/atenea-relay
+case_run "A nueva, B anterior, coordinator y relay anteriores" $NEW/atenea $OLD/atenea $OLD/atenea-coordinator $OLD/atenea-relay
+case_run "A y B anteriores, coordinator y relay nuevos" $OLD/atenea $OLD/atenea $NEW/atenea-coordinator $NEW/atenea-relay
 
 echo
 if [ $FAILS -eq 0 ]; then echo "E2E VERSIONES MIXTAS: TODO OK"; else echo "E2E VERSIONES MIXTAS: $FAILS fallo(s)"; fi
