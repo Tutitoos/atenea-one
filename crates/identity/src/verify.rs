@@ -27,8 +27,9 @@ fn inspect_chain(
         return Err(TooLarge);
     }
     let declared = file
-        .get(183..187)
-        .map(|b| u32::from_be_bytes(b.try_into().expect("longitud fija")) as usize);
+        .get(183..)
+        .and_then(|b| b.first_chunk::<4>())
+        .map(|b| u32::from_be_bytes(*b) as usize);
     if declared.is_some_and(|n| n > limit) {
         return Err(TooLarge);
     }

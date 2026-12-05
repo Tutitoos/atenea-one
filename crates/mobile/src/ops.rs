@@ -363,7 +363,7 @@ fn provision(
         dir: dir.to_path_buf(),
         interface: "atenea0".into(),
         listen: std::net::SocketAddr::from(([0, 0, 0, 0], 0)),
-        handshake_cookie_threshold_per_second: std::num::NonZeroU32::new(100).expect("no cero"),
+        handshake_cookie_threshold_per_second: atenea_enroll::DEFAULT_COOKIE_THRESHOLD,
         state_dir: None,
         config_file: None,
         ipc_socket: None,

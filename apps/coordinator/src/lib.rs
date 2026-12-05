@@ -503,7 +503,7 @@ async fn relay(
                 key,
                 now,
                 now.saturating_add(s.config.relay_token_ttl_secs),
-                random[..8].try_into().expect("8 bytes aleatorios"),
+                std::array::from_fn(|i| random[i]),
             )
             .encode(),
         )

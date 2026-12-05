@@ -236,10 +236,12 @@ mod unix {
         }
         result
     }
+    const SYSTEMD_DIR: &str = "/etc/systemd/system";
+    fn dropin_dir(id: &str) -> Result<PathBuf, String> {
+        Ok(Path::new(SYSTEMD_DIR).join(format!("{}.d", unit(id)?)))
+    }
     fn dropin_path(id: &str) -> Result<PathBuf, String> {
-        Ok(Path::new("/etc/systemd/system")
-            .join(format!("{}.d", unit(id)?))
-            .join("paths.conf"))
+        Ok(dropin_dir(id)?.join("paths.conf"))
     }
     fn plist_path(id: &str) -> Result<PathBuf, String> {
         Ok(Path::new("/Library/LaunchDaemons").join(format!("{}.plist", label(id)?)))
@@ -250,11 +252,11 @@ mod unix {
         match service {
             Service::Process => Err("servicio proceso no tiene unidad del sistema".into()),
             Service::Systemd => {
+                let parent = dropin_dir(id)?;
                 let target = dropin_path(id)?;
-                let parent = target.parent().expect("padre");
                 if !parent.exists() {
-                    trusted(parent.parent().expect("padre"))?;
-                    std::fs::create_dir(parent).map_err(|e| e.to_string())?;
+                    trusted(Path::new(SYSTEMD_DIR))?;
+                    std::fs::create_dir(&parent).map_err(|e| e.to_string())?;
                 }
                 write_managed(&target, &dropin(root, id)?, "/usr/lib/atenea/network-agent")?;
                 command(systemctl(), &["daemon-reload"])?;
@@ -319,7 +321,7 @@ mod unix {
             std::fs::remove_file(&target).map_err(|e| e.to_string())?;
         }
         if service == Service::Systemd {
-            let _ = std::fs::remove_dir(target.parent().expect("padre"));
+            let _ = std::fs::remove_dir(dropin_dir(id)?);
             command(systemctl(), &["daemon-reload"])?;
         }
         Ok(())

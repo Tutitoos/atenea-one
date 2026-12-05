@@ -1232,7 +1232,9 @@ impl Engine {
                         };
                         if self.cookie_reply_allow(via, hint, quota_source, now) {
                             let secrets = self.cookie_secrets.as_ref().expect("inicializado");
-                            let mac1 = dg[114..130].try_into().expect("INIT exacto");
+                            let Some(mac1) = dg[114..].first_chunk() else {
+                                return out;
+                            };
                             match cookie::seal_reply(
                                 sender_index,
                                 &self.keys.public,
@@ -1353,7 +1355,9 @@ impl Engine {
         let Some(init) = &peer.pending_dg else {
             return false;
         };
-        let mac1 = init[114..130].try_into().expect("INIT exacto");
+        let Some(mac1) = init[114..].first_chunk() else {
+            return false;
+        };
         let Ok(value) = cookie::open_reply(dg, receiver_index, &peer.public, mac1) else {
             return false;
         };
@@ -1693,8 +1697,7 @@ impl Engine {
                         peer.hold_until = Some(now + backoff(peer.probe_failures));
                         self.counters.inc("probe_failed");
                     }
-                } else if peer.probe.is_some() {
-                    let p = peer.probe.as_mut().expect("sondeo");
+                } else if let Some(p) = peer.probe.as_mut() {
                     let due = now >= p.next_at;
                     let needs_relay = now.duration_since(p.started) >= RELAY_AFTER_PROBE;
                     if due {

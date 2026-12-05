@@ -7,6 +7,7 @@
 //! coordinator, la prueba de posesión del dispositivo, las cookies anti-spoofing y el tramado TCP.
 
 use atenea_identity::{DeviceId, NetworkId, PublicKey};
+use atenea_protocol::fixed;
 use blake2::{Blake2s256, Digest};
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use std::net::{IpAddr, SocketAddr};
@@ -139,7 +140,7 @@ pub enum Message<'a> {
 }
 
 fn be64(b: &[u8]) -> u64 {
-    u64::from_be_bytes(b[..8].try_into().expect("8 bytes"))
+    u64::from_be_bytes(fixed(&b[..8]))
 }
 
 /// Parseo estricto de un mensaje (un datagrama UDP o el cuerpo de una trama TCP).
@@ -163,15 +164,15 @@ pub fn parse(buf: &[u8]) -> Result<Message<'_>, ParseError> {
                 return Err(ParseError::BadLength);
             }
             Ok(Message::CookieReq {
-                relay_id: body[..16].try_into().expect("16"),
+                relay_id: fixed(&body[..16]),
             })
         }
         ty::COOKIE => {
             if body.len() != 32 {
                 return Err(ParseError::BadLength);
             }
-            let relay_id = body[..16].try_into().expect("16");
-            let cookie = body[16..].try_into().expect("16");
+            let relay_id = fixed(&body[..16]);
+            let cookie = fixed(&body[16..]);
             Ok(Message::Cookie { relay_id, cookie })
         }
         ty::ALLOC => {
@@ -183,11 +184,11 @@ pub fn parse(buf: &[u8]) -> Result<Message<'_>, ParseError> {
                 return Err(ParseError::BadLength);
             }
             Ok(Message::Alloc {
-                relay_id: body[..16].try_into().expect("16"),
-                cookie: body[16..32].try_into().expect("16"),
+                relay_id: fixed(&body[..16]),
+                cookie: fixed(&body[16..32]),
                 ts: be64(&body[32..]),
                 token: &body[42..42 + TOKEN_LEN],
-                sig: body[42 + TOKEN_LEN..].try_into().expect("64"),
+                sig: fixed(&body[42 + TOKEN_LEN..]),
             })
         }
         ty::ALLOC_OK => {
@@ -424,15 +425,15 @@ impl RelayToken {
         }
         let arr = |from: usize, n: usize| &b[from..from + n];
         Ok(RelayToken {
-            relay_id: arr(5, 16).try_into().expect("16"),
-            network_id: arr(21, 16).try_into().expect("16"),
-            src_device: arr(37, 16).try_into().expect("16"),
-            dst_device: arr(53, 16).try_into().expect("16"),
-            src_identity_pub: arr(69, 32).try_into().expect("32"),
+            relay_id: fixed(arr(5, 16)),
+            network_id: fixed(arr(21, 16)),
+            src_device: fixed(arr(37, 16)),
+            dst_device: fixed(arr(53, 16)),
+            src_identity_pub: fixed(arr(69, 32)),
             not_before: be64(arr(101, 8)),
             not_after: be64(arr(109, 8)),
-            token_id: arr(117, 8).try_into().expect("8"),
-            signature: arr(TOKEN_SIGNED_LEN, SIG_LEN).try_into().expect("64"),
+            token_id: fixed(arr(117, 8)),
+            signature: fixed(arr(TOKEN_SIGNED_LEN, SIG_LEN)),
         })
     }
 
@@ -539,7 +540,7 @@ impl CookieMaker {
         h.update(src.port().to_be_bytes());
         h.update(bucket.to_be_bytes());
         let d = h.finalize();
-        d[..COOKIE_LEN].try_into().expect("16")
+        fixed(&d[..COOKIE_LEN])
     }
 
     /// Cookie vigente (cubos de 60 s) ligada a la dirección de origen.

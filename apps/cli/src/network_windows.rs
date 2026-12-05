@@ -86,7 +86,9 @@ pub fn result_json(outcome: &Result<(), String>) -> Vec<u8> {
                 .collect(),
         ),
     };
-    serde_json::to_vec(&serde_json::json!({ "ok": ok, "message": message })).expect("serializable")
+    serde_json::json!({ "ok": ok, "message": message })
+        .to_string()
+        .into_bytes()
 }
 
 #[cfg(windows)]

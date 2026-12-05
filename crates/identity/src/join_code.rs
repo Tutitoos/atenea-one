@@ -220,14 +220,14 @@ impl JoinCode {
             return Err(JoinCodeError::InvalidConnectivity);
         }
         let url = r.string(JoinCodeError::InvalidUrl)?;
-        let network_id = r.take(16)?.try_into().expect("longitud fija");
-        let root_anchor = r.take(32)?.try_into().expect("longitud fija");
+        let network_id = r.array::<16>()?;
+        let root_anchor = r.array::<32>()?;
         let name = r.string(JoinCodeError::InvalidName)?;
         let connectivity = (flags & FLAG_CONNECTIVITY != 0)
             .then(|| -> Result<Connectivity, JoinCodeError> {
                 let stun_host = r.string(JoinCodeError::InvalidConnectivity)?;
                 let relay_ca_sha256 = (flags & FLAG_RELAY_CA != 0)
-                    .then(|| r.take(32).map(|b| b.try_into().expect("longitud fija")))
+                    .then(|| r.array::<32>())
                     .transpose()?;
                 Ok(Connectivity {
                     stun_host,
@@ -260,6 +260,14 @@ impl JoinCode {
 
 struct Cursor<'a>(&'a [u8]);
 impl<'a> Cursor<'a> {
+    fn array<const N: usize>(&mut self) -> Result<[u8; N], JoinCodeError> {
+        let (a, rest) = self
+            .0
+            .split_first_chunk::<N>()
+            .ok_or(JoinCodeError::Truncated)?;
+        self.0 = rest;
+        Ok(*a)
+    }
     fn take(&mut self, n: usize) -> Result<&'a [u8], JoinCodeError> {
         if self.0.len() < n {
             return Err(JoinCodeError::Truncated);
@@ -277,7 +285,8 @@ impl<'a> Cursor<'a> {
 fn checksum(payload: &[u8]) -> [u8; 4] {
     let mut m = DOMAIN.to_vec();
     m.extend_from_slice(payload);
-    hash(&m)[..4].try_into().expect("longitud fija")
+    let digest = hash(&m);
+    std::array::from_fn(|i| digest[i])
 }
 
 /// Base32 RFC 4648 sin relleno.
