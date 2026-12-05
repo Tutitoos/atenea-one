@@ -28,4 +28,5 @@ tokio.workspace = true
 [target.'cfg(target_os = "windows")'.dependencies]
 libloading = "=0.9.1"
 tokio.workspace = true
+tracing.workspace = true
 windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Threading"] }

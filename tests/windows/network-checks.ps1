@@ -26,6 +26,39 @@ function Wait-Until([scriptblock]$Check, [int]$Seconds = 120) {
     while ((Get-Date) -lt $deadline) { if (& $Check) { return $true }; Start-Sleep -Milliseconds 300 }
     return $false
 }
+# Los arranques lentos solo se veían cuando el test fallaba. Estas tres funciones dejan en el log, también cuando pasa,
+# cuánto tarda en responder la tubería de estado de una red recién arrancada y en qué fase del agente se va el tiempo.
+# Escriben con Write-Output y no devuelven valor: se llaman como instrucción, nunca dentro de una condición.
+function Show-BootTimings([string]$Log, [string]$Label) {
+    try {
+        $lines = @(Get-Content -LiteralPath $Log -Encoding UTF8 -ErrorAction Stop | Where-Object { $_ -match 'fase=' })
+        foreach ($line in $lines) { Write-Output "MEDIDA fases ${Label}: $line" }
+        if ($lines.Count -eq 0) { Write-Output "MEDIDA fases ${Label}: el agent.log no tiene líneas de fase" }
+    } catch { Write-Output "MEDIDA fases ${Label}: no se pudo leer ${Log}: $_" }
+}
+function Assert-PipeResponds([string]$Pipe, [string]$Label, [string]$AgentLog, [string]$Message) {
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    $ok = Wait-Until { try { Invoke-Cli status --socket $Pipe | Out-Null; $true } catch { $false } }
+    Write-Output ('MEDIDA arranque {0}: la tubería respondió en {1} ms (ok={2})' -f $Label, [int]$watch.Elapsed.TotalMilliseconds, $ok)
+    Show-BootTimings $AgentLog $Label
+    Assert-True $ok $Message
+}
+# Instalar el adaptador es trabajo de PnP: setupapi.dev.log guarda inicio y fin de cada sección de instalación de Wintun.
+function Show-WintunInstallLog {
+    Write-Output '=== setupapi.dev.log: secciones de instalación de Wintun ==='
+    try {
+        $sections = [System.Collections.Generic.List[string]]::new()
+        $title = ''; $start = ''; $hit = $false
+        foreach ($line in (Get-Content -LiteralPath (Join-Path $env:windir 'INF\setupapi.dev.log') -ErrorAction Stop)) {
+            if ($line -match '^>>>  \[(.+)\]') { $title = $Matches[1]; $start = ''; $hit = $false }
+            elseif ($line -match '^>>>  Section start (.+)$') { $start = $Matches[1] }
+            elseif ($line -match '^<<<  Section end (.+)$') { if ($hit) { $sections.Add("$title | inicio $start | fin $($Matches[1])") }; $hit = $false }
+            elseif ($line -match 'wintun') { $hit = $true }
+        }
+        if ($sections.Count -eq 0) { Write-Output 'sin secciones de Wintun' }
+        $sections | Select-Object -Last 40 | ForEach-Object { Write-Output $_ }
+    } catch { Write-Output "No se pudo leer setupapi.dev.log: $_" }
+}
 function Invoke-Cli {
     # En PowerShell 5.1 el stderr de una orden nativa con `2>&1` y ErrorActionPreference=Stop es una excepción.
     $previous = $ErrorActionPreference
@@ -98,7 +131,8 @@ trust_anchor = "$anchor"
     $failure = & "$env:SystemRoot/System32/sc.exe" qfailure $svc | Out-String
     Assert-True ($failure -match '5000' -and $failure -match '15000' -and $failure -match '60000') "recuperación SCM: $failure"
     # El agente contesta por su tubería de estado y el adaptador lleva como GUID el UUID de la red.
-    Assert-True (Wait-Until { try { Invoke-Cli status --socket $statusPipe | Out-Null; $true } catch { $false } }) 'la tubería de estado no responde'
+    Assert-PipeResponds $statusPipe 'up-down' (Join-Path $device 'agent.log') 'la tubería de estado no responde'
+    Show-WintunInstallLog
     $nic = Get-NetAdapter -Name $adapter -IncludeHidden -ErrorAction SilentlyContinue
     Assert-True ($null -ne $nic -and $nic.InterfaceGuid -ieq "{$netId}") "adaptador: $($nic | Out-String)"
     $listed = @(Invoke-Cli network list --json | ConvertFrom-Json)
@@ -190,7 +224,7 @@ trust_anchor = "$anchor"
         $s = Service-Info-Of $n.Service
         Assert-True ($s.State -eq 'Running' -and $s.StartMode -eq 'Manual') "servicio $($n.Service): $($s.State)/$($s.StartMode)"
         $pipe = $n.Pipe
-        Assert-True (Wait-Until { try { Invoke-Cli status --socket $pipe | Out-Null; $true } catch { $false } }) "la tubería $pipe no responde"
+        Assert-PipeResponds $n.Pipe "red-$($n.Short)" (Join-Path $data "networks\$($n.Id)\device\agent.log") "la tubería $($n.Pipe) no responde"
         $nic = Get-NetAdapter -Name $n.Alias -IncludeHidden -ErrorAction SilentlyContinue
         Assert-True ($null -ne $nic -and $nic.InterfaceGuid -ieq "{$($n.Id)}") "adaptador de $($n.Short): $($nic | Out-String)"
     }
@@ -293,7 +327,7 @@ trust_anchor = "$anchor"
     $failureA = & "$env:SystemRoot/System32/sc.exe" qfailure $nets[0].Service | Out-String
     Assert-True ($failureA -match '5000' -and $failureA -match '15000' -and $failureA -match '60000') "la actualización no restableció la recuperación SCM de A: $failureA"
     $pipeA = $nets[0].Pipe
-    Assert-True (Wait-Until { try { Invoke-Cli status --socket $pipeA | Out-Null; $true } catch { $false } }) 'A no responde tras actualizar'
+    Assert-PipeResponds $pipeA 'tras-actualizar-A' (Join-Path $data "networks\$($nets[0].Id)\device\agent.log") 'A no responde tras actualizar'
     Assert-True (-not (Get-Service AteneaAgent -ErrorAction SilentlyContinue)) 'la actualización registró AteneaAgent'
     # /PURGE con redes unidas se rechaza antes de tocar nada.
     Assert-True ((Uninstall-Atenea @('/PURGE')) -eq 2) '/PURGE con redes unidas debía rechazarse'
@@ -319,6 +353,7 @@ trust_anchor = "$anchor"
     Write-Output 'NETWORK INSTALADOR: OK'
 } catch {
     Show-NetworkState
+    Show-WintunInstallLog
     throw
 } finally {
     foreach ($p in $script:servers) { try { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } catch {} }

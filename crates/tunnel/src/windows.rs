@@ -132,6 +132,7 @@ impl Tun {
         let adapter_name = wide(name)?;
         let tunnel_type = wide("Atenea")?;
         let path = dll_path()?;
+        let phase = std::time::Instant::now();
         // SAFETY: ruta absoluta de instalación privada; ABI de Wintun 0.14.1 y símbolos comprobados.
         let inner = unsafe {
             let library = Library::new(&path).map_err(|e| {
@@ -159,6 +160,12 @@ impl Tun {
             let release = symbol!("WintunReleaseReceivePacket", Release);
             let allocate = symbol!("WintunAllocateSendPacket", Allocate);
             let send = symbol!("WintunSendPacket", Release);
+            tracing::info!(
+                fase = "wintun_carga",
+                elapsed_ms = phase.elapsed().as_millis() as u64,
+                "adaptador: DLL y símbolos cargados"
+            );
+            let phase = std::time::Instant::now();
             let stop = CreateEventW(std::ptr::null(), 1, 0, std::ptr::null());
             if stop.is_null() {
                 return Err(io::Error::last_os_error());
@@ -168,14 +175,28 @@ impl Tun {
                 tunnel_type.as_ptr(),
                 guid.as_ref().map_or(std::ptr::null(), std::ptr::from_ref),
             );
-            if adapter.is_null() {
-                let error = io::Error::last_os_error();
+            // El error del sistema se lee antes de registrar: escribir el log podría pisar GetLastError.
+            let create_error = adapter.is_null().then(io::Error::last_os_error);
+            tracing::info!(
+                fase = "wintun_crear",
+                elapsed_ms = phase.elapsed().as_millis() as u64,
+                ok = create_error.is_none(),
+                "adaptador: WintunCreateAdapter"
+            );
+            if let Some(error) = create_error {
                 CloseHandle(stop);
                 return Err(error);
             }
+            let phase = std::time::Instant::now();
             let session = start(adapter, 0x400000);
-            if session.is_null() {
-                let error = io::Error::last_os_error();
+            let session_error = session.is_null().then(io::Error::last_os_error);
+            tracing::info!(
+                fase = "wintun_sesion",
+                elapsed_ms = phase.elapsed().as_millis() as u64,
+                ok = session_error.is_none(),
+                "adaptador: WintunStartSession"
+            );
+            if let Some(error) = session_error {
                 close(adapter);
                 CloseHandle(stop);
                 return Err(error);
