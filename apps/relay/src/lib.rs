@@ -97,12 +97,12 @@ impl Runtime {
     }
     /// Devuelve `true` si la respuesta incluye `ALLOC_OK` para `binding` (sin recorrer la tabla).
     pub(crate) async fn message(&self, binding: Binding, body: &[u8]) -> bool {
-        let outputs =
-            self.shared
-                .lock()
-                .expect("mutex envenenado")
-                .state
-                .process(binding, body, self.now());
+        let outputs = self
+            .shared
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .state
+            .process(binding, body, self.now());
         let allocated = outputs.iter().any(|(to, out)| {
             *to == binding && out.get(2) == Some(&atenea_relay_core::ty::ALLOC_OK)
         });
