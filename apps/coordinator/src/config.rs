@@ -8,10 +8,40 @@ use figment::{
 use serde::{Deserialize, Serialize};
 use std::{os::unix::fs::PermissionsExt, path::PathBuf};
 
+/// Identificador de relay: 16 bytes no nulos. En la configuración y en el JSON son 32 hex minúsculos; se valida
+/// al leerlo, así que quien lo usa ya tiene los bytes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct RelayId(pub [u8; 16]);
+
+impl TryFrom<String> for RelayId {
+    type Error = &'static str;
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        const MSG: &str = "relay_id requiere 32 caracteres hex minúsculos y no puede ser cero";
+        if text.len() != 32
+            || !text
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+            || text.bytes().all(|b| b == b'0')
+        {
+            return Err(MSG);
+        }
+        let mut id = [0; 16];
+        hex::decode_to_slice(&text, &mut id).map_err(|_| MSG)?;
+        Ok(Self(id))
+    }
+}
+
+impl From<RelayId> for String {
+    fn from(id: RelayId) -> Self {
+        hex::encode(id.0)
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Relay {
-    pub relay_id: String,
+    pub relay_id: RelayId,
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub udp: Option<String>,
@@ -182,15 +212,6 @@ impl Config {
             return Err("relays admite como máximo cuatro entradas");
         }
         for relay in &self.relays {
-            if relay.relay_id.len() != 32
-                || !relay
-                    .relay_id
-                    .bytes()
-                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-                || relay.relay_id.bytes().all(|b| b == b'0')
-            {
-                return Err("relay_id requiere 32 caracteres hex minúsculos y no puede ser cero");
-            }
             if self.relays.iter().any(|other| {
                 !std::ptr::eq(relay, other)
                     && (relay.relay_id == other.relay_id || relay.name == other.name)

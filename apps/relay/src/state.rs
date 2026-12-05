@@ -36,8 +36,12 @@ pub struct State {
     issuers: wire::Issuers,
 }
 impl State {
-    pub fn new(config: Config, issuers: Vec<[u8; 32]>, secret: [u8; 32]) -> Self {
-        let relay_id = config.id().expect("relay_id validado");
+    pub fn new(
+        relay_id: wire::RelayId,
+        config: Config,
+        issuers: Vec<[u8; 32]>,
+        secret: [u8; 32],
+    ) -> Self {
         Self {
             config,
             relay_id,
@@ -267,6 +271,7 @@ mod tests {
     #[test]
     fn expired_cookie_sweep_and_peer_state() {
         let mut s = State::new(
+            [0x11; 16],
             Config {
                 relay_id: "11".repeat(16),
                 ..Config::default()
@@ -324,7 +329,12 @@ mod tests {
                 alloc_per_second: 100,
                 ..Config::default()
             };
-            let mut s = State::new(c, vec![key(1).verifying_key().to_bytes()], [0; 32]);
+            let mut s = State::new(
+                c.id().unwrap(),
+                c,
+                vec![key(1).verifying_key().to_bytes()],
+                [0; 32],
+            );
             let a = Binding::Udp("127.0.0.1:1".parse().unwrap());
             let b = Binding::Udp("127.0.0.1:2".parse().unwrap());
             alloc(&mut s, a, 2, 3, 100_000);
@@ -342,7 +352,12 @@ mod tests {
             alloc_per_second: 1,
             ..Config::default()
         };
-        let mut s = State::new(c, vec![key(1).verifying_key().to_bytes()], [0; 32]);
+        let mut s = State::new(
+            c.id().unwrap(),
+            c,
+            vec![key(1).verifying_key().to_bytes()],
+            [0; 32],
+        );
         let a = Binding::Tcp(1, "127.0.0.1".parse().unwrap());
         let b = Binding::Tcp(2, "127.0.0.2".parse().unwrap());
         let out = alloc(&mut s, a, 2, 3, 100_000);
@@ -391,7 +406,12 @@ mod tests {
             alloc_per_second: 100,
             ..Config::default()
         };
-        let mut s = State::new(c, vec![key(1).verifying_key().to_bytes()], [0; 32]);
+        let mut s = State::new(
+            c.id().unwrap(),
+            c,
+            vec![key(1).verifying_key().to_bytes()],
+            [0; 32],
+        );
         let a = Binding::Tcp(1, "2001:db8:1:2::1".parse().unwrap());
         let same = Binding::Tcp(2, "2001:db8:1:2:aaaa::2".parse().unwrap());
         let other = Binding::Tcp(3, "2001:db8:1:3::1".parse().unwrap());
@@ -419,11 +439,13 @@ mod tests {
             ..Config::default()
         };
         let mut a = State::new(
+            config("11").id().unwrap(),
             config("11"),
             vec![key(1).verifying_key().to_bytes()],
             [8; 32],
         );
         let mut b = State::new(
+            config("12").id().unwrap(),
             config("12"),
             vec![key(1).verifying_key().to_bytes()],
             [8; 32],
@@ -516,7 +538,12 @@ mod tests {
             alloc_per_second: 100,
             ..Config::default()
         };
-        let mut state = State::new(config, vec![key(1).verifying_key().to_bytes()], [8; 32]);
+        let mut state = State::new(
+            config.id().unwrap(),
+            config,
+            vec![key(1).verifying_key().to_bytes()],
+            [8; 32],
+        );
         let binding = Binding::Tcp(1, "127.0.0.1".parse().unwrap());
         let token = RelayToken::issue(
             &key(1),

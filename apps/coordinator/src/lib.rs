@@ -505,14 +505,11 @@ async fn relay(
         return Err(ApiError::rate());
     }
     let issue = |relay: &config::Relay, src, dst, key| {
-        let mut relay_id = [0; 16];
-        hex::decode_to_slice(&relay.relay_id, &mut relay_id)
-            .expect("relay_id validado al arrancar");
         let random = atenea_identity::generate_seed();
         STANDARD.encode(
             atenea_relay_core::RelayToken::issue(
                 signer,
-                relay_id,
+                relay.relay_id.0,
                 network,
                 src,
                 dst,

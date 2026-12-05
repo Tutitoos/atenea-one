@@ -1038,14 +1038,16 @@ fn relay_config_validation_key_permissions_and_print_command() {
     ] {
         let mut relay = valid.clone();
         relay["relay_id"] = json!(id);
-        config.relays = serde_json::from_value(json!([relay])).unwrap();
-        assert!(Coordinator::new(config.clone()).is_err());
+        assert!(
+            serde_json::from_value::<Vec<atenea_coordinator::config::Relay>>(json!([relay]))
+                .is_err()
+        );
     }
     for duplicate_id in [true, false] {
         config = key.config();
         config.anchors = vec![hex::encode(signing_key([1; 32]).verifying_key().to_bytes())];
         if duplicate_id {
-            config.relays[1].relay_id = config.relays[0].relay_id.clone();
+            config.relays[1].relay_id = config.relays[0].relay_id;
         } else {
             config.relays[1].name = config.relays[0].name.clone();
         }
