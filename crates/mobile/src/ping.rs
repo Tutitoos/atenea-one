@@ -117,6 +117,8 @@ pub(crate) fn run(
     let _armed = Armed(tun);
     let mut sent_at: Vec<Instant> = Vec::new();
     let mut rtts: Vec<f64> = Vec::new();
+    // Un eco duplicado por la red o por dos caminos no cuenta dos veces: `received` nunca pasa de `sent`.
+    let mut answered = [false; PACKETS as usize];
     for seq in 0..PACKETS {
         sent_at.push(Instant::now());
         tun.push_packet(echo_request(me, peer, seq));
@@ -125,7 +127,9 @@ pub(crate) fn run(
             let Ok(got) = rx.recv_timeout(left) else {
                 break;
             };
-            if let Some(t) = sent_at.get(usize::from(got)) {
+            if let Some(t) = sent_at.get(usize::from(got))
+                && !std::mem::replace(&mut answered[usize::from(got)], true)
+            {
                 rtts.push(t.elapsed().as_secs_f64() * 1000.0);
             }
         }
@@ -195,6 +199,26 @@ mod tests {
         assert_eq!(v["loss_pct"], 40.0);
         assert!(v["min_ms"].as_f64().is_some());
         assert!(leak_rx.recv_timeout(Duration::from_millis(100)).is_err());
+    }
+
+    #[test]
+    fn duplicated_reply_is_counted_once() {
+        let tun = TunChannels::new();
+        let (mut rx, tx) = crate::lock(&tun.engine_side).take().unwrap();
+        std::thread::spawn(move || {
+            while let Some(p) = rx.blocking_recv() {
+                let r = reply(&p);
+                if tx.blocking_send(r.clone()).is_err() || tx.blocking_send(r).is_err() {
+                    break;
+                }
+            }
+        });
+        let reader = tun.clone();
+        std::thread::spawn(move || while reader.next_outbound().is_some() {});
+        let out = run(&tun, ME, PEER, Duration::from_millis(60)).unwrap();
+        let v: Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(v["received"], 5);
+        assert_eq!(v["loss_pct"], 0.0);
     }
 
     #[test]
