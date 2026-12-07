@@ -850,6 +850,7 @@ async fn run_loop<H: HostNetwork>(
     let mut routes_declared = false;
     let mut endpoint_task: Option<tokio::task::JoinHandle<Result<Vec<IpAddr>, String>>> = None;
     let mut endpoint_started: Option<Instant> = None;
+    let mut endpoints_ok_at: Option<Instant> = None;
     let mut tunnel_routes_task: Option<
         tokio::task::JoinHandle<Result<Vec<atenea_identity::Prefix>, String>>,
     > = None;
@@ -948,15 +949,14 @@ async fn run_loop<H: HostNetwork>(
                     if endpoint_task.as_ref().is_some_and(|task| task.is_finished())
                         && let Some(task) = endpoint_task.take()
                     {
-                        let resolved = task.await.ok().and_then(Result::ok);
-                        if rt.resolved_endpoints != resolved {
-                            rt.resolved_endpoints = resolved;
+                        let result = task.await.ok().and_then(Result::ok);
+                        if endpoints_after_resolution(&mut rt.resolved_endpoints, &mut endpoints_ok_at, result, now) {
                             rt.seen = None;
                         }
                     }
                     let refresh = endpoint_started.is_none_or(|started| now.duration_since(started) >= Duration::from_secs(10));
-                    // Una sola resolución bloqueante en vuelo; no bloquea TUN/IPC ni acumula hilos.
-                    if refresh && endpoint_task.is_some() && rt.resolved_endpoints.take().is_some() {
+                    // Las IP conocidas solo se olvidan (y con ellas las rutas) si llevan más de `ENDPOINT_GRACE` sin renovarse.
+                    if endpoints_expired(endpoints_ok_at, now) && rt.resolved_endpoints.take().is_some() {
                         rt.seen = None;
                     }
                     if refresh && endpoint_task.is_none() && (rt.cfg.sync.is_some() || rt.cfg.coordinator.is_some()) {
@@ -1528,6 +1528,93 @@ struct CoordStatus {
     announces: u64,
     events: u64,
     rendezvous: u64,
+}
+
+/// Cuánto se siguen dando por buenas las IP de los endpoints del plano de control cuando no se consigue renovarlas
+/// (DNS lento o caído). Sus IP cambian en horas, no en segundos; pasado el plazo se retiran las rutas de subred.
+const ENDPOINT_GRACE: Duration = Duration::from_secs(300);
+
+/// Aplica el resultado de una resolución terminada: un éxito sustituye lo conocido; un fallo lo conserva (caduca por
+/// tiempo, no por fallar). Devuelve si lo conocido cambió y hay que volver a aplicar la configuración.
+fn endpoints_after_resolution(
+    known: &mut Option<Vec<IpAddr>>,
+    last_ok: &mut Option<Instant>,
+    result: Option<Vec<IpAddr>>,
+    now: Instant,
+) -> bool {
+    let Some(resolved) = result else {
+        return false;
+    };
+    *last_ok = Some(now);
+    if known.as_ref() == Some(&resolved) {
+        return false;
+    }
+    *known = Some(resolved);
+    true
+}
+
+/// ¿Lleva más de `ENDPOINT_GRACE` sin una resolución correcta? Sin ninguna previa no hay nada que caducar.
+fn endpoints_expired(last_ok: Option<Instant>, now: Instant) -> bool {
+    last_ok.is_some_and(|t| now.duration_since(t) >= ENDPOINT_GRACE)
+}
+
+#[cfg(test)]
+mod endpoint_grace_tests {
+    use super::*;
+
+    fn ip(last: u8) -> IpAddr {
+        IpAddr::from([192, 0, 2, last])
+    }
+
+    #[test]
+    fn a_slow_or_failed_resolution_keeps_the_known_endpoints_until_the_grace_ends() {
+        let start = Instant::now();
+        let (mut known, mut ok_at) = (None, None);
+        assert!(endpoints_after_resolution(
+            &mut known,
+            &mut ok_at,
+            Some(vec![ip(1)]),
+            start
+        ));
+        // Un fallo no borra lo conocido ni mueve la marca de la última resolución buena.
+        assert!(!endpoints_after_resolution(
+            &mut known,
+            &mut ok_at,
+            None,
+            start + Duration::from_secs(60)
+        ));
+        assert_eq!(known, Some(vec![ip(1)]));
+        assert!(!endpoints_expired(
+            ok_at,
+            start + ENDPOINT_GRACE - Duration::from_secs(1)
+        ));
+        assert!(endpoints_expired(ok_at, start + ENDPOINT_GRACE));
+        // Una resolución buena renueva el plazo; si trae las mismas IP no hay nada que reaplicar.
+        let later = start + Duration::from_secs(250);
+        assert!(!endpoints_after_resolution(
+            &mut known,
+            &mut ok_at,
+            Some(vec![ip(1)]),
+            later
+        ));
+        assert!(!endpoints_expired(ok_at, later + Duration::from_secs(250)));
+        // Con IP distintas sí.
+        assert!(endpoints_after_resolution(
+            &mut known,
+            &mut ok_at,
+            Some(vec![ip(2)]),
+            later
+        ));
+        assert_eq!(known, Some(vec![ip(2)]));
+    }
+
+    #[test]
+    fn nothing_expires_before_the_first_successful_resolution() {
+        assert!(!endpoints_expired(
+            None,
+            Instant::now() + Duration::from_secs(3600)
+        ));
+    }
 }
 
 fn protected_endpoints(
