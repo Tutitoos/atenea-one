@@ -496,16 +496,31 @@ pub fn network_service_url(
     atenea_enroll::service_url(&status, &device_id, port).or_else(fail)
 }
 
-/// Sustituye un fichero de configuración de forma atómica (mismo directorio, luego renombrar).
+/// Sustituye un fichero de configuración de forma duradera: temporal nuevo (0600 en Unix), `sync_all`, renombrar
+/// y limpiar el temporal si algo falla.
 #[expect(
     clippy::disallowed_methods,
     reason = "reimplementa el reemplazo duradero (create_new, sync_all, rename) porque PrivateFiles es pub(crate) (ADR-008)"
 )]
 fn replace_text(path: &Path, text: &str) -> Res<()> {
+    use std::io::Write;
     let tmp = path.with_extension("tmp");
-    std::fs::write(&tmp, text)
-        .and_then(|()| std::fs::rename(&tmp, path))
-        .or_else(|e| fail(format!("{}: {e}", path.display())))
+    // Un temporal que dejó una ejecución interrumpida no debe bloquear el `create_new` de abajo.
+    let _ = std::fs::remove_file(&tmp);
+    let write = || -> std::io::Result<()> {
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        let mut file = options.open(&tmp)?;
+        file.write_all(text.as_bytes())?;
+        file.sync_all()?;
+        std::fs::rename(&tmp, path)
+    };
+    write().or_else(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        fail(format!("{}: {e}", path.display()))
+    })
 }
 
 /// Activa o apaga la publicación de los servicios de este dispositivo en una red (`[services] publish`, ADR-024).
@@ -1289,6 +1304,25 @@ mod tests {
             notifications_get(root).is_err(),
             "un fichero ilegible no se toma por apagado"
         );
+    }
+
+    #[test]
+    fn replace_text_keeps_the_file_private_and_leaves_no_temporary() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("at-rep-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        // Un temporal abandonado por una ejecución anterior no impide el reemplazo.
+        std::fs::write(dir.join("config.tmp"), "basura").unwrap();
+        replace_text(&path, "uno").unwrap();
+        replace_text(&path, "dos").unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "dos");
+        assert_eq!(
+            std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+        assert!(!dir.join("config.tmp").exists());
     }
 
     #[test]
