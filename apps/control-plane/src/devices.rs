@@ -596,6 +596,12 @@ pub async fn revoke_in(
             Err(ApiError::not_found())
         };
     }
+    // Los códigos de unión sin usar que creó el dispositivo (delegado, ADR-026) mueren con él: con su permiso
+    // retirado, un código vivo permitiría seguir dando de alta equipos en su nombre hasta que caducara.
+    sqlx::query("DELETE FROM enrollment_tokens WHERE created_by_device=$1 AND consumed_at IS NULL")
+        .bind(dev)
+        .execute(&mut *tx)
+        .await?;
     let freed: Vec<String> =
         sqlx::query_scalar("DELETE FROM ip_allocations WHERE device_id=$1 RETURNING host(addr)")
             .bind(dev)
