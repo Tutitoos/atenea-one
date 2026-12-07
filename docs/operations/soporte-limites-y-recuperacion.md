@@ -119,7 +119,7 @@ Corregir reloj/NTP y comprobar la causa; parar el agente. Usar, con la ruta priv
 atenea-agent reset-clock --config /etc/atenea/agent.toml
 ```
 
-[Semántica](../../apps/agent/README.md#transporte-estado-y-recuperación): borra **solo hora máxima observada**, conserva versión, serial y anclas. Reiniciar y comprobar configuración legítima vigente. No borrar `state.bin`, rebajar versión ni reemplazar trust anchors para eludir un rechazo. Un reloj fuera de tolerancia debe fallar cerrado, no habilitar tráfico indefinidamente.
+[Semántica](../../apps/agent/README.md#transporte-estado-y-recuperación): borra **solo hora máxima observada**, conserva versión, serial y anclas. Reiniciar y comprobar configuración legítima vigente. No borrar `state.bin`, rebajar versión ni reemplazar trust anchors para eludir un rechazo. Si `state.bin` falta en un agente que ya había arrancado (junto a él queda `state.init`), el agente no arranca: restaurar la copia; solo si la pérdida es intencional, borrar `state.init` para empezar de cero. Un reloj fuera de tolerancia debe fallar cerrado, no habilitar tráfico indefinidamente.
 
 ## Revocación con control plane caído
 
