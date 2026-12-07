@@ -291,7 +291,7 @@ mod imp {
     use std::os::unix::fs::PermissionsExt;
     use std::path::{Path, PathBuf};
     use std::process::Command;
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     pub struct Ctx {
         root: PathBuf,
@@ -938,13 +938,21 @@ mod imp {
         Ok(())
     }
 
-    /// Para la instancia; `Ok(false)` si no estaba iniciada. Espera a que el socket desaparezca.
+    /// Para la instancia; `Ok(false)` si no estaba iniciada. Espera a que el socket desaparezca y falla si no lo hace.
     fn stop(ctx: &Ctx, m: &Meta) -> Result<bool, String> {
+        stop_waiting(ctx, m, Duration::from_secs(5))
+    }
+
+    fn stop_waiting(ctx: &Ctx, m: &Meta, wait: Duration) -> Result<bool, String> {
         let service = backend(ctx, m);
         if m.service_backend.is_some_and(|old| old != service) {
             return Err("la red usa otro gestor; utiliza --backend auto para pararla".into());
         }
         if service != Service::Process {
+            // `up` guarda el gestor al iniciar: sin él la red nunca se inició y no hay unidad que parar.
+            if m.service_backend.is_none() {
+                return Ok(false);
+            }
             network_service::stop(service, &m.network_id)?;
             return Ok(true);
         }
@@ -963,9 +971,14 @@ mod imp {
                 e
             }
         })?;
-        for _ in 0..50 {
-            if crate::ask(&control, "status").is_err() {
-                break;
+        let deadline = Instant::now() + wait;
+        while crate::ask(&control, "status").is_ok() {
+            if Instant::now() >= deadline {
+                return Err(format!(
+                    "el agente de «{}» no se detuvo en {} s",
+                    m.name,
+                    wait.as_secs_f32()
+                ));
             }
             std::thread::sleep(Duration::from_millis(100));
         }
@@ -3093,6 +3106,28 @@ mod imp {
             request.join().unwrap();
             assert!(error.contains("YA está revocado"));
             assert!(c.device_dir(A).join("identity.key").exists());
+            std::fs::remove_dir_all(d).unwrap();
+        }
+
+        #[test]
+        fn stop_of_a_network_that_was_never_started_has_no_unit_to_stop() {
+            let d = temp("parada-nunca-iniciada");
+            let mut c = ctx(&d);
+            c.backend = Backend::System;
+            let m = fake_meta(A, "Casa", "atenea0", 51820, 1);
+            assert_eq!(stop(&c, &m), Ok(false));
+            std::fs::remove_dir_all(d).unwrap();
+        }
+
+        #[test]
+        fn stop_fails_when_the_agent_keeps_answering() {
+            let d = temp("parada-viva");
+            let c = ctx(&d);
+            let m = fake_meta(A, "Casa", "atenea0", 51820, 1);
+            std::fs::create_dir_all(c.run_dir(A)).unwrap();
+            let _agent = fake_agent(&c.run_dir(A).join("control.sock"), 30, |_| "{}".into());
+            let error = stop_waiting(&c, &m, Duration::from_millis(300)).unwrap_err();
+            assert!(error.contains("no se detuvo"), "{error}");
             std::fs::remove_dir_all(d).unwrap();
         }
 

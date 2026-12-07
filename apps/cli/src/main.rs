@@ -232,6 +232,14 @@ fn run(cmd: Cmd) -> Result<(), String> {
         }
         Cmd::Down { socket } => {
             ask(&socket, "stop")?;
+            // «Para el agente» no es cierto hasta que deja de contestar: si sigue vivo, el código de salida lo dice.
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while ask(&socket, "status").is_ok() {
+                if Instant::now() >= deadline {
+                    return Err("el agente no se detuvo en 5 s".into());
+                }
+                std::thread::sleep(Duration::from_millis(100));
+            }
             Ok(())
         }
         Cmd::Reload { socket } => {
