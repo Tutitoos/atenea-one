@@ -494,6 +494,8 @@ async fn run_loop<H: HostNetwork>(
         noise_pub: noise.public,
         identity_pub: identity.verifying_key().to_bytes(),
     };
+    // Hasta el final del agente: `reset-clock` y un segundo agente con el mismo estado esperan fuera.
+    let _state_lock = state::lock(&cfg.state_dir)?;
     let state = match state::load(&cfg.state_dir)? {
         Some(s) if s.network_id == cfg.network_id && s.device_id == cfg.device_id => s,
         Some(_) => return Err("el estado persistido pertenece a otra red o dispositivo".into()),

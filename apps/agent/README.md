@@ -40,7 +40,7 @@ El estado anti-rollback (`state.bin`) se escribe en un temporal exclusivo y el d
 atenea-agent reset-clock --config /etc/atenea/agent.toml
 ```
 
-Solo borra la hora máxima observada; conserva versión, serial y anclas.
+Solo borra la hora máxima observada; conserva versión, serial y anclas. El agente en marcha tiene un candado exclusivo sobre `state.lock` en el directorio de estado, así que `reset-clock` con el agente vivo falla con «otro proceso usa este estado» en lugar de reescribir el estado por debajo de él, y un segundo agente con el mismo directorio de estado tampoco arranca.
 
 Las concesiones de relay del coordinator se aceptan solo para pares de la configuración, como mucho cuatro relays por concesión y cuatro resoluciones en vuelo; cada dirección se resuelve con plazo y el cliente conecta a la IP verificada (se descartan loopback, enlace local, multicast, la red del túnel y las subredes servidas). Cada entrada lleva `relay_id` y su token de audiencia propio: no se comparte un token entre relays. Solo se admite wire-v2/relay-v2 (TLS ALPN `atenea-relay/2`), sin fallback v1. Las cookies INIT se ligan al endpoint directo o al contexto `(relay_id, red, emisor, receptor)`; UDP y TLS del mismo relay comparten ese contexto. El mensaje 1 conserva sus cupos pre-DH por par configurado y por origen desconocido.
 

@@ -96,9 +96,41 @@ impl Store {
     }
 }
 
+/// Candado exclusivo del directorio de estado: lo tiene el agente mientras corre y `reset_clock` lo pide, para que
+/// un reinicio de reloj no reescriba el estado por debajo de un agente vivo. El sistema lo suelta si el proceso cae.
+pub fn lock(dir: &Path) -> Result<std::fs::File, String> {
+    use std::fs::TryLockError;
+    let file = lock_path(dir);
+    let fail = |e: io::Error| format!("{}: {e}", file.display());
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(std::fs::DirBuilder::new().recursive(true), 0o700)
+        .create(dir)
+        .map_err(fail)?;
+    #[cfg(not(unix))]
+    std::fs::create_dir_all(dir).map_err(fail)?;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let handle = options.open(&file).map_err(fail)?;
+    match handle.try_lock() {
+        Ok(()) => Ok(handle),
+        Err(TryLockError::WouldBlock) => Err(format!(
+            "{}: otro proceso usa este estado (¿el agente está en marcha?)",
+            file.display()
+        )),
+        Err(TryLockError::Error(e)) => Err(fail(e)),
+    }
+}
+
+fn lock_path(dir: &Path) -> PathBuf {
+    dir.join("state.lock")
+}
+
 /// Recuperación explícita de un reloj que estuvo adelantado: borra solo la hora máxima observada
-/// y conserva versión, serial y anclas (el agente debe estar parado).
+/// y conserva versión, serial y anclas. Con el agente parado: si corre, el candado del estado lo impide.
 pub fn reset_clock(dir: &Path) -> Result<(), String> {
+    let _lock = lock(dir)?;
     let mut state = load(dir)?.ok_or("no hay estado persistido")?;
     state.max_time_observed = 0;
     save(dir, &state).map_err(|e| format!("{}: {e}", path(dir).display()))
@@ -193,6 +225,23 @@ mod tests {
         let mut store = Store::new(blocked, old.clone(), 0);
         assert!(store.commit(new, 1).is_err());
         assert_eq!(store.state(), &old);
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn reset_clock_refuses_while_an_agent_holds_the_state() {
+        let d = tmpdir("j");
+        let (_, mut new) = sample();
+        new.max_time_observed = 2_000_000_000;
+        save(&d, &new).unwrap();
+        let agent = lock(&d).unwrap();
+        assert!(lock(&d).is_err(), "dos agentes no comparten estado");
+        let err = reset_clock(&d).unwrap_err();
+        assert!(err.contains("en marcha"), "{err}");
+        assert_eq!(load(&d).unwrap().unwrap().max_time_observed, 2_000_000_000);
+        drop(agent);
+        reset_clock(&d).unwrap();
+        assert_eq!(load(&d).unwrap().unwrap().max_time_observed, 0);
         let _ = fs::remove_dir_all(&d);
     }
 
