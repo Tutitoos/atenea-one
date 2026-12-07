@@ -25,6 +25,8 @@ pub async fn serve(
         _=async {while !*stop.borrow() {if stop.changed().await.is_err(){break;}}}=>Ok(()),
     }
 }
+const RECV_ERROR_PAUSE: std::time::Duration = std::time::Duration::from_millis(50);
+
 async fn socket_loop(
     socket: UdpSocket,
     config: &Config,
@@ -33,7 +35,16 @@ async fn socket_loop(
 ) -> io::Result<()> {
     let mut buf = [0; 129];
     loop {
-        let (len, source) = socket.recv_from(&mut buf).await?;
+        // Un error de E/S de un datagrama (ICMP rebotado en Windows, ENOBUFS, cortafuegos) no es motivo para
+        // dejar de dar STUN: se registra y se sigue. La pausa evita girar en vacío si el error es persistente.
+        let (len, source) = match socket.recv_from(&mut buf).await {
+            Ok(received) => received,
+            Err(error) => {
+                tracing::warn!(%error, "stun: error al recibir, se continúa");
+                tokio::time::sleep(RECV_ERROR_PAUSE).await;
+                continue;
+            }
+        };
         let data = &buf[..len];
         if !looks_like_stun(data) {
             continue;
@@ -50,7 +61,9 @@ async fn socket_loop(
             continue;
         }
         let response = encode_binding_success(&tx, source);
-        socket.send_to(&response, source).await?;
+        if let Err(error) = socket.send_to(&response, source).await {
+            tracing::warn!(%error, "stun: error al responder, se continúa");
+        }
     }
 }
 /// Enlaza ambos puertos antes de iniciar el servicio: un fallo no deja medio servidor activo.
