@@ -551,13 +551,35 @@ async fn stream(
         tokio::time::Instant::now() + Duration::from_secs(25),
         Duration::from_secs(25),
     );
+    let mut verified = tokio::time::Instant::now();
     loop {
         tokio::select! {
             message=socket.recv()=>{if !matches!(message,Some(Ok(Message::Pong(_)|Message::Ping(_)|Message::Text(_)|Message::Binary(_)))){break;}}
-            _=ping.tick()=>{if crate::networks::access(&s,&h,net,false).await.is_err() || socket.send(Message::Ping(Bytes::new())).await.is_err(){break;}}
-            event=rx.recv()=>{match event {Ok((n,v)) if n==net && v["seq"].as_u64().is_some_and(|seq|seq>initial_seq)=>{if crate::networks::access(&s,&h,net,false).await.is_err() || socket.send(Message::Text(v.to_string().into())).await.is_err(){break;}},Err(broadcast::error::RecvError::Lagged(_))=>{break;},Err(broadcast::error::RecvError::Closed)=>break,_=>{}}}
+            _=ping.tick()=>{if !still_allowed(&s,&h,net,&mut verified,true).await || socket.send(Message::Ping(Bytes::new())).await.is_err(){break;}}
+            event=rx.recv()=>{match event {Ok((n,v)) if n==net && v["seq"].as_u64().is_some_and(|seq|seq>initial_seq)=>{if !still_allowed(&s,&h,net,&mut verified,false).await || socket.send(Message::Text(v.to_string().into())).await.is_err(){break;}},Err(broadcast::error::RecvError::Lagged(_))=>{break;},Err(broadcast::error::RecvError::Closed)=>break,_=>{}}}
         }
     }
+}
+/// Cada cuánto se vuelve a comprobar, como mucho, que la sesión y la pertenencia siguen vigentes al enviar eventos.
+/// Sin ello cada evento de la red costaba consultas por cada conexión abierta; los eventos solo dicen «cambió X»
+/// (el panel relee por REST, que sí comprueba el acceso), así que perder el acceso se nota con este retraso.
+const RECHECK: Duration = Duration::from_secs(5);
+/// `force` ignora el plazo (el ping de 25 s siempre comprueba).
+async fn still_allowed(
+    s: &AppState,
+    h: &HeaderMap,
+    net: Uuid,
+    verified: &mut tokio::time::Instant,
+    force: bool,
+) -> bool {
+    if !force && verified.elapsed() < RECHECK {
+        return true;
+    }
+    let ok = crate::networks::access(s, h, net, false).await.is_ok();
+    if ok {
+        *verified = tokio::time::Instant::now();
+    }
+    ok
 }
 pub async fn changed(
     State(s): State<AppState>,

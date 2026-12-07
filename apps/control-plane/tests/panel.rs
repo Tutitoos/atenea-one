@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use std::time::Duration;
 use tokio_tungstenite::{
     connect_async,
-    tungstenite::{Error, client::IntoClientRequest},
+    tungstenite::{Error, Message, client::IntoClientRequest},
 };
 use uuid::Uuid;
 
@@ -516,6 +516,62 @@ async fn websocket_seq_es_por_red_y_no_revela_la_actividad_de_otras() {
     // El primer evento propio sigue al hello sin salto: la otra red no cuenta.
     assert_eq!(event(&mut socket).await["seq"].as_u64(), Some(base + 1));
     let _ = socket.close(None).await;
+    server.abort();
+    let _ = server.await;
+    t.finish().await;
+}
+
+#[tokio::test]
+async fn websocket_comprueba_el_acceso_como_mucho_cada_cinco_segundos_y_corta_al_perderlo() {
+    let Some(t) = TestApp::new().await else {
+        return;
+    };
+    let owner = t.user().await;
+    let (_, net) = network(&t, &owner).await;
+    let reporter = device(&t, &owner, net, true).await;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let app = t.app.clone();
+    let server = tokio::spawn(async move {
+        axum::serve(
+            listener,
+            app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+        )
+        .await
+        .unwrap()
+    });
+    let url = format!("ws://{address}/api/v1/networks/{net}/events");
+    let mut socket = websocket(&url, &owner, "http://127.0.0.1:8080")
+        .await
+        .unwrap();
+    assert_eq!(event(&mut socket).await["type"], "hello");
+    sqlx::query("DELETE FROM sessions WHERE user_id = $1")
+        .bind(owner.user)
+        .execute(&t.pool)
+        .await
+        .unwrap();
+    // Dentro del plazo no se vuelve a consultar: el evento llega aunque la sesión ya no exista.
+    assert_eq!(
+        report(&t, &reporter, json!({"paths":[]})).await.status,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(event(&mut socket).await["type"], "changed");
+    // Pasado el plazo, el siguiente evento comprueba, falla y cierra sin enviarlo.
+    tokio::time::sleep(Duration::from_millis(5200)).await;
+    assert_eq!(
+        report(&t, &reporter, json!({"paths":[]})).await.status,
+        StatusCode::NO_CONTENT
+    );
+    let closed = tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            match socket.next().await {
+                None | Some(Err(_) | Ok(Message::Close(_))) => return,
+                Some(Ok(m)) => assert!(!m.is_text(), "no debe enviarse tras perder la sesión"),
+            }
+        }
+    })
+    .await;
+    assert!(closed.is_ok(), "el servidor no cerró la conexión");
     server.abort();
     let _ = server.await;
     t.finish().await;
