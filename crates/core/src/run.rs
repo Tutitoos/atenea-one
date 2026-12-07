@@ -394,6 +394,16 @@ fn boot_phase(phase: &str, since: &mut Instant) {
     *since = Instant::now();
 }
 
+/// Lo mismo para la parada: en Windows una parada llegó a quedarse en `Stop Pending` sin que el registro dijera qué esperaba.
+fn stop_phase(phase: &str, since: &mut Instant) {
+    tracing::info!(
+        fase = phase,
+        elapsed_ms = since.elapsed().as_millis() as u64,
+        "parada"
+    );
+    *since = Instant::now();
+}
+
 pub(crate) async fn run(path: PathBuf) -> Result<(), String> {
     let mut mark = Instant::now();
     let cfg = Config::load(&path)?;
@@ -514,7 +524,10 @@ async fn run_loop<H: HostNetwork>(
         .map(|p| crate::ipc::bind(p, cfg.status_gid, true))
         .transpose()?;
     boot_phase("ipc", &mut mark);
-    netconf.cleanup()?;
+    // Limpieza de restos de una ejecución anterior: si el sistema no responde, se avisa y se arranca igualmente.
+    if let Err(e) = netconf.cleanup() {
+        tracing::warn!(error = %e, "limpieza de red al arrancar fallida; se continúa");
+    }
     boot_phase("netconf_cleanup", &mut mark);
     let resolved_endpoints = if cfg.sync.is_none() && cfg.coordinator.is_none() {
         Some(Vec::new())
@@ -1271,6 +1284,7 @@ async fn run_loop<H: HostNetwork>(
             }
         }
     }
+    let mut mark = Instant::now();
     if let Some(task) = sync_task {
         task.abort();
     }
@@ -1292,15 +1306,22 @@ async fn run_loop<H: HostNetwork>(
     for t in coord_tasks {
         t.abort();
     }
+    stop_phase("tareas_detenidas", &mut mark);
     tracing::info!("cerrando: la interfaz y sus rutas se eliminan al cerrar la TUN");
+    // Un fallo o un timeout aquí no debe saltarse el guardado del estado ni el borrado de los sockets.
     #[cfg(target_os = "windows")]
-    rt.netconf.cleanup()?;
+    if let Err(e) = rt.netconf.cleanup() {
+        tracing::warn!(error = %e, "limpieza de red al parar fallida; se continúa");
+    }
+    stop_phase("netconf_cleanup", &mut mark);
     rt.store.flush();
     let _ = std::fs::remove_file(&rt.cfg.ipc_socket);
     if let Some(path) = &rt.cfg.status_socket {
         let _ = std::fs::remove_file(path);
     }
+    stop_phase("estado_y_sockets", &mut mark);
     drop(rt);
+    stop_phase("cierre_tun", &mut mark);
     tracing::info!("limpieza de red terminada");
     Ok(())
 }

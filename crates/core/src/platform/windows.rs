@@ -9,6 +9,7 @@ use serde::Deserialize;
 use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::{Duration, Instant};
 
 #[derive(Clone)]
 pub struct Binaries {
@@ -51,9 +52,55 @@ fn command(bin: &Path, script: &str) -> Result<Command, String> {
         .arg(format!("{PRELUDE}{script}"));
     Ok(cmd)
 }
+/// Una llamada a PowerShell que no responde (en CI llegó a tardar ~60 s) no debe dejar bloqueado el arranque ni la parada.
+#[cfg(not(all(test, unix)))]
+const POWERSHELL_TIMEOUT: Duration = Duration::from_secs(20);
 #[cfg(not(all(test, unix)))]
 fn output(command: &mut Command) -> std::io::Result<std::process::Output> {
-    command.output()
+    output_within(command, POWERSHELL_TIMEOUT)
+}
+/// Como `Command::output`, pero mata el proceso y devuelve `TimedOut` si no termina dentro de `limit`.
+fn output_within(command: &mut Command, limit: Duration) -> std::io::Result<std::process::Output> {
+    use std::io::Read;
+    use std::process::Stdio;
+    let mut child = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    // Hilos lectores: un proceso con la salida llena no debe bloquearse esperando a que la leamos.
+    let drain = |pipe: Option<Box<dyn Read + Send>>| {
+        std::thread::spawn(move || {
+            let mut bytes = Vec::new();
+            if let Some(mut pipe) = pipe {
+                let _ = pipe.read_to_end(&mut bytes);
+            }
+            bytes
+        })
+    };
+    let stdout = drain(child.stdout.take().map(|p| Box::new(p) as _));
+    let stderr = drain(child.stderr.take().map(|p| Box::new(p) as _));
+    let deadline = Instant::now() + limit;
+    let status = loop {
+        if let Some(status) = child.try_wait()? {
+            break status;
+        }
+        if Instant::now() >= deadline {
+            // Los lectores quedan sueltos: un nieto con la tubería abierta no debe bloquearnos aquí.
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::TimedOut,
+                format!("sin respuesta tras {} s", limit.as_secs()),
+            ));
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    Ok(std::process::Output {
+        status,
+        stdout: stdout.join().unwrap_or_default(),
+        stderr: stderr.join().unwrap_or_default(),
+    })
 }
 fn run(bin: &Path, script: &str) -> Result<Vec<u8>, String> {
     let out = output(&mut command(bin, script)?).map_err(|e| format!("{}: {e}", bin.display()))?;
@@ -412,6 +459,24 @@ impl HostNetwork for Network {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_process_that_does_not_answer_is_killed_at_the_deadline() {
+        let started = Instant::now();
+        let err =
+            output_within(Command::new("sleep").arg("30"), Duration::from_millis(200)).unwrap_err();
+        assert_eq!(err.kind(), std::io::ErrorKind::TimedOut);
+        assert!(started.elapsed() < Duration::from_secs(5));
+        let ok = output_within(
+            Command::new("sh").args(["-c", "printf out; printf err >&2"]),
+            Duration::from_secs(10),
+        )
+        .unwrap();
+        assert_eq!(
+            (ok.stdout.as_slice(), ok.stderr.as_slice()),
+            (&b"out"[..], &b"err"[..])
+        );
+    }
+
     #[test]
     fn windows_json_routes_and_addresses() {
         let routes = br#"{"InterfaceIndex":9,"Items":[{"InterfaceIndex":3,"DestinationPrefix":"0.0.0.0/0"},{"InterfaceIndex":3,"DestinationPrefix":"::/0"},{"InterfaceIndex":9,"DestinationPrefix":"10.77.0.0/24"},{"InterfaceIndex":3,"DestinationPrefix":"192.0.2.0/24"},{"InterfaceIndex":3,"DestinationPrefix":"2001:db8::/64"}]}"#;
