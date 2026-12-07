@@ -11,7 +11,14 @@ fn path(dir: &Path) -> PathBuf {
     dir.join("state.bin")
 }
 
-/// `Ok(None)` = primer arranque. Un fichero corrupto es un error: no se recrea en silencio.
+/// Marca que este directorio ya tuvo un estado. Sin ella, un `state.bin` ausente es indistinguible de un primer
+/// arranque y un borrado (o una copia de seguridad sin restaurar) revivía configuraciones firmadas ya superadas.
+fn marker(dir: &Path) -> PathBuf {
+    dir.join("state.init")
+}
+
+/// `Ok(None)` = primer arranque. Un fichero corrupto es un error: no se recrea en silencio. Tampoco lo es
+/// un estado que falta cuando el agente ya había arrancado aquí.
 pub fn load(dir: &Path) -> Result<Option<AgentState>, String> {
     match PrivateFiles::read(&path(dir)) {
         Ok(b) => AgentState::from_bytes(&b).map(Some).map_err(|_| {
@@ -20,14 +27,30 @@ pub fn load(dir: &Path) -> Result<Option<AgentState>, String> {
                 path(dir).display()
             )
         }),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            if marker(dir).exists() {
+                Err(format!(
+                    "{}: falta el estado anti-rollback de un agente que ya había arrancado; restaura la copia o, \
+                     si la pérdida es intencional, borra {} para empezar de cero",
+                    path(dir).display(),
+                    marker(dir).display()
+                ))
+            } else {
+                Ok(None)
+            }
+        }
         Err(e) => Err(format!("{}: {e}", path(dir).display())),
     }
 }
 
-/// Fichero temporal 0600 + fsync + rename + fsync del directorio.
+/// Fichero temporal 0600 + fsync + rename + fsync del directorio; después, la marca de «ya iniciado».
 pub fn save(dir: &Path, state: &AgentState) -> io::Result<()> {
-    PrivateFiles::replace_state(dir, &state.to_bytes())
+    PrivateFiles::replace_state(dir, &state.to_bytes())?;
+    // Después del estado: un corte entre ambos solo deja un estado sin marca, que se completa en el guardado siguiente.
+    match PrivateFiles::create_new(&marker(dir)) {
+        Err(e) if e.kind() != io::ErrorKind::AlreadyExists => Err(e),
+        _ => Ok(()),
+    }
 }
 
 /// Estado anti-rollback en memoria y en disco. Es el único que lo escribe: el estado en memoria
@@ -207,6 +230,33 @@ mod tests {
         assert_eq!(after.max_time_observed, 0);
         assert_eq!(after.max_config_version, 5);
         assert_eq!(after.anchors, new.anchors);
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_missing_state_is_an_error_once_the_agent_has_started() {
+        let d = tmpdir("h");
+        let (_, new) = sample();
+        save(&d, &new).unwrap();
+        fs::remove_file(path(&d)).unwrap();
+        let err = load(&d).unwrap_err();
+        assert!(err.contains("state.init"), "{err}");
+        assert!(reset_clock(&d).is_err());
+        // Borrar también la marca es la salida explícita: vuelve a ser un primer arranque.
+        fs::remove_file(marker(&d)).unwrap();
+        assert!(load(&d).unwrap().is_none());
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_state_from_before_the_marker_gets_one_on_the_next_save() {
+        let d = tmpdir("i");
+        let (_, new) = sample();
+        save(&d, &new).unwrap();
+        fs::remove_file(marker(&d)).unwrap();
+        assert_eq!(load(&d).unwrap(), Some(new.clone()));
+        save(&d, &new).unwrap();
+        assert!(marker(&d).exists());
         let _ = fs::remove_dir_all(&d);
     }
 }
