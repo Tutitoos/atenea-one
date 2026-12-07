@@ -173,6 +173,9 @@ pub async fn purge(pool: &sqlx::PgPool) -> Result<(), sqlx::Error> {
     )
     .execute(pool)
     .await?;
+    sqlx::query("DELETE FROM login_failures WHERE updated_at <= now() - interval '1 hour'")
+        .execute(pool)
+        .await?;
     Ok(())
 }
 
