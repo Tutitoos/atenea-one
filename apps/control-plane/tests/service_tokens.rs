@@ -41,11 +41,20 @@ async fn mint(t: &TestApp, owner: &Session, org: Uuid) -> (Uuid, String) {
 
 /// Organización con una red y un token de servicio.
 async fn fixture(t: &TestApp) -> (Session, Uuid, Uuid, Uuid, String) {
+    // Un rango por organización: el bloque reservado `10.64.0.0/10` no admite solapes entre organizaciones.
+    static NEXT: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let owner = t.user().await;
     let org = t.org(&owner).await;
     let root = signing_key(generate_seed());
     let net = t
-        .network(&owner, org, &root, "10.77.0.0/24", "fd77:77::/64")
+        .network(
+            &owner,
+            org,
+            &root,
+            &format!("10.77.{n}.0/24"),
+            &format!("fd77:77:{n:x}::/64"),
+        )
         .await;
     let (token_id, token) = mint(t, &owner, org).await;
     (owner, org, net, token_id, token)

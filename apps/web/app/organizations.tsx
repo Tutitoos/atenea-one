@@ -72,7 +72,7 @@ export function Organizations({ org, choose }: { org?: Model<'Organization'>; ch
       address_pool_exhausted: 'No quedan direcciones libres para asignar solas. Elige un bloque de la lista.',
       invalid_cidr: 'El servidor no admite ese bloque: usa direcciones privadas (10.x, 172.16-31.x, 192.168.x o fc00::/7) sin bits de host.',
       invalid_pool: 'El servidor no admite ese rango: usa direcciones privadas (10.x, 172.16-31.x o 192.168.x) y un inicio menor que el fin.',
-      overlapping_network: 'Ese bloque ya lo usa otra red de la organización. Elige otro.',
+      overlapping_network: 'Ese bloque ya lo usa otra red de la organización o, si es del bloque reservado 10.64.0.0/10, de otra organización. Elige otro.',
     };
     return text[code] ? new Error(text[code], { cause: error }) : error;
   };

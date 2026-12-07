@@ -120,6 +120,44 @@ async fn los_rangos_automaticos_no_se_solapan_con_ninguna_red_existente() {
 }
 
 #[tokio::test]
+async fn un_rango_manual_del_bloque_reservado_no_solapa_con_otra_organizacion_pero_el_resto_si_puede()
+ {
+    let Some(t) = TestApp::with_wrap(Config::default(), KEY).await else {
+        return;
+    };
+    let (a, b) = (t.user().await, t.user().await);
+    let (org_a, org_b) = (t.org(&a).await, t.org(&b).await);
+    let own = |name: &str, cidr: &str, v6: &str| {
+        json!({"name": name, "ipv4_cidr": cidr, "ipv6_cidr": v6, "ipv6": true,
+               "root_anchor": hex::encode(signing_key(generate_seed()).verifying_key().to_bytes())})
+    };
+    let r = create(&t, &a, org_a, own("a", "10.70.0.0/24", "fd70::/64")).await;
+    assert_eq!(r.status, StatusCode::CREATED, "{}", r.json);
+    // Otra organización: el mismo tramo del bloque reservado, o uno que lo contiene, se rechaza.
+    for cidr in [
+        "10.70.0.0/24",
+        "10.70.0.128/25",
+        "10.64.0.0/10",
+        "10.70.0.0/16",
+    ] {
+        create(&t, &b, org_b, own("b", cidr, "fd71::/64"))
+            .await
+            .error(StatusCode::CONFLICT, "overlapping_network");
+    }
+    // Un tramo libre del bloque reservado sí, y fuera del bloque se puede repetir entre organizaciones.
+    for (name, cidr, v6) in [
+        ("b1", "10.71.0.0/24", "fd72::/64"),
+        ("b2", "192.168.1.0/24", "fd73::/64"),
+    ] {
+        let r = create(&t, &b, org_b, own(name, cidr, v6)).await;
+        assert_eq!(r.status, StatusCode::CREATED, "{cidr} {}", r.json);
+    }
+    let r = create(&t, &a, org_a, own("a2", "192.168.1.0/24", "fd74::/64")).await;
+    assert_eq!(r.status, StatusCode::CREATED, "{}", r.json);
+    t.finish().await;
+}
+
+#[tokio::test]
 async fn sin_clave_de_envoltura_no_se_crean_redes_gestionadas_pero_las_propias_siguen() {
     let Some(t) = TestApp::new().await else {
         return;
