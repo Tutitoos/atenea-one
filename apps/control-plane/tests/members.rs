@@ -161,6 +161,25 @@ async fn un_viewer_solo_lee_y_un_enroller_genera_codigos() {
     )
     .await;
     assert_eq!(r.status, StatusCode::CREATED, "{}", r.json);
+    // Un código que aprueba solo, sin huella, no es del enroller (ADR-028 D6); el propietario sí puede.
+    call(
+        &w,
+        "POST",
+        &format!("/api/v1/networks/{net}/enrollment-tokens"),
+        &w.other,
+        json!({"ttl_secs": 600, "auto_approve": true}),
+    )
+    .await
+    .error(StatusCode::FORBIDDEN, "forbidden");
+    let r = call(
+        &w,
+        "POST",
+        &format!("/api/v1/networks/{net}/enrollment-tokens"),
+        &w.owner,
+        json!({"ttl_secs": 600, "auto_approve": true}),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{}", r.json);
     call(
         &w,
         "POST",

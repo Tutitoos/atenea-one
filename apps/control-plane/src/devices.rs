@@ -51,7 +51,11 @@ pub async fn token(
     Json(b): Json<Token>,
 ) -> Result<impl axum::response::IntoResponse, ApiError> {
     let with_connectivity = q.wants_connectivity()?;
-    let (u, org, _) = networks::access_enroll(&s, &h, net).await?;
+    let (u, org, enroller_only) = networks::access_enroll(&s, &h, net).await?;
+    // ADR-028 D6: quien solo es `enroller` aprueba con la huella completa; un código `auto_approve` se la saltaría.
+    if enroller_only && b.auto_approve {
+        return Err(ApiError::forbidden("forbidden"));
+    }
     let role = b.role.as_ref().map(role).transpose()?.unwrap_or("device");
     if !(60..=86400).contains(&b.ttl_secs) {
         return Err(ApiError::bad("invalid_ttl"));
