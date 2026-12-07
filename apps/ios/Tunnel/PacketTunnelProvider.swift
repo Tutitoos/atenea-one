@@ -41,6 +41,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         let tun = TunChannels()
         channels = tun
         let s = try start(config: config, tun: tun)
+        // Sin guardarla, `stopTunnel` no paraba el motor y `handleAppMessage` (`device_ping`) siempre decía «Conecta la red».
+        session = s
         metric("motor_arrancado")
         log.info("motor arrancado: \(String(describing: s.status()), privacy: .public)")
 
