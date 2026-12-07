@@ -19,11 +19,18 @@ use tokio_tungstenite::{
 use uuid::Uuid;
 
 async fn network(t: &TestApp, user: &Session) -> (Uuid, Uuid) {
+    network_at(t, user, "10.80.0.0/24", "fd80::/64").await
+}
+
+/// Red de otra organización: fuera del bloque reservado `10.64.0.0/10`, que no admite solapes entre organizaciones.
+async fn foreign_network(t: &TestApp, user: &Session) -> (Uuid, Uuid) {
+    network_at(t, user, "192.168.80.0/24", "fd81::/64").await
+}
+
+async fn network_at(t: &TestApp, user: &Session, v4: &str, v6: &str) -> (Uuid, Uuid) {
     let org = t.org(user).await;
     let root = atenea_identity::signing_key(atenea_identity::generate_seed());
-    let net = t
-        .network(user, org, &root, "10.80.0.0/24", "fd80::/64")
-        .await;
+    let net = t.network(user, org, &root, v4, v6).await;
     (org, net)
 }
 
@@ -72,7 +79,7 @@ async fn inventory_reports_validation_and_device_authentication() {
         StatusCode::OK
     );
     let outsider = t.user().await;
-    let (_, foreign_net) = network(&t, &outsider).await;
+    let (_, foreign_net) = foreign_network(&t, &outsider).await;
     let foreign = device(&t, &outsider, foreign_net, true).await;
     let initial = inventory(&t, &user, net).await;
     let active = entry(&initial, approved.id);
@@ -484,7 +491,7 @@ async fn websocket_seq_es_por_red_y_no_revela_la_actividad_de_otras() {
     let owner = t.user().await;
     let (_, net) = network(&t, &owner).await;
     let stranger = t.user().await;
-    let (_, other) = network(&t, &stranger).await;
+    let (_, other) = foreign_network(&t, &stranger).await;
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let app = t.app.clone();

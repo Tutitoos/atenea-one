@@ -318,6 +318,12 @@ pub async fn create(
         .bind(org)
         .execute(&mut *tx)
         .await?;
+    // El reparto y la comprobación del bloque reservado miran las redes de todas las organizaciones: el bloqueo
+    // por organización no impide que dos creen a la vez el mismo rango, este sí. Solo dura esta transacción.
+    sqlx::query("SELECT pg_advisory_xact_lock($1)")
+        .bind(NETWORK_CREATE_LOCK)
+        .execute(&mut *tx)
+        .await?;
     // ADR-028 D4: tope de redes de una organización personal; las demás no tienen tope.
     let full: bool = sqlx::query_scalar(
         "SELECT personal AND (SELECT count(*) FROM networks WHERE org_id=$1) >= $2 FROM organizations WHERE id=$1",
@@ -376,7 +382,12 @@ pub async fn create(
     }) {
         return Err(ApiError::bad("invalid_pool"));
     }
-    let overlap:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM networks WHERE org_id=$1 AND (ipv4_cidr && $2::cidr OR ipv6_cidr && $3::cidr))").bind(org).bind(v4.to_string()).bind(v6.map(|n| n.to_string())).fetch_one(&mut *tx).await?;
+    // Dentro de la organización, cualquier rango. En el bloque reservado `10.64.0.0/10` (el que reparte `auto_v4`
+    // entre todas las organizaciones) tampoco puede solapar el de ninguna otra: un equipo puede estar en redes de
+    // varias organizaciones y dos rutas iguales chocarían. Fuera de él, dos organizaciones pueden repetir 192.168.1.0/24.
+    let reserved: IpNet = RESERVED_V4.parse().map_err(|_| ApiError::internal())?;
+    let in_reserved = reserved.contains(&v4) || v4.contains(&reserved);
+    let overlap:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM networks WHERE (org_id=$1 AND (ipv4_cidr && $2::cidr OR ipv6_cidr && $3::cidr)) OR ($4 AND ipv4_cidr && $2::cidr))").bind(org).bind(v4.to_string()).bind(v6.map(|n| n.to_string())).bind(in_reserved).fetch_one(&mut *tx).await?;
     if overlap {
         return Err(ApiError::conflict("overlapping_network"));
     }
@@ -428,12 +439,17 @@ pub async fn create(
     s.panel.changed(id, "audit");
     Ok((StatusCode::CREATED, Json(value(&row)?)))
 }
+/// Clave del bloqueo consultivo de creación de redes (distinta de la de `auth`).
+const NETWORK_CREATE_LOCK: i64 = 7_311_706;
+/// Bloque privado del que `auto_v4` reparte los /24 (ADR-029 D2).
+const RESERVED_V4: &str = "10.64.0.0/10";
 /// Siguiente /24 libre del bloque privado reservado `10.64.0.0/10` (ADR-029 D2), sin solaparse con ninguna red
 /// existente de ningún usuario: un equipo puede unirse a varias redes sin conflicto de rutas.
 async fn auto_v4(tx: &mut PgConnection) -> Result<IpNet, ApiError> {
     let used: Vec<IpNet> = sqlx::query_scalar::<_, String>(
-        "SELECT ipv4_cidr::text FROM networks WHERE ipv4_cidr && '10.64.0.0/10'::cidr",
+        "SELECT ipv4_cidr::text FROM networks WHERE ipv4_cidr && $1::cidr",
     )
+    .bind(RESERVED_V4)
     .fetch_all(&mut *tx)
     .await?
     .iter()
