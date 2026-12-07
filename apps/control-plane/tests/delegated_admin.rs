@@ -494,6 +494,42 @@ async fn los_codigos_delegados_caducan_en_una_hora_y_hay_ocho_vivos_como_mucho()
 }
 
 #[tokio::test]
+async fn revocar_al_delegado_invalida_sus_codigos_de_union_sin_usar() {
+    let Some(s) = setup().await else { return };
+    grant(
+        &s,
+        &s.lead,
+        json!(["write:join-codes"]),
+        json!({"kind":"enrolled"}),
+    )
+    .await;
+    let path = format!("{ADMIN}/join-codes");
+    let mut codes = Vec::new();
+    for _ in 0..2 {
+        let r = signed(&s.t, &s.lead, "POST", &path, Some(json!({"ttl_secs":3600}))).await;
+        assert_eq!(r.status, StatusCode::CREATED, "{}", r.json);
+        codes.push(r.json["token"].as_str().unwrap().to_owned());
+    }
+    // Uno ya usado antes de revocar: su equipo se queda, es lo que ya creó.
+    let before = Device::new();
+    assert_eq!(
+        s.t.enroll(&codes[0], &before).await.status,
+        StatusCode::CREATED
+    );
+    assert_eq!(
+        s.t.action(&s.owner, s.net, s.lead.id, "revoke")
+            .await
+            .status,
+        StatusCode::OK
+    );
+    s.t.enroll(&codes[1], &Device::new())
+        .await
+        .error(StatusCode::UNAUTHORIZED, "invalid_token");
+    assert_eq!(status(&s, before.id).await, "pending");
+    s.t.finish().await;
+}
+
+#[tokio::test]
 async fn revocar_al_delegado_retira_el_permiso_y_conserva_lo_que_creo() {
     let Some(s) = setup().await else { return };
     grant(&s, &s.lead, all(), json!({"kind":"enrolled"})).await;
