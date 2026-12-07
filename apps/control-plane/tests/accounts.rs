@@ -182,11 +182,13 @@ async fn inicio_de_sesion_no_distingue_cuenta_inexistente_y_bloquea_tras_cinco_f
             .await
             .error(StatusCode::UNAUTHORIZED, "invalid_credentials");
     }
-    // Bloqueada: ni con la contraseña correcta.
+    // Bloqueada desde esta IP: ni con la contraseña correcta.
     login("ana@example.test", "una contraseña larga")
         .await
         .error(StatusCode::TOO_MANY_REQUESTS, "rate_limited");
-    sqlx::query("UPDATE local_credentials SET locked_until = now() - interval '1 second'")
+    // El bloqueo es de (cuenta, IP): el mismo fallo atribuido a otra IP no frena a esta, que es lo que impide
+    // que un tercero deje fuera al dueño.
+    sqlx::query("UPDATE login_failures SET ip_group = '203.0.113.9'")
         .execute(&app.pool)
         .await
         .unwrap();
@@ -194,12 +196,22 @@ async fn inicio_de_sesion_no_distingue_cuenta_inexistente_y_bloquea_tras_cinco_f
     assert_eq!(ok.status, StatusCode::NO_CONTENT);
     let session = get(&app, "/api/v1/session", &cookie(&ok)).await;
     assert_eq!(session.status, StatusCode::OK, "{}", session.json);
-    // Entrar repone el contador.
-    let failed: i32 = sqlx::query_scalar("SELECT failed_attempts FROM local_credentials")
+    // Entrar repone solo el contador de su IP; el de la otra sigue.
+    let rows: Vec<(String, i32)> =
+        sqlx::query_as("SELECT ip_group, failed_attempts FROM login_failures")
+            .fetch_all(&app.pool)
+            .await
+            .unwrap();
+    assert_eq!(rows, vec![("203.0.113.9".to_string(), 5)]);
+    // Una cuenta inexistente no deja filas.
+    login("nadie@example.test", "otra")
+        .await
+        .error(StatusCode::UNAUTHORIZED, "invalid_credentials");
+    let all: i64 = sqlx::query_scalar("SELECT count(*) FROM login_failures")
         .fetch_one(&app.pool)
         .await
         .unwrap();
-    assert_eq!(failed, 0);
+    assert_eq!(all, 1);
     app.finish().await;
 }
 

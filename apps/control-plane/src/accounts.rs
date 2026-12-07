@@ -24,7 +24,8 @@ const LOCAL: &str = "local";
 pub const FLOOR_PASSWORD_CHARS: usize = 8;
 const MAX_PASSWORD_BYTES: usize = 128;
 const RECOVERY_CODES: usize = 10;
-/// Fallos seguidos tras los que la cuenta se bloquea; el bloqueo se duplica por fallo hasta `MAX_LOCK_SECS`.
+/// Fallos seguidos desde una misma IP (grupo) tras los que esa IP se bloquea para esa cuenta; el bloqueo se duplica
+/// por fallo hasta `MAX_LOCK_SECS`. No es de la cuenta entera: así un tercero no puede dejar fuera a su dueño.
 const LOCK_AFTER: i32 = 5;
 const MAX_LOCK_SECS: f64 = 900.;
 
@@ -134,17 +135,19 @@ fn limit_registration(
     )
 }
 
+/// Límite por IP; devuelve el grupo de IP cliente, que también es la clave del bloqueo por fallos.
 fn limit_login(
     state: &AppState,
     source: Option<ConnectInfo<SocketAddr>>,
     headers: &HeaderMap,
-) -> Result<(), ApiError> {
-    let ip = crate::client_ip(&state.config, source.map(|a| a.0.ip()), headers);
-    crate::take(
-        &state.login_rate,
-        crate::ip_group(ip),
-        state.config.login_per_minute,
-    )
+) -> Result<String, ApiError> {
+    let ip = crate::ip_group(crate::client_ip(
+        &state.config,
+        source.map(|a| a.0.ip()),
+        headers,
+    ));
+    crate::take(&state.login_rate, ip, state.config.login_per_minute)?;
+    Ok(ip.to_string())
 }
 
 /// Crea la organización personal de la cuenta una sola vez (ADR-028 D5). `personal_org_done` evita recrearla si
@@ -288,14 +291,16 @@ pub async fn login(
     headers: HeaderMap,
     Json(body): Json<LocalLogin>,
 ) -> Result<Response, ApiError> {
-    limit_login(&state, source.map(|e| e.0), &headers)?;
+    let ip = limit_login(&state, source.map(|e| e.0), &headers)?;
     // Un correo mal formado no puede existir; se responde igual que una contraseña errónea.
     let login = normalize_login(&body.login).map_err(|_| invalid_credentials())?;
     let row: Option<(Uuid, String, bool)> = sqlx::query_as(
-        "SELECT user_id, password_hash, coalesce(locked_until > now(), false) \
-         FROM local_credentials WHERE login = $1",
+        "SELECT c.user_id, c.password_hash, coalesce(f.locked_until > now(), false) \
+         FROM local_credentials c LEFT JOIN login_failures f ON f.login = c.login AND f.ip_group = $2 \
+         WHERE c.login = $1",
     )
     .bind(&login)
+    .bind(&ip)
     .fetch_optional(&state.pool)
     .await?;
     if row.as_ref().is_some_and(|r| r.2) {
@@ -304,14 +309,18 @@ pub async fn login(
     let user = row.as_ref().map(|r| r.0);
     let ok = verify_password(&state, row.map(|r| r.1), body.password).await?;
     let Some(user) = user.filter(|_| ok) else {
-        // Atómico: dos intentos simultáneos no se pisan el contador.
+        // Atómico: dos intentos simultáneos no se pisan el contador. Una cuenta inexistente no deja fila.
         sqlx::query(
-            "UPDATE local_credentials SET failed_attempts = failed_attempts + 1, \
-             locked_until = CASE WHEN failed_attempts + 1 >= $2 THEN now() + \
-             make_interval(secs => least($3, 30 * power(2, failed_attempts + 1 - $2))) \
-             ELSE locked_until END WHERE login = $1",
+            "INSERT INTO login_failures (login, ip_group, failed_attempts) \
+             SELECT login, $2, 1 FROM local_credentials WHERE login = $1 \
+             ON CONFLICT (login, ip_group) DO UPDATE SET \
+             failed_attempts = login_failures.failed_attempts + 1, updated_at = now(), \
+             locked_until = CASE WHEN login_failures.failed_attempts + 1 >= $3 THEN now() + \
+             make_interval(secs => least($4, 30 * power(2, login_failures.failed_attempts + 1 - $3))) \
+             ELSE login_failures.locked_until END",
         )
         .bind(&login)
+        .bind(&ip)
         .bind(LOCK_AFTER)
         .bind(MAX_LOCK_SECS)
         .execute(&state.pool)
@@ -319,12 +328,11 @@ pub async fn login(
         return Err(invalid_credentials());
     };
     let mut tx = state.pool.begin().await?;
-    sqlx::query(
-        "UPDATE local_credentials SET failed_attempts = 0, locked_until = NULL WHERE user_id = $1",
-    )
-    .bind(user)
-    .execute(&mut *tx)
-    .await?;
+    sqlx::query("DELETE FROM login_failures WHERE login = $1 AND ip_group = $2")
+        .bind(&login)
+        .bind(&ip)
+        .execute(&mut *tx)
+        .await?;
     let cookie = auth::start_session(&state, &mut tx, &headers, user).await?;
     tx.commit().await?;
     let mut response = auth::private_response(StatusCode::NO_CONTENT.into_response());
@@ -371,14 +379,15 @@ pub async fn recover(
     if used != 1 {
         return Err(invalid_credentials());
     }
-    sqlx::query(
-        "UPDATE local_credentials SET password_hash = $2, failed_attempts = 0, locked_until = NULL \
-         WHERE user_id = $1",
-    )
-    .bind(user)
-    .bind(&password_hash)
-    .execute(&mut *tx)
-    .await?;
+    sqlx::query("UPDATE local_credentials SET password_hash = $2 WHERE user_id = $1")
+        .bind(user)
+        .bind(&password_hash)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("DELETE FROM login_failures WHERE login = $1")
+        .bind(&login)
+        .execute(&mut *tx)
+        .await?;
     sqlx::query("DELETE FROM sessions WHERE user_id = $1")
         .bind(user)
         .execute(&mut *tx)
