@@ -34,9 +34,12 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         do { config = try networkStartConfig(root: base.path, network: network) }
         catch MobileError.Operation(let reason) { throw TunnelError.engine(reason) }
 
-        // `devicectl` solo deja leer Library/Caches y Library/Preferences del App Group.
+        // Solo en compilaciones de depuración: `metrics.log` crece sin límite (una línea cada 10 s) y es de medición del
+        // spike. `devicectl` solo deja leer Library/Caches y Library/Preferences del App Group.
+        #if DEBUG
         metricsURL = base.appendingPathComponent("Library/Caches/metrics.log")
         try? FileManager.default.removeItem(at: metricsURL!)
+        #endif
         metric("antes_de_start")
         let tun = TunChannels()
         channels = tun
@@ -61,11 +64,18 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
         // El destino remoto no se usa para enrutar: la extensión no tiene un único servidor.
         let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: "127.0.0.1")
-        // La extensión solo monta IPv4 y iOS no añade la ruta de la subred de la dirección: `Ipv4Plan` lo resuelve.
+        // `NEIPv4Settings` solo admite IPv4 y iOS no añade la ruta de la subred de la dirección: `Ipv4Plan` lo resuelve;
+        // `Ipv6Plan` hace lo mismo con IPv6 (como Android, que monta ambas familias).
         let plan = Ipv4Plan(addrs: net.addrs, routes: net.routes)
         let v4 = NEIPv4Settings(addresses: plan.addresses, subnetMasks: plan.masks)
         v4.includedRoutes = plan.routes.map { NEIPv4Route(destinationAddress: $0.destination, subnetMask: $0.mask) }
         settings.ipv4Settings = v4
+        let plan6 = Ipv6Plan(addrs: net.addrs, routes: net.routes)
+        if !plan6.addresses.isEmpty {
+            let v6 = NEIPv6Settings(addresses: plan6.addresses, networkPrefixLengths: plan6.prefixes.map { NSNumber(value: $0) })
+            v6.includedRoutes = plan6.routes.map { NEIPv6Route(destinationAddress: $0.destination, networkPrefixLength: NSNumber(value: $0.prefix)) }
+            settings.ipv6Settings = v6
+        }
         if !net.dnsServers.isEmpty {
             let dns = NEDNSSettings(servers: net.dnsServers)
             dns.searchDomains = net.dnsDomains

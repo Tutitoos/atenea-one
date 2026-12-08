@@ -19,6 +19,8 @@ android {
         }
     }
 
+    // Pendiente antes de publicar: no hay `release` (firma, minificado con reglas para JNA/UniFFI y `versionName` definitivo).
+    // Véase P5 en docs/operations/pendientes.md.
     buildTypes {
         debug { debuggable = true }
     }

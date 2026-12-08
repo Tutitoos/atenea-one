@@ -79,3 +79,34 @@ final class Ipv4PlanTests: XCTestCase {
         XCTAssertEqual(Ipv4Plan.mask(prefix: 40), "255.255.255.255")
     }
 }
+
+final class Ipv6PlanTests: XCTestCase {
+    func testAddsTheSubnetRouteThatIosDoesNotAdd() {
+        let plan = Ipv6Plan(addrs: ["fd64:1:2::5/64"], routes: [])
+        XCTAssertEqual(plan.addresses, ["fd64:1:2::5"])
+        XCTAssertEqual(plan.prefixes, [64])
+        XCTAssertEqual(plan.routes, [.init(destination: "fd64:1:2::", prefix: 64)])
+    }
+
+    func testHostAddressGetsNoSubnetRoute() {
+        let plan = Ipv6Plan(addrs: ["fd64::5/128"], routes: [])
+        XCTAssertEqual(plan.prefixes, [128])
+        XCTAssertEqual(plan.routes, [])
+    }
+
+    func testIpv4AndMalformedEntriesAreIgnored() {
+        let plan = Ipv6Plan(
+            addrs: ["10.64.0.5/24", "fd64::5", "nope/64", "fd64::6/129", "fd64::7/64/1"],
+            routes: ["10.65.0.0/16", "", "fd64:2::/48"]
+        )
+        XCTAssertEqual(plan.addresses, [])
+        XCTAssertEqual(plan.routes, [.init(destination: "fd64:2::", prefix: 48)])
+    }
+
+    func testNetworkMasksTheHostBitsInsideAByte() {
+        XCTAssertEqual(Ipv6Plan.network("fe80::ffff", prefix: 10), "fe80::")
+        XCTAssertEqual(Ipv6Plan.network("fd64:1:2:3::9", prefix: 52), "fd64:1:2::")
+        XCTAssertEqual(Ipv6Plan.network("fd64::5", prefix: 0), "::")
+        XCTAssertNil(Ipv6Plan.network("10.0.0.1", prefix: 24))
+    }
+}

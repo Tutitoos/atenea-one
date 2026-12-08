@@ -4,8 +4,8 @@ import Darwin
 
 /// Lo que se monta en `NEIPv4Settings` a partir de las direcciones y rutas del motor (`ip/prefijo`).
 ///
-/// La extensión solo monta IPv4 (`NEIPv4*` rechaza lo demás) y iOS no añade la ruta de la subred de cada dirección
-/// (Android sí): sin ella nada entra al túnel, así que se añade aquí.
+/// `NEIPv4Settings` solo admite IPv4 (el IPv6 lo monta `Ipv6Plan`) y iOS no añade la ruta de la subred de cada
+/// dirección (Android sí): sin ella nada entra al túnel, así que se añade aquí.
 struct Ipv4Plan: Equatable {
     struct Route: Equatable {
         let destination: String
