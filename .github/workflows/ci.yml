@@ -1,10 +1,14 @@
 name: CI
 
 on:
-  # En pull requests contra main (publica el check `check`, obligatorio para main) y a demanda:
-  # Actions > CI > Run workflow, o `gh workflow run CI`. Ni push ni ejecución semanal.
+  # En pull requests contra main (publica el check `check`, obligatorio para main), en cada push a main y a demanda:
+  # Actions > CI > Run workflow, o `gh workflow run CI`. Sin ejecución semanal.
+  # El push a main (fusión de un PR o push directo) corre solo los jobs de Linux: `check`, `panel` y `supply-chain`;
+  # macOS, Windows, escritorio e infraestructura quedan para los pull requests y la ejecución manual.
   # `release.yml` es independiente.
   pull_request:
+    branches: [main]
+  push:
     branches: [main]
   workflow_dispatch:
 
@@ -15,8 +19,10 @@ jobs:
   # Qué jobs de plataforma e infraestructura necesita este cambio (scripts/ci-changes.sh, probado en tests/ci/changes.sh).
   # `check` es el único job obligatorio para main y corre siempre; macOS y Windows solo si toca código
   # nativo, la aplicación de escritorio solo si toca su código e `infra` solo si toca Ansible, OpenTofu, la distribución
-  # de Compose, el ensayo o las migraciones. Ante la duda se ejecuta todo.
+  # de Compose, el ensayo o las migraciones. Ante la duda se ejecuta todo. En un push a main no corre, y con él se
+  # omiten esos cuatro jobs (dependen de este).
   changes:
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
