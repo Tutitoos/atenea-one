@@ -13,8 +13,14 @@ function isErrorBody(body: unknown): body is Model<'Error'> {
   const error = (body as { error?: { code?: unknown; message?: unknown } } | null)?.error;
   return typeof error?.code === 'string' && typeof error.message === 'string';
 }
+async function errorBody(response: Response): Promise<Model<'Error'> | undefined> {
+  const body: unknown = await response.clone().json().catch(() => undefined);
+  return isErrorBody(body) ? body : undefined;
+}
 export function createApi(baseUrl = '', fetcher: typeof fetch = fetch) {
   let csrf: string | undefined;
+  // Copia de cada escritura, para repetirla una vez si el servidor rechaza un CSRF que ya no vale.
+  const retries = new WeakMap<Request, Request>();
   const client = createClient<paths>({ baseUrl, credentials: 'same-origin', fetch: fetcher });
   client.use({
     async onRequest({ request }) {
@@ -25,16 +31,29 @@ export function createApi(baseUrl = '', fetcher: typeof fetch = fetch) {
         }
         if (!csrf) throw new Error('No se pudo obtener la sesión.');
         request.headers.set('X-CSRF-Token', csrf);
+        retries.set(request, request.clone());
       }
       return request;
     },
-    async onResponse({ response, schemaPath }) {
+    async onResponse({ request, response: first, schemaPath }) {
+      let response = first;
+      if (response.status === 403 && retries.has(request) && (await errorBody(response))?.error.code === 'csrf') {
+        // El CSRF se deriva de la cookie de sesión: si esta cambió (otra pestaña, otro inicio de sesión), el valor
+        // guardado ya no vale. El servidor lo rechaza antes de ejecutar nada, así que repetir la escritura es seguro.
+        csrf = undefined;
+        const { data } = await client.GET('/api/v1/session');
+        const retry = retries.get(request);
+        if (data?.csrf_token && retry) {
+          retry.headers.set('X-CSRF-Token', data.csrf_token);
+          response = await fetcher(retry);
+        }
+      }
+      retries.delete(request);
       if (response.status === 401) csrf = undefined;
       if (!response.ok) {
         // Un proxy o un corte puede responder con HTML o texto (502, 413...): sin cuerpo de error del contrato se
         // sintetiza uno, en vez de dejar escapar el SyntaxError de `.json()`.
-        const body: unknown = await response.clone().json().catch(() => undefined);
-        const detail = isErrorBody(body) ? body : {
+        const detail = (await errorBody(response)) ?? {
           error: { code: `http_${response.status}`, message: `El servidor respondió con un error inesperado (HTTP ${response.status}).` },
         };
         throw new ApiError(response.status, detail);
