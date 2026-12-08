@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # ADR-018: Unirse con solo el código (conectividad en el código, ancla automática y `--up`)
 
-- **Estado:** **Aceptado** por el responsable el 2026-11-03 con las tres recomendaciones de § 8. Implementadas y probadas en laboratorio las fases 1 a 7; la 8 (piloto) y la release v0.1.9 esperan su orden.
+- **Estado:** **Aceptado** por el responsable el 2026-11-03 con las tres recomendaciones de § 8. Fases 1 a 7 implementadas y probadas en laboratorio; **publicado en la v0.1.9** y desplegado en el piloto con `union-codigo.yaml` activado (ver `docs/operations/v0.1.9.md`). El §10 conserva el texto de entonces.
 - **Relacionados:** ADR-013 (redes múltiples y unión por código; §12 añadió `--stun-host`/`--relay-ca`), ADR-005 (custodia de la raíz), ADR-009 (operación), ADR-016 (políticas mínimas), [código de red v1](../protocol/join-code-v1.md), [coordinator v1](../protocol/coordinator-v1.md).
 
 ## 1. Contexto

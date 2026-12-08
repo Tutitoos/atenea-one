@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # ADR-035: Cliente móvil (Android e iPhone)
 
-- **Estado:** **Aceptado** el 2026-12-02 por el responsable. Fases 0 a 2 implementadas (núcleo `atenea-core`, `atenea-mobile` con UniFFI y dos apps de spike); fases 3 en adelante pendientes. Se acepta la dirección (apps nativas sobre `atenea-core`). El spike de la fase 2 se midió con huecos (ver «Resultado del spike»); la puerta de decisión se cerró con datos parciales y condiciones para la fase 3.
+- **Estado:** **Aceptado** el 2026-12-02 por el responsable. Fases 0 a 2 implementadas (núcleo `atenea-core`, `atenea-mobile` con UniFFI y dos apps de spike); la UI (fase 4) pasó a [ADR-036](ADR-036-ui-movil-multiplataforma.md) y las claves a [ADR-037](ADR-037-clave-de-almacenamiento-movil.md), ambos implementados en parte. Se acepta la dirección (apps nativas sobre `atenea-core`). El spike de la fase 2 se midió con huecos (ver «Resultado del spike»); la puerta de decisión se cerró con datos parciales y condiciones para la fase 3, y la de iOS sigue abierta.
 - **Relacionados:** [ADR-008](ADR-008-clientes-windows-macos.md) (cinco fronteras de plataforma, solo cliente), [ADR-018](ADR-018-union-solo-con-el-codigo.md) (alta con el código), [ADR-030](ADR-030-cambio-de-red-y-despertar.md) (cambio de red y despertar), [ADR-031](ADR-031-conexiones-automaticas-por-aprobacion.md) (quién se conecta con quién). Diseño y plan: `docs/superpowers/specs/2026-12-02-movil-design.md` y `docs/superpowers/plans/2026-12-02-movil-fases-0-a-2.md`.
 
 ## Contexto

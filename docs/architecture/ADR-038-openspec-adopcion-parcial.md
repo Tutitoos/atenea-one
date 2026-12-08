@@ -2,14 +2,14 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # ADR-038: OpenSpec para features con comportamiento observable, no para todo cambio
 
-- **Estado:** **Aceptado** el 2026-12-04 por el responsable, tras dos cambios de prueba (PR #331 y #337). Es una decisión de proceso: no toca protocolo ni seguridad.
+- **Estado:** **Aceptado** el 2026-12-04 por el responsable, tras dos cambios de prueba (PR #331 y #337); después se archivaron otros dos (`vista-inactivos` y `notas-de-dispositivo`, este con API, migración y panel). Es una decisión de proceso: no toca protocolo ni seguridad.
 - **Relacionados:** [AGENTS.md](../../AGENTS.md) (reglas duras y mapa), `openspec/config.yaml` y `openspec/schemas/atenea-spec-plan/`.
 
 ## Contexto
 
 El repositorio documentaba el diseño de cada trabajo en `docs/superpowers/specs` y `docs/superpowers/plans` (6 ficheros, de 73 a 273 líneas cada uno), y el porqué de las decisiones de protocolo y seguridad en los ADR. Faltaba una spec **viva** por capacidad que se mantuviera al día con el código, y los planes mezclaban a veces plan con estado (`PLAN.md`).
 
-OpenSpec (CLI MIT, versión 2.3.0) guarda las specs vivas en `openspec/specs/` y cada cambio en `openspec/changes/`, y lo archiva con fecha al terminar. Se probó con dos cambios:
+OpenSpec (CLI MIT, versión 2.3.0) guarda las specs vivas en `openspec/specs/` y cada cambio en `openspec/changes/`, y lo archiva con fecha al terminar. Se probó primero con dos cambios (después se archivaron `vista-inactivos` y `notas-de-dispositivo`):
 
 | Cambio | Tipo | Artefactos | Resultado |
 |---|---|---|---|
