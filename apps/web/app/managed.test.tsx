@@ -180,6 +180,16 @@ it('añadir un equipo pide un token de una hora con aprobación automática y mu
   expect(screen.queryByText(/ATENEA1-SINTETICO/)).not.toBeInTheDocument();
 });
 
+it('un enroller genera su comando sin aprobación automática, que el servidor le rechazaría', async () => {
+  const post = vi.spyOn(api, 'POST').mockResolvedValue(reply(token) as never);
+  const user = userEvent.setup();
+  wrap(<QuickStart net="red" canEdit={false} enroll policies={1}/>);
+  expect(screen.getByText(/queda pendiente de tu aprobación/)).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Generar comando' }));
+  expect(post).toHaveBeenCalledWith('/api/v1/networks/{net}/enrollment-tokens', {
+    params: { path: { net: 'red' } }, body: { ttl_secs: 3600, auto_approve: false, role: 'device' } });
+});
+
 it('sin políticas se ofrece permitir todo, con confirmación, y un enroller no lo ve', async () => {
   const post = vi.spyOn(api, 'POST').mockResolvedValue(reply({ id: 'p' }) as never);
   const user = userEvent.setup();

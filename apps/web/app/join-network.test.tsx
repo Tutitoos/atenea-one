@@ -60,7 +60,7 @@ it('requiere confirmación para solicitudes y cancelar no modifica la política'
 });
 it.each(['ATENEA1-TOKEN-SINTETICO',null])('token conserva join y explica el código %s',async(code)=>{
  vi.spyOn(api,'POST').mockResolvedValue({data:{token:'secreto-sintetico',expires_at:'2026-01-01T01:00:00Z',join:{url:info.url,token:'secreto-sintetico',network_id:device.id,root_anchor:'aa'.repeat(32)},code,root_anchor_fingerprint:info.root_anchor_fingerprint},response:new Response()});
- const user=userEvent.setup();wrap(<Enrollment net="red"/>);
+ const user=userEvent.setup();wrap(<Enrollment net="red" canAutoApprove/>);
  await user.click(screen.getByRole('button',{name:'Crear token'}));
  await screen.findByRole('button',{name:'Copiar join'});
  if(code){expect(screen.getByLabelText('Código con token')).toHaveValue(code);expect(screen.getByText(/Este código contiene el token y se muestra una sola vez/)).toBeVisible();}
@@ -104,7 +104,7 @@ it('el comando escapa un código con comillas',async()=>{
 });
 it('el código con token también enseña el comando de unión',async()=>{
  vi.spyOn(api,'POST').mockResolvedValue({data:{token:'secreto-sintetico',expires_at:'2026-01-01T01:00:00Z',join:{url:info.url,token:'secreto-sintetico',network_id:device.id,root_anchor:'aa'.repeat(32)},code:'ATENEA1-TOKEN-SINTETICO',connectivity:{stun_host:'relay.example.test',relay_ca_sha256:HASH},root_anchor_fingerprint:info.root_anchor_fingerprint},response:new Response()});
- const user=userEvent.setup();wrap(<Enrollment net="red"/>);
+ const user=userEvent.setup();wrap(<Enrollment net="red" canAutoApprove/>);
  await user.click(screen.getByRole('button',{name:'Crear token'}));
  expect(await screen.findByText("sudo atenea network join 'ATENEA1-TOKEN-SINTETICO' --up")).toBeVisible();
  expect(screen.getByText(/relay\.example\.test/)).toBeVisible();
@@ -152,7 +152,7 @@ it('el código sin bloque de un servidor que no lo admite muestra el error en el
 });
 it('el token para un CLI anterior se pide con ?conectividad=0 y su comando no lleva --up',async()=>{
  const post=vi.spyOn(api,'POST').mockResolvedValue({data:{token:'secreto-sintetico',expires_at:'2026-01-01T01:00:00Z',join:{url:info.url,token:'secreto-sintetico',network_id:device.id,root_anchor:'aa'.repeat(32)},code:LEGACY,connectivity:null,root_anchor_fingerprint:info.root_anchor_fingerprint},response:new Response()});
- const user=userEvent.setup();wrap(<Enrollment net="red"/>);
+ const user=userEvent.setup();wrap(<Enrollment net="red" canAutoApprove/>);
  await user.click(screen.getByRole('checkbox',{name:/CLI anterior a la 0\.1\.9/}));
  await user.click(screen.getByRole('button',{name:'Crear token'}));
  expect(await screen.findByText(`sudo atenea network join '${LEGACY}' --stun-host HOST`)).toBeVisible();
@@ -164,7 +164,7 @@ it('el token para un CLI anterior usa el STUN real del servidor en lugar de HOST
  const get=vi.spyOn(api,'GET').mockResolvedValue({data:{...info,connectivity:conn},response:new Response()});
  vi.spyOn(api,'POST').mockResolvedValue({data:{token:'secreto-sintetico',expires_at:'2026-01-01T01:00:00Z',join:{url:info.url,token:'secreto-sintetico',network_id:device.id,root_anchor:'aa'.repeat(32)},code:LEGACY,connectivity:null,root_anchor_fingerprint:info.root_anchor_fingerprint},response:new Response()});
  const user=userEvent.setup(); const copy=vi.spyOn(navigator.clipboard,'writeText').mockResolvedValue();
- wrap(<Enrollment net="red"/>);
+ wrap(<Enrollment net="red" canAutoApprove/>);
  await user.click(screen.getByRole('checkbox',{name:/CLI anterior a la 0\.1\.9/}));
  await waitFor(()=>expect(get).toHaveBeenCalledWith('/api/v1/networks/{net}/join-code',{params:{path:{net:'red'}}}));
  await user.click(screen.getByRole('button',{name:'Crear token'}));
@@ -177,7 +177,7 @@ it('el token para un CLI anterior usa el STUN real del servidor en lugar de HOST
 it('si no se conoce el STUN, el comando para un CLI anterior avisa de que hay que sustituir HOST',async()=>{
  vi.spyOn(api,'GET').mockRejectedValue(new ApiError(500,{error:{code:'internal',message:'x'}}));
  vi.spyOn(api,'POST').mockResolvedValue({data:{token:'secreto-sintetico',expires_at:'2026-01-01T01:00:00Z',join:{url:info.url,token:'secreto-sintetico',network_id:device.id,root_anchor:'aa'.repeat(32)},code:LEGACY,connectivity:null,root_anchor_fingerprint:info.root_anchor_fingerprint},response:new Response()});
- const user=userEvent.setup();wrap(<Enrollment net="red"/>);
+ const user=userEvent.setup();wrap(<Enrollment net="red" canAutoApprove/>);
  await user.click(screen.getByRole('checkbox',{name:/CLI anterior a la 0\.1\.9/}));
  await user.click(screen.getByRole('button',{name:'Crear token'}));
  expect(await screen.findByText(`sudo atenea network join '${LEGACY}' --stun-host HOST`)).toBeVisible();
@@ -222,7 +222,7 @@ it('si el portapapeles falla permite copiar manualmente',async()=>{
 it('asocia el error de duración al campo y explica la autoaprobación', async () => {
  const post = vi.spyOn(api, 'POST');
  const user = userEvent.setup();
- const { container } = wrap(<Enrollment net="red"/>);
+ const { container } = wrap(<Enrollment net="red" canAutoApprove/>);
  const ttl = screen.getByLabelText('Validez (segundos, 60–86400)');
  await user.clear(ttl); await user.type(ttl, '59');
  await user.click(screen.getByRole('button', { name: 'Crear token' }));
@@ -231,4 +231,12 @@ it('asocia el error de duración al campo y explica la autoaprobación', async (
  expect(post).not.toHaveBeenCalled();
  expect(screen.getByRole('checkbox', { name: /Aprobar automáticamente/ })).toHaveAccessibleDescription(/entrará sin aprobación manual/);
  expect((await axe(container, { rules: { region: { enabled: false }, 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+});
+it('a un enroller no se le ofrece aprobar automáticamente y el token se pide sin ello', async () => {
+ const post = vi.spyOn(api, 'POST').mockRejectedValue(new Error('sin respuesta'));
+ const user = userEvent.setup();
+ wrap(<Enrollment net="red" canAutoApprove={false}/>);
+ expect(screen.queryByRole('checkbox', { name: /Aprobar automáticamente/ })).not.toBeInTheDocument();
+ await user.click(screen.getByRole('button', { name: 'Crear token' }));
+ await waitFor(() => expect(post).toHaveBeenCalledWith('/api/v1/networks/{net}/enrollment-tokens', expect.objectContaining({ body: expect.objectContaining({ auto_approve: false }) })));
 });

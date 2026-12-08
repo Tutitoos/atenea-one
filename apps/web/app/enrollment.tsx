@@ -7,7 +7,8 @@ import { Button, Card, CopyButton, Field, Select } from './ui';
 import { shellQuote, tokenSchema, errorText } from './domain';
 import { CopyCode, JoinCommand } from './join-network';
 
-export function Enrollment({ net }: { net: string }) {
+/** `canAutoApprove`: un enroller (ADR-028 D6) solo aprueba escribiendo la huella; el servidor le rechaza `auto_approve` con 403, así que ni se le ofrece. */
+export function Enrollment({ net, canAutoApprove }: { net: string; canAutoApprove: boolean }) {
   const [token, setToken] = useState<Model<'EnrollmentToken'> | null>(null);
   const [role, setRole] = useState('Dispositivo');
   const [ttl, setTtl] = useState('3600');
@@ -45,7 +46,7 @@ export function Enrollment({ net }: { net: string }) {
       <Button onClick={() => setToken(null)}>Ya lo guardé: ocultar definitivamente</Button>
     </div> : <form className="incorporar-form" noValidate onSubmit={async event => {
       event.preventDefault(); setError(''); setTtlError('');
-      const parsed = tokenSchema.safeParse({ ttl_secs: Number(ttl), auto_approve: auto });
+      const parsed = tokenSchema.safeParse({ ttl_secs: Number(ttl), auto_approve: canAutoApprove && auto });
       if (!parsed.success) { setTtlError('Usa un número entero entre 60 y 86400 segundos.'); return; }
       setPending(true);
       try {
@@ -64,10 +65,10 @@ export function Enrollment({ net }: { net: string }) {
       <Field label="Validez (segundos, 60–86400)" help="Una hora son 3600 segundos. El token deja de permitir inscripciones al caducar."
         error={ttlError}>{props => <input {...props} type="number" min="60" max="86400" step="1"
           value={ttl} onChange={event => setTtl(event.target.value)}/>}</Field>
-      <Field label="Aprobar automáticamente (omite la revisión de huella)"
+      {canAutoApprove && <Field label="Aprobar automáticamente (omite la revisión de huella)"
         help="Advertencia: quien tenga el token entrará sin aprobación manual. Actívalo solo si puedes verificar a quién se lo entregas.">{props =>
         <input {...props} type="checkbox" checked={auto} onChange={event => setAuto(event.target.checked)}/>}
-      </Field>
+      </Field>}
       <Field label="Para un equipo con un CLI anterior a la 0.1.9 (código sin conectividad)"
         help="Los CLI anteriores rechazan el código con conectividad. Con esto el código no lleva STUN ni CA: habrá que pasar --stun-host y, si hace falta, --relay-ca.">{props =>
         <input {...props} type="checkbox" checked={legacy} onChange={event => setLegacy(event.target.checked)}/>}

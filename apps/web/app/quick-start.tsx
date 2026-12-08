@@ -7,8 +7,8 @@ import { Button, Card, ConfirmDialog } from './ui';
 import { CopyCode, JoinCommand } from './join-network';
 import { errorText } from './domain';
 
-// El token de «Añadir un equipo» vale una hora y aprueba solo: lo crea quien ya es de confianza para la red y se lo
-// pega a un equipo suyo. El equipo genera sus claves en local; el servidor no ve ninguna clave privada.
+// El token de «Añadir un equipo» vale una hora. Si lo crea un administrador aprueba solo (quien ya es de confianza para la red
+// se lo pega a un equipo suyo); un enroller (ADR-028 D6) no puede: su equipo queda pendiente y lo aprueba con la huella completa.
 const TTL_SECS = 3600;
 
 /** Primeros pasos de una red (ADR-029 D5): un comando para unir un equipo y, si aún no hay políticas, un clic para que se vean. */
@@ -24,14 +24,14 @@ export function QuickStart({ net, canEdit, enroll, policies }: {
     setMessage(''); setPending(true);
     try {
       setToken(await result(api.POST('/api/v1/networks/{net}/enrollment-tokens', {
-        params: { path: { net } }, body: { ttl_secs: TTL_SECS, auto_approve: true, role: 'device' },
+        params: { path: { net } }, body: { ttl_secs: TTL_SECS, auto_approve: canEdit, role: 'device' },
       })));
       await cache.invalidateQueries({ queryKey: ['network', net, 'audit'] });
     } catch (error) { setMessage(errorText(error, 'No se pudo crear el comando.')); }
     finally { setPending(false); }
   };
   return <Card title="Añadir un equipo" className="overview-audit">
-    <p>Instala el CLI de Atenea One en el equipo y ejecuta allí el comando. El equipo crea sus claves y queda unido a esta red.
+    <p>Instala el CLI de Atenea One en el equipo y ejecuta allí el comando. El equipo crea sus claves y {canEdit ? 'queda unido a esta red' : 'queda pendiente de tu aprobación'}.
       El comando contiene un token de un solo uso que caduca en una hora: no lo compartas por canales abiertos.</p>
     {token ? <div>
       {token.code ? <>
