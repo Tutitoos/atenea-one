@@ -119,8 +119,12 @@ pub fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
 
 #[cfg(unix)]
 pub fn read_seed(path: &Path) -> Result<SigningKey, String> {
+    use std::io::Read;
     use std::os::unix::fs::PermissionsExt;
-    let mode = fs::metadata(path)
+    // Se comprueba el descriptor abierto y se lee de él: así no se puede cambiar el fichero entre ambos pasos.
+    let mut file = fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mode = file
+        .metadata()
         .map_err(|e| format!("{}: {e}", path.display()))?
         .permissions()
         .mode();
@@ -133,7 +137,9 @@ pub fn read_seed(path: &Path) -> Result<SigningKey, String> {
     let name = path
         .file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-    let bytes = fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes)
+        .map_err(|e| format!("{}: {e}", path.display()))?;
     let bytes =
         atenea_crypto::vault::open(&name, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
     let text = zeroize::Zeroizing::new(
