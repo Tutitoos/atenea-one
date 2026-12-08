@@ -64,6 +64,7 @@ targets:
     platform: iOS
     sources:
       - path: Tunnel
+      - path: Lifecycle/Sources/TunnelLogic
       - path: Generated
       - path: Shared
     dependencies:

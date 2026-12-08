@@ -16,6 +16,8 @@
 | `desktop-macos` | no | 3,4 min |
 | `desktop-windows` | no | 4,7 min |
 | `infra` | no | 20,7 min (2026-11-16: 4,7 min de imágenes, 14,9 min de ensayo) |
+| `android` | no | sin medir (pruebas de ciclo de vida de JVM; compila el motor del anfitrión para los enlaces de Kotlin) |
+| `ios` | no | sin medir (`swift test` de la lógica de la extensión de túnel) |
 
 Los jobs de plataforma corren en paralelo: la ejecución completa tarda lo del más lento (~21 min con `infra`, ~8 min sin él).
 
@@ -29,7 +31,7 @@ Los jobs de plataforma corren en paralelo: la ejecución completa tarda lo del m
 
 ## Filtro por rutas
 
-`scripts/ci-changes.sh` decide qué jobs de plataforma y de infraestructura necesita un cambio, y `tests/ci/changes.sh` (parte de `check.sh`) prueba sus reglas. En un pull request compara con la base del PR; con `workflow_dispatch` devuelve siempre «todo». Reglas: *nativo* = `apps/agent/`, `apps/cli/`, `crates/`, `packaging/`, `tests/macos/`, `tests/windows/`, `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, este workflow y el propio script; *escritorio* = `apps/desktop/`, `crates/windows/`, `rust-toolchain.toml`, este workflow y el script; *infraestructura* = `infra/`, `deploy/`, `tests/infra/`, `apps/control-plane/migrations/`, este workflow y el script. Ante la duda (sin base, evento desconocido) ejecuta todo.
+`scripts/ci-changes.sh` decide qué jobs de plataforma, de móvil y de infraestructura necesita un cambio, y `tests/ci/changes.sh` (parte de `check.sh`) prueba sus reglas. En un pull request compara con la base del PR; con `workflow_dispatch` devuelve siempre «todo». Reglas: *nativo* = `apps/agent/`, `apps/cli/`, `crates/`, `packaging/`, `tests/macos/`, `tests/windows/`, `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, este workflow y el propio script; *escritorio* = `apps/desktop/`, `crates/windows/`, `rust-toolchain.toml`, este workflow y el script; *móvil* = `apps/android/`, `apps/ios/`, `apps/mobile/`, `crates/mobile/`, `scripts/mobile/`, `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, este workflow y el script; *infraestructura* = `infra/`, `deploy/`, `tests/infra/`, `apps/control-plane/migrations/`, este workflow y el script. Ante la duda (sin base, evento desconocido) ejecuta todo.
 
 ## Job `infra`
 
@@ -37,6 +39,7 @@ Ejecuta `tests/infra/run.sh`, el ensayo de Ansible, Compose y OpenTofu en un nod
 
 ## Límites
 
-- `macos`, `windows`, los de escritorio e `infra` no bloquean `main` aunque se lancen.
+- `macos`, `windows`, los de escritorio, `android`, `ios` e `infra` no bloquean `main` aunque se lancen.
+- Lo nativo de Android e iOS solo se prueba en su lógica de ciclo de vida (`TunnelLifecycle` en Kotlin, `StopSignal` e `Ipv4Plan` en Swift): el servicio, la extensión y el puente con el motor se siguen probando a mano en el dispositivo.
 - Sin caché de compilación (no se ha medido su efecto).
 - La aceptación privilegiada de macOS y Windows se ejecuta solo en runners desechables, nunca en un equipo real.
