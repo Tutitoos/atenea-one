@@ -283,7 +283,10 @@ impl Relay {
                     };
                     let mut s = self.runtime.shared.lock().unwrap_or_else(PoisonError::into_inner); let c = &s.state.config;
                     let group = limits::ip_group(addr.ip());
-                    if s.clients.len() >= c.tcp_total || s.clients.values().filter(|(ip,_)| *ip == group).count() >= c.tcp_per_ip {
+                    // Con PROXY la IP de origen del socket es la del balanceador: contarla aquí agruparía a todos los
+                    // clientes (una ráfaga de reconexiones llenaría el cupo). El límite por IP real lo aplica `tcp::serve`
+                    // al leer la cabecera PROXY, antes del TLS.
+                    if s.clients.len() >= c.tcp_total || (!c.proxy_protocol && s.clients.values().filter(|(ip,_)| *ip == group).count() >= c.tcp_per_ip) {
                         s.state.drop_packet("tcp_capacity"); continue;
                     }
                     next_id = next_id.checked_add(1).ok_or_else(|| io::Error::other("identificadores TCP agotados"))?;

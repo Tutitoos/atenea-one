@@ -104,8 +104,8 @@ minúsculas. Listas de entorno usan sintaxis Figment, por ejemplo
 | `ALLOC_PER_SECOND` | 10 | Cubo ALLOC por IP |
 | `MAX_DATAGRAM` | 1530 | Tamaño máximo de carga DATA, no mayor que 1530 |
 | `TCP_QUEUE` | 32 | Mensajes pendientes por conexión, máximo 65536; descarta el nuevo |
-| `IDLE_SECS` | 90 | Inactividad de lectura TCP, máximo 86400 |
-| `TCP_PER_IP` | 8 | Conexiones por IP, no mayor que TCP_TOTAL |
+| `IDLE_SECS` | 90 | Inactividad de lectura TCP, máximo 86400. Solo una trama completa renueva el plazo: bytes sueltos de una trama sin acabar (slowloris) no mantienen la conexión |
+| `TCP_PER_IP` | 8 | Conexiones por IP, no mayor que TCP_TOTAL. Con `PROXY_PROTOCOL` se aplica sobre la IP real al leer la cabecera PROXY (al aceptar, todas vienen del balanceador y no se cuentan por IP) |
 | `TCP_TOTAL` | 2048 | Conexiones totales, máximo 65536 |
 | `HANDSHAKE_SECS` | 10 | Plazo PROXY+TLS, máximo 300 |
 | `ALLOC_SECS` | 5 | Primera asignación válida tras TLS, máximo 300 |
@@ -210,6 +210,8 @@ una audiencia; no hay compatibilidad v1 ni token compartido entre relays.
 | `invalid_tokens_proofs_cookies_and_time` | Emisor distinto, caducado, estructura mala, posesión mala, ts fuera de ventana, cookie inválida/de otro origen, red incorrecta sin pareja |
 | `capacity_rates_size_and_tcp_frames` | Capacidad total/por IP, cookie por segundo, tamaño, longitud TCP 0/>2048 |
 | `partial_frames_and_alloc_idle_handshake_deadlines` | Lecturas parciales, plazos handshake/ALLOC/inactividad |
+| `bytes_sueltos_de_una_trama_sin_acabar_no_mantienen_viva_la_conexion` | Un byte cada 300 ms de una trama sin completar no renueva `IDLE_SECS` |
+| `con_proxy_las_conexiones_pendientes_no_cuentan_contra_la_ip_del_balanceador` | Con PROXY, varias conexiones aún sin cabecera no se cierran por `TCP_PER_IP` |
 | `proxy_v2_real_ip_and_alpn_rejection` | PROXY loopback, IP real en límite de conexiones, ALPN incorrecto |
 | `tls12_and_connection_limits` | TLS 1.2 rechazado, límites TCP global/por IP |
 | `expired_cookie_sweep_and_peer_state` | Reloj inyectado: cookie caducada, caducidad, barrido, avisos de pareja |
