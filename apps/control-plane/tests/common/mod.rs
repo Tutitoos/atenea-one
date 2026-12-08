@@ -109,12 +109,12 @@ impl TestApp {
     pub async fn user(&self) -> Session {
         let user = Uuid::new_v4();
         let token = Uuid::new_v4().to_string();
-        let csrf = Uuid::new_v4().to_string();
+        let csrf = atenea_control_plane::auth::csrf_for(&token);
         sqlx::query("INSERT INTO users (id,oidc_issuer,oidc_subject,email,display_name) VALUES ($1,'https://oidc.example.test',$2,'test@example.test','Prueba')")
             .bind(user).bind(user.to_string()).execute(&self.pool).await.unwrap();
-        sqlx::query("INSERT INTO sessions (id,user_id,csrf_hash,csrf_token,created_at,expires_at,last_seen_at) VALUES ($1,$2,$3,$4,now(),now()+interval '8 hours',now())")
+        sqlx::query("INSERT INTO sessions (id,user_id,created_at,expires_at,last_seen_at) VALUES ($1,$2,now(),now()+interval '8 hours',now())")
             .bind(Sha256::digest(token.as_bytes()).to_vec()).bind(user)
-            .bind(Sha256::digest(csrf.as_bytes()).to_vec()).bind(&csrf).execute(&self.pool).await.unwrap();
+            .execute(&self.pool).await.unwrap();
         Session { user, token, csrf }
     }
 
