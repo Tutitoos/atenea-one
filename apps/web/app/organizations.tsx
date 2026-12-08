@@ -168,7 +168,11 @@ export function Organizations({ org, choose }: { org?: Model<'Organization'>; ch
           confirmation={current.name} label="Confirmar borrado" confirm={async () => {
             await api.DELETE('/api/v1/orgs/{org}', { params: { path: { org: current.id } } });
             setDeleted(true); setParams({});
-            await cache.invalidateQueries({ queryKey: ['organizations'] });
+            await Promise.all([
+              cache.invalidateQueries({ queryKey: ['organizations'] }),
+              cache.invalidateQueries({ queryKey: ['session'] }),
+            ]);
+            cache.removeQueries({ queryKey: ['org', current.id] });
           }}/>
       </section>}</> : <p>Solo el owner puede renombrar o borrar la organización.</p>}</Tabs.Content>
     </Tabs.Root>

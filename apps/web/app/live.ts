@@ -25,6 +25,8 @@ export function useNetworkEvents(net: string) {
     const run = () => {
       flush = undefined; flushDelay = 0;
       const scopes = [...pending]; pending.clear();
+      // Cambiar la red (nombre, política) también cambia la lista de redes de su organización.
+      if (scopes.includes('network')) void client.invalidateQueries({ queryKey: ['org'], predicate: query => query.queryKey[2] === 'networks' });
       if (scopes.includes('*')) { void client.invalidateQueries({ queryKey: ['network', net] }); return; }
       for (const part of new Set(scopes.flatMap(scope => SCOPE_PARTS[scope] ?? []))) void client.invalidateQueries({ queryKey: ['network', net, part] });
     };

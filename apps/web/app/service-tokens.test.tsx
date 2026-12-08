@@ -30,6 +30,8 @@ it('muestra el token una sola vez y no lo conserva en caché ni almacenamiento',
   await user.type(await screen.findByLabelText('Nombre del token'), 'asistente de ejemplo');
   await user.click(screen.getByRole('button', { name: 'Crear token' }));
   expect(await screen.findByText(secret)).toBeVisible();
+  expect(screen.getByText(secret).closest('[role=alert],[role=status]')).toBeNull();
+  expect(screen.getByText('Token «asistente de ejemplo» creado.')).toBeVisible();
   expect(post).toHaveBeenCalledWith('/api/v1/orgs/{org}/service-tokens', { params: { path: { org: org.id } }, body: { name: 'asistente de ejemplo', ttl_secs: 30 * 86400 } });
   expect(JSON.stringify(cache.getQueryCache().getAll().map(query => query.state.data))).not.toContain(secret);
   expect(JSON.stringify({ ...localStorage })).not.toContain(secret);

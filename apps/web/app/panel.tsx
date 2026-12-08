@@ -1,7 +1,7 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, result, type Model } from '@atenea/api-client';
 import { Field, PageHeader, QueryAnnouncements, RunButton, Select, Status, StatusBadge, UpdatedIndicator } from './ui';
@@ -29,7 +29,14 @@ export function Login({ expired = false }: { expired?: boolean }) {
       Tienes una invitación pendiente: inicia sesión o crea una cuenta y podrás aceptarla.</p>}
     <p className="muted">Las claves privadas permanecen fuera del panel.</p></div></main>;
 }
+// Cualquier ruta distinta de `/` llega aquí por el comodín del enrutador: no es el panel.
 export default function Panel() {
+  return useLocation().pathname === '/' ? <Dashboard/> : <NotFound/>;
+}
+function NotFound() {
+  return <main><h1>Página no encontrada</h1><p>La dirección que has abierto no existe.</p><p><Link to="/">Ir al panel</Link></p></main>;
+}
+function Dashboard() {
   const [params, setParams] = useSearchParams();
   const cache = useQueryClient();
   const session = useQuery({ queryKey: ['session'], queryFn: () => result(api.GET('/api/v1/session')), refetchInterval: 30_000 });
@@ -87,7 +94,7 @@ export default function Panel() {
       {(selected || shared) && <><Field label="Red">{props => <Select {...props} value={net}
         onChange={network => navigate(orgId, network)} options={[{ value: '', label: 'Todas las redes' },
           ...(net && !(shared ? sharedNets.data : networks.data)?.some(network => network.id === net) ?
-            [{ value: net, label: selectedNetwork.data?.name ?? 'Cargando nombre de red…' }] : []),
+            [{ value: net, label: selectedNetwork.data?.name ?? (selectedNetwork.isError ? 'Red no disponible' : 'Cargando nombre de red…') }] : []),
           ...((shared ? sharedNets.data : networks.data) ?? []).map(network => ({ value: network.id, label: network.name }))]}/>}</Field>
       <Status query={shared ? sharedNets : networks}/></>}
       {net && (selected || shared) && <nav aria-label="Secciones de red">{[...new Set(sections.map(item => item.group))].map(group =>
@@ -96,7 +103,8 @@ export default function Panel() {
             aria-current={section.id === item.id ? 'page' : undefined}
             to={`/?org=${orgId}&net=${net}&view=${encodeURIComponent(item.id)}`}>
             {item.id === 'Observabilidad' ? 'Vista conjunta' : item.label}{item.id === 'Dispositivos' && pending > 0 && <StatusBadge tone="warn">
-              <span aria-label={`${pending} solicitud${pending === 1 ? '' : 'es'} pendiente${pending === 1 ? '' : 's'}`}>{pending}</span>
+              <span aria-hidden="true">{pending}</span>
+              <span className="sr-only">{` ${pending} solicitud${pending === 1 ? '' : 'es'} pendiente${pending === 1 ? '' : 's'}`}</span>
             </StatusBadge>}
           </Link>)}
         </div>)}</nav>}

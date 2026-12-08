@@ -49,6 +49,15 @@ it('confirma conectar a los aprobados con el número que vio y vuelve a pedir la
     params: { path: { net: network.id } }, body: { approved: 5 },
   }));
 });
+it('tras un rechazo por vista previa obsoleta vuelve a pedir la vista previa', async () => {
+  mockGet();
+  vi.spyOn(api, 'POST').mockRejectedValue(new ApiError(409, { error: { code: 'stale_preview', message: 'La vista previa cambió.' } }));
+  const user = userEvent.setup(); wrap(<Settings/>);
+  await user.click(await screen.findByRole('button', { name: 'Conectar todos los aprobados' }));
+  await user.click(screen.getByRole('button', { name: 'Conectar' }));
+  const previews = () => (vi.mocked(api.GET).mock.calls as unknown as string[][]).filter(([path]) => path.endsWith('/connect-approved')).length;
+  await waitFor(() => expect(previews()).toBe(2));
+});
 it('no ofrece conectar si la red no cabe y nombra el dispositivo', async () => {
   const device = '00000000-0000-4000-8000-0000000000aa';
   mockGet({ ...preview, fits: { ok: false, code: 'config_v3_required', device_id: device } });

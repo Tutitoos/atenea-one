@@ -95,6 +95,8 @@ export function Sharing({ net, canManage }: { net: string; canManage: boolean })
   const [role, setRole] = useState<NetworkRole>('viewer');
   const [created, setCreated] = useState<Model<'InvitationCreated'>>();
   const [message, setMessage] = useState('');
+  // Los fallos de la tabla de cuentas se muestran junto a ella, no en el formulario de invitación.
+  const [membersMessage, setMembersMessage] = useState('');
   const invitations = useQuery({ queryKey: ['network', net, 'invitations'], enabled: canManage, retry: false,
     queryFn: () => result(api.GET('/api/v1/networks/{net}/invitations', { params: { path: { net } } })) });
   const members = useQuery({ queryKey: ['network', net, 'members'], enabled: canManage, retry: false,
@@ -121,7 +123,8 @@ export function Sharing({ net, canManage }: { net: string; canManage: boolean })
         <Button type="submit" variant="primary">Crear invitación</Button>
         <p role="status">{message}</p>
       </form>
-      {created && <div role="alert">
+      {created && <p role="status">Invitación creada.</p>}
+      {created && <div>
         <p><strong>Copia el enlace ahora: no se volverá a mostrar.</strong></p>
         <code>{`${window.location.origin}/?invitacion=${created.token}`}</code>
         <CopyButton value={`${window.location.origin}/?invitacion=${created.token}`} label="Copiar enlace de invitación"/>
@@ -141,14 +144,15 @@ export function Sharing({ net, canManage }: { net: string; canManage: boolean })
             }}/>}</td></tr>)}</tbody></table>}
     </Card>
     <Card title="Cuentas con acceso">
-      <Status query={members}/>
+      <Status query={members}/><p role="alert">{membersMessage}</p>
       {members.data?.length === 0 && <p>Ninguna cuenta tiene acceso por invitación.</p>}
       {members.data && members.data.length > 0 && <table><thead><tr><th>Cuenta</th><th>Rol</th><th>Acciones</th></tr></thead>
         <tbody>{members.data.map(member => <tr key={member.user_id}>
           <td>{member.display_name ?? 'Sin nombre'}</td>
           <td><Select aria-label={`Rol de ${member.display_name ?? member.user_id}`} value={member.role} onChange={role => {
+            setMembersMessage('');
             void api.PUT('/api/v1/networks/{net}/members/{user}', { params: { path: { net, user: member.user_id } }, body: { role: role as NetworkRole } })
-              .then(refresh, error => setMessage(explain(error)));
+              .then(refresh, error => setMembersMessage(explain(error)));
           }} options={(Object.keys(roleLabels) as NetworkRole[]).map(value => ({ value, label: roleLabels[value] }))}/></td>
           <td><ConfirmDialog trigger="Quitar" title={`Quitar a ${member.display_name ?? 'esta cuenta'}`}
             description="Perderá el acceso a la red. Los dispositivos que aprobó siguen aprobados: la auditoría dice quién aprobó cada uno."

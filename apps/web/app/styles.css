@@ -15,8 +15,9 @@
   --muted: var(--color-gray-400);
   --sel: var(--color-accent-200);
   --ok: var(--color-ok);
-  --warn: var(--color-accent-200);
-  --warn-ink: var(--color-accent-200);
+  /* Naranja propio: con el dorado de `--sel` se confundían el relay (selección) y el sondeo/aviso. */
+  --warn: #e5934a;
+  --warn-ink: #e5934a;
   --bad: var(--color-no);
   --off: var(--color-gray-500);
   --radius: 0;
@@ -203,7 +204,8 @@ input:disabled,.select:disabled {
 }
 
 .select-item[data-highlighted] {
-  background: var(--color-rule);
+  background: var(--color-rule-strong);
+  box-shadow: inset 3px 0 0 var(--sel);
   color: var(--fg);
 }
 
@@ -663,7 +665,8 @@ summary {
     padding: 0;
   }
 
-  .shell > .sidebar footer p {
+  /* Se conserva el usuario (primer párrafo); la versión del servidor sobra en pantallas estrechas. */
+  .shell > .sidebar footer p:nth-child(2) {
     display: none;
   }
 

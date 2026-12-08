@@ -51,6 +51,11 @@ it('sin inactivos dice que todos han informado', () => {
   expect(screen.queryByRole('list')).not.toBeInTheDocument();
 });
 
+it('sin dispositivos aprobados no dice que todos han informado', () => {
+  render(<Inactive elapsed={0} devices={[make('pendiente', 'pending', null)]}/>);
+  expect(screen.getByText('No hay dispositivos aprobados.')).toBeVisible();
+});
+
 it('está registrada en Observabilidad, detrás de Relays, y no lanza peticiones propias', () => {
   const ids = sections.filter(section => section.group === 'Observabilidad').map(section => section.id);
   expect(ids).toContain('Inactivos');

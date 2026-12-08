@@ -138,7 +138,7 @@ export function Devices({ devices, accessRole, net, elapsed, refresh, routes = [
               const state = connection(device.report, elapsed);
               return <Fragment key={device.id}><tr>
                 <td><Button variant="link" aria-label={`Ver detalle de ${device.name}`}
-                  aria-expanded={isExpanded} aria-controls={`device-${device.id}`} onClick={() =>
+                  aria-expanded={isExpanded} aria-controls={isExpanded ? `device-${device.id}` : undefined} onClick={() =>
                     setExpanded(current => isExpanded ? current.filter(id => id !== device.id) : [...current, device.id])}>
                   {device.name}</Button><br/><StatusBadge>{device.role === 'server' ? 'Servidor' : 'Dispositivo'}</StatusBadge>
                   {noteOf(device.id) && <> <StatusBadge>Con nota</StatusBadge></>}</td>

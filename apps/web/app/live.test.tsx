@@ -28,4 +28,16 @@ it('reconecta con retroceso exponencial y jitter, invalida por ámbito y agrupad
  act(()=>Socket.all[1].close());act(()=>vi.advanceTimersByTime(1999));expect(Socket.all).toHaveLength(2);act(()=>vi.advanceTimersByTime(1));expect(Socket.all).toHaveLength(3);
  unmount();act(()=>vi.advanceTimersByTime(60_000));expect(Socket.all).toHaveLength(3);vi.restoreAllMocks();
 });
+it('un cambio de ámbito network también recarga las listas de redes de las organizaciones',()=>{
+ vi.useFakeTimers();vi.stubGlobal('WebSocket',Socket);
+ const cache=new QueryClient();const invalidate=vi.spyOn(cache,'invalidateQueries');const wrapper=({children}:{children:React.ReactNode})=><QueryClientProvider client={cache}>{children}</QueryClientProvider>;
+ renderHook(()=>useNetworkEvents('red'),{wrapper});
+ act(()=>Socket.all[0].onopen?.());act(()=>vi.advanceTimersByTime(500));invalidate.mockClear();
+ act(()=>Socket.all[0].onmessage?.({data:'{"type":"changed","scope":"network","seq":2}'}));act(()=>vi.advanceTimersByTime(500));
+ const predicate=invalidate.mock.calls.find(([filters])=>filters?.queryKey?.[0]==='org')?.[0]?.predicate;
+ expect(predicate).toBeDefined();
+ expect(predicate?.({queryKey:['org','o1','networks']} as never)).toBe(true);
+ expect(predicate?.({queryKey:['org','o1','members']} as never)).toBe(false);
+ expect(invalidate).toHaveBeenCalledWith({queryKey:['network','red','detail']});
+});
 it('acota el retraso y varía el jitter',()=>{expect(reconnectDelay(0,0)).toBe(750);expect(reconnectDelay(0,1)).toBe(1250);expect(reconnectDelay(50,0.5)).toBe(30_000);});

@@ -42,3 +42,7 @@ it('un 403 que no es de CSRF no repite la escritura',async()=>{
  await expect(client.POST('/api/v1/orgs',{body:{name:'X'}})).rejects.toMatchObject({status:403});
  expect(writes).toBe(1);
 });
+it('traduce el fallo de red de fetch a un texto en español',async()=>{
+ const client=createApi('http://localhost',vi.fn(async()=>{throw new TypeError('Failed to fetch');}) as typeof fetch);
+ await expect(client.GET('/api/v1/session')).rejects.toThrow('No se pudo conectar con el servidor');
+});

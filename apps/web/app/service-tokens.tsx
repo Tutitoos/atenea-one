@@ -30,7 +30,9 @@ export function ServiceTokens({ org }: { org: string }) {
       setCreated({ name: values.name, token: token.token });
       await tokens.refetch();
     }}/>
-    {created && <section role="alert" className="card" aria-label="Token creado">
+    {/* Solo el aviso corto es región viva: el valor del secreto no se lee en voz alta. */}
+    {created && <p role="status">Token «{created.name}» creado.</p>}
+    {created && <section className="card" aria-label="Token creado">
       <h3>Guarda ahora el token «{created.name}»</h3>
       <p>Se muestra una sola vez y no se puede recuperar después. Guárdalo en un fichero con permisos 0600 fuera de cualquier repositorio.</p>
       <code>{created.token}</code> <CopyButton value={created.token} label="Copiar token"/>
