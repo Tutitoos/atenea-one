@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # Copyright 2026 Tutitoos
 # SPDX-License-Identifier: Apache-2.0
-# Mismas comprobaciones que CI.
+# Lo mismo que el job `check` de CI, salvo la integración con PostgreSQL, que CI ejecuta aparte (apps/control-plane/tests/run.sh).
+# `--completo` añade además lo que CI comprueba en otros jobs de Linux: esa integración, cargo deny, pnpm audit y
+# govulncheck (scripts/check-completo.sh). Los jobs de macOS, Windows, escritorio e infra solo corren en CI.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+case "${1:-}" in ''|--completo) ;; *) echo "uso: scripts/check.sh [--completo]" >&2; exit 2 ;; esac
+if [ "${1:-}" = --completo ]; then scripts/check-completo.sh --herramientas; fi
 
 python3 scripts/check-headers.py
 # Puente SSH para compilar iOS: lógica probada con un ssh y un rsync de mentira, sin Mac.
@@ -59,3 +63,7 @@ pnpm -r --if-present run test
 pnpm --filter @atenea/web run build
 pnpm --filter @atenea/site run build
 pnpm --filter @atenea/desktop run build
+
+if [ "${1:-}" = --completo ]; then
+  scripts/check-completo.sh
+fi

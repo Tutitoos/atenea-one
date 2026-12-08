@@ -21,7 +21,7 @@ Requisitos: `rustup` (la versión de Rust la fija `rust-toolchain.toml`), Node y
 
 ```sh
 scripts/setup.sh   # comprueba herramientas e instala dependencias
-scripts/check.sh   # formato, clippy, tests Rust y comprobaciones web (lo mismo que CI)
+scripts/check.sh   # formato, clippy, tests Rust y comprobaciones web (el job `check` de CI); `--completo` añade PostgreSQL real, cargo deny, pnpm audit y govulncheck
 ```
 
 ### Incorporar un dispositivo al control plane

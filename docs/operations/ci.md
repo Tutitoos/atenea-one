@@ -25,7 +25,7 @@ Los jobs de plataforma corren en paralelo: la ejecución completa tarda lo del m
 - **Advisories nuevas sin cambios.** La ejecución semanal que las detectaba sin que cambiara el repositorio no existe: `cargo deny`, `pnpm audit` y `govulncheck` (el job `desktop` de Linux, para el módulo Go) corren en PRs, en pushes a `main` (los dos primeros) y a demanda. Si pasa mucho tiempo sin cambios, lanzar la CI de vez en cuando por este motivo.
 - **Protección de `main`.** El check requerido `check` lo publica el pull request. Con `strict` activado, un PR atrasado respecto a `main` debe actualizarse (y la CI vuelve a correr) antes de integrarse.
 - **`release.yml` no cambia:** se dispara por tag `v*` y construye por su cuenta; no depende de esta CI, así que un release no prueba lo que la CI no hubiese comprobado antes.
-- Comprobación local equivalente a `check`: `scripts/check.sh`.
+- Comprobación local equivalente a `check`: `scripts/check.sh` (sin la integración con PostgreSQL, que CI ejecuta como otro paso del mismo job). `scripts/check.sh --completo` añade esa integración, `cargo deny` y `pnpm audit` (job `supply-chain`) y `govulncheck` (job `desktop` de Linux): necesita Docker (o `ATENEA_TEST_DATABASE_URL`), red y `cargo-deny` y Go instalados, y falla si falta algo. Lo de macOS, Windows, el resto de escritorio e `infra` solo corre en CI.
 
 ## Filtro por rutas
 
