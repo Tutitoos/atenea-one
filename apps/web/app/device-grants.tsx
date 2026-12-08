@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { api, type Model } from '@atenea/api-client';
 import { Button, ConfirmDialog, Dialog, ShortId } from './ui';
+import { errorText } from './domain';
 
 type Permission = Model<'DeviceGrantPermission'>;
 type ScopeKind = Model<'DeviceGrantScope'>['kind'];
@@ -48,7 +49,7 @@ function GrantForm({ device, devices, current, save }: {
     if (error) { setMessage(error); return; }
     setPending(true); setMessage('');
     void save({ scopes: chosen, scope: kind === 'devices' ? { kind, devices: members } : { kind } })
-      .then(() => setMessage('Permisos guardados.'), failure => setMessage(failure instanceof Error ? failure.message : 'No se pudo guardar.'))
+      .then(() => setMessage('Permisos guardados.'), failure => setMessage(errorText(failure, 'No se pudo guardar.')))
       .finally(() => setPending(false));
   }}>
     <fieldset><legend>Permisos de {device.name}</legend>

@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, result, type Model } from '@atenea/api-client';
 import { Button, Card, ConfirmDialog } from './ui';
 import { CopyCode, JoinCommand } from './join-network';
+import { errorText } from './domain';
 
 // El token de «Añadir un equipo» vale una hora y aprueba solo: lo crea quien ya es de confianza para la red y se lo
 // pega a un equipo suyo. El equipo genera sus claves en local; el servidor no ve ninguna clave privada.
@@ -26,7 +27,7 @@ export function QuickStart({ net, canEdit, enroll, policies }: {
         params: { path: { net } }, body: { ttl_secs: TTL_SECS, auto_approve: true, role: 'device' },
       })));
       await cache.invalidateQueries({ queryKey: ['network', net, 'audit'] });
-    } catch (error) { setMessage(error instanceof Error ? error.message : 'No se pudo crear el comando.'); }
+    } catch (error) { setMessage(errorText(error, 'No se pudo crear el comando.')); }
     finally { setPending(false); }
   };
   return <Card title="Añadir un equipo" className="overview-audit">

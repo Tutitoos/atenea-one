@@ -73,3 +73,9 @@ export function secondsSince(updatedAt: number, now = Date.now()) { return updat
 export function shellQuote(value: string) { return `'${value.replaceAll("'", "'\\''")}'`; }
 /** Rangos de una red para mostrar: una red solo IPv4 no tiene bloque IPv6. */
 export const ranges = (network: { ipv4_cidr: string; ipv6_cidr?: string | null }) => [network.ipv4_cidr, network.ipv6_cidr].filter(Boolean).join(' · ');
+
+/** Texto para mostrar de un error capturado. Un `ZodError` (de `.parse`) trae como `message` el JSON de todos sus avisos: se enseña solo el primero, ya en español. */
+export function errorText(error: unknown, fallback: string): string {
+  if (error instanceof z.ZodError) return error.issues[0]?.message ?? fallback;
+  return error instanceof Error ? error.message : fallback;
+}

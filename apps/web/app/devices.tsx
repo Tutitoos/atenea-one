@@ -5,7 +5,7 @@ import { api, ApiError, type Model } from '@atenea/api-client';
 import {
   Button, Card, ConfirmDialog, CopyButton, Dialog, EmptyState, Field, RunButton, Select, StatusBadge,
 } from './ui';
-import { connection } from './domain';
+import { connection, errorText } from './domain';
 import { DeviceDetail } from './device-detail';
 
 const states = { pending: 'Pendiente', approved: 'Aprobado', revoked: 'Revocado' };
@@ -32,7 +32,7 @@ function ApproveByFingerprint({ device, net, refresh }: { device: Model<'Device'
           await refresh();
         } catch (error) {
           setMessage(error instanceof ApiError && error.detail.error.code === 'fingerprint_mismatch' ?
-            'La huella no coincide con la del dispositivo pendiente.' : error instanceof Error ? error.message : 'No se pudo aprobar.');
+            'La huella no coincide con la del dispositivo pendiente.' : errorText(error, 'No se pudo aprobar.'));
         }
       })();
     }}>

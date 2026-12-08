@@ -5,7 +5,7 @@ import { useForm } from '@tanstack/react-form';
 import { Dialog as Primitive, Select as SelectPrimitive } from 'radix-ui';
 import { motion, useReducedMotion } from 'motion/react';
 import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { secondsSince } from './domain';
+import { secondsSince, errorText } from './domain';
 import { useClock } from './live';
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'link';
@@ -133,7 +133,7 @@ export function ActionForm({ fields, label, submit, variant = 'primary' }: {
     onSubmit: async ({ value }) => {
       setMessage('');
       try { await submit(value); setMessage('Acción completada.'); }
-      catch (error) { setMessage(error instanceof Error ? error.message : 'No se pudo completar la acción.'); }
+      catch (error) { setMessage(errorText(error, 'No se pudo completar la acción.')); }
     },
   });
   return <form className="action-form" onSubmit={event => { event.preventDefault(); void form.handleSubmit(); }}>
@@ -195,6 +195,6 @@ export function RunButton({ children, run, variant = 'secondary' }: {
   return <><Button variant={variant} loading={pending} onClick={() => {
     setPending(true); setMessage('');
     void run().then(() => setMessage('Acción completada.'), error =>
-      setMessage(error instanceof Error ? error.message : 'Error de conexión.')).finally(() => setPending(false));
+      setMessage(errorText(error, 'Error de conexión.'))).finally(() => setPending(false));
   }}>{children}</Button><span role="status">{message}</span></>;
 }

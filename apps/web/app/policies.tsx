@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api, result, type Model } from '@atenea/api-client';
 import { Button, ConfirmDialog, Dialog, EmptyState, Field, Select, ShortId, Status } from './ui';
 import { Author } from './device-grants';
-import { policySchema, selector } from './domain';
+import { policySchema, selector, errorText } from './domain';
 
 const policyNotice = 'Las políticas son efectivamente bidireccionales: la regla inversa mantiene el protocolo, pero no restringe puertos. Una política A→B tcp/22 permite también a B iniciar tráfico TCP a A en cualquier puerto; no se limita a respuestas de conexiones iniciadas por A.';
 const protocols: Record<number, string> = { 0: 'Cualquiera', 1: 'ICMP', 6: 'TCP', 17: 'UDP', 58: 'ICMPv6' };
@@ -91,7 +91,7 @@ function PolicyForm({ devices, save }: {
         setPending(true);
         void save(policySchema.parse(body)).then(() => {
           setMessage('Política creada.'); setReview(false);
-        }, error => setMessage(error instanceof Error ? error.message : 'No se pudo crear la política.'))
+        }, error => setMessage(errorText(error, 'No se pudo crear la política.')))
           .finally(() => setPending(false));
       }}>Confirmar creación</Button>
     </div>}

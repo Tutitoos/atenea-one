@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api, result, type Model } from '@atenea/api-client';
 import { Button, Card, CopyButton, Field, Select } from './ui';
-import { shellQuote, tokenSchema } from './domain';
+import { shellQuote, tokenSchema, errorText } from './domain';
 import { CopyCode, JoinCommand } from './join-network';
 
 export function Enrollment({ net }: { net: string }) {
@@ -54,7 +54,7 @@ export function Enrollment({ net }: { net: string }) {
           body: { ...parsed.data, role: role === 'Servidor' ? 'server' : 'device' },
         })));
         setIssuedLegacy(legacy);
-      } catch (cause) { setError(cause instanceof Error ? cause.message : 'No se pudo crear el token.'); }
+      } catch (cause) { setError(errorText(cause, 'No se pudo crear el token.')); }
       finally { setPending(false); }
     }}>
       <Field label="Tipo" help="Dispositivo: equipo de usuario. Servidor: equipo que puede anunciar subredes y ofrecer servicios a la red.">{props =>
