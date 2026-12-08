@@ -46,7 +46,12 @@ impl State {
             }
         }
         self.connected = connected;
-
+        // Sin respuesta del agente no se sabe nada de los pares ni del certificado: conservar lo anterior evita
+        // perder, por ejemplo, que un par iba directo y llevar su cuenta de relay a cero.
+        if status.is_none() {
+            self.initialized = true;
+            return messages;
+        }
         let peers = st["peers"].as_array().map_or(&[][..], Vec::as_slice);
         let present: HashSet<&str> = peers
             .iter()
@@ -134,6 +139,18 @@ mod tests {
         s.sample(Some(&up(peer("direct"))), 201);
         s.sample(Some(&up(peer("relay-1"))), 202);
         assert_eq!(s.sample(Some(&up(peer("relay-1"))), 262).len(), 1);
+    }
+
+    #[test]
+    fn a_sample_without_answer_keeps_the_peers_already_seen() {
+        let mut s = State::default();
+        s.sample(Some(&up(peer("direct"))), 0);
+        s.sample(None, 1);
+        s.sample(Some(&up(peer("relay-1"))), 2);
+        assert_eq!(
+            s.sample(Some(&up(peer("relay-1"))), 62),
+            ["Portátil lleva un minuto por relay"]
+        );
     }
 
     #[test]
