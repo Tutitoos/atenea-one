@@ -119,6 +119,75 @@ pub fn generate(wrap: &Wrap, net: Uuid) -> Result<NewRoot, ApiError> {
     })
 }
 
+/// Rotación de la clave de envoltura (ADR-040): vuelve a cifrar con `new` todas las raíces gestionadas, que hoy abren
+/// con `old`, en una sola transacción. Por red comprueba que la semilla descifrada da el `root_anchor` guardado y que
+/// lo recién cifrado abre con `new`; si algo falla no cambia nada. Con `dry_run` hace lo mismo y lo deshace. Devuelve
+/// cuántas redes ha resellado. Va con el control plane parado: un servidor vivo con la clave vieja crearía raíces que
+/// la nueva no abre.
+pub async fn rewrap_all(
+    pool: &sqlx::PgPool,
+    old: &Wrap,
+    new: &Wrap,
+    dry_run: bool,
+) -> Result<usize, Box<dyn std::error::Error + Send + Sync>> {
+    let mut tx = pool.begin().await?;
+    // Serializa con la creación de redes: ninguna raíz nueva se sella con la clave vieja a mitad de la rotación.
+    sqlx::query("SELECT pg_advisory_xact_lock($1)")
+        .bind(crate::networks::NETWORK_CREATE_LOCK)
+        .execute(&mut *tx)
+        .await?;
+    let rows: Vec<(Uuid, Uuid, Vec<u8>, Vec<u8>)> = sqlx::query_as(
+        "SELECT id, org_id, root_anchor, root_wrapped FROM networks WHERE root_mode='managed' ORDER BY id FOR UPDATE",
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    for (net, org, anchor, wrapped) in &rows {
+        let seed = old
+            .open(*net, wrapped)
+            .map_err(|_| format!("la raíz de la red {net} no descifra con la clave --old"))?;
+        if signing_key(*seed).verifying_key().to_bytes().as_slice() != anchor.as_slice() {
+            return Err(
+                format!("la semilla de la red {net} no corresponde a su ancla guardada").into(),
+            );
+        }
+        let resealed = new
+            .seal(*net, &seed)
+            .map_err(|_| format!("no se pudo cifrar la raíz de la red {net} con la clave --new"))?;
+        let check = new.open(*net, &resealed).map_err(|_| {
+            format!("la raíz recién cifrada de la red {net} no abre con la clave --new")
+        })?;
+        if *check != *seed {
+            return Err(format!(
+                "la raíz recién cifrada de la red {net} no coincide con la original"
+            )
+            .into());
+        }
+        sqlx::query("UPDATE networks SET root_wrapped=$1 WHERE id=$2")
+            .bind(resealed)
+            .bind(net)
+            .execute(&mut *tx)
+            .await?;
+        audit::record(
+            &mut tx,
+            "system",
+            Uuid::nil(),
+            Some(*org),
+            Some(*net),
+            "network.root_rewrap",
+            *net,
+            json!({}),
+        )
+        .await
+        .map_err(|_| "no se pudo registrar la auditoría")?;
+    }
+    if dry_run {
+        tx.rollback().await?;
+    } else {
+        tx.commit().await?;
+    }
+    Ok(rows.len())
+}
+
 /// Firma el certificado de emisor con la raíz y el serial dados, y lo deja en la red. La auditoría es del sistema.
 async fn store(
     s: &AppState,
