@@ -61,3 +61,6 @@ test-results/
 # swift test (apps/ios/Lifecycle)
 /apps/ios/Lifecycle/.build/
 /apps/ios/Lifecycle/.swiftpm/
+
+# Kivgraph (índice de código local): base de datos, caché y una configuración con rutas absolutas del equipo
+/.kivgraph/
