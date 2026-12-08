@@ -264,20 +264,15 @@ impl Session {
         Ok(())
     }
 
-    /// Pide la parada y espera hasta cinco segundos a que el motor libere sus recursos.
+    /// Pide la parada y espera hasta cinco segundos a que el motor libere sus recursos. Tras `StopTimedOut` el hilo
+    /// sigue registrado: otra llamada vuelve a esperar a que termine en vez de responder `NotRunning`.
     pub fn stop(&self) -> Result<(), MobileError> {
-        let handle = lock(&self.thread).take().ok_or(MobileError::NotRunning)?;
-        let _ = self.stop.send(true);
-        let deadline = Instant::now() + STOP_DEADLINE;
-        while !handle.is_finished() {
-            if Instant::now() >= deadline {
-                // El hilo sigue y conserva `ACTIVE` hasta que termine de verdad.
-                return Err(MobileError::StopTimedOut);
-            }
-            std::thread::sleep(Duration::from_millis(20));
+        let mut slot = lock(&self.thread);
+        if slot.is_none() {
+            return Err(MobileError::NotRunning);
         }
-        let _ = handle.join();
-        Ok(())
+        let _ = self.stop.send(true);
+        join_within(&mut slot, STOP_DEADLINE)
     }
 
     /// `device_ping`: cinco ecos ICMP al par cuya dirección de túnel es `address`, por el túnel de esta
@@ -316,6 +311,25 @@ impl Session {
         ping::run(&self._tun, me, peer, ping::SLOT)
             .map_err(|reason| MobileError::Operation { reason })
     }
+}
+
+/// Espera a que termine el hilo del hueco y solo entonces lo retira; si no termina a tiempo lo deja donde está.
+fn join_within(
+    slot: &mut Option<std::thread::JoinHandle<()>>,
+    limit: Duration,
+) -> Result<(), MobileError> {
+    let deadline = Instant::now() + limit;
+    while slot.as_ref().is_some_and(|h| !h.is_finished()) {
+        if Instant::now() >= deadline {
+            // El hilo sigue y conserva `ACTIVE` hasta que termine de verdad.
+            return Err(MobileError::StopTimedOut);
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    if let Some(handle) = slot.take() {
+        let _ = handle.join();
+    }
+    Ok(())
 }
 
 fn socket_path_len(state_dir: &str) -> usize {
@@ -435,4 +449,23 @@ pub fn start(config: MobileConfig, tun: Arc<TunChannels>) -> Result<Arc<Session>
         socket: dir.join(SOCKET_NAME),
         notify: Mutex::default(),
     }))
+}
+
+#[cfg(test)]
+mod stop_tests {
+    use super::*;
+
+    #[test]
+    fn a_timed_out_stop_keeps_the_thread_so_a_later_stop_still_waits_for_it() {
+        let mut slot = Some(std::thread::spawn(|| {
+            std::thread::sleep(Duration::from_millis(400));
+        }));
+        assert!(matches!(
+            join_within(&mut slot, Duration::from_millis(40)),
+            Err(MobileError::StopTimedOut)
+        ));
+        assert!(slot.is_some(), "el hilo sigue registrado tras el plazo");
+        assert!(join_within(&mut slot, Duration::from_secs(5)).is_ok());
+        assert!(slot.is_none());
+    }
 }
