@@ -15,7 +15,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private let log = Logger(subsystem: "one.atenea.spike", category: "tunnel")
     private var session: Session?
     private var channels: TunChannels?
-    private let stopping = OSAllocatedUnfairLock(initialState: false)
+    private let stopping = StopSignal()
     private var metricsURL: URL?
     // Paquetes que entran al motor (`packetFlow` → motor) y que salen de él.
     private let counters = OSAllocatedUnfairLock(initialState: (UInt64(0), UInt64(0)))
@@ -49,39 +49,22 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         // El motor aplica la configuración firmada y deja en `networkState` lo que hay que montar.
         let deadline = Date().addingTimeInterval(30)
         var net = s.networkState()
-        while net.addrs.isEmpty, Date() < deadline, !isStopping {
+        while net.addrs.isEmpty, Date() < deadline, !stopping.isRequested {
             if case let .failed(reason) = s.status() { throw TunnelError.engine(reason) }
             try await Task.sleep(nanoseconds: 100_000_000)
             net = s.networkState()
         }
         // Una parada que llegó durante la espera ya devolvió: `stopTunnel` no ve nada que deshacer aquí.
-        if isStopping { throw TunnelError.engine("Se desconectó antes de terminar de conectar.") }
+        try stopping.throwIfRequested(TunnelError.engine("Se desconectó antes de terminar de conectar."))
         guard !net.addrs.isEmpty else { throw TunnelError.engine("sin configuración vigente tras 30 s") }
         log.info("red pedida: \(String(describing: net), privacy: .public)")
 
         // El destino remoto no se usa para enrutar: la extensión no tiene un único servidor.
         let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: "127.0.0.1")
-        // La extensión solo monta IPv4: el motor puede traer direcciones o rutas IPv6 y `NEIPv4*` las rechazaría.
-        let isV4 = { (cidr: String) in
-            let p = cidr.split(separator: "/")
-            var a = in_addr()
-            return p.count == 2 && inet_pton(AF_INET, String(p[0]), &a) == 1
-        }
-        let addrs = net.addrs.filter(isV4)
-        let v4 = NEIPv4Settings(
-            addresses: addrs.map { $0.split(separator: "/")[0].description },
-            subnetMasks: addrs.map { Self.mask(prefix: Int($0.split(separator: "/")[1]) ?? 32) }
-        )
-        // iOS no añade la ruta de la subred de la dirección (Android sí): sin ella nada entra al túnel.
-        let subnets = addrs.compactMap { a -> NEIPv4Route? in
-            let p = a.split(separator: "/")
-            guard let prefix = Int(p[1]), prefix < 32, let network = Self.network(String(p[0]), prefix: prefix) else { return nil }
-            return NEIPv4Route(destinationAddress: network, subnetMask: Self.mask(prefix: prefix))
-        }
-        v4.includedRoutes = subnets + net.routes.filter(isV4).map {
-            let p = $0.split(separator: "/")
-            return NEIPv4Route(destinationAddress: String(p[0]), subnetMask: Self.mask(prefix: Int(p[1]) ?? 32))
-        }
+        // La extensión solo monta IPv4 y iOS no añade la ruta de la subred de la dirección: `Ipv4Plan` lo resuelve.
+        let plan = Ipv4Plan(addrs: net.addrs, routes: net.routes)
+        let v4 = NEIPv4Settings(addresses: plan.addresses, subnetMasks: plan.masks)
+        v4.includedRoutes = plan.routes.map { NEIPv4Route(destinationAddress: $0.destination, subnetMask: $0.mask) }
         settings.ipv4Settings = v4
         if !net.dnsServers.isEmpty {
             let dns = NEDNSSettings(servers: net.dnsServers)
@@ -92,7 +75,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         try await setTunnelNetworkSettings(settings)
         // `setTunnelNetworkSettings` cede el control: la parada puede haber llegado mientras tanto. Fallar aquí hace que
         // el sistema desmonte lo que se acaba de montar, y no se arrancan los hilos de lectura y escritura.
-        if isStopping { throw TunnelError.engine("Se desconectó antes de terminar de conectar.") }
+        try stopping.throwIfRequested(TunnelError.engine("Se desconectó antes de terminar de conectar."))
         log.info("túnel establecido")
 
         readLoop(tun)
@@ -108,15 +91,13 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     }
 
     override func stopTunnel(with reason: NEProviderStopReason) async {
-        stopping.withLock { $0 = true }
+        stopping.request()
         // Primero la parada del motor: así `nextOutbound` devuelve nil y el escritor termina.
         try? session?.stop()
         session = nil
         channels = nil
         log.info("túnel parado (\(reason.rawValue))")
     }
-
-    private var isStopping: Bool { stopping.withLock { $0 } }
 
     /// `device_ping` de la app: la extensión es la dueña del túnel, así que el ping corre aquí. El mensaje es la
     /// dirección del par; la respuesta, `{"ok": <resumen>}` o `{"error": <texto para el usuario>}`.
@@ -141,7 +122,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     // `readPackets` entrega lotes y hay que volver a pedirlos; termina solo cuando la extensión para.
     private func readLoop(_ tun: TunChannels) {
         packetFlow.readPackets { [weak self] packets, _ in
-            guard let self, !self.stopping.withLock({ $0 }) else { return }
+            guard let self, !self.stopping.isRequested else { return }
             self.counters.withLock { $0.0 += UInt64(packets.count) }
             for p in packets { tun.pushPacket(packet: p) }
             self.readLoop(tun)
@@ -162,7 +143,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     // `metrics.log` del App Group, que se lee desde el Mac con `devicectl device copy from`.
     private func monitorLoop(_ s: Session) {
         var last = ""
-        while !stopping.withLock({ $0 }) {
+        while !stopping.isRequested {
             let st = String(describing: s.status())
             if st != last { log.info("estado: \(st, privacy: .public)"); last = st }
             metric("status=\(st)")
@@ -173,7 +154,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     // Cada 5 s: las redes locales (el núcleo cede ante ellas) y `notices`, que siempre avanza su estado y solo se
     // entrega si el usuario activó los avisos (la app ya pidió el permiso al sistema al activarlos).
     private func noticesLoop(_ s: Session, root: String) {
-        while !stopping.withLock({ $0 }) {
+        while !stopping.isRequested {
             try? s.setLocalPrefixes(prefixes: LocalNetworks.prefixes())
             let texts = s.notices()
             if (try? notificationsGet(root: root)) == true {
@@ -213,20 +194,6 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             }
         }
         return kr == KERN_SUCCESS ? UInt64(info.phys_footprint) / 1024 : 0
-    }
-
-    /// Dirección de red de `ip/prefix` (solo IPv4).
-    private static func network(_ ip: String, prefix: Int) -> String? {
-        var addr = in_addr()
-        guard inet_pton(AF_INET, ip, &addr) == 1 else { return nil }
-        let host = UInt32(bigEndian: addr.s_addr)
-        let masked = host & (prefix <= 0 ? 0 : UInt32.max << UInt32(32 - min(prefix, 32)))
-        return (0..<4).map { String((masked >> UInt32(24 - 8 * $0)) & 0xFF) }.joined(separator: ".")
-    }
-
-    private static func mask(prefix: Int) -> String {
-        let bits: UInt32 = prefix <= 0 ? 0 : UInt32.max << UInt32(32 - min(prefix, 32))
-        return (0..<4).map { String((bits >> UInt32(24 - 8 * $0)) & 0xFF) }.joined(separator: ".")
     }
 }
 

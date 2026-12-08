@@ -38,4 +38,5 @@ dependencies {
     implementation project(':capacitor-android')
     // UniFFI genera Kotlin sobre JNA; el aar trae libjnidispatch para Android.
     implementation 'net.java.dev.jna:jna:5.17.0@aar'
+    testImplementation "junit:junit:${rootProject.ext.junitVersion}"
 }

@@ -19,7 +19,8 @@ for f in docs/a.md apps/web/app/x.tsx apps/control-plane/src/x.rs apps/agent/src
     apps/desktop/src/x.rs packaging/desktop/x crates/tunnel/src/x.rs crates/windows/src/x.rs packaging/macos/x tests/macos/x.py \
     tests/windows/x.ps1 tests/network-lab/x.sh Cargo.lock rust-toolchain.toml .github/workflows/ci.yml \
     .github/workflows/release.yml scripts/install-linux-desktop-deps.sh infra/ansible/x.yml deploy/compose/prod/x \
-    tests/infra/x.sh apps/control-plane/migrations/x.sql scripts/ci-changes.sh; do
+    tests/infra/x.sh apps/control-plane/migrations/x.sql scripts/ci-changes.sh apps/android/x.kt apps/ios/x.swift \
+    crates/mobile/src/x.rs scripts/mobile/x.sh; do
     mkdir -p "$(dirname "$f")"
     echo base > "$f"
 done
@@ -38,6 +39,12 @@ run_infra() {
     : > "$work/.out"
     EVENT=$1 BEFORE=$2 BASE_SHA=$3 SHA=HEAD GITHUB_OUTPUT="$work/.out" sh "$script"
     sed -n 's/^infra=//p' "$work/.out"
+}
+# mobile EVENT BEFORE BASE_SHA -> "true|false" (cuarta salida: pruebas de ciclo de vida nativo)
+run_mobile() {
+    : > "$work/.out"
+    EVENT=$1 BEFORE=$2 BASE_SHA=$3 SHA=HEAD GITHUB_OUTPUT="$work/.out" sh "$script"
+    sed -n 's/^mobile=//p' "$work/.out"
 }
 # touch FICHERO...: modifica y confirma; deja la confirmación anterior en $prev
 touch_commit() {
@@ -107,5 +114,17 @@ for case in \
 done
 expect "infra: pull_request sin base" "true" "$(run_infra pull_request '' '')"
 expect "infra: ejecución manual" "true" "$(run_infra workflow_dispatch '' '')"
+
+# Job `mobile`: solo las apps móviles, su crate y sus scripts, más lo que afecta a todo.
+for case in \
+    "docs/a.md|false" "apps/web/app/x.tsx|false" "apps/agent/src/x.rs|false" "crates/tunnel/src/x.rs|false" \
+    "apps/android/x.kt|true" "apps/ios/x.swift|true" "crates/mobile/src/x.rs|true" "scripts/mobile/x.sh|true" \
+    "Cargo.lock|true" ".github/workflows/ci.yml|true"; do
+    file=${case%%|*}
+    touch_commit "$file"
+    expect "mobile: push $file" "${case##*|}" "$(run_mobile push "$prev" '')"
+done
+expect "mobile: pull_request sin base" "true" "$(run_mobile pull_request '' '')"
+expect "mobile: ejecución manual" "true" "$(run_mobile workflow_dispatch '' '')"
 
 [ "$fails" -eq 0 ] && echo "RUTAS DE CI: TODO OK" || { echo "RUTAS DE CI: $fails fallo(s)"; exit 1; }

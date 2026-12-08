@@ -57,3 +57,7 @@ test-results/
 # Claude Code: solo se versionan las skills del proyecto; el resto es estado y ajustes locales
 /.claude/*
 !/.claude/skills/
+
+# swift test (apps/ios/Lifecycle)
+/apps/ios/Lifecycle/.build/
+/apps/ios/Lifecycle/.swiftpm/

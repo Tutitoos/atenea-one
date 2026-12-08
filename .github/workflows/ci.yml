@@ -18,9 +18,9 @@ permissions:
 jobs:
   # Qué jobs de plataforma e infraestructura necesita este cambio (scripts/ci-changes.sh, probado en tests/ci/changes.sh).
   # `check` es el único job obligatorio para main y corre siempre; macOS y Windows solo si toca código
-  # nativo, la aplicación de escritorio solo si toca su código e `infra` solo si toca Ansible, OpenTofu, la distribución
-  # de Compose, el ensayo o las migraciones. Ante la duda se ejecuta todo. En un push a main no corre, y con él se
-  # omiten esos cuatro jobs (dependen de este).
+  # nativo, la aplicación de escritorio solo si toca su código, los de móvil solo si toca las apps de Android e iOS o
+  # su crate e `infra` solo si toca Ansible, OpenTofu, la distribución de Compose, el ensayo o las migraciones. Ante la
+  # duda se ejecuta todo. En un push a main no corre, y con él se omiten esos jobs (dependen de este).
   changes:
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
@@ -29,6 +29,7 @@ jobs:
       native: ${{ steps.filter.outputs.native }}
       desktop: ${{ steps.filter.outputs.desktop }}
       infra: ${{ steps.filter.outputs.infra }}
+      mobile: ${{ steps.filter.outputs.mobile }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -132,6 +133,46 @@ jobs:
       - name: Aceptación privilegiada en VM desechable
         timeout-minutes: 12
         run: sudo env GITHUB_ACTIONS=true tests/macos/run.sh
+  # Pruebas de ciclo de vida de la app de Android (JUnit de JVM, sin emulador): compila el motor del anfitrión solo para
+  # generar los enlaces de Kotlin que necesita el módulo.
+  android:
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Instalar pnpm fijado
+        run: scripts/install-pnpm.sh
+      - run: pnpm install --frozen-lockfile
+      - name: Preparar Rust (versión de rust-toolchain.toml)
+        run: rustup toolchain install --profile minimal && rustc --version
+      - name: Enlaces de Kotlin
+        run: |
+          cargo build -p atenea-mobile --locked
+          cargo run -q -p atenea-mobile --bin uniffi-bindgen --locked -- generate \
+            --library target/debug/libatenea_mobile.so --language kotlin --no-format --out-dir apps/android/app/src/main/java
+      - name: Pruebas unitarias
+        working-directory: apps/android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          ./gradlew --no-daemon testDebugUnitTest
+  # Pruebas de la lógica de la extensión de túnel de iOS (swift test, sin dispositivo ni NetworkExtension).
+  ios:
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: swift test --package-path apps/ios/Lifecycle
   windows:
     needs: [changes, panel]
     if: needs.changes.outputs.native == 'true'
