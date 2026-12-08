@@ -36,11 +36,11 @@ it('suma al último RX la edad del informe y el tiempo desde la consulta',async(
 });
 it('solo muestra join en memoria tras crear y lo elimina al ocultar o desmontar',async()=>{
  const post=vi.spyOn(api,'POST').mockResolvedValue({data:{token:'token-sintetico',expires_at:'2026-01-01T01:00:00Z',join:{url:'https://example.invalid',token:'token-sintetico',network_id:device.id,root_anchor:'aa'.repeat(32)}},response:new Response()});
- const user=userEvent.setup();const {unmount}=wrap(<Enrollment net="red"/>);expect(screen.queryByText(/token-sintetico/)).not.toBeInTheDocument();await user.click(screen.getByRole('button',{name:'Crear token'}));await screen.findByRole('button',{name:'Copiar join'});expect(screen.getByText(/"token": "token-sintetico"/)).toBeVisible();await user.click(screen.getByRole('button',{name:/Ya lo guardé/}));expect(screen.queryByText(/"token": "token-sintetico"/)).not.toBeInTheDocument();unmount();wrap(<Enrollment net="red"/>);expect(screen.queryByRole('button',{name:'Copiar join'})).not.toBeInTheDocument();post.mockRestore();
+ const user=userEvent.setup();const {unmount}=wrap(<Enrollment net="red" canAutoApprove/>);expect(screen.queryByText(/token-sintetico/)).not.toBeInTheDocument();await user.click(screen.getByRole('button',{name:'Crear token'}));await screen.findByRole('button',{name:'Copiar join'});expect(screen.getByText(/"token": "token-sintetico"/)).toBeVisible();await user.click(screen.getByRole('button',{name:/Ya lo guardé/}));expect(screen.queryByText(/"token": "token-sintetico"/)).not.toBeInTheDocument();unmount();wrap(<Enrollment net="red" canAutoApprove/>);expect(screen.queryByRole('button',{name:'Copiar join'})).not.toBeInTheDocument();post.mockRestore();
 });
 it.each(['Dispositivo','Servidor'])('envía el tipo de token elegido: %s',async type=>{
  const post=vi.spyOn(api,'POST').mockResolvedValue({data:{token:'token-sintetico',expires_at:'2026-01-01T01:00:00Z',join:{url:'https://example.invalid',token:'token-sintetico',network_id:device.id,root_anchor:'aa'.repeat(32)}},response:new Response()});
- const user=userEvent.setup();wrap(<Enrollment net="red"/>);
+ const user=userEvent.setup();wrap(<Enrollment net="red" canAutoApprove/>);
  expect(screen.getByRole('combobox',{name:'Tipo'})).toHaveTextContent('Dispositivo');
  await choose(user, screen.getByRole('combobox',{name:'Tipo'}),type);
  await user.click(screen.getByRole('button',{name:'Crear token'}));
@@ -100,7 +100,7 @@ it.each([false,true])('explica la bidireccionalidad antes de crear y en la lista
 });
 it('pantallas principales sin infracciones básicas de accesibilidad',async()=>{
  const get=vi.spyOn(api,'GET').mockResolvedValue({data:[],response:new Response()});
- const cases=[<Login/>,<Organizations org={{id:device.id,name:'Organización de prueba',personal:false,role:'owner'}} choose={()=>{}}/>,<Devices devices={[device]} accessRole="member" net="red" elapsed={0} refresh={async()=>{}} />,<Enrollment net="red"/>,<Relays devices={[]} elapsed={0}/>,<Topology devices={[device]} elapsed={0}/>,<Policies net="red" canEdit/>,<Metrics net="red"/>,<Audit net="red"/>];
+ const cases=[<Login/>,<Organizations org={{id:device.id,name:'Organización de prueba',personal:false,role:'owner'}} choose={()=>{}}/>,<Devices devices={[device]} accessRole="member" net="red" elapsed={0} refresh={async()=>{}} />,<Enrollment net="red" canAutoApprove/>,<Relays devices={[]} elapsed={0}/>,<Topology devices={[device]} elapsed={0}/>,<Policies net="red" canEdit/>,<Metrics net="red"/>,<Audit net="red"/>];
  // jsdom no implementa canvas/layout; el contraste necesita comprobación en navegador real.
  for(const component of cases){const {container,unmount}=wrap(component);expect((await axe(container,{rules:{region:{enabled:false},'color-contrast':{enabled:false}}})).violations).toEqual([]);unmount();}
  get.mockRestore();

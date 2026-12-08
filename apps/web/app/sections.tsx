@@ -46,7 +46,7 @@ function DeviceSection(props: SectionProps) {
 }
 function EnrollmentSection({ network, net, canEdit, enroll }: SectionProps) {
   return <>{network.data && <JoinNetwork net={net} canEdit={canEdit} policy={network.data.join_policy}/>}
-    {canEdit || enroll ? <Enrollment net={net}/> : <p>Solo administradores y propietarios pueden crear tokens.</p>}</>;
+    {canEdit || enroll ? <Enrollment net={net} canAutoApprove={canEdit}/> : <p>Solo administradores y propietarios pueden crear tokens.</p>}</>;
 }
 function ObservabilitySection({ net, devices, elapsed }: SectionProps) {
   return <><Status query={devices}/>{devices.data && <>

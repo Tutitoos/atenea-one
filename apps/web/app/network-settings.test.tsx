@@ -118,6 +118,32 @@ it('muestra errores del servidor DNS sin anunciar éxito', async () => {
   expect(await screen.findByText('Servidor DNS fuera de alcance.')).toBeVisible();
   expect(screen.queryByText('DNS actualizado.')).not.toBeInTheDocument();
 });
+it('mientras se guarda un cambio de DNS no se puede enviar otro que parta de la lista vieja', async () => {
+  mockGet(); let finish!: () => void; // el `lib` del panel no incluye Promise.withResolvers
+  const put = vi.spyOn(api, 'PUT').mockImplementation(() => new Promise(resolve => { finish = () => resolve({ response: new Response(null, { status: 204 }) } as never); }));
+  const user = userEvent.setup(); wrap(<Dns net="red" canEdit/>);
+  await user.click(await screen.findByRole('button', { name: 'Quitar 10.42.0.53' }));
+  await waitFor(() => expect(put).toHaveBeenCalledOnce());
+  expect(screen.getByRole('button', { name: 'Quitar servicios.example.test' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Añadir dominio' })).toBeDisabled();
+  await user.type(screen.getByLabelText('Añadir dominio'), 'otro.example.test');
+  await user.click(screen.getByRole('button', { name: 'Añadir dominio' }));
+  expect(put).toHaveBeenCalledOnce();
+  finish();
+  expect(await screen.findByText('DNS actualizado.')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Añadir dominio' })).toBeEnabled();
+});
+it('copiar avisa del fallo también cuando el navegador no ofrece portapapeles', async () => {
+  mockGet(); const user = userEvent.setup(); wrap(<Settings/>);
+  const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+  try {
+    await user.click(await screen.findByRole('button', { name: 'Copiar ancla de la raíz' }));
+    expect(await screen.findByText('No se pudo copiar.')).toBeVisible();
+  } finally {
+    if (original) Object.defineProperty(navigator, 'clipboard', original); else Reflect.deleteProperty(navigator, 'clipboard');
+  }
+});
 it.each([false, true])('sube o reemplaza el certificado público (instalado: %s)', async installed => {
   mockGet(); const put = vi.spyOn(api, 'PUT').mockResolvedValue({ response: new Response(null, { status: 204 }) });
   const refresh = vi.fn(async () => {}); const user = userEvent.setup(); wrap(<Settings installed={installed} refresh={refresh}/>);
