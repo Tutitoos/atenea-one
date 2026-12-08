@@ -61,13 +61,9 @@ fn claves_cifradas_con_la_clave_del_sistema_y_migracion_de_las_que_estaban_en_cl
     std::fs::copy(new.join("noise.key"), new.join("copia.key")).unwrap();
     assert!(read_seed(&new.join("copia.key")).is_err());
 
-    // Las de antes se leen igual y se cifran in situ, una sola vez, sin cambiar de identidad.
-    assert_eq!(
-        read_seed(&old.join("identity.key"))
-            .unwrap()
-            .verifying_key(),
-        before
-    );
+    // Con la clave instalada, las de antes no se leen en claro: primero se cifran in situ, una sola vez, y la
+    // identidad no cambia.
+    assert!(read_seed(&old.join("identity.key")).is_err());
     for name in ["noise.key", "identity.key"] {
         seal_existing(&old.join(name)).unwrap();
         let raw = std::fs::read(old.join(name)).unwrap();
