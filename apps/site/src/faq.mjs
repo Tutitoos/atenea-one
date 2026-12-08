@@ -33,7 +33,7 @@ export const FAQ = [
   {
     question: "¿En qué sistemas funciona?",
     answer:
-      "Cliente para Linux (Debian 13 y Ubuntu 24.04 o posterior), macOS 11 o posterior y Windows 10/11 x64. El router que sirve subredes es siempre Linux.",
+      "Cliente para Linux (Debian 13 y Ubuntu 24.04 o posterior), macOS 11 o posterior y Windows 10/11 x64. El router que sirve subredes es siempre Linux. Hay apps de Android e iOS en desarrollo, todavía sin publicar.",
   },
   {
     question: "¿Cómo se revoca un dispositivo?",

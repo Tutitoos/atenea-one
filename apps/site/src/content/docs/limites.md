@@ -12,6 +12,7 @@ description: Qué ofrece hoy Atenea One, qué no soporta y qué falta por valida
 - Control plane con OIDC, coordinator y STUN propios, hole punching, relay UDP y respaldo TLS/TCP 443.
 - Panel web, subredes servidas por un router Linux y DNS dividido por enlace.
 - Clientes para macOS y Windows (solo cliente) y aplicación de escritorio.
+- Apps de Android e iOS en desarrollo (la interfaz del panel sobre el mismo núcleo Rust): el alta con un código de unión se probó en un emulador y en un iPhone de desarrollo; no se publican ni están en las tiendas.
 
 ## Qué no soporta
 
@@ -23,12 +24,14 @@ description: Qué ofrece hoy Atenea One, qué no soporta y qué falta por valida
 - Recuperación automática de una clave raíz perdida o comprometida: hay que reincorporar todos los dispositivos.
 - Anonimato frente al relay o a un observador de red.
 - Compatibilidad con versiones del protocolo anteriores: el cable es wire-v2 y relay-v2, sin negociación mixta.
+- Instalar un cliente móvil: no hay apps de Android ni de iOS publicadas.
 
 ## Qué falta por validar
 
 - Auditoría criptográfica y de seguridad independiente.
 - Instalación firmada y notarizada en macOS, y firma de código en Windows; hoy los paquetes se publican sin ellas.
 - Matriz de interoperabilidad entre Linux, macOS y Windows en máquinas reales, incluidos suspensión y reanudación y cambios de red.
+- El túnel de las apps móviles en un dispositivo físico (hoy solo probado el alta) y la app en un Android físico.
 - Capacidad de producción: los límites del relay y del coordinator son valores configurados, no rendimiento medido.
 
 Para incidencias indica artefacto, arquitectura, versión y commit.
