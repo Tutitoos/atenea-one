@@ -75,6 +75,10 @@ pub(crate) fn private_response(mut response: Response) -> Response {
     response
 }
 
+/// Sesiones vivas por usuario. Al abrir una más se cierran las más antiguas: sin tope, cada inicio de sesión (o
+/// cada cookie perdida) dejaba una fila hasta 8 h, y el almacén crecía sin límite por cuenta.
+pub const MAX_SESSIONS_PER_USER: i64 = 20;
+
 /// Abre una sesión de 8 h para `user` dentro de `tx` y rota la previa del navegador; devuelve su cookie.
 /// La confirmación de `tx` es del llamador: sin ella la sesión no existe.
 pub(crate) async fn start_session(
@@ -100,6 +104,19 @@ pub(crate) async fn start_session(
     .bind(user)
     .bind(hash(csrf.secret()).as_slice())
     .bind(csrf.secret())
+    .execute(&mut *tx)
+    .await?;
+    // Recuento y poda serializados por usuario: dos inicios simultáneos no superan el tope.
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))")
+        .bind(user)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query(
+        "DELETE FROM sessions WHERE user_id = $1 AND id NOT IN \
+         (SELECT id FROM sessions WHERE user_id = $1 ORDER BY created_at DESC, id LIMIT $2)",
+    )
+    .bind(user)
+    .bind(MAX_SESSIONS_PER_USER)
     .execute(&mut *tx)
     .await?;
     set_cookie(state, "atenea_session", token.secret(), "/", 28800)

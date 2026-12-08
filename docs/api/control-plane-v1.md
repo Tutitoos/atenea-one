@@ -42,7 +42,7 @@ Migraciones versionadas en `apps/control-plane/migrations/`. Restricciones oblig
 - OIDC Authorization Code con **PKCE (S256)**, `state` y `nonce`. Validar firma del ID token contra las claves del proveedor (JWKS por discovery), `iss`, `aud` (= `client_id`), `exp`, `nonce`. Configuración: `ATENEA_CP_OIDC_ISSUER`, `..._CLIENT_ID`, `..._CLIENT_SECRET`, `..._REDIRECT_URL`. Las contraseñas no se almacenan; el MFA lo aplica el proveedor.
 - `GET /auth/login` crea el flujo (guarda hash del `state`, verificador PKCE y `nonce`) y redirige. `GET /auth/callback` consume el flujo, intercambia el código, valida el ID token y crea o actualiza el usuario por (`iss`, `sub`). El correo del ID token se guarda solo si el proveedor declara `email_verified: true`; con `false` o sin la declaración, `users.email` queda `NULL` (también al repetir el inicio de sesión del mismo sujeto), porque la alta de miembros por correo busca en esa columna. Crea la sesión y fija la cookie `atenea_session` (`HttpOnly`, `Secure` salvo en modo desarrollo explícito, `SameSite=Lax`, `Path=/`, duración 8 h absolutas, 1 h de inactividad).
 - **CSRF:** toda petición con método distinto de `GET`/`HEAD`/`OPTIONS` que use sesión exige la cabecera `X-CSRF-Token` igual al valor devuelto por `GET /api/v1/session` (se compara su hash). Sin sesión válida: `401`. Sin CSRF válido: `403 csrf`.
-- `POST /auth/logout` borra la sesión.
+- `POST /auth/logout` borra la sesión. Cada usuario tiene como mucho 20 sesiones vivas (`MAX_SESSIONS_PER_USER`): al abrir otra se cierran las más antiguas (su cookie pasa a `401`), también en el inicio de sesión local y OIDC.
 
 ### 3.2 Roles (por organización)
 
