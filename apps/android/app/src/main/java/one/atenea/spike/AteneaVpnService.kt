@@ -28,10 +28,14 @@ import kotlin.concurrent.thread
  * La configuración la deja el alta de la SPA (`network_join`) en `files/atenea/<red>/`.
  */
 class AteneaVpnService : VpnService() {
-    private var session: Session? = null
-    private var channels: TunChannels? = null
-    private var tunnel: ParcelFileDescriptor? = null
-    private var worker: Thread? = null
+    // El motor, el descriptor y el hilo de arranque los tocan el hilo principal (`onStartCommand`, `onRevoke`,
+    // `onDestroy`) y el de arranque: `lifecycle` hace atómico «¿se paró ya?» + «guardar lo creado», y `@Volatile`
+    // da visibilidad a las lecturas sueltas.
+    private val lifecycle = Any()
+    @Volatile private var session: Session? = null
+    @Volatile private var channels: TunChannels? = null
+    @Volatile private var tunnel: ParcelFileDescriptor? = null
+    @Volatile private var worker: Thread? = null
 
     @Volatile private var stopping = false
     @Volatile private var network: String? = null
@@ -48,7 +52,11 @@ class AteneaVpnService : VpnService() {
                 report("Falta la red que arrancar.")
             } else if (worker != null) {
                 // Un solo túnel a la vez: pedir otra red mientras hay una en marcha no se ignora en silencio.
-                report(if (running == requested) null else "Ya hay otra red conectada: desconéctala antes de conectar esta.")
+                if (running != requested) {
+                    report("Ya hay otra red conectada: desconéctala antes de conectar esta.")
+                } else if (tunnel != null) {
+                    report(null)
+                } // Si aún conecta, el resultado llega a todos los que lo pidieron al terminar el arranque.
             } else {
                 network = requested
                 worker = thread(name = "atenea-start") {
@@ -76,6 +84,12 @@ class AteneaVpnService : VpnService() {
         super.onDestroy()
     }
 
+    // Otra VPN (o el usuario) quitó el permiso: el descriptor ya está muerto y el servicio no debe quedar «conectado».
+    override fun onRevoke() {
+        shutdown()
+        super.onRevoke()
+    }
+
     // Se ejecuta fuera del hilo principal: espera al motor y al primer estado de red. Devuelve el motivo si no
     // consigue levantar el túnel (`null` = establecido); el llamador limpia el motor a medio arrancar.
     private fun bringUp(network: String): String? {
@@ -84,10 +98,17 @@ class AteneaVpnService : VpnService() {
         // La configuración la deja el alta de la SPA (`network_join`).
         val config = networkStartConfig(root.absolutePath, network)
         val tun = TunChannels()
-        channels = tun
         val s = start(config, tun)
-        session = s
-        live = s
+        synchronized(lifecycle) {
+            // Una parada que llegó durante el arranque no encontró sesión que parar: la paramos aquí.
+            if (stopping) {
+                runCatching { s.stop() }.onFailure { Log.w(TAG, "stop", it) }
+                return "Se desconectó antes de terminar de conectar."
+            }
+            channels = tun
+            session = s
+            live = s
+        }
         Log.i(TAG, "motor arrancado: ${s.status()}")
 
         // El motor aplica la configuración firmada y deja en `network_state` lo que hay que montar.
@@ -102,6 +123,7 @@ class AteneaVpnService : VpnService() {
             Thread.sleep(100)
             net = s.networkState()
         }
+        if (stopping) return "Se desconectó antes de terminar de conectar."
         if (net.addrs.isEmpty()) {
             Log.e(TAG, "sin configuración vigente tras 30 s: ${s.status()}")
             return "El servidor no ha dado una configuración vigente en 30 s: ¿está aprobado este dispositivo?"
@@ -127,7 +149,13 @@ class AteneaVpnService : VpnService() {
             Log.e(TAG, "establish() devolvió null: falta el permiso de VPN")
             return "Android no ha concedido el permiso de VPN."
         }
-        tunnel = pfd
+        synchronized(lifecycle) {
+            if (stopping) {
+                runCatching { pfd.close() }
+                return "Se desconectó antes de terminar de conectar."
+            }
+            tunnel = pfd
+        }
         Log.i(TAG, "VPN establecida")
 
         // `Os.read` y `Os.write` en vez de FileInputStream: el descriptor del TUN puede ser no
@@ -173,6 +201,13 @@ class AteneaVpnService : VpnService() {
             while (!stopping) {
                 val st = s.status()
                 if (st != last) { Log.i(TAG, "estado: $st"); last = st }
+                if (st is StatusSnapshot.Failed) {
+                    // El motor terminó (p. ej. el descriptor murió): sin esto el servicio seguía «conectado» y bloqueaba otro arranque.
+                    Log.e(TAG, "motor fallido: ${st.reason}")
+                    shutdown()
+                    stopSelf()
+                    break
+                }
                 // Cada 5 s: las redes locales (el núcleo cede ante ellas) y `notices`, que siempre avanza su estado
                 // y solo se muestra si el usuario lo activó.
                 if (tick++ % 5 == 0) {
@@ -189,14 +224,21 @@ class AteneaVpnService : VpnService() {
     }
 
     private fun shutdown() {
-        stopping = true
-        runCatching { session?.stop() }.onFailure { Log.w(TAG, "stop", it) }
-        runCatching { tunnel?.close() }
-        session = null
-        live = null
-        tunnel = null
-        worker = null
-        network = null
+        val s: Session?
+        val t: ParcelFileDescriptor?
+        synchronized(lifecycle) {
+            stopping = true
+            s = session
+            t = tunnel
+            session = null
+            channels = null
+            tunnel = null
+            live = null
+            worker = null
+            network = null
+        }
+        runCatching { s?.stop() }.onFailure { Log.w(TAG, "stop", it) }
+        runCatching { t?.close() }
     }
 
     companion object {
@@ -216,7 +258,9 @@ class AteneaVpnService : VpnService() {
 
         /** Arranca la red elegida (id, prefijo o nombre) y avisa una sola vez del resultado. */
         fun start(context: Context, network: String, onResult: (String?) -> Unit) {
-            pending = onResult
+            // Una segunda petición mientras la primera conecta no debe quitarle su respuesta.
+            val previous = pending
+            pending = if (previous == null) onResult else ({ error: String? -> previous(error); onResult(error) })
             context.startService(Intent(context, AteneaVpnService::class.java).putExtra(EXTRA_NETWORK, network))
         }
 

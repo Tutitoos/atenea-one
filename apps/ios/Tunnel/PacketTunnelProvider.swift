@@ -49,11 +49,13 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         // El motor aplica la configuración firmada y deja en `networkState` lo que hay que montar.
         let deadline = Date().addingTimeInterval(30)
         var net = s.networkState()
-        while net.addrs.isEmpty, Date() < deadline {
+        while net.addrs.isEmpty, Date() < deadline, !isStopping {
             if case let .failed(reason) = s.status() { throw TunnelError.engine(reason) }
             try await Task.sleep(nanoseconds: 100_000_000)
             net = s.networkState()
         }
+        // Una parada que llegó durante la espera ya devolvió: `stopTunnel` no ve nada que deshacer aquí.
+        if isStopping { throw TunnelError.engine("Se desconectó antes de terminar de conectar.") }
         guard !net.addrs.isEmpty else { throw TunnelError.engine("sin configuración vigente tras 30 s") }
         log.info("red pedida: \(String(describing: net), privacy: .public)")
 
@@ -88,6 +90,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         }
         settings.mtu = NSNumber(value: net.mtu)
         try await setTunnelNetworkSettings(settings)
+        // `setTunnelNetworkSettings` cede el control: la parada puede haber llegado mientras tanto. Fallar aquí hace que
+        // el sistema desmonte lo que se acaba de montar, y no se arrancan los hilos de lectura y escritura.
+        if isStopping { throw TunnelError.engine("Se desconectó antes de terminar de conectar.") }
         log.info("túnel establecido")
 
         readLoop(tun)
@@ -110,6 +115,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         channels = nil
         log.info("túnel parado (\(reason.rawValue))")
     }
+
+    private var isStopping: Bool { stopping.withLock { $0 } }
 
     /// `device_ping` de la app: la extensión es la dueña del túnel, así que el ping corre aquí. El mensaje es la
     /// dirección del par; la respuesta, `{"ok": <resumen>}` o `{"error": <texto para el usuario>}`.
