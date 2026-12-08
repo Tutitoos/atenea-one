@@ -39,7 +39,8 @@ enum Cmd {
         #[arg(long, hide = !cfg!(target_os = "windows"))]
         service: bool,
     },
-    /// Elimina exclusivamente rutas y DNS propiedad del agente.
+    /// Retira lo que el agente instaló en el sistema: en Linux su tabla nftables (las rutas y el DNS caen con la
+    /// interfaz); en macOS y Windows también el DNS y, en Windows, las rutas y el adaptador huérfano.
     Cleanup {
         #[arg(short, long)]
         config: PathBuf,
@@ -893,11 +894,20 @@ async fn run_loop<H: HostNetwork>(
     let _status_server = status_ipc
         .zip(rt.cfg.status_socket.clone())
         .map(|(listener, path)| crate::ipc::serve(listener, path, true, status_rx, action_tx));
+    // Un fallo de lectura de la TUN termina el bucle por la misma vía que una parada: así se guardan el estado y se
+    // borran los sockets antes de devolver el error (un `?` aquí se los saltaba).
+    let mut failure = None;
     loop {
         let outs = tokio::select! {
             r = rt.tun.recv(&mut tun_buf) => match r {
                 Ok(n) => rt.engine.on_tun(&tun_buf[..n], Instant::now(), unix_now()),
-                Err(e) => rt.engine.on_tun_error(e).map_err(|e| format!("lectura TUN: {e}"))?,
+                Err(e) => match rt.engine.on_tun_error(e) {
+                    Ok(outs) => outs,
+                    Err(e) => {
+                        failure = Some(format!("lectura TUN: {e}"));
+                        break;
+                    }
+                },
             },
             r = udp.recv_from(&mut udp_buf) => match r {
                 Ok((n, from)) => {
@@ -1244,7 +1254,12 @@ async fn run_loop<H: HostNetwork>(
                             }
                             rt.seen = None; rt.routes_changed = true;
                         }
-                        crate::ipc::Action::Cleanup => { let _ = rt.netconf.cleanup(); rt.seen = None; }
+                        crate::ipc::Action::Cleanup => {
+                            if let Err(error) = rt.netconf.cleanup() {
+                                tracing::warn!(%error, "limpieza de red pedida por IPC fallida");
+                            }
+                            rt.seen = None;
+                        }
                         // Solo `[services]`: sin tocar túnel, rutas ni configuración firmada. Si no valida, nada cambia.
                         crate::ipc::Action::ServicesReload => match rt.cfg.services.reload(&path) {
                             Ok(()) => {
@@ -1325,7 +1340,7 @@ async fn run_loop<H: HostNetwork>(
     drop(rt);
     stop_phase("cierre_tun", &mut mark);
     tracing::info!("limpieza de red terminada");
-    Ok(())
+    failure.map_or(Ok(()), Err)
 }
 
 fn jitter() -> Duration {

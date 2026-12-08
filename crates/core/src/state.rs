@@ -112,9 +112,12 @@ impl Store {
         }
     }
 
+    /// Persiste un estado pendiente; un fallo se registra, porque al cerrar ya no hay a quién devolverlo.
     pub fn flush(&self) {
-        if self.dirty {
-            let _ = save(&self.dir, &self.state);
+        if self.dirty
+            && let Err(e) = save(&self.dir, &self.state)
+        {
+            tracing::error!("no se pudo persistir el estado al cerrar: {e}");
         }
     }
 }

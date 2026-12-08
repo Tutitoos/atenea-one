@@ -317,7 +317,9 @@ impl<H: HostNetwork> NetConf<H> {
 }
 impl<H: HostNetwork> Drop for NetConf<H> {
     fn drop(&mut self) {
-        let _ = self.cleanup();
+        if let Err(error) = self.cleanup() {
+            tracing::warn!(%error, "limpieza de red al soltar NetConf fallida");
+        }
     }
 }
 
