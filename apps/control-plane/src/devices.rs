@@ -697,11 +697,12 @@ pub async fn leave(
     )
     .map_err(|_| invalid())?;
     crate::take(&s.device_rate, dev, s.config.device_per_minute)?;
-    // `leave` admite cualquier estado: su consumo queda acotado por la cuota de nonces de su red.
-    crate::claim_nonce(&s.nonces, row.get("network_id"), dev, signed.nonce, now)?;
+    // Un cuerpo inválido no consume nonce; `leave` admite cualquier estado, así que su consumo queda acotado
+    // por la cuota de nonces de su red.
     if !body.is_empty() {
         return Err(ApiError::bad("invalid_request"));
     }
+    crate::claim_nonce(&s.nonces, row.get("network_id"), dev, signed.nonce, now)?;
     revoke_device(&s, row.get("network_id"), dev, None).await?;
     Ok(Json(json!({"device_id":dev,"status":"revoked"})))
 }

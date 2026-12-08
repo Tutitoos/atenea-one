@@ -267,7 +267,6 @@ pub async fn status(
     if row.get::<String, _>("status") != "approved" {
         return Err(ApiError::forbidden("device_not_approved"));
     }
-    crate::claim_nonce(&s.nonces, row.get("network_id"), dev, signed.nonce, now)?;
     let report: Report =
         serde_json::from_slice(&body).map_err(|_| ApiError::bad("invalid_report"))?;
     let hostname = report
@@ -298,6 +297,8 @@ pub async fn status(
     {
         return Err(ApiError::bad("invalid_report"));
     }
+    // Un informe inválido no consume nonce.
+    crate::claim_nonce(&s.nonces, row.get("network_id"), dev, signed.nonce, now)?;
     let mut tx = s.pool.begin().await?;
     // Mismo orden que la emisión (red y después dispositivo), o las dos se interbloquean: la emisión
     // tiene la red y escribe en este dispositivo, y las escrituras de aquí comprueban la red (clave ajena).

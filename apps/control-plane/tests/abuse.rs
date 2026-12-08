@@ -463,6 +463,38 @@ fn leave_request(
 }
 
 #[tokio::test]
+async fn salida_con_cuerpo_invalido_no_consume_el_nonce() {
+    let Some(t) = TestApp::new().await else {
+        return;
+    };
+    let (_, _, d) = approved(&t).await;
+    let auth = atenea_identity::api_auth::sign_request(
+        &d.key,
+        *d.id.as_bytes(),
+        "POST",
+        "/api/v1/device/leave",
+        b"x",
+        now(),
+        [30; 16],
+    );
+    t.send(
+        Request::builder()
+            .method("POST")
+            .uri("/api/v1/device/leave")
+            .header("authorization", auth)
+            .body(Body::from("x"))
+            .unwrap(),
+    )
+    .await
+    .error(StatusCode::BAD_REQUEST, "invalid_request");
+    assert_eq!(
+        t.send(leave_request(&d, &d.key, [30; 16])).await.status,
+        StatusCode::OK
+    );
+    t.finish().await;
+}
+
+#[tokio::test]
 async fn salida_firmada_revoca_solo_al_propietario_y_es_idempotente() {
     let Some(t) = TestApp::new().await else {
         return;

@@ -123,16 +123,18 @@ pub struct NewNetwork {
 }
 pub(crate) fn value(r: &PgRow) -> Result<Value, ApiError> {
     let certificate = r.get::<Option<&[u8]>, _>("issuer_cert");
-    let expires = certificate
-        .map(|bytes| {
-            let cert =
-                atenea_identity::IssuerCert::parse(bytes).map_err(|_| ApiError::internal())?;
-            let timestamp = i64::try_from(cert.not_after).map_err(|_| ApiError::internal())?;
-            chrono::DateTime::from_timestamp(timestamp, 0)
-                .map(|date| date.to_rfc3339())
-                .ok_or_else(ApiError::internal)
-        })
-        .transpose()?;
+    // Un certificado almacenado ilegible no debe tumbar el listado entero: se avisa y se omite la caducidad.
+    let expires = certificate.and_then(|bytes| {
+        let date = atenea_identity::IssuerCert::parse(bytes)
+            .ok()
+            .and_then(|cert| i64::try_from(cert.not_after).ok())
+            .and_then(|t| chrono::DateTime::from_timestamp(t, 0))
+            .map(|date| date.to_rfc3339());
+        if date.is_none() {
+            tracing::warn!(network = %r.get::<Uuid, _>("id"), "Certificado de emisor almacenado ilegible");
+        }
+        date
+    });
     let pool = r
         .get::<Option<String>, _>("ps")
         .zip(r.get::<Option<String>, _>("pe"))
