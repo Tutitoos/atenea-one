@@ -1,6 +1,6 @@
 # ADR-005 — Custodia de la clave raíz de firma y emisores delegados
 
-- **Estado:** Aceptado (2026-10-24, por el responsable del proyecto). Pendiente: elección del token hardware antes del piloto.
+- **Estado:** Aceptado (2026-10-24, por el responsable del proyecto). Pendiente: elección del token hardware antes del piloto (vencido: ver [pendientes](../operations/pendientes.md), P1).
 - **Fecha:** 2026-10-24
 - **Debe resolverse antes de:** fase 3
 - **Relacionados:** ADR-002
@@ -65,4 +65,4 @@ Configuración firmada por emisor cuyo certificado caducó o con serial menor re
 
 ## Pendiente del usuario
 
-Elegir el token hardware y confirmar los 30 días de validez de laboratorio.
+Elegir el token hardware y confirmar los 30 días de validez de laboratorio. Seguimiento, responsable y condición de cierre: [pendientes](../operations/pendientes.md), P1.
