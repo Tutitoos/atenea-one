@@ -17,7 +17,16 @@ async function errorBody(response: Response): Promise<Model<'Error'> | undefined
   const body: unknown = await response.clone().json().catch(() => undefined);
   return isErrorBody(body) ? body : undefined;
 }
-export function createApi(baseUrl = '', fetcher: typeof fetch = fetch) {
+export function createApi(baseUrl = '', rawFetcher: typeof fetch = fetch) {
+  // `fetch` rechaza con un TypeError («Failed to fetch», «NetworkError…») cuando no hay red o el servidor no contesta:
+  // se traduce a un texto que el usuario entienda. Un aborto deliberado (DOMException) pasa tal cual.
+  const fetcher: typeof fetch = async (...args) => {
+    try { return await rawFetcher(...args); }
+    catch (error) {
+      if (error instanceof TypeError) throw new Error('No se pudo conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.', { cause: error });
+      throw error;
+    }
+  };
   let csrf: string | undefined;
   // Copia de cada escritura, para repetirla una vez si el servidor rechaza un CSRF que ya no vale.
   const retries = new WeakMap<Request, Request>();

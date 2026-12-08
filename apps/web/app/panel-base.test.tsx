@@ -199,3 +199,9 @@ it('un invitado sin organizaciones abre «Compartidas conmigo» sin elegirla', a
   expect(await screen.findByRole('link', { name: network.name })).toBeVisible();
   expect(screen.getByRole('combobox', { name: 'Organización' })).toHaveTextContent('Compartidas conmigo');
 });
+
+it('una ruta desconocida dice que la página no existe en vez de abrir el panel', () => {
+  wrap(<Panel/>, '/cualquier-cosa');
+  expect(screen.getByRole('heading', { name: 'Página no encontrada' })).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Ir al panel' })).toHaveAttribute('href', '/');
+});

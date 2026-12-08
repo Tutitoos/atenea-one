@@ -133,7 +133,13 @@ function ConnectApproved({ net, refresh }: { net: string; refresh: () => Promise
       title="Conectar todos los aprobados actuales"
       description={`Se crearán ${p.pairs_new} conexiones nuevas entre ${p.approved} dispositivos. Hasta que excluyas alguna, todos podrán hablar con todos; los valores anteriores quedan en la auditoría.`}
       label="Conectar" confirm={async () => {
-        await result(api.POST('/api/v1/networks/{net}/connect-approved', { params: { path: { net } }, body: { approved: p.approved } }));
+        try {
+          await result(api.POST('/api/v1/networks/{net}/connect-approved', { params: { path: { net } }, body: { approved: p.approved } }));
+        } catch (error) {
+          // Un 409 `stale_preview` (o cualquier otro fallo) deja la vista previa vieja: se pide de nuevo antes de propagar el error.
+          await cache.invalidateQueries({ queryKey: key });
+          throw error;
+        }
         await Promise.all([cache.invalidateQueries({ queryKey: key }), refresh()]);
       }}/>}
     {p && fits?.ok && p.pairs_new === 0 && p.manual_approved === 0 && <p className="muted">No hay nada que conectar.</p>}

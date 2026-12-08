@@ -79,7 +79,8 @@ export function Inactive({ devices, elapsed }: { devices: Model<'Device'>[]; ela
     <p>Aprobados sin informe del agente o con el último informe de hace más de {INACTIVE_AFTER_SECS} s. Es lo que declara el agente, no una comprobación de que el equipo esté caído.</p>
     {rows.length ? <ul className="cards">{rows.map(row => <li className="card" key={row.device.id}>
       <h3>{row.device.name}</h3><p>{row.age === null ? 'Sin informe' : `Último informe hace ${row.age} s`}</p>
-    </li>)}</ul> : <Empty>Todos los dispositivos aprobados han informado.</Empty>}
+    </li>)}</ul> : <Empty>{devices.some(device => device.status === 'approved') ?
+      'Todos los dispositivos aprobados han informado.' : 'No hay dispositivos aprobados.'}</Empty>}
   </section>;
 }
 export function Topology({ devices, elapsed }: { devices: Model<'Device'>[]; elapsed: number }) {
@@ -165,6 +166,7 @@ export function Audit({ net, devices = [] }: { net: string; devices?: Model<'Dev
     devices.find(device => device.id === event.target)?.name, JSON.stringify(event.detail),
   ].join(' ').toLocaleLowerCase('es').includes(needle));
   return <section className="obs-audit"><h2>Auditoría</h2><Status query={query}/>
+    {query.isError && <Button onClick={() => void query.refetch()}>Reintentar</Button>}
     <Field label="Filtrar eventos de esta página" help="Busca por acción, actor, objetivo o detalle entre los 50 eventos de esta página.">
       {props => <input {...props} type="search" value={filter} onChange={event => setFilter(event.target.value)}/>}
     </Field>
