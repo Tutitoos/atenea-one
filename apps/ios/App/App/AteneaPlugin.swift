@@ -63,7 +63,7 @@ public class AteneaPlugin: CAPPlugin, CAPBridgedPlugin {
             try open(call, try networkPanelUrl(root: try Self.appRoot(), network: string(args, "network"), deviceId: args["deviceId"] as? String))
         case "open_service":
             try open(call, try networkServiceUrl(root: try Self.appRoot(), network: string(args, "network"), deviceId: string(args, "deviceId"), port: UInt32(exactly: args["port"] as? Int ?? 0) ?? 0))
-        // Fase 4b: aún sin equivalente móvil. Se rechaza con el texto que la SPA muestra.
+        // Publicar (o dejar de publicar) los servicios de este dispositivo en la red (ADR-024).
         case "services_publish_set":
             try servicesPublishSet(root: try Self.appRoot(), network: string(args, "network"), on: args["on"] as? Bool ?? false)
             done(call, NSNull())

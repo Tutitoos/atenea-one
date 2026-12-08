@@ -82,7 +82,7 @@ class AteneaPlugin : Plugin() {
                 call,
                 networkServiceUrl(root, args.getString("network") ?: "", args.getString("deviceId") ?: "", args.optInt("port", 0).toUInt()),
             )
-            // Fase 4b: aún sin equivalente móvil. Se rechaza con el texto que la SPA muestra.
+            // Publicar (o dejar de publicar) los servicios de este dispositivo en la red (ADR-024).
             "services_publish_set" -> {
                 servicesPublishSet(root, args.getString("network") ?: "", args.optBoolean("on", false))
                 done(call, JSObject.NULL)

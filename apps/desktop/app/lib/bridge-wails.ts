@@ -28,8 +28,9 @@ export const wailsBridge: Bridge = async <T = string>(cmd: string, args: Record<
   if (!entry) throw 'Operación desconocida.';
   const [method, names] = entry;
   try {
-    // Un argumento omitido viaja como cadena vacía (Go no distingue ausente de vacío en estos campos).
-    return (await Call.ByName(`main.AteneaService.${method}`, ...names.map((n) => args[n] ?? (n === 'on' ? false : n === 'params' ? {} : '')))) as T;
+    // Un argumento omitido viaja con el valor vacío de su tipo en Go: `on` booleano, `params` objeto, `port` entero y el resto cadena.
+    const empty = (n: string) => (n === 'on' ? false : n === 'params' ? {} : n === 'port' ? 0 : '');
+    return (await Call.ByName(`main.AteneaService.${method}`, ...names.map((n) => args[n] ?? empty(n)))) as T;
   } catch (e) {
     throw e instanceof Error ? e.message : e;
   }

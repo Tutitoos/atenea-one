@@ -20,6 +20,9 @@ describe('bridge', () => {
     expect(byName).toHaveBeenLastCalledWith('main.AteneaService.ServicesPublishSet', 'n', false);
     await invoke('admin_apply', { op: 'x', network: 'n' });
     expect(byName).toHaveBeenLastCalledWith('main.AteneaService.AdminApply', 'x', 'n', {});
+    // `port` es un entero en Go: omitido viaja como 0, no como cadena vacía.
+    await invoke('open_service', { network: 'n', deviceId: 'd' });
+    expect(byName).toHaveBeenLastCalledWith('main.AteneaService.OpenService', 'n', 'd', 0);
   });
 
   it('rechaza con el texto del error y con «Operación desconocida.» si la orden no existe', async () => {
