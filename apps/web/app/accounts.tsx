@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect, useState } from 'react';
 import { Button, CopyButton, Field } from './ui';
+import { errorText } from './domain';
 
 // Mensajes de los códigos del control plane (ADR-028). No se muestra nunca el texto crudo del servidor.
 const messages: Record<string, string> = {
@@ -75,7 +76,7 @@ export function LocalAccess({ onDone = () => window.location.assign('/') }: { on
         setValues({ ...values, password: '', code: '' }); setMode('entrar');
         setMessage('Contraseña cambiada. Se han cerrado las demás sesiones: entra con la nueva.');
       }
-    } catch (error) { setMessage(error instanceof Error ? error.message : 'No se pudo completar la acción.'); }
+    } catch (error) { setMessage(errorText(error, 'No se pudo completar la acción.')); }
     finally { setPending(false); }
   };
   return <form className="action-form" onSubmit={event => void submit(event)} aria-label={titles[mode]}>

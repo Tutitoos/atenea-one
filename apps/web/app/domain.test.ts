@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it, vi } from 'vitest';
 import { device } from './device.fixture';
-import { connection, endpoint, endpointsSchema, policySchema, relays } from './domain';
+import { connection, endpoint, endpointsSchema, errorText, nameSchema, policySchema, relays } from './domain';
 import { z } from 'zod';
 it('valida sin sondeos eval ni compilación JIT bajo la CSP',()=>{
  expect(z.config().jitless).toBe(true);
@@ -21,3 +21,13 @@ it('rechaza bits de host en prefijos sin normalizarlos',()=>{
 });
 it('clasifica conexión usando edad del servidor más tiempo local transcurrido',()=>{expect(connection(null)).toBe('unknown');for(const [age,status] of [[0,'online'],[89,'online'],[90,'stale'],[599,'stale'],[600,'offline']] as const)expect(connection({reported_at:'2026-01-01T00:00:00Z',age_secs:age,nat_mapping:null,paths:[],forwarding_ok:null,dns:null,routes:null})).toBe(status);expect(connection({reported_at:'2026-01-01T00:00:00Z',age_secs:80,nat_mapping:null,paths:[],forwarding_ok:null,dns:null,routes:null},11)).toBe('stale');});
 it('deduplica relays sin inventar disponibilidad',()=>{const d={...device,report:{reported_at:'2026-01-01T00:00:00Z',age_secs:20,nat_mapping:null,paths:[{peer:device.id,path:'relay-udp' as const,relay:'relay-sintetico'}],forwarding_ok:null,dns:null,routes:null}};expect(relays([d,d],5)).toEqual([{relay:'relay-sintetico',age:25,devices:new Set([device.name])}]);expect(relays([device])).toEqual([]);});
+it('enseña de un ZodError solo el primer aviso y no su JSON',()=>{
+ const zod=(()=>{try{nameSchema.parse('');}catch(error){return error;}})();
+ expect(zod).toBeInstanceOf(z.ZodError);
+ expect((zod as Error).message.startsWith('[')).toBe(true);
+ expect(errorText(zod,'x')).toBe('Indica un nombre.');
+ const email=(()=>{try{z.email().parse('no es un correo');}catch(error){return error;}})();
+ expect(errorText(email,'x')).not.toMatch(/^\[|"code"/);
+ expect(errorText(new Error('Tu sesión ha caducado.'),'x')).toBe('Tu sesión ha caducado.');
+ expect(errorText('algo','Falló.')).toBe('Falló.');
+});

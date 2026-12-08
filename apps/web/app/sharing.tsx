@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
 import { api, ApiError, result, type Model } from '@atenea/api-client';
 import { Button, Card, ConfirmDialog, CopyButton, EmptyState, PageHeader, RunButton, Select, Status, StatusBadge } from './ui';
-import { ranges } from './domain';
+import { ranges, errorText } from './domain';
 
 type NetworkRole = Model<'NewInvitation'>['role'];
 const roleLabels: Record<NetworkRole, string> = { viewer: 'Solo ver', enroller: 'Ver, generar códigos y aprobar' };
@@ -19,7 +19,7 @@ function explain(error: unknown) {
     if (code === 'already_member') return 'Esta cuenta ya tiene acceso a la red.';
     if (code === 'rate_limited') return 'Demasiadas peticiones seguidas. Espera un momento.';
   }
-  return error instanceof Error ? error.message : 'No se pudo completar la acción.';
+  return errorText(error, 'No se pudo completar la acción.');
 }
 
 /** Captura `?invitacion=` en el almacenamiento de la sesión del navegador y lo quita de la URL: sobrevive al inicio de sesión. */

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { RadioGroup, Tabs } from 'radix-ui';
 import { Button, Field } from './ui';
 import { z } from 'zod';
-import { nameSchema } from './domain';
+import { nameSchema, errorText } from './domain';
 
 /** Bloques IPv4 que se ofrecen al crear una red (como el selector sencillo de ZeroTier): nadie escribe un CIDR a mano. */
 export const IPV4_BLOCKS = [
@@ -63,7 +63,7 @@ export function NewNetworkForm({ create, taken = [] }: { create: (body: NewNetwo
       }
       await create(body);
       setMessage('Acción completada.');
-    } catch (error) { setMessage(error instanceof Error ? error.message : 'No se pudo completar la acción.'); }
+    } catch (error) { setMessage(errorText(error, 'No se pudo completar la acción.')); }
     finally { setPending(false); }
   };
   return <form className="action-form" onSubmit={event => void submit(event)}>

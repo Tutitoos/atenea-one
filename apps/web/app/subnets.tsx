@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, result, type Model } from '@atenea/api-client';
 import { Button, ConfirmDialog, Dialog, Empty, RunButton, ShortId, Status, StatusBadge } from './ui';
+import { errorText } from './domain';
 
 function Approval({ route, device, net, onApproved }: {
   route: Model<'Route'>; device: string; net: string; onApproved: () => Promise<unknown>;
@@ -32,8 +33,8 @@ function Approval({ route, device, net, onApproved }: {
       }).then(onApproved, error => {
         setMessage(error instanceof ApiError && error.status === 409 && error.detail.error.code === 'route_overlap' ?
           'No se puede aprobar: el prefijo se solapa con la red del túnel u otra ruta aprobada. Revisa las subredes antes de volver a intentarlo.' :
-          error instanceof Error ? error.message : 'No se pudo aprobar la ruta.');
-      }).catch(error => setMessage(error instanceof Error ? error.message : 'No se pudo actualizar la lista.'))
+          errorText(error, 'No se pudo aprobar la ruta.'));
+      }).catch(error => setMessage(errorText(error, 'No se pudo actualizar la lista.')))
         .finally(() => setPending(false));
     }}>Aprobar ruta</Button><p role="status">{message}</p>
   </>;

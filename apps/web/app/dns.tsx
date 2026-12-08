@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, result, type Model } from '@atenea/api-client';
-import { dnsSchema } from './domain';
+import { dnsSchema, errorText } from './domain';
 import { Button, Card, Field, RunButton, Status, StatusBadge } from './ui';
 
 type Kind = keyof Model<'Dns'>;
@@ -60,7 +60,7 @@ export function Dns({ net, canEdit }: { net: string; canEdit: boolean }) {
       await api.PUT('/api/v1/networks/{net}/dns', { params: { path: { net } }, body: parsed.data });
       await cache.invalidateQueries({ queryKey: ['network', net] });
       setMessage('DNS actualizado.');
-    } catch (cause) { return cause instanceof Error ? cause.message : 'No se pudo guardar el DNS.'; }
+    } catch (cause) { return errorText(cause, 'No se pudo guardar el DNS.'); }
   };
   return <Card title="DNS">
     <p>Los equipos de la red consultan los servidores de abajo solo para los dominios indicados. Cada cambio se guarda al momento.

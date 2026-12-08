@@ -8,6 +8,7 @@ import { Dns } from './dns';
 import { Button, Card, ConfirmDialog, CopyButton, Dialog, Field, RunButton, Status } from './ui';
 import { CertificateStatus } from './server-status';
 import { RenameDialog } from './rename';
+import { errorText } from './domain';
 
 export function NetworkSettings({ net, network, canEdit, refresh }: SectionProps) {
   const cache = useQueryClient();
@@ -87,7 +88,7 @@ export function NetworkSettings({ net, network, canEdit, refresh }: SectionProps
           } catch (cause) {
             setMessage(cause instanceof ApiError && cause.detail.error.code === 'serial_rollback'
               ? 'El certificado tiene un serial menor que el del certificado instalado: los agentes lo rechazarían. Emite uno con serial mayor.'
-              : cause instanceof Error ? cause.message : 'No se pudo subir el certificado.');
+              : errorText(cause, 'No se pudo subir el certificado.'));
           }
           finally { setPending(false); }
         }}>
