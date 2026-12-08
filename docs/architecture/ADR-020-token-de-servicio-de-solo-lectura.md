@@ -38,7 +38,7 @@ Todas las rutas de lectura de administración pasan por `auth::session(state, he
 
 - Cambia `apps/control-plane` (migración `0009`, `auth.rs`, módulo `service_tokens`, OpenAPI, cliente generado) y el panel (sección para crear/revocar). Es un cambio de servidor; **no despliega nada** ni autoriza un despliegue.
 - Riesgo residual: quien tenga el token lee el inventario de la organización hasta que caduque o se revoque (nombres, IPs de túnel, topología). Mitigación: caducidad corta por defecto (30 días), revocación inmediata, auditoría de uso.
-- Pendiente de comprobar al implementar: que `member` ya oculta correos de otros miembros (ADR-015) también para un usuario `kind='service'`, y que ninguna ruta `GET` de administración llame a `authenticated` con `write=false` para devolver secretos.
+- Comprobado al implementar: `member` oculta los correos de otros miembros también para un usuario `kind='service'` y ninguna ruta `GET` de administración le devuelve secretos (`apps/control-plane/tests/service_tokens.rs`: correos nulos y `join-code` con 403).
 
 ## Resoluciones de implementación
 
