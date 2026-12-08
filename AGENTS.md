@@ -71,4 +71,4 @@ Huecos conocidos: `crates/windows` (`cfg(windows)`) se comprueba en `scripts/che
 
 - `scripts/setup.sh`: prepara el entorno.
 - `OPENSPEC_TELEMETRY=0 npx @fission-ai/openspec@2.3.0 <comando>`: CLI de OpenSpec, sin instalarlo como dependencia y con la telemetría apagada.
-- `scripts/check.sh`: formato, clippy, tests, fuzz, cabeceras, comprobaciones web; es el mismo que ejecuta CI.
+- `scripts/check.sh`: formato, clippy, tests, fuzz, cabeceras y comprobaciones web; es el job `check` de CI sin su integración con PostgreSQL. `scripts/check.sh --completo` añade esa integración, `cargo deny`, `pnpm audit` y `govulncheck` (necesita Docker, red y esas herramientas). macOS, Windows, el resto de escritorio e infra solo corren en CI.
