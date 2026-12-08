@@ -442,6 +442,66 @@ async fn partial_frames_and_alloc_idle_handshake_deadlines() {
     lab.close().await;
 }
 #[tokio::test]
+async fn bytes_sueltos_de_una_trama_sin_acabar_no_mantienen_viva_la_conexion() {
+    let lab = Lab::start(|c| c.idle_secs = 1).await;
+    let mut a = lab.tls().await;
+    let _ = a.alloc(2, 3).await;
+    let n = sec();
+    let frame = w::encode_frame(&request(
+        &[0; 16],
+        &token(2, 3, [8; 16], n, &sk(1)),
+        &sk(2),
+        n,
+    ))
+    .unwrap();
+    // Un byte cada 300 ms de una trama que nunca se completa: más rápido que `idle_secs`, pero sin trama completa.
+    let Client::Tls(s) = &mut a else {
+        unreachable!()
+    };
+    for byte in &frame[..10] {
+        if s.write_all(&[*byte]).await.is_err() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(300)).await;
+    }
+    // El relay ya debe haber cerrado mientras se goteaba (a ~1 s de la última trama completa), no 1 s después de
+    // dejar de enviar: sin el arreglo cada byte renovaba el plazo y la conexión seguía abierta aquí.
+    let mut b = [0; 2048];
+    loop {
+        match timeout(Duration::from_millis(300), s.read(&mut b))
+            .await
+            .expect("el relay debía cerrar la conexión mientras se goteaba")
+        {
+            Ok(0) | Err(_) => break,
+            Ok(_) => {}
+        }
+    }
+    lab.close().await;
+}
+#[tokio::test]
+async fn con_proxy_las_conexiones_pendientes_no_cuentan_contra_la_ip_del_balanceador() {
+    let lab = Lab::start(|c| {
+        c.proxy_protocol = true;
+        c.tcp_per_ip = 1;
+    })
+    .await;
+    // Aún sin cabecera PROXY todas vienen del balanceador: ninguna debe cerrarse por el cupo por IP.
+    let mut pending = Vec::new();
+    for _ in 0..3 {
+        pending.push(TcpStream::connect(lab.tcp).await.unwrap());
+    }
+    let mut byte = [0];
+    for socket in &mut pending {
+        assert!(
+            timeout(Duration::from_millis(400), socket.read(&mut byte))
+                .await
+                .is_err(),
+            "conexión cerrada por el cupo por IP antes de leer la cabecera PROXY"
+        );
+    }
+    lab.close().await;
+}
+#[tokio::test]
 async fn proxy_v2_real_ip_and_alpn_rejection() {
     let lab = Lab::start(|c| {
         c.proxy_protocol = true;

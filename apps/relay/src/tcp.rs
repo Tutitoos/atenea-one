@@ -178,8 +178,11 @@ async fn serve(
                 tokio::time::timeout_at(deadline,write.write_all(&frame)).await.map_err(io::Error::other)??;
             },
             n = read.read(&mut buf) => {
-                let n = n?; if n == 0 { return Ok(()); } last_rx = Instant::now(); decoder.push(&buf[..n]);
+                // Solo una trama completa renueva el plazo de inactividad: con bytes sueltos de una trama sin acabar
+                // (slowloris) la conexión caduca igual que una inactiva.
+                let n = n?; if n == 0 { return Ok(()); } decoder.push(&buf[..n]);
                 while let Some(body) = decoder.next_frame().map_err(|_| io::Error::other("longitud de trama inválida"))? {
+                    last_rx = Instant::now();
                     let parsed = parse(&body);
                     if let Err(error) = parsed {
                         let code = if error == ParseError::UnsupportedVersion { ErrCode::UnsupportedVersion } else { ErrCode::Malformed };
