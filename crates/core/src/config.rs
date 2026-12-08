@@ -245,6 +245,40 @@ impl SyncConfig {
     }
 }
 
+/// Lee `agent.toml` en Unix y, desde el propio descriptor abierto (sin carrera entre comprobar y leer), exige
+/// que lo escriba solo su dueño (root o el dueño del directorio) y no el grupo ni otros: el fichero fija el ancla
+/// de confianza y qué comandos de red se aplican.
+#[cfg(not(windows))]
+fn read_trusted(path: &Path) -> std::io::Result<String> {
+    use std::io::Read;
+    let mut file = std::fs::File::open(path)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let meta = file.metadata()?;
+        let parent = path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
+        if !meta.is_file() {
+            return Err(std::io::Error::other("no es un fichero regular"));
+        }
+        if meta.mode() & 0o022 != 0 {
+            return Err(std::io::Error::other(
+                "escribible por el grupo u otros (se exige 0644 o más estricto)",
+            ));
+        }
+        if meta.uid() != 0 && meta.uid() != std::fs::metadata(parent)?.uid() {
+            return Err(std::io::Error::other(
+                "su propietario no es root ni el del directorio",
+            ));
+        }
+    }
+    let mut text = String::new();
+    file.read_to_string(&mut text)?;
+    Ok(text)
+}
+
 impl Config {
     pub fn load(path: &Path) -> Result<Config, String> {
         // En Windows el TOML lleva el ancla de confianza: exige DACL protegida y propietario SYSTEM/BA.
@@ -253,7 +287,7 @@ impl Config {
             .and_then(|b| String::from_utf8(b).map_err(std::io::Error::other))
             .map_err(|e| format!("{}: {e}", path.display()))?;
         #[cfg(not(windows))]
-        let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let text = read_trusted(path).map_err(|e| format!("{}: {e}", path.display()))?;
         Self::parse(&text)
     }
 
@@ -391,6 +425,25 @@ mod tests {
         let result = Config::load(&path);
         std::fs::remove_file(&path).unwrap();
         assert!(result.unwrap_err().contains("DACL"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn unix_toml_writable_by_group_or_others_is_rejected() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("atenea-cfg-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("agent.toml");
+        std::fs::write(&path, GOOD).unwrap();
+        let load = |mode| {
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode)).unwrap();
+            Config::load(&path)
+        };
+        let (strict, shared, open) = (load(0o600), load(0o664), load(0o666));
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(strict.is_ok());
+        assert!(shared.unwrap_err().contains("escribible"));
+        assert!(open.unwrap_err().contains("escribible"));
     }
 
     const GOOD: &str = r#"

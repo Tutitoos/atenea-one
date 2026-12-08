@@ -47,10 +47,6 @@ mod unix {
             result
         }
 
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "renombra el socket Unix ya enlazado a su ruta final; no es un reemplazo de contenido"
-        )]
         fn bind_in(
             parent: &Path,
             scratch: &Path,
@@ -105,9 +101,12 @@ mod unix {
                     Err(e) => prepared = Err(e),
                 }
             }
-            let prepared = prepared.and_then(|()| std::fs::rename(&tmp, path));
+            let prepared = prepared.and_then(|()| Self::place(&tmp, path));
+            let _ = std::fs::remove_file(&tmp);
             if let Err(e) = prepared {
-                let _ = std::fs::remove_file(&tmp);
+                if e.kind() == std::io::ErrorKind::AlreadyExists {
+                    return Err(format!("{}: ya hay un agente activo", path.display()));
+                }
                 return Err(format!("IPC {}: {e}", path.display()));
             }
             let meta = std::fs::symlink_metadata(path).map_err(|e| e.to_string())?;
@@ -124,6 +123,25 @@ mod unix {
                 ));
             }
             Ok(listener)
+        }
+
+        /// Enlaza el socket ya preparado en su ruta final sin pisar a nadie: `link` falla si el destino existe, a
+        /// diferencia de `rename`, que dejaba a dos agentes simultáneos quitarse el socket el uno al otro. Un
+        /// socket huérfano (nadie escucha) se retira y se reintenta una sola vez.
+        fn place(tmp: &Path, path: &Path) -> std::io::Result<()> {
+            match std::fs::hard_link(tmp, path) {
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                    let orphan = std::fs::symlink_metadata(path)
+                        .is_ok_and(|m| m.file_type().is_socket())
+                        && Self::connect(path).is_err();
+                    if !orphan {
+                        return Err(e);
+                    }
+                    std::fs::remove_file(path)?;
+                    std::fs::hard_link(tmp, path)
+                }
+                result => result,
+            }
         }
 
         pub fn connect(path: &Path) -> Result<std::os::unix::net::UnixStream, String> {
@@ -199,6 +217,29 @@ mod unix {
             drop(listener);
             // No quedan directorios temporales.
             assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+            std::fs::remove_dir_all(dir).unwrap();
+        }
+
+        #[tokio::test]
+        async fn simultaneous_agents_cannot_both_own_the_socket() {
+            let dir = private_dir("race");
+            let path = dir.join("agent.sock");
+            let barrier = std::sync::Arc::new(std::sync::Barrier::new(8));
+            let tasks: Vec<_> = (0..8)
+                .map(|_| {
+                    let (path, barrier) = (path.clone(), barrier.clone());
+                    tokio::task::spawn_blocking(move || {
+                        barrier.wait();
+                        LocalIpc::bind(&path, None, false)
+                    })
+                })
+                .collect();
+            let mut owners = Vec::new();
+            for task in tasks {
+                owners.extend(task.await.unwrap().ok());
+            }
+            assert_eq!(owners.len(), 1);
+            drop(owners);
             std::fs::remove_dir_all(dir).unwrap();
         }
 
