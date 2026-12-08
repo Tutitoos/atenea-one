@@ -103,6 +103,48 @@ async fn registro_crea_cuenta_sesion_codigos_y_organizacion_personal() {
 }
 
 #[tokio::test]
+async fn cada_usuario_tiene_un_tope_de_sesiones_y_las_mas_antiguas_se_cierran() {
+    let Some(app) = TestApp::configured(Config {
+        registration_open: true,
+        login_per_minute: 1_000,
+        ..Config::default()
+    })
+    .await
+    else {
+        return;
+    };
+    let first = register(&app, "ana@example.test").await;
+    let oldest = cookie(&first);
+    let mut last = String::new();
+    for _ in 0..atenea_control_plane::auth::MAX_SESSIONS_PER_USER + 3 {
+        let r = app
+            .json(
+                "POST",
+                "/auth/local/login",
+                None,
+                json!({"login": "ana@example.test", "password": "una contraseña larga"}),
+            )
+            .await;
+        assert_eq!(r.status, StatusCode::NO_CONTENT, "{}", r.json);
+        last = cookie(&r);
+    }
+    let rows: i64 = sqlx::query_scalar("SELECT count(*) FROM sessions")
+        .fetch_one(&app.pool)
+        .await
+        .unwrap();
+    assert_eq!(rows, atenea_control_plane::auth::MAX_SESSIONS_PER_USER);
+    assert_eq!(
+        get(&app, "/api/v1/session", &oldest).await.status,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        get(&app, "/api/v1/session", &last).await.status,
+        StatusCode::OK
+    );
+    app.finish().await;
+}
+
+#[tokio::test]
 async fn registro_cerrado_por_defecto_y_validaciones() {
     let Some(closed) = app(false).await else {
         return;
