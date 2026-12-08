@@ -1,6 +1,6 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, result, type Model } from '@atenea/api-client';
 import { dnsSchema, errorText } from './domain';
@@ -19,7 +19,7 @@ const copy = {
 } as const;
 
 /** Una fila por valor, como una lista de servidores de nombres; `change` (solo quien edita) envía la lista entera ya modificada. */
-function Rows({ kind, data, change }: { kind: Kind; data: Model<'Dns'>; change?: (next: Model<'Dns'>) => Promise<string | undefined> }) {
+function Rows({ kind, data, busy, change }: { kind: Kind; data: Model<'Dns'>; busy: boolean; change?: (next: Model<'Dns'>) => Promise<string | undefined> }) {
   const text = copy[kind];
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string>();
@@ -33,7 +33,7 @@ function Rows({ kind, data, change }: { kind: Kind; data: Model<'Dns'>; change?:
   return <section aria-label={text.title} className="dns-group"><h3>{text.title}</h3>
     {data[kind].length ? <ul className="rows">{data[kind].map(value => <li key={value}>
       <code>{value}</code>{kind === 'domains' && <StatusBadge>DNS dividido</StatusBadge>}
-      {change && <Button variant="link" disabled={pending} aria-label={`Quitar ${value}`}
+      {change && <Button variant="link" disabled={pending || busy} aria-label={`Quitar ${value}`}
         onClick={() => void send(data[kind].filter(item => item !== value))}>Quitar</Button>}
     </li>)}</ul> : <p className="muted">{text.empty}</p>}
     {change && <form className="row-add" noValidate onSubmit={event => {
@@ -42,7 +42,7 @@ function Rows({ kind, data, change }: { kind: Kind; data: Model<'Dns'>; change?:
     }}>
       <Field label={text.add} help={text.help} error={error}>{props =>
         <input {...props} placeholder={text.placeholder} value={draft} onChange={event => setDraft(event.target.value)}/>}</Field>
-      <Button type="submit" loading={pending}>{text.button}</Button>
+      <Button type="submit" loading={pending} disabled={busy}>{text.button}</Button>
     </form>}
   </section>;
 }
@@ -50,17 +50,24 @@ function Rows({ kind, data, change }: { kind: Kind; data: Model<'Dns'>; change?:
 export function Dns({ net, canEdit }: { net: string; canEdit: boolean }) {
   const cache = useQueryClient();
   const [message, setMessage] = useState('');
+  // Cada PUT envía la lista entera de `query.data`: dos cambios a la vez (servidores y dominios, o dos clics) partirían del mismo
+  // dato y el último pisaría al primero. Solo hay uno en vuelo y la pantalla espera a que `query.data` se refresque.
+  const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
   const query = useQuery({ queryKey: ['network', net, 'dns'],
     queryFn: () => result(api.GET('/api/v1/networks/{net}/dns', { params: { path: { net } } })) });
   const change = (kind: Kind) => async (next: Model<'Dns'>) => {
+    if (inFlight.current) return 'Hay otro cambio guardándose; espera un momento.';
     setMessage('');
     const parsed = dnsSchema.safeParse(next);
     if (!parsed.success) return copy[kind].invalid;
+    inFlight.current = true; setBusy(true);
     try {
       await api.PUT('/api/v1/networks/{net}/dns', { params: { path: { net } }, body: parsed.data });
       await cache.invalidateQueries({ queryKey: ['network', net] });
       setMessage('DNS actualizado.');
     } catch (cause) { return errorText(cause, 'No se pudo guardar el DNS.'); }
+    finally { inFlight.current = false; setBusy(false); }
   };
   return <Card title="DNS">
     <p>Los equipos de la red consultan los servidores de abajo solo para los dominios indicados. Cada cambio se guarda al momento.
@@ -72,7 +79,7 @@ export function Dns({ net, canEdit }: { net: string; canEdit: boolean }) {
     </li></ul>
     <Status query={query}/>{query.isError && <RunButton run={() => query.refetch()}>Reintentar DNS</RunButton>}
     {query.data && (['servers', 'domains'] as const).map(kind =>
-      <Rows key={kind} kind={kind} data={query.data} change={canEdit ? change(kind) : undefined}/>)}
+      <Rows key={kind} kind={kind} data={query.data} busy={busy} change={canEdit ? change(kind) : undefined}/>)}
     <p role="status">{message}</p>
   </Card>;
 }

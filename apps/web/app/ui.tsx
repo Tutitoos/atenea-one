@@ -80,8 +80,10 @@ export function EmptyState({ message, action }: { message: string; action: React
 // value solo se escribe en el portapapeles por una acción explícita; nunca se persiste.
 export function CopyButton({ value, label = 'Copiar' }: { value: string; label?: string }) {
   const [message, setMessage] = useState('');
-  return <span className="copy-control"><Button variant="link" aria-label={label} onClick={() => {
-    void navigator.clipboard.writeText(value).then(() => setMessage('Copiado.'), () => setMessage('No se pudo copiar.'));
+  // `navigator.clipboard` no existe en contextos no seguros (HTTP): el TypeError también debe acabar en el aviso.
+  return <span className="copy-control"><Button variant="link" aria-label={label} onClick={async () => {
+    try { await navigator.clipboard.writeText(value); setMessage('Copiado.'); }
+    catch { setMessage('No se pudo copiar.'); }
   }}><svg className="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
     <rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>
   </svg></Button><span role="status">{message}</span></span>;
