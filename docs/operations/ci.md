@@ -1,14 +1,14 @@
-# Integración continua: en pull requests y a demanda
+# Integración continua: en pull requests, en push a main y a demanda
 
-- **Estado:** desde 2026-11-11 la CI **corre en los pull requests contra `main`** y también a demanda. No corre al hacer push ni semanalmente (decisión del responsable de 2026-10-28, que se mantiene en esas dos partes: la CI tardaba demasiado en cada cambio). Se reactivó en pull requests porque `main` exige el check `check` y, sin él, ningún PR podía integrarse.
-- **Cómo lanzarla a mano:** *Actions → CI → Run workflow* en GitHub, o `gh workflow run CI` (con `--ref` para otra rama). Como el disparo manual no tiene base de comparación, corre **todos** los jobs; en un pull request, los de plataforma y el de infraestructura corren solo si el cambio los necesita (ver «Filtro por rutas»).
+- **Estado:** la CI **corre en los pull requests contra `main`**, **en cada push a `main`** (solo los jobs de Linux, abajo) y a demanda. No corre semanalmente. Antes (decisión del responsable de 2026-10-28) no corría al hacer push porque la CI completa tardaba demasiado en cada cambio; desde 2026-12-08 el push a `main` corre una versión ligera (`check`, `panel` y `supply-chain`, ~5 min en runners Linux), a elección del responsable. Se reactivó en pull requests (2026-11-11) porque `main` exige el check `check` y, sin él, ningún PR podía integrarse.
+- **Cómo lanzarla a mano:** *Actions → CI → Run workflow* en GitHub, o `gh workflow run CI` (con `--ref` para otra rama). Como el disparo manual no tiene base de comparación, corre **todos** los jobs; en un pull request, los de plataforma y el de infraestructura corren solo si el cambio los necesita (ver «Filtro por rutas»). En un push a `main` no corren nunca: el job `changes` se omite y con él macOS, Windows, escritorio e `infra`.
 
 ## Jobs
 
 | Job | Obligatorio para `main` | Duración medida (2026-10-28, una ejecución) |
 | --- | --- | --- |
 | `changes` | no | segundos |
-| `check` | **sí**; corre en cada pull request | ~4,5 min |
+| `check` | **sí**; corre en cada pull request y en cada push a `main` | ~4,5 min |
 | `panel` | no | ~1 min |
 | `supply-chain` | no | ~1 min |
 | `macos` | no | 3,9 min |
@@ -19,10 +19,10 @@
 
 Los jobs de plataforma corren en paralelo: la ejecución completa tarda lo del más lento (~21 min con `infra`, ~8 min sin él).
 
-## Riesgos de no lanzarla en cada push (aceptados por el responsable)
+## Qué cubre y qué no el push a `main`
 
-- **Un push directo a `main` no se comprueba.** Solo se comprueba lo que pasa por un pull request. Hay que ejecutarla **antes de publicar un release** y siempre que se toque código nativo fuera de un PR.
-- **Advisories nuevas.** La ejecución semanal que las detectaba sin que cambiara el repositorio ya no existe: `cargo deny`, `pnpm audit` y `govulncheck` (el job `desktop` de Linux, para el módulo Go) solo corren en pull requests y a demanda. Lanzar la CI de vez en cuando por este motivo.
+- **Un push a `main` ejecuta `check`, `panel` y `supply-chain`.** Detecta un `main` roto por una fusión o por un push directo (también cuando el PR pasó antes y `main` cambió debajo), y las advisories nuevas de `cargo deny` y `pnpm audit` en cuanto llega un cambio. No ejecuta macOS, Windows, escritorio ni `infra`: un cambio nativo, de escritorio o de infraestructura solo se prueba en su pull request (con el filtro por rutas) o a mano. **Antes de publicar un release, lanza la CI completa** (`gh workflow run CI --ref main`) y siempre que se toque código nativo fuera de un PR.
+- **Advisories nuevas sin cambios.** La ejecución semanal que las detectaba sin que cambiara el repositorio no existe: `cargo deny`, `pnpm audit` y `govulncheck` (el job `desktop` de Linux, para el módulo Go) corren en PRs, en pushes a `main` (los dos primeros) y a demanda. Si pasa mucho tiempo sin cambios, lanzar la CI de vez en cuando por este motivo.
 - **Protección de `main`.** El check requerido `check` lo publica el pull request. Con `strict` activado, un PR atrasado respecto a `main` debe actualizarse (y la CI vuelve a correr) antes de integrarse.
 - **`release.yml` no cambia:** se dispara por tag `v*` y construye por su cuenta; no depende de esta CI, así que un release no prueba lo que la CI no hubiese comprobado antes.
 - Comprobación local equivalente a `check`: `scripts/check.sh`.
