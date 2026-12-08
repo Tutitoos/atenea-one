@@ -9,3 +9,14 @@ it('obtiene CSRF en memoria y envía cookies same-origin al escribir',async()=>{
 });
 it('expone el error tipado y caducidad sin ocultar rechazo backend',async()=>{const client=createApi('http://localhost',vi.fn(async()=>Response.json({error:{code:'unauthorized',message:'Caducada'}},{status:401})));await expect(client.GET('/api/v1/session')).rejects.toMatchObject({status:401,detail:{error:{code:'unauthorized'}}});try{await client.GET('/api/v1/session');}catch(e){expect(e).toBeInstanceOf(ApiError);expect((e as Error).message).toContain('caducado');}});
 it('traduce autorización y aislamiento sin filtrar recursos',async()=>{for(const status of [403,404]){const client=createApi('http://localhost',vi.fn(async()=>Response.json({error:{code:'denied',message:'Detalle'}},{status})));await expect(client.GET('/api/v1/session')).rejects.toMatchObject({status});}});
+it('convierte en ApiError una respuesta de error que no es JSON del contrato',async()=>{
+ for(const [status,body] of [[502,'<html>Bad Gateway</html>'],[413,''],[500,'{"mensaje":"otro formato"}'],[500,'"texto"'],[500,'null']] as const){
+  const client=createApi('http://localhost',vi.fn(async()=>new Response(body,{status})));
+  const error=await client.GET('/api/v1/session').then(()=>undefined,(cause:unknown)=>cause);
+  expect(error).toBeInstanceOf(ApiError);
+  expect(error).toMatchObject({status,detail:{error:{code:`http_${status}`}}});
+  expect((error as Error).message).toContain(`HTTP ${status}`);
+ }
+ const caducada=createApi('http://localhost',vi.fn(async()=>new Response('<html>login</html>',{status:401})));
+ await expect(caducada.GET('/api/v1/session')).rejects.toMatchObject({status:401,message:'Tu sesión ha caducado. Inicia sesión de nuevo.'});
+});

@@ -9,6 +9,10 @@ export class ApiError extends Error {
     super(status === 401 ? 'Tu sesión ha caducado. Inicia sesión de nuevo.' : status === 403 ? 'No tienes permiso para esta acción.' : status === 404 ? 'El recurso no existe o no tienes acceso.' : detail.error.message);
   }
 }
+function isErrorBody(body: unknown): body is Model<'Error'> {
+  const error = (body as { error?: { code?: unknown; message?: unknown } } | null)?.error;
+  return typeof error?.code === 'string' && typeof error.message === 'string';
+}
 export function createApi(baseUrl = '', fetcher: typeof fetch = fetch) {
   let csrf: string | undefined;
   const client = createClient<paths>({ baseUrl, credentials: 'same-origin', fetch: fetcher });
@@ -27,7 +31,12 @@ export function createApi(baseUrl = '', fetcher: typeof fetch = fetch) {
     async onResponse({ response, schemaPath }) {
       if (response.status === 401) csrf = undefined;
       if (!response.ok) {
-        const detail = await response.clone().json() as Model<'Error'>;
+        // Un proxy o un corte puede responder con HTML o texto (502, 413...): sin cuerpo de error del contrato se
+        // sintetiza uno, en vez de dejar escapar el SyntaxError de `.json()`.
+        const body: unknown = await response.clone().json().catch(() => undefined);
+        const detail = isErrorBody(body) ? body : {
+          error: { code: `http_${response.status}`, message: `El servidor respondió con un error inesperado (HTTP ${response.status}).` },
+        };
         throw new ApiError(response.status, detail);
       }
       if (schemaPath === '/api/v1/session') {
