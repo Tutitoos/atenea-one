@@ -145,6 +145,43 @@ async fn cada_usuario_tiene_un_tope_de_sesiones_y_las_mas_antiguas_se_cierran() 
 }
 
 #[tokio::test]
+async fn el_csrf_se_deriva_de_la_cookie_y_no_se_guarda_en_la_base_de_datos() {
+    let Some(app) = app(true).await else { return };
+    let cookie = cookie(&register(&app, "ana@example.test").await);
+    let shown = get(&app, "/api/v1/session", &cookie).await.json["csrf_token"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let token = cookie.strip_prefix("atenea_session=").unwrap();
+    assert_eq!(shown, atenea_control_plane::auth::csrf_for(token));
+    let stored: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM sessions WHERE csrf_token <> '' OR csrf_hash IS NOT NULL",
+    )
+    .fetch_one(&app.pool)
+    .await
+    .unwrap();
+    assert_eq!(stored, 0);
+    // El valor derivado sigue autorizando escrituras; otro distinto no.
+    let write = |csrf: String| {
+        app.send(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/orgs")
+                .header("content-type", "application/json")
+                .header("cookie", &cookie)
+                .header("x-csrf-token", csrf)
+                .body(Body::from(json!({"name": "propia"}).to_string()))
+                .unwrap(),
+        )
+    };
+    write("incorrecto".to_owned())
+        .await
+        .error(StatusCode::FORBIDDEN, "csrf");
+    assert_eq!(write(shown).await.status, StatusCode::CREATED);
+    app.finish().await;
+}
+
+#[tokio::test]
 async fn las_escrituras_con_cookie_rechazan_un_origin_ajeno_y_aceptan_el_del_panel_o_ninguno() {
     let Some(app) = app(true).await else { return };
     let cookie = cookie(&register(&app, "ana@example.test").await);

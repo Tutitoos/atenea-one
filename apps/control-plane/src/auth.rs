@@ -27,6 +27,15 @@ fn hash(value: &str) -> [u8; 32] {
     Sha256::digest(value.as_bytes()).into()
 }
 
+/// Token CSRF de una sesión, derivado de su cookie: no se guarda en la base de datos (que solo tiene el hash del
+/// token de sesión), así que una fuga de lectura de la BD no lo revela. Solo lo calcula quien presenta la cookie.
+pub fn csrf_for(session_token: &str) -> String {
+    let mut digest = Sha256::new();
+    digest.update(b"atenea-csrf-v1:");
+    digest.update(session_token.as_bytes());
+    hex::encode(digest.finalize())
+}
+
 // Rechazar cookies duplicadas evita interpretaciones distintas entre intermediarios.
 fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     let mut found = None;
@@ -88,7 +97,6 @@ pub(crate) async fn start_session(
     user: Uuid,
 ) -> Result<HeaderValue, ApiError> {
     let token = CsrfToken::new_random_len(32);
-    let csrf = CsrfToken::new_random_len(32);
     if let Some(previous) = cookie(headers, "atenea_session") {
         sqlx::query("DELETE FROM sessions WHERE id = $1")
             .bind(hash(previous).as_slice())
@@ -96,14 +104,11 @@ pub(crate) async fn start_session(
             .await?;
     }
     sqlx::query(
-        "INSERT INTO sessions \
-         (id, user_id, csrf_hash, csrf_token, created_at, expires_at, last_seen_at) \
-         VALUES ($1, $2, $3, $4, now(), now() + interval '8 hours', now())",
+        "INSERT INTO sessions (id, user_id, created_at, expires_at, last_seen_at) \
+         VALUES ($1, $2, now(), now() + interval '8 hours', now())",
     )
     .bind(hash(token.secret()).as_slice())
     .bind(user)
-    .bind(hash(csrf.secret()).as_slice())
-    .bind(csrf.secret())
     .execute(&mut *tx)
     .await?;
     // Recuento y poda serializados por usuario: dos inicios simultáneos no superan el tope.
@@ -472,7 +477,7 @@ async fn authenticated(
          WHERE id = $1 AND expires_at > now() \
          AND created_at > now() - interval '8 hours' \
          AND last_seen_at > now() - interval '1 hour' \
-         RETURNING user_id, csrf_hash, csrf_token",
+         RETURNING user_id",
     )
     .bind(hash(token).as_slice())
     .fetch_optional(&mut *tx)
@@ -486,12 +491,11 @@ async fn authenticated(
             .and_then(|value| value.to_str().ok())
             .filter(|value| !value.is_empty() && value.len() <= 512)
             .ok_or_else(|| ApiError::forbidden("csrf"))?;
-        let expected: Vec<u8> = row.try_get("csrf_hash")?;
-        if values.next().is_some() || hash(csrf).as_slice() != expected.as_slice() {
+        if values.next().is_some() || hash(csrf) != hash(&csrf_for(token)) {
             return Err(ApiError::forbidden("csrf"));
         }
     }
-    let result = (row.try_get("user_id")?, row.try_get("csrf_token")?);
+    let result = (row.try_get("user_id")?, csrf_for(token));
     tx.commit().await?;
     Ok(result)
 }

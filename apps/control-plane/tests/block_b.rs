@@ -239,8 +239,8 @@ async fn email_lookup_rate_is_per_session_and_ambiguous_email_is_not_selected() 
     sqlx::query("INSERT INTO sessions SELECT $1,user_id,csrf_hash,csrf_token,now(),now()+interval '8 hours',now() FROM sessions WHERE user_id=$2 LIMIT 1").bind(sha2::Sha256::digest(second.as_bytes()).to_vec()).bind(owner.user).execute(&t.pool).await.unwrap();
     let session = Session {
         user: owner.user,
-        token: second,
-        csrf: owner.csrf.clone(),
+        token: second.clone(),
+        csrf: atenea_control_plane::auth::csrf_for(&second),
     };
     t.json(
         "POST",
