@@ -20,3 +20,25 @@ it('convierte en ApiError una respuesta de error que no es JSON del contrato',as
  const caducada=createApi('http://localhost',vi.fn(async()=>new Response('<html>login</html>',{status:401})));
  await expect(caducada.GET('/api/v1/session')).rejects.toMatchObject({status:401,message:'Tu sesión ha caducado. Inicia sesión de nuevo.'});
 });
+it('si la sesión cambia, renueva el CSRF y repite una vez la escritura con su cuerpo',async()=>{
+ let valid='csrf-uno';const writes:{csrf:string|null;body:string}[]=[];
+ const fetcher=vi.fn(async(request:Request)=>{
+  if(request.url.endsWith('/session'))return Response.json({csrf_token:valid,user:{id:'u',email:null,display_name:null},memberships:[]});
+  const csrf=request.headers.get('X-CSRF-Token');writes.push({csrf,body:await request.text()});
+  return csrf===valid?Response.json({id:'org',name:'Organización'}):Response.json({error:{code:'csrf',message:'CSRF'}},{status:403});
+ });
+ const client=createApi('http://localhost',fetcher as typeof fetch);
+ await client.POST('/api/v1/orgs',{body:{name:'Primera'}});
+ valid='csrf-dos';
+ await expect(client.POST('/api/v1/orgs',{body:{name:'Segunda'}})).resolves.toMatchObject({data:{id:'org'}});
+ expect(writes.map((w)=>w.csrf)).toEqual(['csrf-uno','csrf-uno','csrf-dos']);
+ expect(writes[2].body).toBe(writes[1].body);expect(writes[2].body).toContain('Segunda');
+ const sinReintento=createApi('http://localhost',vi.fn(async(request:Request)=>request.url.endsWith('/session')?Response.json({csrf_token:'viejo',user:{id:'u',email:null,display_name:null},memberships:[]}):Response.json({error:{code:'csrf',message:'CSRF'}},{status:403})) as typeof fetch);
+ await expect(sinReintento.POST('/api/v1/orgs',{body:{name:'X'}})).rejects.toMatchObject({status:403});
+});
+it('un 403 que no es de CSRF no repite la escritura',async()=>{
+ let writes=0;
+ const client=createApi('http://localhost',vi.fn(async(request:Request)=>{if(request.url.endsWith('/session'))return Response.json({csrf_token:'c',user:{id:'u',email:null,display_name:null},memberships:[]});writes++;return Response.json({error:{code:'forbidden',message:'No'}},{status:403});}) as typeof fetch);
+ await expect(client.POST('/api/v1/orgs',{body:{name:'X'}})).rejects.toMatchObject({status:403});
+ expect(writes).toBe(1);
+});
