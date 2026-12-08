@@ -61,9 +61,9 @@ no se instala nada en el anfitrión de administración.
 - `atenea_env`: mapa no secreto para `.env`: `ATENEA_RUNTIME_DIR` igual a
   `atenea_stack_dir`, `PANEL_HOST`, `RELAY_HOST` y `CADDY_TLS` (correo ACME en producción).
   `PANEL_HOST` debe ser el host con el que se abre el panel: el compose lo usa como
-  `ATENEA_CP_PUBLIC_URL=https://PANEL_HOST` y el WebSocket de eventos rechaza (`403
-  invalid_origin`, con aviso en el registro del control plane) cualquier otro origen;
-  el síntoma en el panel es el aviso «Desconectado» permanente.
+  `ATENEA_CP_PUBLIC_URL=https://PANEL_HOST`; el WebSocket de eventos y las escrituras del panel
+  con cookie rechazan (`403 invalid_origin`, con aviso en el registro del control plane)
+  cualquier otro origen; el síntoma en el panel es «Desconectado» permanente y formularios que fallan.
 - `atenea_stack_images`: mapa **completo servicio → referencia inmutable**:
   `haproxy`, `caddy`, `postgres`, `dex`, `control-plane`, `coordinator`, `relay`.
   El secundario recibe únicamente `relay` y `stun`. Se genera
