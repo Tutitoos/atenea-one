@@ -145,6 +145,51 @@ async fn cada_usuario_tiene_un_tope_de_sesiones_y_las_mas_antiguas_se_cierran() 
 }
 
 #[tokio::test]
+async fn las_escrituras_con_cookie_rechazan_un_origin_ajeno_y_aceptan_el_del_panel_o_ninguno() {
+    let Some(app) = app(true).await else { return };
+    let cookie = cookie(&register(&app, "ana@example.test").await);
+    let csrf = get(&app, "/api/v1/session", &cookie).await.json["csrf_token"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let create = |name: &'static str, origin: Option<&'static str>| {
+        let mut builder = Request::builder()
+            .method("POST")
+            .uri("/api/v1/orgs")
+            .header("content-type", "application/json")
+            .header("cookie", &cookie)
+            .header("x-csrf-token", &csrf);
+        if let Some(origin) = origin {
+            builder = builder.header("origin", origin);
+        }
+        app.send(
+            builder
+                .body(Body::from(json!({ "name": name }).to_string()))
+                .unwrap(),
+        )
+    };
+    for foreign in ["https://evil.example", "null", "http://127.0.0.1:8081"] {
+        create("ajena", Some(foreign))
+            .await
+            .error(StatusCode::FORBIDDEN, "invalid_origin");
+    }
+    // El origen del panel (`PUBLIC_URL` por defecto) y la ausencia de cabecera (curl) pasan.
+    for (name, origin) in [
+        ("propia", Some("http://127.0.0.1:8080")),
+        ("sin-origin", None),
+    ] {
+        let r = create(name, origin).await;
+        assert_eq!(r.status, StatusCode::CREATED, "{name} {}", r.json);
+    }
+    // Las lecturas no se ven afectadas.
+    assert_eq!(
+        get(&app, "/api/v1/orgs", &cookie).await.status,
+        StatusCode::OK
+    );
+    app.finish().await;
+}
+
+#[tokio::test]
 async fn registro_cerrado_por_defecto_y_validaciones() {
     let Some(closed) = app(false).await else {
         return;

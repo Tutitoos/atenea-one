@@ -382,6 +382,34 @@ pub fn browser_only(headers: &HeaderMap) -> Result<(), ApiError> {
         .ok_or_else(|| ApiError::forbidden("forbidden"))
 }
 
+/// Una petición con cookie que cambia estado o abre el WebSocket debe venir del origen del panel (`PUBLIC_URL`).
+/// Complementa al token CSRF: un navegador siempre envía `Origin` en POST/PUT/PATCH/DELETE y en el WebSocket.
+/// Sin la cabecera (curl, scripts) pasa en las escrituras (`required` = false) y no en el WebSocket.
+pub(crate) fn check_origin(
+    state: &AppState,
+    headers: &HeaderMap,
+    required: bool,
+    what: &'static str,
+) -> Result<(), ApiError> {
+    let expected = reqwest::Url::parse(&state.config.public_url)
+        .map_err(|_| ApiError::internal())?
+        .origin()
+        .ascii_serialization();
+    let received = headers.get("origin").and_then(|v| v.to_str().ok());
+    if received == Some(expected.as_str()) || (received.is_none() && !required) {
+        return Ok(());
+    }
+    // Causa habitual de «Desconectado» en el panel: PUBLIC_URL no coincide con el origen con el que se abrió. Los orígenes no
+    // son secretos; `received` lo envía el cliente, así que se recorta y se registra con `?` (escapado).
+    tracing::warn!(
+        expected = %expected,
+        received = ?received.map(|o| o.chars().take(200).collect::<String>()),
+        rechazada = what,
+        "el Origin no coincide con PUBLIC_URL"
+    );
+    Err(ApiError::forbidden("invalid_origin"))
+}
+
 /// Token válido, no caducado ni revocado; la consulta por petición hace inmediata la revocación.
 /// CSRF vacío: el token solo sirve para lecturas. Registra `service_token.use` como mucho una vez por hora.
 async fn service_authenticated(
@@ -451,6 +479,7 @@ async fn authenticated(
     .await?
     .ok_or_else(|| unauthorized("invalid_session"))?;
     if write {
+        check_origin(state, headers, false, "escritura con cookie")?;
         let mut values = headers.get_all("x-csrf-token").iter();
         let csrf = values
             .next()
