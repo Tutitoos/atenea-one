@@ -4,6 +4,7 @@
 
 - **Estado:** **Aceptado** por el responsable el 2026-11-19 («haz lo de Background y lo del cambio de red y despertar»). **Implementado en `main`, sin publicar ni desplegar.**
 - **Relacionados:** [ADR-002](ADR-002-revocacion-lease.md) (el lease caduca por reloj de pared), [relay-v2](../protocol/relay-v2.md) §7 (conmutación de caminos), [diagnóstico de reconexión](../operations/diagnostico-reconexion-y-ciclo-relay.md).
+- **Pendientes con responsable:** [registro](../operations/pendientes.md), P4.
 
 ## Contexto
 
