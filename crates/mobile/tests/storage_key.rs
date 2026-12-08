@@ -70,11 +70,21 @@ fn las_claves_de_las_redes_ya_unidas_se_cifran_una_sola_vez() {
     for (name, before) in secrets.iter().zip(&sealed) {
         assert_eq!(&std::fs::read(net.join(name)).unwrap(), before);
     }
-    assert_eq!(std::fs::read_dir(&net).unwrap().count(), 6);
+    // Los cuatro ficheros, network.json, config.toml y la marca de migración.
+    assert_eq!(std::fs::read_dir(&net).unwrap().count(), 7);
     // Otra clave en el mismo proceso se rechaza y no toca nada.
     assert!(matches!(
         install_storage_key(root.to_string_lossy().into_owned(), vec![4; 32]),
         Err(MobileError::Operation { .. })
     ));
+    // Con la marca puesta, un fichero en claro no se cifra «por si acaso»: se rechaza, y el motor tampoco lo lee.
+    std::fs::write(net.join("identity.key"), b"plantada\n").unwrap();
+    let error = install_storage_key(root.to_string_lossy().into_owned(), vec![3; 32]).unwrap_err();
+    assert!(format!("{error:?}").contains("sin cifrar"), "{error:?}");
+    assert_eq!(
+        std::fs::read(net.join("identity.key")).unwrap(),
+        b"plantada\n"
+    );
+    assert!(vault::open("identity.key", b"plantada\n".to_vec()).is_err());
     std::fs::remove_dir_all(root).unwrap();
 }

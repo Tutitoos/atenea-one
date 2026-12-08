@@ -31,6 +31,8 @@ pub enum VaultError {
     Locked,
     /// Fichero cifrado manipulado, truncado o con otra clave.
     Corrupt,
+    /// Hay clave instalada y el fichero no lleva la marca: o lo escribió otro, o la migración no lo cifró.
+    Plaintext,
 }
 
 impl std::fmt::Display for VaultError {
@@ -40,6 +42,9 @@ impl std::fmt::Display for VaultError {
             Self::Conflict => "ya hay otra clave de almacenamiento instalada",
             Self::Locked => "fichero cifrado y sin clave de almacenamiento",
             Self::Corrupt => "fichero cifrado ilegible: manipulado o de otra instalación",
+            Self::Plaintext => {
+                "fichero sin cifrar con la clave de almacenamiento instalada: no se acepta"
+            }
         })
     }
 }
@@ -93,14 +98,22 @@ fn seal_with(key: &[u8; 32], aad: &str, plain: &[u8]) -> Vec<u8> {
     out
 }
 
-/// Abre un fichero leído de disco. Un fichero sin marca es el de antes de instalar la clave (o el de
-/// escritorio) y se devuelve igual: [`seal`] lo reescribirá cifrado la próxima vez.
+/// Abre un fichero leído de disco. Sin clave instalada (escritorio) un fichero sin marca se devuelve igual.
+/// Con clave instalada la marca es obligatoria: [`install`] ya cifró los ficheros de antes (ADR-037), así que
+/// uno en claro es una sustitución y aceptarlo dejaría que quien escriba en la carpeta cambie las claves.
 pub fn open(aad: &str, blob: Vec<u8>) -> Result<Vec<u8>, VaultError> {
-    if !is_sealed(&blob) {
-        return Ok(blob);
+    open_in(KEY.get().map(|k| &**k), aad, blob)
+}
+
+fn open_in(key: Option<&[u8; 32]>, aad: &str, blob: Vec<u8>) -> Result<Vec<u8>, VaultError> {
+    match (is_sealed(&blob), key) {
+        (false, None) => Ok(blob),
+        (false, Some(_)) => Err(VaultError::Plaintext),
+        (true, None) => Err(VaultError::Locked),
+        (true, Some(key)) => {
+            open_with(key, aad, &blob).map(|mut plain| std::mem::take(&mut *plain))
+        }
     }
-    let key = KEY.get().ok_or(VaultError::Locked)?;
-    open_with(key, aad, &blob).map(|mut plain| std::mem::take(&mut *plain))
 }
 
 fn open_with(key: &[u8; 32], aad: &str, blob: &[u8]) -> Result<Zeroizing<Vec<u8>>, VaultError> {
@@ -172,9 +185,32 @@ mod tests {
     }
 
     #[test]
-    fn el_fichero_sin_marca_es_el_de_antes_y_se_devuelve_igual() {
-        assert_eq!(open("noise.key", b"00ff".to_vec()).unwrap(), b"00ff");
+    fn sin_clave_el_fichero_sin_marca_se_devuelve_igual() {
+        assert_eq!(
+            open_in(None, "noise.key", b"00ff".to_vec()).unwrap(),
+            b"00ff"
+        );
         assert!(!is_sealed(b""));
+    }
+
+    #[test]
+    fn con_clave_un_fichero_sin_marca_se_rechaza_aunque_sea_vacio_o_se_parezca_a_uno_valido() {
+        for blob in [&b"00ff"[..], b"", b"ATV", b"atv1 con otra capitalizacion"] {
+            assert_eq!(
+                open_in(Some(&KEY_A), "noise.key", blob.to_vec()),
+                Err(VaultError::Plaintext)
+            );
+        }
+    }
+
+    #[test]
+    fn con_clave_se_abre_lo_cifrado_y_sin_ella_queda_bloqueado() {
+        let blob = seal_with(&KEY_A, "noise.key", b"00ff");
+        assert_eq!(
+            open_in(Some(&KEY_A), "noise.key", blob.clone()).unwrap(),
+            b"00ff"
+        );
+        assert_eq!(open_in(None, "noise.key", blob), Err(VaultError::Locked));
     }
 
     #[test]

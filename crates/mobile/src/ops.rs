@@ -28,6 +28,10 @@ type Res<T> = Result<T, MobileError>;
 /// Ficheros privados de cada red que el motor lee y escribe (los demás de la carpeta no son secretos).
 const SEALED_FILES: [&str; 4] = ["noise.key", "identity.key", "state.bin", "config.bin"];
 
+/// Marca de que los ficheros de la red ya se migraron a cifrado (ADR-037): desde entonces uno en claro no se
+/// cifra «por si acaso», se rechaza.
+const SEALED_MARK: &str = ".sealed";
+
 /// En Android e iOS ninguna operación que toque claves corre sin la clave de almacenamiento del sistema:
 /// sin ella los ficheros quedarían en claro. En el resto (laboratorio, tests) no hay nada que custodiar.
 pub(crate) fn vault_ready() -> Res<()> {
@@ -39,18 +43,52 @@ pub(crate) fn vault_ready() -> Res<()> {
 
 /// La capa nativa entrega aquí, una vez por proceso, la clave de 32 bytes que custodia el Keystore de
 /// Android o el Keychain de iOS (ADR-037). Desde entonces las claves privadas y el estado de cada red se
-/// escriben cifrados, y los que ya existían en claro se cifran ahora.
+/// escriben cifrados. Los que ya existían en claro se cifran solo la primera vez que se ve la red; después, un
+/// fichero en claro es una sustitución y es un error, no algo que cifrar.
 #[uniffi::export]
 pub fn install_storage_key(root: String, key: Vec<u8>) -> Res<()> {
     atenea_crypto::vault::install(&key).or_else(|e| fail(e.to_string()))?;
     let root = Path::new(&root);
     for meta in read_metas(root) {
         let dir = net_dir(root, &meta.network_id);
+        let mark = dir.join(SEALED_MARK);
+        let migrated = mark.exists();
         for name in SEALED_FILES {
-            seal_existing(&dir.join(name)).or_else(fail)?;
+            let path = dir.join(name);
+            if migrated {
+                refuse_plaintext(&path)?;
+            } else {
+                seal_existing(&path).or_else(fail)?;
+            }
+        }
+        if !migrated {
+            write_new(&mark, b"").or_else(fail)?;
         }
     }
     Ok(())
+}
+
+/// Falla si `path` existe y no lleva la marca de cifrado (solo mira sus primeros bytes).
+fn refuse_plaintext(path: &Path) -> Res<()> {
+    use std::io::Read;
+
+    let mut head = Vec::new();
+    match std::fs::File::open(path) {
+        Ok(file) => file
+            .take(4)
+            .read_to_end(&mut head)
+            .map(drop)
+            .or_else(|e| fail(e.to_string()))?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return fail(format!("{}: {e}", path.display())),
+    }
+    if atenea_crypto::vault::is_sealed(&head) {
+        return Ok(());
+    }
+    fail(format!(
+        "{}: fichero sin cifrar tras la migración (ADR-037): borra los datos de la app y únete de nuevo",
+        path.display()
+    ))
 }
 
 fn fail<T>(reason: impl Into<String>) -> Res<T> {
