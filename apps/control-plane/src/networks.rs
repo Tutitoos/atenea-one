@@ -440,7 +440,7 @@ pub async fn create(
     Ok((StatusCode::CREATED, Json(value(&row)?)))
 }
 /// Clave del bloqueo consultivo de creación de redes (distinta de la de `auth`).
-const NETWORK_CREATE_LOCK: i64 = 7_311_706;
+pub(crate) const NETWORK_CREATE_LOCK: i64 = 7_311_706;
 /// Bloque privado del que `auto_v4` reparte los /24 (ADR-029 D2).
 const RESERVED_V4: &str = "10.64.0.0/10";
 /// Siguiente /24 libre del bloque privado reservado `10.64.0.0/10` (ADR-029 D2), sin solaparse con ninguna red

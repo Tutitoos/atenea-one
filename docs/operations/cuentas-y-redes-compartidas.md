@@ -37,7 +37,19 @@ La casilla «Asignar también direcciones IPv6» viene marcada. Sin ella la red 
 - **Despliegue con Compose y Ansible:** es el secreto `wrap.key` (el rol rechaza cualquier nombre con «root»). `bootstrap.py` lo genera en una instalación nueva; en una existente hay que añadirlo al fichero de secretos cifrado **antes** de actualizar, porque Compose lo exige y sin él la actualización falla y se recupera la versión anterior. `keys-backup.sh` lo incluye en la copia de claves si existe.
 - Se guarda aparte de la base y de sus copias, con el mismo cuidado que `issuer.key`, y **se incluye en el simulacro de restauración**. Una copia de la base sin esa clave no revela ninguna raíz; **perder la clave equivale a perder todas las raíces gestionadas** (habría que reincorporar cada equipo).
 - Cada firma queda en la auditoría como `network.issuer_cert` con `actor_kind = system`. Una tarea revisa cada hora qué certificados están en su último tercio; si una renovación falla se registra en el log y se reintenta en el siguiente barrido.
-- No hay rotación de la clave de envoltura todavía: cambiarla deja las raíces ya guardadas ilegibles. Pendiente.
+
+#### Rotar la clave de envoltura (ADR-040)
+
+Resella **todas** las raíces gestionadas con una clave nueva, en una sola transacción: si una sola no abre con la clave vieja, o su semilla no da el ancla guardada, no se cambia ninguna. No toca las raíces, los certificados ni los equipos. Requiere **parar el control plane**.
+
+1. Guardar la copia de la base y de las claves (`keys-backup.sh`). Esa copia sigue cifrada con la clave vieja: se conserva junto a ella mientras se pueda volver atrás.
+2. Generar la clave nueva en un fichero 0400 o 0600: `openssl rand -hex 32 > wrap.key.new`.
+3. Simulacro, con el servicio aún en marcha (no escribe nada): `atenea-control-plane rotate-wrap-key --old wrap.key --new wrap.key.new --dry-run`. Con Compose, `docker compose run --rm` con los dos ficheros montados y las mismas variables de base de datos que el servicio.
+4. Parar el control plane.
+5. Repetir el comando sin `--dry-run`. Imprime cuántas raíces selló; si falla, no cambia nada y se puede reintentar.
+6. Sustituir `wrap.key` por la clave nueva (y en el fichero de secretos cifrado y en la copia de claves) y arrancar el control plane.
+
+No arrancar con la clave vieja tras rotar: las raíces ya no abren con ella, no se firma ni se renueva, y las redes nuevas se crearían con una clave que se acaba de retirar. Rotar la clave no invalida copias antiguas de la base: quien tuvo la clave vieja y una de ellas puede abrir las raíces de esa copia.
 
 ## Crear una red con una raíz propia (avanzado)
 

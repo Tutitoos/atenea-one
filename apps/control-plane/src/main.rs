@@ -26,6 +26,14 @@ async fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         return Ok(());
     }
     let config = Config::load()?;
+    if let Some(position) = std::env::args().position(|a| a == "rotate-wrap-key") {
+        let args: Vec<String> = std::env::args().skip(position + 1).collect();
+        if let Err(error) = rotate_wrap_key(&config, &args).await {
+            eprintln!("rotate-wrap-key: {error}");
+            std::process::exit(1);
+        }
+        return Ok(());
+    }
     if config.config_validity_secs == 0
         || config.config_validity_secs > 3600
         || config.enroll_per_minute == 0
@@ -138,6 +146,48 @@ async fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     metrics_task.abort();
     if let Some(task) = internal_task {
         task.abort();
+    }
+    Ok(())
+}
+
+const ROTATE_USAGE: &str =
+    "uso: atenea-control-plane rotate-wrap-key --old FICHERO --new FICHERO [--dry-run]";
+
+/// Rotación de la clave de envoltura de las raíces gestionadas (ADR-040). Con el control plane parado.
+async fn rotate_wrap_key(
+    config: &Config,
+    args: &[String],
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    use atenea_control_plane::managed::{Wrap, rewrap_all};
+    let (mut old, mut new, mut dry_run) = (None, None, false);
+    let mut it = args.iter();
+    while let Some(arg) = it.next() {
+        match arg.as_str() {
+            "--old" => old = it.next().map(std::path::PathBuf::from),
+            "--new" => new = it.next().map(std::path::PathBuf::from),
+            "--dry-run" => dry_run = true,
+            _ => return Err(ROTATE_USAGE.into()),
+        }
+    }
+    let (Some(old), Some(new)) = (old, new) else {
+        return Err(ROTATE_USAGE.into());
+    };
+    let read = |path: &std::path::Path| std::fs::read_to_string(path).map(zeroize::Zeroizing::new);
+    if read(&old)?.trim() == read(&new)?.trim() {
+        return Err("--old y --new son la misma clave".into());
+    }
+    let (old, new) = (Wrap::load(&old)?, Wrap::load(&new)?);
+    let options: sqlx::postgres::PgConnectOptions = config.database_url.parse()?;
+    let pool = atenea_control_plane::db::pool(options, false).await?;
+    let count = rewrap_all(&pool, &old, &new, dry_run).await?;
+    if dry_run {
+        println!(
+            "comprobación correcta: {count} raíz(ces) gestionada(s) se pueden resellar; no se ha cambiado nada"
+        );
+    } else {
+        println!(
+            "{count} raíz(ces) gestionada(s) selladas con la clave nueva; sustituye wrap.key y reinicia el control plane"
+        );
     }
     Ok(())
 }

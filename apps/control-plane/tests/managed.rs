@@ -258,6 +258,167 @@ async fn la_renovacion_sube_el_serial_cuando_queda_un_tercio_y_no_toca_lo_vigent
 }
 
 #[tokio::test]
+async fn rotar_la_clave_de_envoltura_resella_todas_las_raices_y_solo_abren_con_la_nueva() {
+    let Some(t) = TestApp::with_wrap(Config::default(), KEY).await else {
+        return;
+    };
+    let owner = t.user().await;
+    let org = t.org(&owner).await;
+    let a = common::id(&create(&t, &owner, org, json!({"name": "a"})).await.json);
+    let b = common::id(&create(&t, &owner, org, json!({"name": "b"})).await.json);
+    // Una red con raíz propia no lleva nada cifrado y no se toca.
+    let own = create(
+        &t,
+        &owner,
+        org,
+        json!({"name": "propia", "ipv4_cidr": "192.168.77.0/24", "ipv6_cidr": "fd77::/64",
+               "root_anchor": hex::encode(signing_key(generate_seed()).verifying_key().to_bytes())}),
+    )
+    .await;
+    assert_eq!(own.status, StatusCode::CREATED, "{}", own.json);
+    let wrapped = |net: Uuid| {
+        let pool = t.pool.clone();
+        async move {
+            sqlx::query_scalar::<_, Vec<u8>>("SELECT root_wrapped FROM networks WHERE id=$1")
+                .bind(net)
+                .fetch_one(&pool)
+                .await
+                .unwrap()
+        }
+    };
+    let before = (wrapped(a).await, wrapped(b).await);
+    let (old, new) = (managed::Wrap::new(&KEY), managed::Wrap::new(&[43; 32]));
+
+    // La comprobación no escribe nada.
+    assert_eq!(
+        managed::rewrap_all(&t.pool, &old, &new, true)
+            .await
+            .unwrap(),
+        2
+    );
+    assert_eq!((wrapped(a).await, wrapped(b).await), before);
+
+    assert_eq!(
+        managed::rewrap_all(&t.pool, &old, &new, false)
+            .await
+            .unwrap(),
+        2
+    );
+    let after = (wrapped(a).await, wrapped(b).await);
+    assert_ne!(after.0, before.0);
+    assert_ne!(after.1, before.1);
+
+    // Con la clave nueva las raíces se descifran (la renovación firma con ellas) y con la vieja ya no.
+    for net in [a, b] {
+        let (current, _) = cert(&t.pool, net).await;
+        let mut bytes = current.encode();
+        let now = common::now();
+        bytes[34..42].copy_from_slice(&(now - 100).to_be_bytes());
+        bytes[42..50].copy_from_slice(&(now + 10).to_be_bytes());
+        sqlx::query("UPDATE networks SET issuer_cert=$1 WHERE id=$2")
+            .bind(bytes.as_slice())
+            .bind(net)
+            .execute(&t.pool)
+            .await
+            .unwrap();
+    }
+    let state = |key: [u8; 32]| {
+        AppState::new(t.pool.clone(), Config::default(), t.issuer.clone())
+            .with_wrap(Some(managed::Wrap::new(&key)))
+    };
+    assert_eq!(managed::renew_due(&state(KEY)).await.unwrap(), 0);
+    assert_eq!(managed::renew_due(&state([43; 32])).await.unwrap(), 2);
+    for net in [a, b] {
+        let (renewed, anchor) = cert(&t.pool, net).await;
+        assert_eq!(renewed.issuer_serial, 2);
+        renewed
+            .verify(&anchor, *net.as_bytes(), common::now())
+            .unwrap();
+    }
+    let rewraps: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM audit_events WHERE action='network.root_rewrap'")
+            .fetch_one(&t.pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        rewraps, 2,
+        "la comprobación no deja auditoría y cada red resellada, una"
+    );
+    t.finish().await;
+}
+
+#[tokio::test]
+async fn si_una_raiz_no_abre_con_la_clave_anterior_no_se_cambia_ninguna() {
+    let Some(t) = TestApp::with_wrap(Config::default(), KEY).await else {
+        return;
+    };
+    let owner = t.user().await;
+    let org = t.org(&owner).await;
+    let a = common::id(&create(&t, &owner, org, json!({"name": "a"})).await.json);
+    let b = common::id(&create(&t, &owner, org, json!({"name": "b"})).await.json);
+    let wrapped = |net: Uuid| {
+        let pool = t.pool.clone();
+        async move {
+            sqlx::query_scalar::<_, Vec<u8>>("SELECT root_wrapped FROM networks WHERE id=$1")
+                .bind(net)
+                .fetch_one(&pool)
+                .await
+                .unwrap()
+        }
+    };
+    // La raíz de `b` se sella con otra clave: la rotación debe fallar entera, sin tocar la de `a` (que sí abre).
+    let other = managed::generate(&managed::Wrap::new(&[9; 32]), b).unwrap();
+    sqlx::query("UPDATE networks SET root_wrapped=$1 WHERE id=$2")
+        .bind(other.wrapped.as_slice())
+        .bind(b)
+        .execute(&t.pool)
+        .await
+        .unwrap();
+    let before = (wrapped(a).await, wrapped(b).await);
+    let error = managed::rewrap_all(
+        &t.pool,
+        &managed::Wrap::new(&KEY),
+        &managed::Wrap::new(&[43; 32]),
+        false,
+    )
+    .await
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains(&b.to_string()), "{error}");
+    assert_eq!((wrapped(a).await, wrapped(b).await), before);
+
+    // Una semilla que no corresponde al ancla guardada tampoco se acepta, aunque descifre.
+    sqlx::query("UPDATE networks SET root_anchor=$1 WHERE id=$2")
+        .bind([1u8; 32].as_slice())
+        .bind(a)
+        .execute(&t.pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE networks SET root_wrapped=$1 WHERE id=$2")
+        .bind(
+            managed::generate(&managed::Wrap::new(&KEY), b)
+                .unwrap()
+                .wrapped
+                .as_slice(),
+        )
+        .bind(b)
+        .execute(&t.pool)
+        .await
+        .unwrap();
+    let error = managed::rewrap_all(
+        &t.pool,
+        &managed::Wrap::new(&KEY),
+        &managed::Wrap::new(&[43; 32]),
+        false,
+    )
+    .await
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("ancla"), "{error}");
+    t.finish().await;
+}
+
+#[tokio::test]
 async fn una_red_gestionada_sin_certificado_lo_recibe_en_el_siguiente_barrido() {
     let Some(t) = TestApp::with_wrap(Config::default(), KEY).await else {
         return;
