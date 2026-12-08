@@ -483,7 +483,7 @@ export const GROUPS = [
       {
         topic: "clientes móviles",
         cells: [
-          ["no hay: ni Android ni iOS"],
+          ["en desarrollo: apps de Android e iOS sin publicar"],
           ["Android, con cliente de código abierto, e iOS", "tsOss", "tsLock"],
           [
             "Android e iOS, gratuitas en Google Play y en la App Store",
@@ -680,7 +680,7 @@ export const SUMMARY = [
   },
   {
     topic: "Clientes móviles: Android e iOS",
-    cells: ["no", "yes", "yes"],
+    cells: ["wip", "yes", "yes"],
   },
 ];
 
