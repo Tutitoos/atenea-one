@@ -6,7 +6,7 @@ Monorepo de Atenea One (VPN P2P self-hosted). Un historial Git, Cargo Workspace 
 
 Lo que una máquina no puede comprobar vive aquí; lo que sí, está enlazado a su comprobación.
 
-- Repositorio público: nunca commitear secretos, claves, `.env`, inventarios, IPs o alias de servidores reales, volcados, logs ni capturas reales. Solo ejemplos sintéticos. *(Parcial: `scripts/audit/check-docs.py` revisa `docs/audit/` y corre en `check.sh`; el resto del repositorio no se comprueba.)*
+- Repositorio público: nunca commitear secretos, claves, `.env`, inventarios, IPs o alias de servidores reales, volcados, logs ni capturas reales. Tampoco topología, tamaños, orígenes de administración ni diarios de operación del piloto real: eso vive en el inventario privado. Solo ejemplos sintéticos. *(Parcial: `scripts/audit/check-docs.py` revisa enlaces y patrones de secretos en `docs/audit/` y rechaza cualquier IP pública en `docs/`; corre en `check.sh`. El resto del repositorio y el texto sobre topología no se comprueban.)*
 - Sin WireGuard como protocolo ni servicios externos de coordinación como dependencia operativa. *(Los crates de WireGuard están vetados en `[bans]` de `deny.toml`; no detecta una reimplementación propia.)*
 - No inventar primitivas criptográficas. Decisiones de protocolo/seguridad: ADR en `docs/architecture/` antes del código.
 - Publicar código, publicar artefactos, desplegar e instalar son entregas separadas; nada se despliega sin autorización explícita.
