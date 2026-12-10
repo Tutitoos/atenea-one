@@ -185,6 +185,48 @@ async fn approved(t: &TestApp) -> (Session, Uuid, Device) {
     (s, net, d)
 }
 
+/// Revocar un dispositivo bloquea la red y borra sus códigos sin consumir; un alta con uno de esos códigos
+/// debe esperar a la red sin haber tocado el token, o las dos transacciones se esperan mutuamente (deadlock).
+#[tokio::test]
+async fn alta_y_borrado_de_codigos_concurrentes_no_se_interbloquean() {
+    let Some(t) = TestApp::new().await else {
+        return;
+    };
+    let (s, net, _) = approved(&t).await;
+    let token = t.token(&s, net, false).await;
+    // El borrado de `revoke_in`, con su orden: primero la red, después los códigos.
+    let mut c = connection(&t.pool).await;
+    sqlx::query("BEGIN").execute(&mut c).await.unwrap();
+    sqlx::query("SELECT id FROM networks WHERE id=$1 FOR UPDATE")
+        .bind(net)
+        .execute(&mut c)
+        .await
+        .unwrap();
+    let newcomer = Device::new();
+    let enroll = t.enroll(&token, &newcomer);
+    let revoke = async {
+        // Deja que el alta llegue a su espera antes de borrar.
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        let deleted = sqlx::query(
+            "DELETE FROM enrollment_tokens WHERE network_id=$1 AND consumed_at IS NULL",
+        )
+        .bind(net)
+        .execute(&mut c)
+        .await;
+        sqlx::query("COMMIT").execute(&mut c).await.unwrap();
+        deleted
+    };
+    let (enrolled, deleted) = tokio::join!(enroll, revoke);
+    assert_eq!(
+        deleted
+            .expect("el borrado no debe abortar por interbloqueo")
+            .rows_affected(),
+        1
+    );
+    enrolled.error(StatusCode::UNAUTHORIZED, "invalid_token");
+    t.finish().await;
+}
+
 #[tokio::test]
 async fn config_limitada_por_dispositivo_y_auditoria_acotada() {
     let Some(t) = TestApp::configured(Config {
