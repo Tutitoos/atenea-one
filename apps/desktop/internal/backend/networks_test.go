@@ -324,12 +324,12 @@ func TestJoinedNetworkLookupAndFiltering(t *testing.T) {
 	if _, err := JoinedNetwork("nope"); err == nil || err.Error() != "identificador de red no válido" {
 		t.Errorf("id inválido: %v", err)
 	}
-	if got := JoinedNetworks(); len(got) != 1 || got[0]["name"] != "casa" {
-		t.Errorf("JoinedNetworks debe filtrar los ids no válidos: %v", got)
+	if got, err := JoinedNetworks(); err != nil || len(got) != 1 || got[0]["name"] != "casa" {
+		t.Errorf("JoinedNetworks debe filtrar los ids no válidos: %v, %v", got, err)
 	}
 	fakeCLI(t, `echo hola`)
-	if got := JoinedNetworks(); len(got) != 0 {
-		t.Errorf("ante un fallo, vacío: %v", got)
+	if got, err := JoinedNetworks(); err == nil || len(got) != 0 {
+		t.Errorf("ante un fallo, error y nada: %v, %v", got, err)
 	}
 }
 

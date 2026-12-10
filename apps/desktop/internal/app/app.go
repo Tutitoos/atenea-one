@@ -307,13 +307,18 @@ type Tray struct {
 }
 
 // Poll lee el estado de las redes unidas y devuelve el icono y el texto (descripción) de la bandeja. La lista de
-// redes se consulta con el CLI cada 5 lecturas (~10 s), no en cada una. Una red que no responde (parada a propósito o
-// sin acceso al estado) no cuenta para la salud: no tiene que poner rojo el icono de las que sí están conectadas, pero
-// sí tiene su detector de avisos. Los avisos del sistema se deciden siempre (para que el estado no se desfase) y solo
-// se entregan si la preferencia está activada.
+// redes se consulta con el CLI cada 5 lecturas (~10 s), no en cada una; si esa consulta falla (p. ej. el CLI agota su
+// plazo) se conserva la última lista buena, en vez de mostrar «Sin redes» y olvidar el estado de los avisos. Una red
+// que no responde (parada a propósito o sin acceso al estado) no cuenta para la salud: no tiene que poner rojo el icono
+// de las que sí están conectadas, pero sí tiene su detector de avisos. Los avisos del sistema se deciden siempre (para
+// que el estado no se desfase) y solo se entregan si la preferencia está activada.
 func (a *App) Poll(state *TrayState) Tray {
 	if state.tick%5 == 0 {
-		state.nets = backend.JoinedNetworks()
+		if nets, err := backend.JoinedNetworks(); err != nil {
+			a.Log("lista de redes: " + err.Error())
+		} else {
+			state.nets = nets
+		}
 	}
 	state.tick++
 	enabled, _ := a.notificationsEnabled()
