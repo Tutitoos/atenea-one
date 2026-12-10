@@ -84,6 +84,12 @@ func (s *State) Sample(networkState string, status map[string]any, now int64) []
 		}
 	}
 	s.connected = connected
+	// Sin respuesta del agente no se sabe nada de los pares ni del certificado: conservar lo anterior evita perder,
+	// por ejemplo, que un par iba directo y dejar sin aviso su paso a relay (como `crates/mobile/src/notify.rs`).
+	if status == nil {
+		s.initialized = true
+		return messages
+	}
 
 	peers, _ := obj(st, "peers").([]any)
 	present := map[string]bool{}

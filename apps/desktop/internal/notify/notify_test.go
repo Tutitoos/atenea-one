@@ -42,6 +42,17 @@ func TestFirstSampleNoneAndRelayDebounce(t *testing.T) {
 	}
 }
 
+func TestASampleWithoutAnswerKeepsThePeersAlreadySeen(t *testing.T) {
+	var s State
+	s.Sample("conectada", status("direct", true, int64(9000000)), 0)
+	s.Sample("conectada", nil, 1) // el agente no contestó a tiempo
+	s.Sample("conectada", status("relay-udp", true, int64(9000000)), 2)
+	got := s.Sample("conectada", status("relay-udp", true, int64(9000000)), 62)
+	if !reflect.DeepEqual(got, []string{"Par lleva un minuto por relay"}) {
+		t.Fatalf("%v", got)
+	}
+}
+
 func TestConnectionLossLeaseConflictAndRecovery(t *testing.T) {
 	cases := []struct {
 		state  string
