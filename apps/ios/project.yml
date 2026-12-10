@@ -43,6 +43,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         # Sin la dylib de vista previa de Xcode: es de depuración y no enlaza con este proyecto.
         ENABLE_DEBUG_DYLIB: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # El núcleo usa resolv (DNS), como la extensión.
         OTHER_LDFLAGS: -lresolv
     info:

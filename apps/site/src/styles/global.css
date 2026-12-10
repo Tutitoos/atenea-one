@@ -11,7 +11,7 @@
    sitio, el panel y la app. Aquí solo queda lo que lee únicamente la piel de la
    documentación. */
 @theme {
-  /* La paleta del casco de Atenea (`apps/desktop/public/icon.svg`): `exact` es
+  /* La paleta del casco de Atenea (`apps/site/src/assets/logo.png`): `exact` es
      el acento de acción, el oro de la calota; `repository` es el terracota de
      la cimera, que marca la marca. Los nombres vienen del esquema de la piel de
      la documentación; el resto lo lee esa piel. */
