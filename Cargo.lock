@@ -322,6 +322,7 @@ dependencies = [
  "figment",
  "hex",
  "http-body-util",
+ "ipnet",
  "serde",
  "serde_json",
  "tokio",

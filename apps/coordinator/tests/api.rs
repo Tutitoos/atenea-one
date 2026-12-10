@@ -485,6 +485,131 @@ async fn rate_presence_nonce_body_and_poll_limits() {
     assert_eq!(l.announce(3, &[]).await.0, StatusCode::PAYLOAD_TOO_LARGE);
 }
 
+/// Un anuncio sin firmar desde `peer`, con `X-Real-IP` opcional: estado y cuerpo de la respuesta.
+async fn announce_from(
+    l: &Lab,
+    peer: &str,
+    real_ip: Option<&str>,
+    body: Value,
+) -> (StatusCode, Value) {
+    let mut req = Request::builder()
+        .method("POST")
+        .uri("/v1/announce")
+        .header("content-type", "application/json");
+    if let Some(ip) = real_ip {
+        req = req.header("x-real-ip", ip);
+    }
+    let mut req = req
+        .body(Body::from(serde_json::to_vec(&body).unwrap()))
+        .unwrap();
+    req.extensions_mut()
+        .insert(ConnectInfo(peer.parse::<SocketAddr>().unwrap()));
+    let response = l.router.clone().oneshot(req).await.unwrap();
+    let status = response.status();
+    let body = response.into_body().collect().await.unwrap().to_bytes();
+    (status, serde_json::from_slice(&body).unwrap())
+}
+
+#[tokio::test]
+async fn announce_is_limited_per_origin_before_reading_and_verifying_the_body() {
+    let l = Lab::new(Config {
+        announce_per_ip_per_minute: 2,
+        ..Config::default()
+    });
+    // Sin firma ni configuración válida: hasta el cupo se rechaza al verificar, después ni se lee el cuerpo.
+    let junk = json!({"config": "AAAA", "candidates": []});
+    for _ in 0..2 {
+        assert_eq!(
+            announce_from(&l, "198.51.100.7:1", None, junk.clone())
+                .await
+                .0,
+            StatusCode::UNAUTHORIZED
+        );
+    }
+    assert_eq!(
+        announce_from(&l, "198.51.100.7:1", None, junk.clone())
+            .await
+            .0,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+    // IPv6 por /64: otra dirección del mismo /64 comparte cupo; otro origen no.
+    for _ in 0..2 {
+        announce_from(&l, "[2001:db8:1:2::1]:1", None, junk.clone()).await;
+    }
+    assert_eq!(
+        announce_from(&l, "[2001:db8:1:2::ffff]:1", None, junk.clone())
+            .await
+            .0,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+    assert_eq!(
+        announce_from(&l, "198.51.100.8:1", None, junk.clone())
+            .await
+            .0,
+        StatusCode::UNAUTHORIZED
+    );
+    // Sin proxy de confianza, X-Real-IP no cambia el origen: no sirve para saltarse el cupo.
+    assert_eq!(
+        announce_from(&l, "198.51.100.7:1", Some("203.0.113.1"), junk.clone())
+            .await
+            .0,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+}
+
+#[tokio::test]
+async fn behind_a_trusted_proxy_the_origin_is_its_x_real_ip() {
+    let l = Lab::new(Config {
+        announce_per_ip_per_minute: 1,
+        trusted_proxies: vec!["172.30.84.2/32".parse().unwrap()],
+        ..Config::default()
+    });
+    let junk = json!({"config": "AAAA", "candidates": []});
+    // Todos llegan desde Caddy: cada cliente tiene su cupo, no uno compartido.
+    for client in ["203.0.113.1", "203.0.113.2"] {
+        assert_eq!(
+            announce_from(&l, "172.30.84.2:5000", Some(client), junk.clone())
+                .await
+                .0,
+            StatusCode::UNAUTHORIZED
+        );
+    }
+    assert_eq!(
+        announce_from(&l, "172.30.84.2:5000", Some("203.0.113.1"), junk.clone())
+            .await
+            .0,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+    // Y la IP observada que se devuelve es la del cliente.
+    let body = announcement(3, &[], 1, 4, 1200, "192.0.2.1:443");
+    let bytes = serde_json::to_vec(&body).unwrap();
+    let auth = sign_request(
+        &signing_key([3; 32]),
+        [3; 16],
+        "POST",
+        "/v1/announce",
+        &bytes,
+        1000,
+        [9; 16],
+    );
+    let mut req = Request::builder()
+        .method("POST")
+        .uri("/v1/announce")
+        .header("content-type", "application/json")
+        .header("authorization", auth)
+        .header("x-real-ip", "203.0.113.50")
+        .body(Body::from(bytes))
+        .unwrap();
+    req.extensions_mut().insert(ConnectInfo(
+        "172.30.84.2:5000".parse::<SocketAddr>().unwrap(),
+    ));
+    let response = l.router.clone().oneshot(req).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let body: Value =
+        serde_json::from_slice(&response.into_body().collect().await.unwrap().to_bytes()).unwrap();
+    assert_eq!(body["observed_ip"], "203.0.113.50");
+}
+
 #[tokio::test]
 async fn device_nonce_quota_preserves_other_network() {
     let l = Lab::new(Config {

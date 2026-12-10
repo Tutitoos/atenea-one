@@ -24,7 +24,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
     collections::{HashMap, VecDeque},
-    net::SocketAddr,
+    net::{IpAddr, SocketAddr},
     sync::{Arc, Mutex, PoisonError, RwLock},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -63,6 +63,8 @@ struct Memory {
     presences: HashMap<DeviceId, Presence>,
     nonces: auth::Nonces,
     announce: Rates<DeviceId>,
+    /// Anuncios por origen (IPv4 o /64 IPv6), antes de leer el cuerpo y verificar la firma.
+    announce_ip: Rates<IpAddr>,
     pair: Rates<(DeviceId, DeviceId)>,
     device: Rates<DeviceId>,
     relay_pair: rate::Window<(DeviceId, DeviceId)>,
@@ -131,6 +133,7 @@ impl Coordinator {
                 presences: HashMap::new(),
                 nonces: auth::Nonces::new(config.max_nonces),
                 announce: Rates::new(config.max_rate_entries),
+                announce_ip: Rates::new(config.max_rate_entries),
                 pair: Rates::new(config.max_rate_entries),
                 device: Rates::new(config.max_rate_entries),
                 relay_pair: rate::Window::new(config.max_rate_entries, 5, 1),
@@ -305,7 +308,7 @@ async fn announce(
     State(s): State<Arc<Coordinator>>,
     request: Request,
 ) -> Result<Json<Value>, ApiError> {
-    let observed = request
+    let peer = request
         .extensions()
         .get::<ConnectInfo<SocketAddr>>()
         .map(|v| v.0.ip())
@@ -313,6 +316,24 @@ async fn announce(
             StatusCode::INTERNAL_SERVER_ERROR,
             "missing_remote_address",
         ))?;
+    let observed = client_ip(&s.config, peer, request.headers());
+    // Antes de leer hasta `max_body_bytes` y verificar la firma: el límite por dispositivo llega después y no
+    // frena a quien inventa configuraciones.
+    let per_minute = s.config.announce_per_ip_per_minute;
+    if !s
+        .memory
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .announce_ip
+        .allow(
+            ip_group(observed),
+            (s.clock)(),
+            f64::from(per_minute) / 60.0,
+            per_minute,
+        )
+    {
+        return Err(ApiError::rate());
+    }
     let (method, uri, headers, bytes) = body(request, s.config.max_body_bytes).await?;
     let now = (s.clock)();
     let req = auth::parse(&headers, now)?;
@@ -380,6 +401,29 @@ async fn announce(
     Ok(Json(
         json!({"ttl_secs":expires.saturating_sub(now),"observed_ip":observed}),
     ))
+}
+/// Origen del cliente: `X-Real-IP` solo si la conexión viene de un proxy de confianza y trae una única cabecera
+/// (como el control plane); si no, el par TCP. Detrás de Caddy, el par TCP es Caddy.
+fn client_ip(config: &Config, peer: IpAddr, headers: &HeaderMap) -> IpAddr {
+    let trusted = config.trusted_proxies.iter().any(|n| n.contains(&peer));
+    if trusted
+        && headers.get_all("x-real-ip").iter().count() == 1
+        && let Some(ip) = headers
+            .get("x-real-ip")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.trim().parse().ok())
+    {
+        return ip;
+    }
+    peer
+}
+
+/// Clave de cuota por origen: IPv6 por /64 (lo que se entrega a un solo cliente).
+fn ip_group(ip: IpAddr) -> IpAddr {
+    match ip.to_canonical() {
+        IpAddr::V6(v) => IpAddr::V6(std::net::Ipv6Addr::from(u128::from(v) & !0u128 << 64)),
+        v4 => v4,
+    }
 }
 fn authenticate(
     m: &mut Memory,

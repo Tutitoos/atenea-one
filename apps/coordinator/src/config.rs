@@ -150,6 +150,12 @@ pub struct Config {
     pub max_nonces: usize,
     pub max_rate_entries: usize,
     pub announce_interval_secs: u64,
+    /// Anuncios por minuto desde un mismo origen (IPv4 o /64 IPv6), contados antes de leer el cuerpo y verificar la
+    /// firma. Holgado: tras un NAT de oficina anuncian muchos equipos a la vez.
+    pub announce_per_ip_per_minute: u32,
+    /// Proxies de los que se acepta `X-Real-IP` como origen del cliente (el Caddy del stack); vacío: el par TCP.
+    #[serde(default)]
+    pub trusted_proxies: Vec<ipnet::IpNet>,
     pub rendezvous_pair_interval_secs: u64,
     pub rendezvous_per_minute: u32,
     pub stun_per_second: u32,
@@ -176,6 +182,8 @@ impl Default for Config {
             max_nonces: 65536,
             max_rate_entries: 65536,
             announce_interval_secs: 2,
+            announce_per_ip_per_minute: 600,
+            trusted_proxies: vec![],
             rendezvous_pair_interval_secs: 1,
             rendezvous_per_minute: 10,
             stun_per_second: 20,
@@ -246,6 +254,7 @@ impl Config {
             || self.max_nonces == 0
             || self.max_rate_entries == 0
             || self.announce_interval_secs == 0
+            || self.announce_per_ip_per_minute == 0
             || self.rendezvous_pair_interval_secs == 0
             || self.rendezvous_per_minute == 0
             || self.stun_per_second == 0
