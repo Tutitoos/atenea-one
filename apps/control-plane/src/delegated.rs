@@ -91,19 +91,27 @@ async fn begin(
 impl Delegate {
     /// Solo el alcance; que el dispositivo exista en la red lo comprueba quien llama.
     async fn covers(&self, c: &mut PgConnection, dev: Uuid) -> Result<bool, ApiError> {
-        Ok(match self.kind.as_str() {
+        let enrolled_by = if self.kind == "enrolled" && dev != self.me {
+            sqlx::query_scalar(
+                "SELECT enrolled_by_device FROM devices WHERE id=$1 AND network_id=$2",
+            )
+            .bind(dev)
+            .bind(self.net)
+            .fetch_optional(c)
+            .await?
+            .flatten()
+        } else {
+            None
+        };
+        Ok(self.covers_known(dev, enrolled_by))
+    }
+    /// La regla del alcance con `enrolled_by_device` ya leído (quien lo dio de alta, si es de esta red).
+    fn covers_known(&self, dev: Uuid, enrolled_by: Option<Uuid>) -> bool {
+        match self.kind.as_str() {
             "network" => true,
             "devices" => self.devices.contains(&dev),
-            _ => {
-                dev == self.me
-                    || sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM devices WHERE id=$1 AND network_id=$2 AND enrolled_by_device=$3)")
-                        .bind(dev)
-                        .bind(self.net)
-                        .bind(self.me)
-                        .fetch_one(c)
-                        .await?
-            }
-        })
+            _ => dev == self.me || enrolled_by == Some(self.me),
+        }
     }
     async fn audit(
         &self,
@@ -415,16 +423,17 @@ pub async fn list_grants(
     body: Bytes,
 ) -> Result<Json<Value>, ApiError> {
     let (mut tx, d) = begin(&s, &h, &uri, &body, "GET", Some("write:grants")).await?;
-    let rows = sqlx::query("SELECT device_id,scopes,scope_kind,scope_devices,granted_by,granted_by_device,granted_at FROM device_grants WHERE network_id=$1 ORDER BY granted_at,device_id")
+    // Una sola consulta: quién dio de alta cada dispositivo viene unido, sin una consulta por concesión con la
+    // transacción abierta.
+    let rows = sqlx::query("SELECT g.device_id,g.scopes,g.scope_kind,g.scope_devices,g.granted_by,g.granted_by_device,g.granted_at,d.enrolled_by_device FROM device_grants g LEFT JOIN devices d ON d.id=g.device_id AND d.network_id=g.network_id WHERE g.network_id=$1 ORDER BY g.granted_at,g.device_id")
         .bind(d.net)
         .fetch_all(&mut *tx)
         .await?;
-    let mut out = Vec::new();
-    for r in &rows {
-        if d.covers(&mut tx, r.get("device_id")).await? {
-            out.push(entry(r));
-        }
-    }
+    let out: Vec<Value> = rows
+        .iter()
+        .filter(|r| d.covers_known(r.get("device_id"), r.get("enrolled_by_device")))
+        .map(entry)
+        .collect();
     Ok(Json(json!(out)))
 }
 
