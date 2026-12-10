@@ -186,8 +186,9 @@ struct Runtime<H: HostNetwork = Platform> {
 
 impl<H: HostNetwork> Runtime<H> {
     /// Lee, verifica, persiste y aplica la configuración firmada si el fichero cambió.
-    /// Un rechazo no revoca la vigente: sigue hasta que caduque su lease. Si aplicarla falla, reintenta
-    /// con espera creciente (`ApplyRetry`) en lugar de repetir el pase entero cada segundo.
+    /// Un rechazo no revoca la vigente: sigue hasta que caduque su lease. Si el rechazo puede dejar de serlo con el
+    /// mismo fichero (reloj, disco, estado de la red del equipo), reintenta con espera creciente (`ApplyRetry`) en
+    /// lugar de repetir el pase entero cada segundo o, peor, esperar a que cambie el fichero.
     fn poll_config(&mut self, unix: u64) {
         let Ok(meta) = std::fs::metadata(&self.cfg.config_file) else {
             return;
@@ -198,7 +199,7 @@ impl<H: HostNetwork> Runtime<H> {
         }
         self.seen = Some(key);
         if meta.len() as usize > crate::sync::RESPONSE_LIMIT {
-            self.reject("too_large");
+            self.reject(key, "too_large");
             return;
         }
         let bytes = match std::fs::read(&self.cfg.config_file) {
@@ -212,7 +213,7 @@ impl<H: HostNetwork> Runtime<H> {
         let v = match verify_config(&bytes, &self.local, self.store.state(), unix) {
             Ok(v) => v,
             Err(e) => {
-                self.reject(e.code());
+                self.reject(key, e.code());
                 return;
             }
         };
@@ -222,7 +223,7 @@ impl<H: HostNetwork> Runtime<H> {
             && let Err(e) = self.store.commit(v.state, unix)
         {
             tracing::error!("no se pudo persistir el estado: {e}");
-            self.reject("state_persist_failed");
+            self.reject(key, "state_persist_failed");
             return;
         }
         self.horizon = Some(v.config.not_after);
@@ -245,12 +246,13 @@ impl<H: HostNetwork> Runtime<H> {
                 tracing::warn!(%detail, "configuración rechazada: dns_domain_conflict");
                 self.engine
                     .note_config_error("dns_domain_conflict", Some(detail));
+                // Desaparece si el equipo deja de tener ese dominio en otra interfaz.
+                self.retry.failed(key, Instant::now());
                 return;
             }
             Err(e) => {
                 tracing::error!("no se pudo comprobar conflictos DNS: {e}");
-                self.reject("network_failed");
-                self.retry.failed(key, Instant::now());
+                self.reject(key, "network_failed");
                 return;
             }
         }
@@ -262,19 +264,19 @@ impl<H: HostNetwork> Runtime<H> {
                     tracing::warn!(%detail, "configuración rechazada: network_overlap");
                     self.engine
                         .note_config_error("network_overlap", Some(detail));
+                    // Desaparece si el equipo deja de tener esa red en otra interfaz.
+                    self.retry.failed(key, Instant::now());
                     return;
                 }
                 Err(e) => {
                     tracing::error!("no se pudo comprobar solapes de red: {e}");
-                    self.reject("network_failed");
-                    self.retry.failed(key, Instant::now());
+                    self.reject(key, "network_failed");
                     return;
                 }
             }
             if let Err(e) = self.netconf.configure_link(wanted.0, &wanted.1) {
                 tracing::error!("configurando la interfaz: {e}");
-                self.reject("interface_failed");
-                self.retry.failed(key, Instant::now());
+                self.reject(key, "interface_failed");
                 return;
             }
             self.iface = Some(wanted);
@@ -284,8 +286,7 @@ impl<H: HostNetwork> Runtime<H> {
         let protected = self.resolved_endpoints.clone().unwrap_or_default();
         if let Err(e) = self.netconf.apply(&v.config, &protected) {
             tracing::error!("configurando la red: {e}");
-            self.reject("network_failed");
-            self.retry.failed(key, Instant::now());
+            self.reject(key, "network_failed");
             return;
         }
         self.retry.succeeded();
@@ -311,9 +312,12 @@ impl<H: HostNetwork> Runtime<H> {
         );
     }
 
-    fn reject(&mut self, code: &'static str) {
+    fn reject(&mut self, key: (SystemTime, u64), code: &'static str) {
         tracing::warn!(code, "configuración rechazada");
         self.engine.note_config_error(code, None);
+        if retryable(code) {
+            self.retry.failed(key, Instant::now());
+        }
     }
 
     /// Mantiene la hora máxima observada (anti-rollback de reloj), acotada por el lease validado.
@@ -322,8 +326,24 @@ impl<H: HostNetwork> Runtime<H> {
     }
 }
 
-/// Reintentos de la configuración que no se pudo aplicar (comprobar la red, configurar el enlace o las
-/// rutas): 1, 2, 4… hasta 30 s entre intentos mientras el fichero sea el mismo; uno nuevo no espera.
+/// ¿Puede el mismo fichero valer más tarde? Sí si el rechazo depende del reloj (atrasado, adelantado o corregido),
+/// del disco o de la red del equipo; no si el fichero en sí es inválido (firma, formato, alcance, retroceso).
+fn retryable(code: &str) -> bool {
+    matches!(
+        code,
+        "not_yet_valid"
+            | "cert_not_yet_valid"
+            | "expired"
+            | "cert_expired"
+            | "clock_anomaly"
+            | "state_persist_failed"
+            | "network_failed"
+            | "interface_failed"
+    )
+}
+
+/// Reintentos del mismo fichero tras un rechazo pasajero (`retryable`, o no poder leerlo): 1, 2, 4… hasta 30 s
+/// entre intentos mientras el fichero sea el mismo; uno nuevo no espera.
 #[derive(Default)]
 struct ApplyRetry {
     file: Option<(SystemTime, u64)>,
@@ -1788,6 +1808,38 @@ mod tests {
         retry.succeeded();
         retry.failed(other, at);
         assert!(retry.due(other, at + Duration::from_secs(1)));
+    }
+
+    /// Los códigos salen de `ConfigError`: si uno cambia de nombre, el reintento no puede perderse en silencio.
+    #[test]
+    fn clock_dependent_rejections_are_retried_and_invalid_files_are_not() {
+        use atenea_identity::ConfigError as E;
+        for e in [
+            E::NotYetValid,
+            E::CertNotYetValid,
+            E::Expired,
+            E::CertExpired,
+            E::ClockAnomaly,
+        ] {
+            assert!(super::retryable(e.code()), "{} depende del reloj", e.code());
+        }
+        for e in [
+            E::TooLarge,
+            E::Malformed,
+            E::UnknownRoot,
+            E::BadCertSignature,
+            E::BadConfigSignature,
+            E::ScopeMismatch,
+            E::WrongDevice,
+            E::ConfigRollback,
+            E::IssuerRollback,
+        ] {
+            assert!(
+                !super::retryable(e.code()),
+                "{} no mejora con el tiempo",
+                e.code()
+            );
+        }
     }
 
     #[test]
