@@ -698,6 +698,9 @@ async fn run_loop<H: HostNetwork>(
     // Coordinator (fase 4): anuncio de presencia, avisos de pares y descubrimiento de candidatos.
     let (msg_tx, mut msg_rx) = tokio::sync::mpsc::channel::<CoordMsg>(64);
     let vet_slots = Arc::new(tokio::sync::Semaphore::new(4));
+    // Rendezvous en vuelo: cada uno ocupa un hilo bloqueante con su HTTP. Tras un cambio de red pueden pedirlo
+    // cientos de pares a la vez; los que no caben esperan su turno en el motor.
+    let rendezvous_slots = Arc::new(tokio::sync::Semaphore::new(MAX_RENDEZVOUS_IN_FLIGHT));
     let (cand_tx, cand_rx) = tokio::sync::watch::channel::<Vec<SocketAddr>>(Vec::new());
     let announce_now = Arc::new(Notify::new());
     // Sin lease no se anuncia (coordinator-v1 §4): el bucle principal lo actualiza y la tarea de presencia lo lee.
@@ -1110,9 +1113,12 @@ async fn run_loop<H: HostNetwork>(
                 }
                 // Rendezvous pendientes (sin ruta confirmada y con tráfico o ruta perdida).
                 if let Some(c) = rt.cfg.coordinator.clone() {
-                    for peer in rt.engine.take_rendezvous(now) {
+                    for peer in rt.engine.take_rendezvous(now, rendezvous_slots.available_permits()) {
+                        // Solo este bucle toma plazas: las que había libres siguen libres.
+                        let Ok(slot) = rendezvous_slots.clone().try_acquire_owned() else { break };
                         let (c, k, tx, st) = (c.clone(), identity.clone(), msg_tx.clone(), coord_tx.clone());
                         tokio::spawn(async move {
+                            let _slot = slot;
                             let res = tokio::task::spawn_blocking(move || {
                                 crate::coord::rendezvous(&c, &k, device, peer, unix_now())
                             })
@@ -1564,6 +1570,9 @@ struct CoordStatus {
     events: u64,
     rendezvous: u64,
 }
+
+/// Rendezvous simultáneos con el coordinator, como mucho (ver `rendezvous_slots`).
+const MAX_RENDEZVOUS_IN_FLIGHT: usize = 8;
 
 /// Cuánto se siguen dando por buenas las IP de los endpoints del plano de control cuando no se consigue renovarlas
 /// (DNS lento o caído). Sus IP cambian en horas, no en segundos; pasado el plazo se retiran las rutas de subred.
