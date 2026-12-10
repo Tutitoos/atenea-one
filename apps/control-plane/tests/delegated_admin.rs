@@ -329,6 +329,49 @@ async fn con_alcance_enrolled_da_de_alta_aprueba_por_huella_y_conecta_lo_suyo() 
     s.t.finish().await;
 }
 
+/// D6 con alcance `enrolled`: la lista de concesiones cubre al propio delegado y a lo que dio de alta, no a lo ajeno.
+#[tokio::test]
+async fn con_alcance_enrolled_la_lista_de_concesiones_solo_cubre_lo_suyo() {
+    let Some(s) = setup().await else { return };
+    let mut scopes = all();
+    scopes.as_array_mut().unwrap().push(json!("write:grants"));
+    grant(&s, &s.lead, scopes, json!({"kind":"enrolled"})).await;
+    let new = Device::new();
+    join(&s, &new).await;
+    let r = signed(
+        &s.t,
+        &s.lead,
+        "POST",
+        &format!("{ADMIN}/devices/{}/approve", new.id),
+        Some(json!({"fingerprint":new.bundle.fingerprint()})),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.json);
+    for device in [&new, &s.other] {
+        grant(
+            &s,
+            device,
+            json!(["read:devices"]),
+            json!({"kind":"enrolled"}),
+        )
+        .await;
+    }
+    let r = signed(&s.t, &s.lead, "GET", &format!("{ADMIN}/grants"), None).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.json);
+    let mut ids: Vec<String> = r
+        .json
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|g| g["device_id"].as_str().unwrap().to_owned())
+        .collect();
+    ids.sort();
+    let mut expected = vec![s.lead.id.to_string(), new.id.to_string()];
+    expected.sort();
+    assert_eq!(ids, expected);
+    s.t.finish().await;
+}
+
 #[tokio::test]
 async fn fuera_de_alcance_no_nombra_ni_aprueba_ni_revoca_ni_borra_lo_de_un_administrador() {
     let Some(s) = setup().await else { return };
