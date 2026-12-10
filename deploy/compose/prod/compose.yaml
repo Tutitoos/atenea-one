@@ -143,10 +143,16 @@ services:
       ATENEA_COORD_CONFIG: /etc/atenea/coordinator.toml
       ATENEA_COORD_RELAY_SIGNING_KEY_FILE: /run/secrets/relay-signing.hex
       RUST_LOG: info
+      # Solo Caddy, por la red interna del proxy, puede afirmar X-Real-IP (límite de anuncios por origen).
+      ATENEA_COORD_TRUSTED_PROXIES: '["${ATENEA_CADDY_PROXY_IP:-172.30.84.2}/32"]'
     secrets: [relay-signing.hex]
     volumes: ['${ATENEA_RUNTIME_DIR:?}/config/coordinator.toml:/etc/atenea/coordinator.toml:ro']
     ports: ['${ATENEA_BIND_IP:-0.0.0.0}:${STUN_PORT:-3478}:3478/udp', '${ATENEA_BIND_IP:-0.0.0.0}:3479:3479/udp']
-    networks: [backend, edge]
+    networks:
+      backend: {}
+      edge: {}
+      proxy:
+        aliases: [coordinator-proxy]
     healthcheck:
       <<: *health
       test: [CMD, /usr/local/bin/healthcheck, http, '127.0.0.1:8081']

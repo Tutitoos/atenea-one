@@ -25,8 +25,12 @@
   }
   # El agente firma la ruta exacta de cada petición (coord.rs `target`): no se reescribe ni se quita un prefijo.
   # Las rutas del coordinator (/v1/*) no se solapan con las del control plane (/api/v1/*, /auth, /healthz).
+  # Por la red interna del proxy (`coordinator-proxy`), como el control plane: así la conexión sale de la IP fija de
+  # Caddy, la única de la que el coordinator acepta X-Real-IP (ATENEA_COORD_TRUSTED_PROXIES).
   handle /v1/* {
-    reverse_proxy coordinator:8081
+    reverse_proxy coordinator-proxy:8081 {
+      header_up X-Real-IP {remote_host}
+    }
   }
   handle {
     # Sustituye cualquier X-Real-IP del cliente; el control plane solo lo lee desde ATENEA_CP_TRUSTED_PROXIES.
