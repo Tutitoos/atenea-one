@@ -15,9 +15,10 @@ CADDY_IMAGE=caddy:2.10-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06
 # El hash bcrypt lo genera Caddy; la contraseña existe únicamente en el runtime privado.
 docker run --rm --user 0 -v "$RUNTIME:/runtime" -v "$ROOT:/src:ro" \
   -e PANEL_HOST -e RELAY_HOST -e ATENEA_CA_DAYS -e ATENEA_CERT_DAYS -e ATENEA_DEX_EMAIL -e ATENEA_RELAY_NAME atenea-panel-lab python3 /src/deploy/compose/prod/bootstrap.py
-PASSWORD=$(docker run --rm --user 0 -v "$RUNTIME:/runtime:ro" atenea-panel-lab cat /runtime/offline/dex-password)
-HASH=$(docker run --rm "$CADDY_IMAGE" caddy hash-password --plaintext "$PASSWORD")
-unset PASSWORD
+# Por la entrada estándar, nunca como argumento (visible en /proc/<pid>/cmdline y en `docker inspect`). El fichero no
+# acaba en salto de línea y `caddy hash-password` lee una línea completa: se añade y Caddy lo quita antes de cifrar.
+HASH=$({ docker run --rm --user 0 -v "$RUNTIME:/runtime:ro" atenea-panel-lab cat /runtime/offline/dex-password; echo; } \
+  | docker run --rm -i "$CADDY_IMAGE" caddy hash-password)
 docker run --rm --user 0 -v "$RUNTIME:/runtime" -e DEX_HASH="$HASH" atenea-panel-lab python3 -c 'import os,pathlib; p=pathlib.Path("/runtime/secrets/dex.yaml"); p.chmod(0o600); p.write_text(p.read_text().replace("BCRYPT_RUNTIME",os.environ["DEX_HASH"])); os.chown(p,65532,65532); p.chmod(0o400)'
 unset HASH
 docker run --rm --user 0 -v "$RUNTIME:/runtime" "$TOOLS_IMAGE" root-init --out /runtime/offline/root.key > "$RUNTIME/config/root.pub"
