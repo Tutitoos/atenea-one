@@ -2,7 +2,8 @@
 # de Playwright. Solo para pruebas; no es una imagen de producción.
 FROM atenea-lab
 ARG NODE_VERSION=24.11.0
-ARG PLAYWRIGHT_VERSION=1.64.1
+# Debe coincidir con `@playwright/test` de apps/web/package.json, o el navegador instalado no es el que busca.
+ARG PLAYWRIGHT_VERSION=1.65.1
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl xz-utils rsync \
  && arch="$(dpkg --print-architecture)"; case "$arch" in amd64) n=x64;; arm64) n=arm64;; esac \

@@ -37,24 +37,31 @@ test('aprobar con SNAT explícito, configurar DNS dividido y revocar una ruta de
   await page.getByRole('button', { name: 'Crear organización' }).click();
   await page.getByLabel('Nombre').fill('laboratorio-subredes');
   await page.getByRole('dialog').getByRole('button', { name: 'Crear organización' }).click();
-  await expect(page.getByRole('dialog').getByRole('status')).toHaveText('Acción completada.');
-  await dismiss(page);
-  await page.getByRole('combobox', { name: /^Organización/ }).click();
-  await page.getByRole('option', { name: 'laboratorio-subredes · owner' }).click();
-  await page.getByRole('button', { name: 'Crear red' }).click();
-  await page.getByLabel('Nombre').fill('red-subredes');
-  await page.getByLabel('CIDR IPv4').fill('10.78.0.0/24');
-  await page.getByLabel('CIDR IPv6').fill('fd78::/64');
-  await page.getByLabel('Ancla pública raíz (64 hex)').fill(readFileSync('/tmp/lab/root.pub', 'utf8').trim());
-  await page.getByRole('dialog').getByRole('button', { name: 'Crear red' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: /^Organización/ })).toHaveText(/laboratorio-subredes · owner/);
+  // El panel solo crea redes gestionadas; esta usa la raíz offline del laboratorio (modo propio, ADR-028) para seguir
+  // probando la subida del certificado del emisor. Se crea con la API desde la propia sesión del navegador.
+  const org = new URL(page.url()).searchParams.get('org')!;
+  const rootAnchor = readFileSync('/tmp/lab/root.pub', 'utf8').trim();
+  const created = await page.evaluate(async ({ org, rootAnchor }) => {
+    const session = await (await fetch('/api/v1/session')).json() as { csrf_token: string };
+    const response = await fetch(`/api/v1/orgs/${org}/networks`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': session.csrf_token },
+      body: JSON.stringify({ name: 'red-subredes', ipv4_cidr: '10.78.0.0/24', ipv6_cidr: 'fd78::/64', root_anchor: rootAnchor }),
+    });
+    return { status: response.status, body: await response.json() as { id: string } };
+  }, { org, rootAnchor });
+  expect(created.status, JSON.stringify(created.body)).toBe(201);
+  const net = created.body.id;
+  await page.goto(`/?org=${org}&net=${net}&view=Resumen`);
   await expect(page.getByRole('heading', { level: 1, name: 'red-subredes · Resumen' })).toBeVisible();
-  const net = new URL(page.url()).searchParams.get('net')!;
   lab('issuer-cert', net);
   await open(page, 'DNS y certificado');
   await page.getByRole('button', { name: 'Subir certificado', exact: true }).click();
   await page.getByLabel('Certificado público').setInputFiles('/tmp/lab/issuer.cert');
   await page.getByRole('button', { name: 'Subir issuer.cert' }).click();
-  await expect(page.getByRole('dialog').getByRole('status')).toHaveText('Certificado instalado.');
+  // El diálogo tiene además el estado del botón de copiar la clave del emisor.
+  await expect(page.getByRole('dialog').getByRole('status').filter({ hasText: 'Certificado instalado.' })).toBeVisible();
   await dismiss(page);
 
   const joins: Record<string, string> = {};
