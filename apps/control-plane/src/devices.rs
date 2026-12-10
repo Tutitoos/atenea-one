@@ -154,13 +154,22 @@ pub async fn enroll(
     let (name, bytes, bundle) = validated(&b.name, &b.bundle)?;
     let dev = Uuid::from_bytes(bundle.device_id);
     let mut tx = s.pool.begin().await?;
-    let row=sqlx::query("UPDATE enrollment_tokens SET consumed_at=now(),consumed_by_device=$2 WHERE token_hash=$1 AND consumed_at IS NULL AND expires_at>now() RETURNING network_id,auto_approve,role,created_by_device").bind(Sha256::digest(b.token.as_bytes()).as_slice()).bind(dev).fetch_optional(&mut *tx).await?.ok_or(ApiError::new(StatusCode::UNAUTHORIZED,"invalid_token"))?;
-    let net: Uuid = row.get("network_id");
-    let auto: bool = row.get("auto_approve");
+    let hash = Sha256::digest(b.token.as_bytes());
+    let invalid = || ApiError::new(StatusCode::UNAUTHORIZED, "invalid_token");
+    // Mismo orden de bloqueo que `revoke_in` (red y después tokens): consumir el token antes de bloquear la red
+    // dejaba a ambas transacciones esperando a la otra. La lectura sin bloqueo solo localiza la red; el `UPDATE`
+    // vuelve a comprobarlo todo con la red ya bloqueada.
+    let net: Uuid = sqlx::query_scalar("SELECT network_id FROM enrollment_tokens WHERE token_hash=$1 AND consumed_at IS NULL AND expires_at>now()")
+        .bind(hash.as_slice())
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(invalid)?;
     sqlx::query("SELECT id FROM networks WHERE id=$1 FOR UPDATE")
         .bind(net)
         .execute(&mut *tx)
         .await?;
+    let row=sqlx::query("UPDATE enrollment_tokens SET consumed_at=now(),consumed_by_device=$2 WHERE token_hash=$1 AND network_id=$3 AND consumed_at IS NULL AND expires_at>now() RETURNING auto_approve,role,created_by_device").bind(hash.as_slice()).bind(dev).bind(net).fetch_optional(&mut *tx).await?.ok_or_else(invalid)?;
+    let auto: bool = row.get("auto_approve");
     networks::check_device_quota(&mut tx, net, s.config.personal_max_devices).await?;
     insert(
         &mut tx,
