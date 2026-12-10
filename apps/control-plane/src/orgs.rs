@@ -89,7 +89,8 @@ pub async fn members(
     .bind(u)
     .fetch_one(&s.pool)
     .await?;
-    let rows = sqlx::query("SELECT m.user_id,m.role,u.display_name,u.email FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.org_id=$1 ORDER BY m.user_id")
+    // Los usuarios internos de los tokens de servicio no son personas: se ven en `service-tokens` (ADR-020).
+    let rows = sqlx::query("SELECT m.user_id,m.role,u.display_name,u.email FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.org_id=$1 AND u.kind<>'service' ORDER BY m.user_id")
         .bind(org)
         .fetch_all(&s.pool)
         .await?;
@@ -247,6 +248,15 @@ pub async fn remove_member(
     role(&s, u, org, "owner").await?;
     let mut tx = s.pool.begin().await?;
     protect_owner(&mut tx, org, user).await?;
+    // Quitar la membresía de un token lo dejaría autenticando con 404 en todo, sin revocarlo: se revoca en su pestaña.
+    let service: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM users WHERE id=$1 AND kind='service')")
+            .bind(user)
+            .fetch_one(&mut *tx)
+            .await?;
+    if service {
+        return Err(ApiError::forbidden("forbidden"));
+    }
     sqlx::query("DELETE FROM memberships WHERE org_id=$1 AND user_id=$2")
         .bind(org)
         .bind(user)
