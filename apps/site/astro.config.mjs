@@ -74,9 +74,9 @@ export default defineConfig({
       disable404Route: true,
       title: PROJECT_NAME,
       description: PROJECT_TAGLINE,
-      favicon: "/favicon.svg",
+      favicon: "/favicon-32.png",
       // El casco de la marca, tratado por Astro: su URL lleva la base del sitio.
-      logo: { src: "./src/assets/helmet.svg", alt: "" },
+      logo: { src: "./src/assets/logo.png", alt: "" },
       defaultLocale: "root",
       locales: { root: { label: "Español", lang: "es" } },
       // global.css declara los tokens de las dos mitades; docs.css es la piel

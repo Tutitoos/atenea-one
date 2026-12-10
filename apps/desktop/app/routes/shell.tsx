@@ -77,7 +77,7 @@ export default function Shell() {
   return (
     <div className="flex h-full flex-col">
       <header className="flex items-center gap-3 border-b border-rule px-4 py-2.5">
-        <img src="/icon.svg" alt="" width={34} height={34} />
+        <img src="/icon.png" alt="" width={34} height={34} />
         <div>
           <div className="font-mono text-sm font-semibold text-gray-100">Atenea One</div>
           <div className="font-mono text-xs text-gray-400">{subtitle}</div>
