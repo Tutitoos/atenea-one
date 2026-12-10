@@ -419,6 +419,15 @@ impl Peer {
                 .is_some_and(|t| now.duration_since(t) < HEALTH_WINDOW)
     }
 
+    /// Vivo aunque inactivo: con un único camino el keepalive es de 15 s, así que `healthy` (9 s) lo da por
+    /// caído durante parte de cada intervalo. Para informar o para no tirarlo basta con esto.
+    fn alive(&self, k: PathKind, now: Instant) -> bool {
+        self.sendable(k)
+            && self.stat[k.idx()]
+                .last_rx
+                .is_some_and(|t| now.duration_since(t) < KEEPALIVE_INTERVAL + HEALTH_WINDOW)
+    }
+
     /// Registra un paquete AUTENTICADO recibido por `k`.
     fn note_rx(&mut self, k: PathKind, now: Instant) {
         let s = &mut self.stat[k.idx()];
@@ -526,12 +535,7 @@ impl Peer {
     }
 
     fn path_name(&self, now: Instant) -> &'static str {
-        // Con un único camino el keepalive es de 15 s: para informar basta con que esté vivo.
-        let alive = self.sendable(self.active)
-            && self.stat[self.active.idx()]
-                .last_rx
-                .is_some_and(|t| now.duration_since(t) < KEEPALIVE_INTERVAL + HEALTH_WINDOW);
-        if alive {
+        if self.alive(self.active, now) {
             self.active.name()
         } else if let Some(k) = PATHS.into_iter().find(|k| self.healthy(*k, now)) {
             k.name()
@@ -2133,7 +2137,9 @@ impl Engine {
             peer.hint_lift_at = Some(now + HINT_LIFT_INTERVAL);
         }
         peer.hold_until = None;
-        if peer.healthy(PathKind::Direct, now) {
+        // Una pista del coordinator no está autenticada: no puede tirar un directo confirmado que sigue vivo
+        // (ADR-003), aunque lleve unos segundos inactivo entre keepalives.
+        if peer.alive(PathKind::Direct, now) {
             return out;
         }
         self.counters.inc("rendezvous_candidates");
@@ -3410,6 +3416,30 @@ mod tests {
         assert_eq!(l.b.peers[0].path_name(l.now), "direct");
         assert_eq!(l.a.peers[0].endpoint, Some(ep(B_EP)));
         assert_eq!(l.b.peers[0].endpoint, Some(ep(A_EP)));
+    }
+
+    #[test]
+    fn a_coordinator_hint_does_not_drop_an_idle_but_alive_direct_path() {
+        let mut l = without_static_endpoints();
+        l.a.on_tun(&v4(1, 2, b"hola"), l.now, l.unix);
+        l.b.on_tun(&v4(2, 1, b"eco"), l.now, l.unix);
+        let oa =
+            l.a.on_peer_candidates(&[2; 16], vec![ep(B_EP)], l.now, l.unix);
+        let ob =
+            l.b.on_peer_candidates(&[1; 16], vec![ep(A_EP)], l.now, l.unix);
+        pump(&mut l, oa, ob);
+        assert_eq!(l.a.peers[0].endpoint, Some(ep(B_EP)));
+        // 12 s sin tráfico: fuera de la ventana de salud (9 s) pero antes del siguiente keepalive (15 s).
+        l.now += Duration::from_secs(12);
+        let out =
+            l.a.on_peer_candidates(&[2; 16], vec![ep("198.51.100.9:7")], l.now, l.unix);
+        assert!(out.is_empty());
+        assert_eq!(l.a.peers[0].endpoint, Some(ep(B_EP)));
+        assert!(l.a.peers[0].kprobe.is_none());
+        // Sin noticias del par más allá del keepalive y su margen, la pista sí vuelve a sondear.
+        l.now += Duration::from_secs(13);
+        l.a.on_peer_candidates(&[2; 16], vec![ep("198.51.100.9:7")], l.now, l.unix);
+        assert!(l.a.peers[0].kprobe.is_some());
     }
 
     #[test]
