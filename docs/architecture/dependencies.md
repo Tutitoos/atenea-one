@@ -219,7 +219,7 @@ de diálogo siguen la composición shadcn/ui (MIT) sobre Radix; no hay CDN.
 | `eslint-plugin-jsx-a11y` | 6.10.2 | MIT | Accesibilidad estática |
 | `@types/react`, `@types/react-dom` | 19.3.0 | MIT | Tipos de React |
 | `@types/node` | 26.6.5 | MIT | Tipos de herramientas de compilación |
-| `@playwright/test` | 1.64.1 | Apache-2.0 | E2E del panel en Chromium (`tests/e2e-panel`, solo laboratorio; la imagen instala el mismo Chromium) |
+| `@playwright/test` | 1.65.1 | Apache-2.0 | E2E del panel en Chromium (`tests/e2e-panel`, solo laboratorio; la imagen instala el mismo Chromium) |
 | `@axe-core/playwright` | 4.14.0 | MPL-2.0 | Auditoría de accesibilidad (incluye contraste) en el E2E; solo desarrollo, no se distribuye |
 
 Referencias oficiales de implementación: [React](https://react.dev/reference/react),

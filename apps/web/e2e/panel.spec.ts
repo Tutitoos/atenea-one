@@ -1,7 +1,6 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -37,9 +36,6 @@ async function axeClean(page: Page, label: string) {
 }
 
 test('administrar dos agentes desde el panel: P2P, relay UDP, relay TLS y revocación', async ({ page }) => {
-  const rootAnchor = readFileSync('/tmp/lab/root.pub', 'utf8').trim();
-  expect(rootAnchor, 'ancla raíz generada offline').toMatch(/^[0-9a-f]{64}$/);
-
   // --- Inicio de sesión OIDC real (Dex)
   await page.goto('/');
   await expect(page.getByRole('link', { name: 'Iniciar sesión con OIDC' })).toBeVisible();
@@ -50,39 +46,29 @@ test('administrar dos agentes desde el panel: P2P, relay UDP, relay TLS y revoca
   await page.locator('button[type="submit"]').click();
   await expect(page.getByRole('button', { name: 'Crear organización' })).toBeVisible();
 
-  // --- Organización y red (la raíz y el emisor son offline: el panel solo recibe el ancla pública)
+  // --- Organización y red gestionada: el panel solo pide nombre y direcciones; el servidor custodia la raíz (ADR-028)
   await page.getByRole('button', { name: 'Crear organización' }).click();
   await page.getByLabel('Nombre').fill('laboratorio');
   await page.getByRole('dialog').getByRole('button', { name: 'Crear organización' }).click();
-  await expect(page.getByRole('dialog').getByRole('status')).toHaveText('Acción completada.');
-  await dismiss(page);
-  await page.getByRole('combobox', { name: /^Organización/ }).click();
-  await page.getByRole('option', { name: 'laboratorio · owner' }).click();
+  // La organización nueva se abre sola y el diálogo se cierra.
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: /^Organización/ })).toHaveText(/laboratorio · owner/);
   await page.getByRole('button', { name: 'Crear red' }).click();
-  await page.getByLabel('Nombre').fill('red-lab');
-  await page.getByLabel('CIDR IPv4').fill('10.77.0.0/24');
-  await page.getByLabel('CIDR IPv6').fill('fd77::/64');
-  await page.getByLabel('Ancla pública raíz (64 hex)').fill(rootAnchor);
+  const create = page.getByRole('dialog');
+  await create.getByLabel('Nombre').fill('red-lab');
+  await create.getByRole('tab', { name: 'Avanzado' }).click();
+  await create.getByLabel('Inicio del rango').fill('10.77.0.1');
+  await create.getByLabel('Fin del rango').fill('10.77.0.254');
   await page.getByRole('dialog').getByRole('button', { name: 'Crear red' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'red-lab · Resumen' })).toBeVisible();
   const net = new URL(page.url()).searchParams.get('net')!;
   expect(net).toMatch(/^[0-9a-f-]{36}$/);
 
-  // --- Certificado del emisor, generado offline por el laboratorio
-  lab('issuer-cert', net);
+  // --- Certificado del emisor: en una red gestionada lo firma y renueva el servidor; no hay nada que subir
   await open(page, 'DNS y certificado');
-  await page.getByRole('button', { name: 'Subir certificado', exact: true }).click();
-  await page.getByLabel('Certificado público').setInputFiles('/tmp/lab/issuer.cert');
-  await page.getByRole('button', { name: 'Subir issuer.cert' }).click();
-  await expect(page.getByRole('dialog').getByRole('status')).toHaveText('Certificado instalado.');
-  await dismiss(page);
-  await expect(page.getByRole('button', { name: 'Reemplazar certificado' })).toBeVisible();
-  await page.getByRole('button', { name: 'Reemplazar certificado' }).click();
-  await expect(page.getByRole('dialog').getByText(/--serial <serial vigente \+ 1> --valid-days 90/)).toBeVisible();
-  await page.getByLabel('Certificado público').setInputFiles('/tmp/lab/issuer.cert');
-  await page.getByRole('button', { name: 'Subir issuer.cert' }).click();
-  await expect(page.getByRole('dialog').getByRole('status')).toHaveText('Certificado instalado.');
-  await dismiss(page);
+  await expect(page.getByText(/^Este certificado lo firma y renueva el servidor solo/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Subir certificado' })).toHaveCount(0);
+  await axeClean(page, 'certificado gestionado');
 
   // --- Incorporar dos dispositivos: token único, enrolamiento por CLI, aprobación comparando huellas
   const joins: Record<string, string> = {};

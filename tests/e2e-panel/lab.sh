@@ -6,8 +6,9 @@
 # control plane y panel van en el espacio de nombres raíz (IP 198.51.100.254 en el puente público);
 # coordinator, relay y HAProxy en `inet` (198.51.100.10); agentes en `a` y `b` tras NAT domésticos.
 #
-#   lab.sh setup                      topología, servicios y claves (raíz offline en /tmp/lab)
-#   lab.sh issuer-cert <uuid-red>     genera /tmp/lab/issuer.cert para esa red
+#   lab.sh setup                      topología, servicios y claves (raíz offline en /tmp/lab para las redes de raíz
+#                                     propia; las gestionadas las custodia el control plane con su clave de envoltura)
+#   lab.sh issuer-cert <uuid-red>     genera /tmp/lab/issuer.cert para una red de raíz propia
 #   lab.sh device-init <a|b|r|c>      claves del dispositivo; imprime device_id y fingerprint
 #   lab.sh enroll <n> <url> <token>  enrola el dispositivo (queda pending)
 #   lab.sh start-agent <n> <join-json> (r declara 192.168.50.0/24)
@@ -40,7 +41,9 @@ setup)
   ROOT_PUB=$(cat $LAB/root.pub)
   bash "$ROOT/tests/network-lab/nat/gen-certs.sh" $LAB/certs > /dev/null || exit 1
   ( umask 077; head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > $LAB/relay-signing.hex
-    head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > $LAB/issuer.key )
+    head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > $LAB/issuer.key
+    head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > $LAB/wrap.key
+    python3 -c 'import secrets; print(secrets.token_hex(24))' > $LAB/anchors-token )
   RELAY_PUB=$(ATENEA_COORD_RELAY_SIGNING_KEY_FILE=$LAB/relay-signing.hex atenea-coordinator --print-relay-key)
   RELAY_ID=$(python3 -c 'import secrets; value = secrets.token_hex(16); assert int(value, 16) != 0; print(value)')
   printf '%s\n' "$RELAY_ID" > "$LAB/relay-id"
@@ -55,11 +58,18 @@ setup)
   export ATENEA_CP_ISSUER_KEY_FILE=$LAB/issuer.key ATENEA_CP_CONFIG_VALIDITY_SECS=60
   export ATENEA_CP_DEV_INSECURE_COOKIES=true ATENEA_CP_LISTEN=0.0.0.0:8080
   export ATENEA_CP_WEB_DIR=$ROOT/apps/web/build/client
+  # Redes gestionadas (las que crea el panel): clave de envoltura y lectura interna de anclas para el coordinator.
+  export ATENEA_CP_ROOT_WRAP_KEY_FILE=$LAB/wrap.key
+  export ATENEA_CP_INTERNAL_LISTEN=$CP_IP:8083 ATENEA_CP_INTERNAL_SECRET_FILE=$LAB/anchors-token
   ATENEA_CP_DATABASE_URL=$ADMIN_URL ATENEA_CP_APPLICATION_ROLE=atenea_app atenea-control-plane --migrate > $LAB/migrate.log 2>&1 || { cat $LAB/migrate.log; exit 1; }
   ATENEA_CP_DATABASE_URL=postgres://atenea_app:app-pass@postgres/atenea \
     setsid nohup atenea-control-plane > $LAB/cp.log 2>&1 &
 
-  # Coordinator, relay, web falso y HAProxy en inet
+  # Coordinator, relay, web falso y HAProxy en inet. Ancla fija de la raíz offline y, además, las de las redes
+  # gestionadas, que no se conocen de antemano: las lee del control plane (ADR-018 § 3.4).
+  printf '[anchors_source]\nurl = "http://%s:8083/internal/v1/root-anchors"\nsecret_file = "%s"\ninterval_secs = 5\n' \
+    "$CP_IP" "$LAB/anchors-token" > $LAB/coordinator.toml
+  ATENEA_COORD_CONFIG=$LAB/coordinator.toml \
   ATENEA_COORD_LISTEN="[::]:8081" ATENEA_COORD_STUN_BIND="::" ATENEA_COORD_ANCHORS="[\"$ROOT_PUB\"]" \
     ATENEA_COORD_RELAY_SIGNING_KEY_FILE=$LAB/relay-signing.hex \
     ATENEA_COORD_RELAYS="[{\"relay_id\":\"$RELAY_ID\",\"name\":\"lab\",\"udp\":\"198.51.100.10:443\",\"tls\":\"198.51.100.10:443\",\"tls_name\":\"relay.atenea.one\"}]" \
