@@ -340,6 +340,28 @@ func TestPollRefreshesTheNetworkListEveryFiveReadsAndCountsOnlyAnsweringNetworks
 	}
 }
 
+func TestPollKeepsTheLastGoodListWhenTheCLIFails(t *testing.T) {
+	list := fakeCLI(t)
+	now := time.Unix(1_000_000, 0)
+	var delivered []string
+	a := trayApp(t, func(string) (string, error) { return statusJSON("direct"), nil }, &now, &delivered)
+	state := &TrayState{}
+	writeList(t, list, `[{"network_id":"`+id1+`","name":"casa"}]`)
+	a.Poll(state)
+	before := state.notify[id1]
+	// La lectura 6 vuelve a pedir la lista y el CLI responde algo que no es una lista (o agota su plazo).
+	writeList(t, list, `hola`)
+	for n := 2; n <= 5; n++ {
+		a.Poll(state)
+	}
+	if got := a.Poll(state); got.Health != health.Ok || got.Text != "Conectado" {
+		t.Fatalf("un fallo al listar no es «Sin redes»: %+v", got)
+	}
+	if state.notify[id1] != before {
+		t.Error("un fallo al listar no debe olvidar el estado de los avisos de la red")
+	}
+}
+
 func TestPollDeliversNotificationsOnlyWhenEnabledAndKeepsDecidingWhenDisabled(t *testing.T) {
 	list := fakeCLI(t)
 	path := "direct"

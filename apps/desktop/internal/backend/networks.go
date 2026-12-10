@@ -327,15 +327,16 @@ func SetServicesPublish(network string, on bool) error {
 	return err
 }
 
-// JoinedNetworks son las redes unidas y su estado persistido, actualizado por el CLI. Ante cualquier fallo, vacío.
-func JoinedNetworks() []map[string]any {
+// JoinedNetworks son las redes unidas y su estado persistido, actualizado por el CLI. Un fallo al listarlas es un
+// error, no «ninguna red»: quien sondea conserva la última lista buena.
+func JoinedNetworks() ([]map[string]any, error) {
 	text, err := List()
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	var list []any
-	if json.Unmarshal([]byte(text), &list) != nil {
-		return nil
+	if err := json.Unmarshal([]byte(text), &list); err != nil {
+		return nil, err
 	}
 	var out []map[string]any
 	for _, item := range list {
@@ -345,7 +346,7 @@ func JoinedNetworks() []map[string]any {
 			}
 		}
 	}
-	return out
+	return out, nil
 }
 
 // JoinedNetwork busca una red unida por su id en la lista del CLI (renovada cada listTTL).
