@@ -1874,10 +1874,12 @@ impl Engine {
 
     /// Pares que necesitan un rendezvous con el coordinator ahora (sin ruta confirmada, con tráfico
     /// pendiente o ruta perdida), respetando el intervalo mínimo; con cola no espera al sondeo.
-    pub fn take_rendezvous(&mut self, now: Instant) -> Vec<DeviceId> {
+    /// Como mucho `max`: los demás siguen pendientes y salen en un tick posterior, cuando haya hueco.
+    pub fn take_rendezvous(&mut self, now: Instant, max: usize) -> Vec<DeviceId> {
         let mut v = Vec::new();
         for p in &mut self.peers {
-            if p.rendezvous_wanted
+            if v.len() < max
+                && p.rendezvous_wanted
                 && p.endpoint.is_none()
                 && p.next_rendezvous.is_none_or(|t| now >= t)
                 && (p.queued.is_some() || p.hold_until.is_none_or(|t| now >= t))
@@ -3394,9 +3396,11 @@ mod tests {
         let mut l = without_static_endpoints();
         let out = l.a.on_tun(&v4(1, 2, b"x"), l.now, l.unix);
         assert!(out.is_empty(), "sin candidatos no se envía nada");
-        assert_eq!(l.a.take_rendezvous(l.now), vec![[2u8; 16]]);
+        // Sin hueco no se consume: el par sigue pendiente para el siguiente tick.
+        assert!(l.a.take_rendezvous(l.now, 0).is_empty());
+        assert_eq!(l.a.take_rendezvous(l.now, 1), vec![[2u8; 16]]);
         // el intervalo mínimo evita repetir el rendezvous
-        assert!(l.a.take_rendezvous(l.now).is_empty());
+        assert!(l.a.take_rendezvous(l.now, usize::MAX).is_empty());
     }
 
     #[test]
@@ -3508,8 +3512,8 @@ mod tests {
         let mut l = without_static_endpoints();
         l.a.peers[0].hold_until = Some(l.now + Duration::from_secs(30));
         assert!(l.a.on_tun(&v4(1, 2, b"x"), l.now, l.unix).is_empty());
-        assert_eq!(l.a.take_rendezvous(l.now), vec![[2; 16]]);
-        assert!(l.a.take_rendezvous(l.now).is_empty());
+        assert_eq!(l.a.take_rendezvous(l.now, usize::MAX), vec![[2; 16]]);
+        assert!(l.a.take_rendezvous(l.now, usize::MAX).is_empty());
         assert!(
             l.a.peers[0].pending.is_none(),
             "el sondeo ciego sigue frenado"
@@ -3558,11 +3562,11 @@ mod tests {
         assert_eq!(l.a.peers[0].path_name(l.now), "none");
         // El sondeo sigue frenado, pero el tráfico nuevo puede pedir pistas sin esperar 30 s.
         assert!(l.a.on_tun(&v4(1, 2, b"y"), l.now, l.unix).is_empty());
-        assert_eq!(l.a.take_rendezvous(l.now), vec![[2u8; 16]]);
+        assert_eq!(l.a.take_rendezvous(l.now, usize::MAX), vec![[2u8; 16]]);
         l.a.peers[0].rendezvous_wanted = true;
         l.now += Duration::from_secs(31);
         l.unix += 31;
-        assert_eq!(l.a.take_rendezvous(l.now), vec![[2u8; 16]]);
+        assert_eq!(l.a.take_rendezvous(l.now, usize::MAX), vec![[2u8; 16]]);
     }
 
     #[test]
@@ -3731,7 +3735,7 @@ mod tests {
         l.now += Duration::from_secs(60);
         l.a.on_network_change(l.now, None);
         assert!(l.a.take_relay_requests(l.now).is_empty());
-        assert!(l.a.take_rendezvous(l.now).is_empty());
+        assert!(l.a.take_rendezvous(l.now, usize::MAX).is_empty());
     }
 
     #[test]
