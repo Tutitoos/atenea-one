@@ -279,6 +279,34 @@ async fn token_cannot_read_join_code() {
         )
         .await;
     r.error(StatusCode::FORBIDDEN, "forbidden");
+    // Ni aparece entre los miembros de la organización ni se puede quitar como si fuera una persona.
+    let members = t
+        .json(
+            "GET",
+            &format!("/api/v1/orgs/{org}/members"),
+            Some(&owner),
+            json!(null),
+        )
+        .await;
+    assert_eq!(members.status, StatusCode::OK);
+    assert!(
+        members
+            .json
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|m| m["user_id"] != service_user.to_string()),
+        "{}",
+        members.json
+    );
+    t.json(
+        "DELETE",
+        &format!("/api/v1/orgs/{org}/members/{service_user}"),
+        Some(&owner),
+        json!(null),
+    )
+    .await
+    .error(StatusCode::FORBIDDEN, "forbidden");
     get(&t, &format!("/api/v1/networks/{net}/join-code"), &token)
         .await
         .error(StatusCode::FORBIDDEN, "forbidden");

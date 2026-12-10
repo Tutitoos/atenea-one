@@ -359,7 +359,7 @@ Decisiones y alternativas: [ADR-015](../architecture/ADR-015-bloque-b-miembros-y
 
 ### Miembros y privacidad
 
-`GET /api/v1/orgs/{org}/members` devuelve `Member[]`, y PUT/POST devuelven `200 Member`:
+`GET /api/v1/orgs/{org}/members` devuelve `Member[]` (solo personas: sin los usuarios internos de los tokens de servicio), y PUT/POST devuelven `200 Member`:
 
 ```json
 {"user_id":"00000000-0000-4000-8000-000000000001","role":"member","display_name":"Alicia","email":"alice@example.test"}
@@ -441,7 +441,7 @@ La migración `0009_service_tokens.sql` añade `users.kind` (`oidc` por defecto,
 Uso: `Authorization: Bearer atsvc_…` en cualquier `GET` de lectura de administración, con el alcance de `member` (redes, dispositivos, rutas, DNS, políticas, auditoría, métricas, `/api/v1/server`). Sesión y token a la vez: gana la cookie. Reglas:
 
 - **Solo lectura:** cualquier método distinto de `GET`/`HEAD`/`OPTIONS` con un token `atsvc_` (incluidos `/api/v1/device/*` y `/api/v1/enroll`) → `403 service_token_read_only`, antes de tocar la base.
-- **Fuera de alcance:** `GET /api/v1/session`, `GET …/events` y todas las rutas `service-tokens` rechazan el token (`403`); `join-code` y la gestión de miembros exigen admin/owner (`403`). El usuario interno no se puede ascender con `PUT …/members/{user}` (`403`). Los correos de otros miembros siguen ocultos (ADR-015: es `member`).
+- **Fuera de alcance:** `GET /api/v1/session`, `GET …/events` y todas las rutas `service-tokens` rechazan el token (`403`); `join-code` y la gestión de miembros exigen admin/owner (`403`). El usuario interno no aparece en `GET …/members`, no se puede ascender con `PUT …/members/{user}` ni quitar con `DELETE …/members/{user}` (`403`): el token se revoca en `service-tokens`. Los correos de otros miembros siguen ocultos (ADR-015: es `member`).
 - **Fallos indistinguibles:** token desconocido, caducado o revocado → `401 invalid_session`. La validez se consulta por petición; no hay caché.
 - **Límite:** `service_per_minute` (`ATENEA_CP_SERVICE_PER_MINUTE`, por defecto 120) por token, `429 rate_limited`, aplicado tras autenticar. Auditoría `service_token.use` como mucho una vez por token y hora, sin cuerpo ni cabeceras.
 
