@@ -256,7 +256,7 @@
      `pre *` guard keeps this off the code inside a fenced block, which
      Expressive Code owns. */
   .sl-markdown-content code:not(:where(.not-content *, pre *)) {
-    border-radius: 0;
+    border-radius: var(--radius);
     color: var(--color-gray-100);
   }
 
@@ -289,7 +289,7 @@
   /* Square the step bullet. Its surface and its 1px ring already resolve to the
      panel and the strong rule through the gray ramp. */
   .sl-steps > li::before {
-    border-radius: 0;
+    border-radius: var(--radius);
   }
 }
 
@@ -357,16 +357,16 @@
      Zeroing the two local properties squares the frame, the header and the tab;
      `pre` and its scrollbar track compute the same sum themselves. */
   .expressive-code .frame {
-    --header-border-radius: 0;
-    --tab-border-radius: 0;
-    border-radius: 0;
+    --header-border-radius: var(--radius);
+    --tab-border-radius: var(--radius);
+    border-radius: var(--radius);
   }
 
   .expressive-code .frame pre,
   .expressive-code .frame pre::-webkit-scrollbar,
   .expressive-code .frame pre::-webkit-scrollbar-track,
   .expressive-code .frame pre::-webkit-scrollbar-thumb {
-    border-radius: 0;
+    border-radius: var(--radius);
   }
 
   /* The caption is left-aligned behind its dot, as on the landing, rather than
@@ -395,7 +395,7 @@
   :where(.expressive-code .copy) button {
     width: 2rem;
     height: 2rem;
-    border-radius: 0;
+    border-radius: var(--radius);
     opacity: 1;
   }
 
@@ -467,7 +467,7 @@
      Starlight marks `.large` and sets to 16px/600: `find_cross_repo_consumers`
      is 25 characters and still fits the indented column at 13px mono. */
   :where(#starlight__sidebar) a {
-    border-radius: 0;
+    border-radius: var(--radius);
     color: var(--color-gray-300);
     font-size: var(--sl-text-xs);
     font-weight: 400;
@@ -496,7 +496,7 @@
      the panel behind a 1px rule, not a light circle. */
   starlight-menu-button button {
     border: 1px solid var(--color-rule-strong);
-    border-radius: 0;
+    border-radius: var(--radius);
     background-color: var(--color-panel);
     color: var(--color-gray-300);
   }
@@ -561,7 +561,7 @@
      the same hairline as everything else. */
   :where(#starlight__mobile-toc) .toggle {
     border-color: var(--color-rule-strong);
-    border-radius: 0;
+    border-radius: var(--radius);
     background-color: var(--color-panel);
     color: var(--color-gray-300);
   }
@@ -583,7 +583,7 @@
   }
 
   .right-sidebar-panel a {
-    border-radius: 0;
+    border-radius: var(--radius);
     color: var(--color-gray-400);
   }
 
@@ -613,7 +613,7 @@
      so an aside reads as one component with a marked severity. */
   .starlight-aside {
     border-inline-start-width: 2px;
-    border-radius: 0;
+    border-radius: var(--radius);
     padding: 0.875rem 1rem;
     color: var(--color-gray-300);
   }
@@ -641,7 +641,7 @@
      rule, with a mono placeholder because what gets typed here is identifiers. */
   site-search button[data-open-modal] {
     border-color: var(--color-rule-strong);
-    border-radius: 0;
+    border-radius: var(--radius);
     background-color: var(--color-panel);
     color: var(--color-gray-400);
     font-size: var(--sl-text-xs);
@@ -656,7 +656,7 @@
   /* The shortcut hint nests a kbd per key inside an outer kbd, so one selector
      covers both. */
   site-search kbd {
-    border-radius: 0;
+    border-radius: var(--radius);
     background-color: var(--color-raise);
     color: var(--color-gray-400);
     font-family: var(--font-mono);
@@ -664,7 +664,7 @@
 
   site-search dialog {
     border-color: var(--color-rule);
-    border-radius: 0;
+    border-radius: var(--radius);
     background-color: var(--color-panel);
   }
 
@@ -677,15 +677,15 @@
     --pagefind-ui-background: var(--color-panel);
     --pagefind-ui-border: var(--color-rule);
     --pagefind-ui-tag: var(--color-raise);
-    --pagefind-ui-border-radius: 0;
-    --pagefind-ui-image-border-radius: 0;
+    --pagefind-ui-border-radius: var(--radius);
+    --pagefind-ui-image-border-radius: var(--radius);
   }
 
   /* Starlight rounds the first and last row of each result group with a
      property of its own; these are the two rules that use it. */
   #starlight__search .pagefind-ui__result-inner > :first-child,
   #starlight__search .pagefind-ui__result-inner > :last-child {
-    border-radius: 0;
+    border-radius: var(--radius);
   }
 }
 
@@ -702,7 +702,7 @@
   .sl-markdown-content .sl-link-button,
   .sl-markdown-content .sl-badge,
   .pagination-links a {
-    border-radius: 0;
+    border-radius: var(--radius);
   }
 
   /* A card is a panel behind a hairline, like the landing's figures. */
