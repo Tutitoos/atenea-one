@@ -83,6 +83,19 @@ it.each([false, true])('guarda el ajuste de conexiones automáticas solo al puls
   }));
   expect(await screen.findByText('Acción completada.')).toBeVisible();
 });
+it('mantiene la casilla marcada mientras se refresca tras guardar', async () => {
+  mockGet();
+  vi.spyOn(api, 'PATCH').mockResolvedValue({ data: { ...network, auto_connect: true }, response: new Response() });
+  let finish = () => {};
+  const refresh = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
+  const user = userEvent.setup();
+  wrap(<Settings refresh={refresh}/>);
+  await user.click(screen.getByRole('checkbox', { name: autoConnectLabel }));
+  await user.click(screen.getByRole('button', { name: 'Guardar conexiones automáticas' }));
+  await waitFor(() => expect(refresh).toHaveBeenCalled());
+  expect(screen.getByRole('checkbox', { name: autoConnectLabel })).toBeChecked();
+  finish();
+});
 it('mantiene el cambio sin guardar y muestra el error si el servidor rechaza la actualización', async () => {
   mockGet();
   vi.spyOn(api, 'PATCH').mockRejectedValue(new Error('Servidor no disponible.'));
