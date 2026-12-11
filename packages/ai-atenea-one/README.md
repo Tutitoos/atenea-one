@@ -41,7 +41,7 @@ El token no se escribe en logs ni en respuestas de las tools. No lo pegues en co
 
 - **omp:** instala el directorio de este paquete como plugin local (`.omp-plugin/marketplace.json`, `package.json#omp`).
 - **Claude Code:** plugin local desde este directorio (`.claude-plugin/plugin.json`; el MCP se declara en `.mcp.json`).
-- **Codex:** plugin local desde este directorio (`.codex-plugin/plugin.json`); lanza el MCP con `scripts/launch-codex-mcp.ts`, que reinstala las dependencias si el plugin se materializó sin `node_modules`.
+- **Codex:** plugin local desde este directorio (`.codex-plugin/plugin.json`); lanza el MCP con `scripts/launch-codex-mcp.ts`. Si el plugin llega sin `node_modules`, el lanzador instala con `pnpm install --frozen-lockfile --prod --ignore-scripts` (o `npm ci --omit=dev --ignore-scripts`) solo si hay `pnpm-lock.yaml` o `package-lock.json` junto al `package.json`. Sin lockfile **falla con un mensaje** en vez de resolver versiones libremente: o se instala desde el monorepo (`pnpm install --frozen-lockfile`) antes de materializar el plugin, o se incluye un lockfile con él.
 
 Instalar en cada cliente es una acción local explícita del usuario; nada se publica ni despliega desde el repositorio.
 

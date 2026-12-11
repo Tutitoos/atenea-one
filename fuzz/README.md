@@ -14,6 +14,8 @@ romperse. El `target` se cachea en el volumen Docker `atenea-fuzz-target`. El co
 `fuzz/seeds/<objetivo>/` (se copian al corpus al ejecutar) y reproductores mínimos de fallos ya corregidos
 en `fuzz/regressions/<objetivo>/` (procedimiento en `fuzz/regressions/README.md`).
 
+Cada entrada tiene 25 s de tiempo y el proceso 2 GiB de memoria (`-timeout=25 -rss_limit_mb=2048`): una entrada colgada falla en segundos, no tras los 20 minutos por defecto de libFuzzer.
+
 ## Objetivos
 
 | Objetivo | Comprueba |
@@ -24,9 +26,8 @@ en `fuzz/regressions/<objetivo>/` (procedimiento en `fuzz/regressions/README.md`
 | `session_decrypt` | Recibe DATA wire-v2 completo; `decrypt` no entra en pánico y un fallo no avanza la ventana ni confirma la sesión |
 | `hex_decode` | `hex::decode` coincide con un modelo y hace ida y vuelta |
 | `signed_config_verify` | Entrada estructurada: el arnés **firma** con claves fijas de fuzz (certificado y cuerpo arbitrario), de modo que se alcanzan los pasos posteriores a la firma. Lo aceptado es canónico, del dispositivo, sin rollback de versión/serie/hora, con ≤ 2 anclas procedentes del estado o del `next_anchor`, persistible y re-aceptable de forma idempotente |
-| `device_config_parse` | `DeviceConfig::parse` no entra en pánico; lo aceptado se recodifica con los mismos bytes |
 | `cert_bundle_state_parse` | Parsers de `IssuerCert`, `DeviceBundle` y `AgentState`: sin pánico; lo aceptado se recodifica idéntico |
-| `config_v2_parse` | Configuración v2 y dominios DNS: parseo estricto y representación única |
+| `config_v2_parse` | `DeviceConfig::parse` sin pánico y lo aceptado se recodifica con los mismos bytes (codificación única); dominios DNS válidos y `valid_domain` estricto |
 | `ip_classify` | `classify` y `Policy::allows` sobre paquetes arbitrarios: sin pánico; una política sin reglas deniega |
 | `stun_parse` | STUN: sin pánico; lo aceptado se recodifica de forma equivalente y los candidatos saneados cumplen las reglas |
 | `relay_parse` | Relay (`parse`, `RelayToken::parse`, `FrameDecoder`): sin pánico; un token aceptado se recodifica idéntico y el decodificador no acumula de más |
@@ -54,7 +55,7 @@ en `fuzz/regressions/<objetivo>/` (procedimiento en `fuzz/regressions/README.md`
   de producción ni depender de un índice aleatorio concreto.
 - `authorization_parse`: las semillas (`fuzz/seeds/authorization_parse/`) son sintéticas (claves y firmas inventadas): una cabecera válida, el hex en mayúsculas, `ts=0`, `ts` con cero a la izquierda y un campo extra. Sin ellas el objetivo no alcanza un parseo correcto: la longitud exacta de los campos hex es difícil de adivinar a ciegas.
 - `proxy_v2_parse`: el primer byte decide si el origen es loopback (bit 0 = 0) y el resto es el flujo. Semillas sintéticas: TCP4 y TCP6 desde loopback, TCP4 desde un origen no loopback, LOCAL, TLV y cabecera truncada. Para probarlo se hizo `proxy` genérica sobre el lector (`AsyncRead`) y se reexportó oculta (`#[doc(hidden)]`) junto con `State`; el relay en ejecución no cambia.
-- `relay_state`: el arnés tiene claves fijas y públicas (coordinator y dispositivos): **solo** para fuzzing. Las banderas de la operación ALLOC alteran relay, token (caducado, vida excesiva, bytes), cookie, `ts` y firma de la prueba de posesión. Es lento (firma Ed25519 por ALLOC): unas 370 ejecuciones/s. Control negativo hecho: con una mutación del relay que envía PEER_STATE al origen en vez de a la pareja, otra con el tope por origen desplazado en uno y otra con el origen loopback sin comprobar en PROXY, el fuzzing las detecta en segundos; sin ellas, 0 fallos.
+- `relay_state`: el arnés tiene claves fijas y públicas (coordinator y dispositivos): **solo** para fuzzing. Las semillas (`fuzz/seeds/relay_state/`) son secuencias sintéticas de bytes de `Unstructured`, generadas a mano: un par ALLOC válido con DATA reenviado en ambos sentidos, PING, avance de reloj y barridos (uno que expira solo una asignación y emite PEER_STATE), una baja con pareja, un par TCP con COOKIE_REQ UDP, un ALLOC por cada bandera de rechazo y los topes por origen, red y total. Las banderas de la operación ALLOC alteran relay, token (caducado, vida excesiva, bytes), cookie, `ts` y firma de la prueba de posesión. Es lento (firma Ed25519 por ALLOC): unas 370 ejecuciones/s. Control negativo hecho: con una mutación del relay que envía PEER_STATE al origen en vez de a la pareja, otra con el tope por origen desplazado en uno y otra con el origen loopback sin comprobar en PROXY, el fuzzing las detecta en segundos; sin ellas, 0 fallos.
 - `join_code_parse`: las semillas (`fuzz/seeds/join_code_parse/`) son sintéticas: los dos vectores fijos de
   `docs/protocol/join-code-v1.md` §5 (con y sin token), variantes válidas normalizadas (minúsculas, sin guiones)
   y entradas inválidas (truncadas, un carácter alterado, prefijo incorrecto, más de 512 caracteres, solo

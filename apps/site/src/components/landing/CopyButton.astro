@@ -22,6 +22,7 @@ const {
   data-copy={value}
   class={className}>{label}</button
 >
+<span class="sr-only" role="status" aria-live="polite" data-copy-status></span>
 
 <script>
   // Un listener por botón, enlazado una vez para todos los de la página.
@@ -39,17 +40,24 @@ const {
     }
 
     const label = button.textContent ?? "copiar";
+    const status = button.nextElementSibling;
+    if (!(status instanceof HTMLElement)) {
+      continue;
+    }
 
     button.addEventListener("click", () => {
       navigator.clipboard.writeText(value).then(
         () => {
           button.textContent = "copiado";
+          status.textContent = "Copiado";
           window.setTimeout(() => {
             button.textContent = label;
+            status.textContent = "";
           }, RESET_MS);
         },
         () => {
           button.textContent = "falló";
+          status.textContent = "No se pudo copiar";
         },
       );
     });

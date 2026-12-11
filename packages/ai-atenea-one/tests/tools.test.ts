@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ALLOWED_TEMPLATES, ApiError, Client } from "../mcp/client.ts";
 import { loadConfig } from "../mcp/config.ts";
-import { apiGet, getResource, search } from "../mcp/tools.ts";
+import { apiGet, getResource, registerTools, search } from "../mcp/tools.ts";
 import { D1, FakeClient, HOSTILE, NET1, NET2, dev } from "./fixtures.ts";
 
 const TOKEN = `atsvc_${"A".repeat(43)}`;
@@ -129,6 +129,21 @@ describe("Client", () => {
     expect(out.truncated).toBe(true);
   });
 
+  it("un 200 con cuerpo no JSON sale como error estructurado sin el cuerpo", async () => {
+    const c = mk(async () => new Response("<html>secreto-interno</html>", { status: 200 }));
+    const e: ApiError = await c.get("/api/v1/orgs").then(() => { throw new Error("debía fallar"); }, (err: ApiError) => err);
+    expect(e).toBeInstanceOf(ApiError);
+    expect(e).toMatchObject({ status: 200, code: "bad_body" });
+
+    const handlers: Record<string, (args: unknown) => Promise<unknown>> = {};
+    const server = { registerTool: (name: string, _cfg: unknown, h: (args: unknown) => Promise<unknown>) => { handlers[name] = h; } };
+    registerTools(server as never, c);
+    const out = (await handlers.atenea_api_get({ path: "/api/v1/orgs" })) as { isError: boolean; content: { text: string }[] };
+    expect(out.isError).toBe(true);
+    expect(JSON.parse(out.content[0].text)).toEqual({ error: { status: 200, code: "bad_body" } });
+    expect(JSON.stringify(out)).not.toContain("secreto-interno");
+  });
+
   it("token_never_appears_in_errors", async () => {
     const c1 = mk(async () => new Response(JSON.stringify({ error: { code: "invalid_session", message: TOKEN } }), { status: 401 }));
     const e1: ApiError = await c1.get("/api/v1/orgs").then(() => { throw new Error("debía fallar"); }, (e: ApiError) => e);
@@ -159,6 +174,15 @@ describe("atenea_api_get", () => {
     expect(Buffer.byteLength(out.text)).toBeLessThanOrEqual(1024 * 1024);
     const small = await apiGet({ get: async () => [1] } as never, { path: "/api/v1/orgs", query: { limit: 5 } });
     expect(small).toEqual({ truncated: false, data: [1] });
+  });
+
+  it("api_get_no_corta_un_caracter_multibyte_a_la_mitad", async () => {
+    // `{"x":"` ocupa 6 bytes y "€" 3: el byte 1 MiB cae dentro de un "€" y el corte no debe dejar U+FFFD.
+    const out = await apiGet({ get: async () => ({ x: "€".repeat(500_000) }) } as never, { path: "/api/v1/orgs" });
+    if (!out.truncated) throw new Error("un listado de 1,5 MB debe cortarse");
+    expect(out.text).not.toContain("\uFFFD");
+    expect(Buffer.byteLength(out.text)).toBeLessThanOrEqual(1024 * 1024);
+    expect(out.text.startsWith('{"x":"€')).toBe(true);
   });
 
   it("api_get_keeps_a_500_device_listing_whole", async () => {
@@ -205,5 +229,17 @@ describe("loadConfig", () => {
     const bad = { ATENEA_AI_URL: "https://control.example.test", ATENEA_AI_TOKEN: "secreto-raro" };
     expect(msg(() => loadConfig(bad, "/x"))).toMatch(/atsvc_/);
     expect(msg(() => loadConfig(bad, "/x"))).not.toContain("secreto-raro");
+  });
+
+  it("ATENEA_AI_URL solo admite un origen http(s), sin ruta, query, fragmento ni credenciales", () => {
+    for (const u of [
+      "https://control.example.test/base", "https://control.example.test/x?a=", "https://control.example.test/?",
+      "https://control.example.test/#x", "https://usuario@otro.example.test", "https://a:b@otro.example.test",
+      "ftp://control.example.test", "control.example.test",
+    ]) {
+      expect(msg(() => loadConfig({ ATENEA_AI_URL: u, ATENEA_AI_TOKEN: TOKEN }, "/nonexistent")), u).toMatch(/URL del control plane/);
+    }
+    expect(loadConfig({ ATENEA_AI_URL: "https://control.example.test/", ATENEA_AI_TOKEN: TOKEN }, "/x").url).toBe("https://control.example.test");
+    expect(loadConfig({ ATENEA_AI_URL: "http://127.0.0.1:8080", ATENEA_AI_TOKEN: TOKEN }, "/x").url).toBe("http://127.0.0.1:8080");
   });
 });

@@ -68,13 +68,6 @@ doc = false
 bench = false
 
 [[bin]]
-name = "device_config_parse"
-path = "fuzz_targets/device_config_parse.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
 name = "cert_bundle_state_parse"
 path = "fuzz_targets/cert_bundle_state_parse.rs"
 test = false
