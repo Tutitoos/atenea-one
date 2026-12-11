@@ -8,11 +8,14 @@ Atenea One es un producto en evaluación, sin auditoría independiente. **Instal
 
 ## Plataformas
 
-| Sistema                                     | Alcance                    | Paquete                         |
-| ------------------------------------------- | -------------------------- | ------------------------------- |
-| Linux (Debian 13, Ubuntu 24.04 o posterior) | Cliente y router de subred | `.deb` (amd64 y arm64)          |
-| macOS 11 o posterior                        | Solo cliente               | `.pkg` con cliente y aplicación |
-| Windows 10/11 x64                           | Solo cliente               | Instalador `.exe` único         |
+| Sistema                                     | Alcance                                                      | Paquete                         |
+| ------------------------------------------- | ------------------------------------------------------------ | ------------------------------- |
+| Linux (Debian 13, Ubuntu 24.04 o posterior) | Cliente y router de subred                                   | `.deb` (amd64 y arm64)          |
+| Linux (Debian 13, Ubuntu 24.04 o posterior) | Aplicación de escritorio, con el cliente de su misma versión | `.deb` de escritorio (amd64)    |
+| Linux (Fedora y derivadas)                  | Aplicación de escritorio, sin cliente                        | `.rpm` de escritorio (amd64)    |
+| macOS 11 o posterior                        | Cliente y aplicación                                         | `.pkg` con cliente y aplicación |
+| macOS 11 o posterior                        | Solo aplicación, sin cliente                                 | `.dmg` de escritorio            |
+| Windows 10/11 x64                           | Cliente, agente y aplicación                                 | Instalador `.exe` único         |
 
 Los clientes de macOS y Windows consumen rutas aprobadas y DNS dividido. El router que sirve subredes es siempre Linux. Los paquetes de macOS y Windows se publican **sin firma de desarrollador ni notarización**.
 
