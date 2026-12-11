@@ -9,6 +9,8 @@ package one.atenea.spike
  * Cada arranque es una [Run]: una parada solo marca la suya, y un arranque nuevo no hereda la parada del anterior.
  * Quien crea un recurso lo entrega con [adoptSession] o [adoptTunnel]; si devuelve `false` ya hubo una parada y el
  * recurso es suyo para cerrarlo (nadie más lo conoce).
+ * Los hilos que usan el descriptor se registran con [addUsers] y lo sueltan con [releaseUser]: si la parada llega antes,
+ * el último en soltarlo es quien lo cierra, así que nunca se cierra con un hilo aún leyendo o escribiendo.
  * Quien pide un arranque deja su respuesta en el [Run] ([request]) y la recibe al terminar ([finish]), una sola vez.
  */
 class TunnelLifecycle<S : Any, T : Any> {
@@ -20,6 +22,8 @@ class TunnelLifecycle<S : Any, T : Any> {
             internal set
         @Volatile internal var session: S? = null
         @Volatile internal var tunnel: T? = null
+        /** Hilos que usan el descriptor y aún no lo han soltado; solo se toca con el lock del ciclo de vida. */
+        internal var users = 0
         /** Quienes esperan el resultado de este arranque; solo se tocan con el lock del ciclo de vida. */
         internal val waiters = mutableListOf<(String?) -> Unit>()
 
@@ -68,16 +72,28 @@ class TunnelLifecycle<S : Any, T : Any> {
         if (run.stopped) false else { run.tunnel = tunnel; true }
     }
 
+    /** Registra los hilos que van a usar el descriptor antes de arrancarlos; `false` si ya hubo parada: no deben arrancar. */
+    fun addUsers(run: Run<S, T>, count: Int): Boolean = synchronized(lock) {
+        if (run.stopped) false else { run.users += count; true }
+    }
+
+    /** Un hilo del túnel suelta el descriptor. Devuelve el descriptor solo si era el último y la parada ya pasó. */
+    fun releaseUser(run: Run<S, T>): T? = synchronized(lock) {
+        run.users -= 1
+        if (run.users == 0 && run.stopped) run.tunnel.also { run.tunnel = null } else null
+    }
+
     /** Para el arranque en curso, sea el que sea (parada del usuario, `onRevoke`, `onDestroy`). */
     fun stopCurrent(): Resources<S, T> = synchronized(lock) { current?.let { stop(it) } ?: Resources(null, null) }
 
     /** Para solo [run]: si ya hay otro arranque, ese no se toca. */
     fun stop(run: Run<S, T>): Resources<S, T> = synchronized(lock) {
         run.stopped = true
-        val resources = Resources(run.session, run.tunnel)
+        val session = run.session
         run.session = null
-        run.tunnel = null
+        // Con hilos aún usando el descriptor, lo entrega el último que lo suelte (`releaseUser`): nunca se cierra bajo ellos.
+        val tunnel = if (run.users == 0) run.tunnel.also { run.tunnel = null } else null
         if (current === run) current = null
-        resources
+        Resources(session, tunnel)
     }
 }

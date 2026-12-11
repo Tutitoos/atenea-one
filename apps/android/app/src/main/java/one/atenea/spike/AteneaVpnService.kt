@@ -96,6 +96,17 @@ class AteneaVpnService : VpnService() {
         super.onRevoke()
     }
 
+    /** Hilo que usa el descriptor del túnel: al terminar lo suelta, y el último que lo suelta lo cierra si ya hubo parada. */
+    private fun tunnelThread(run: TunnelLifecycle.Run<Session, ParcelFileDescriptor>, name: String, body: () -> Unit) {
+        thread(name = name) {
+            try {
+                body()
+            } finally {
+                runCatching { lifecycle.releaseUser(run)?.close() }
+            }
+        }
+    }
+
     // El túnel debe sobrevivir con la app en segundo plano: servicio en primer plano de tipo `specialUse` (el subtipo
     // está en el manifiesto). Se llama antes de lanzar el arranque; `close` lo deja al parar.
     private fun enterForeground() {
@@ -174,11 +185,13 @@ class AteneaVpnService : VpnService() {
             return "Se desconectó antes de terminar de conectar."
         }
         Log.i(TAG, "VPN establecida")
+        // Los dos hilos del túnel usan el descriptor: el último que termine lo cierra (`TunnelLifecycle.stop` y `releaseUser`).
+        if (!lifecycle.addUsers(run, 2)) return "Se desconectó antes de terminar de conectar."
 
         // `Os.read` y `Os.write` en vez de FileInputStream: el descriptor del TUN puede ser no
         // bloqueante, y `FileInputStream` lo tomó por fin de fichero (devolvió 0 al instante).
         val fd = pfd.fileDescriptor
-        thread(name = "atenea-tun-in") {
+        tunnelThread(run, "atenea-tun-in") {
             val buf = ByteArray(65_535)
             try {
                 while (!run.stopped) {
@@ -197,7 +210,7 @@ class AteneaVpnService : VpnService() {
             }
             if (!run.stopped) tun.endInput() // el descriptor murió: el motor pasa a Failed
         }
-        thread(name = "atenea-tun-out") {
+        tunnelThread(run, "atenea-tun-out") {
             try {
                 while (true) {
                     val p = tun.nextOutbound() ?: break
