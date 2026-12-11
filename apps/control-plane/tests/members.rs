@@ -486,7 +486,7 @@ async fn quitar_a_un_miembro_le_cierra_la_red_y_solo_el_propietario_invita() {
 }
 
 #[tokio::test]
-async fn la_organizacion_personal_tiene_tope_de_redes_y_dispositivos() {
+async fn las_cuotas_cuentan_por_cuenta_propietaria_en_cualquier_organizacion() {
     let Some(t) = TestApp::configured(Config {
         enroll_per_minute: 10_000,
         personal_max_networks: 1,
@@ -539,12 +539,32 @@ async fn la_organizacion_personal_tiene_tope_de_redes_y_dispositivos() {
         StatusCode::CREATED
     );
 
-    // Una organización normal no tiene esos topes.
+    // Otra organización de la misma cuenta no da otro cupo de redes...
     let org2 = t.org(&owner).await;
-    t.network(&owner, org2, &root, "10.63.0.0/24", "fd63::/64")
+    t.json(
+        "POST",
+        &format!("/api/v1/orgs/{org2}/networks"),
+        Some(&owner),
+        json!({"name":"tercera","ipv4_cidr":"10.63.0.0/24","ipv6_cidr":"fd63::/64","root_anchor":hex::encode(root.verifying_key().to_bytes())}),
+    )
+    .await
+    .error(StatusCode::CONFLICT, "network_limit");
+    // ...pero otra cuenta tiene el suyo, aunque su organización no sea la personal; y el tope de dispositivos por
+    // red también vale en ella.
+    let other = t.user().await;
+    let org3 = t.org(&other).await;
+    let net3 = t
+        .network(&other, org3, &root, "10.64.0.0/24", "fd64::/64")
         .await;
-    t.network(&owner, org2, &root, "10.64.0.0/24", "fd64::/64")
-        .await;
+    let token = t.token(&other, net3, false).await;
+    assert_eq!(
+        t.enroll(&token, &Device::new()).await.status,
+        StatusCode::CREATED
+    );
+    let token = t.token(&other, net3, false).await;
+    t.enroll(&token, &Device::new())
+        .await
+        .error(StatusCode::CONFLICT, "device_limit");
     t.finish().await;
 }
 

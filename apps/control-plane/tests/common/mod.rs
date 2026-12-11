@@ -31,6 +31,10 @@ impl TestApp {
     pub async fn new() -> Option<Self> {
         Self::configured(Config {
             enroll_per_minute: 10000,
+            // Las cuotas de ADR-028 D4 valen en toda organización: los tests de escala y de varias redes no deben
+            // toparse con ellas; las que las prueban usan `configured` con topes propios.
+            personal_max_networks: 1000,
+            personal_max_devices: 10_000,
             ..Config::default()
         })
         .await

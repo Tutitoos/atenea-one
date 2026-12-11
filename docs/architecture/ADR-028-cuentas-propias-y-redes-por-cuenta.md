@@ -59,6 +59,8 @@ Servicio abierto sin verificación, así que los límites son la defensa:
 
 Sigue sin haber prueba de persona (captcha o similar); se anota como riesgo residual.
 
+**Adenda (2026-12-11): las cuotas cuentan por cuenta propietaria, no por organización personal.** La redacción original las dejaba solo en la organización personal y cualquier cuenta puede crear organizaciones normales (`POST /orgs`), así que bastaba crear otra para esquivarlas. Ahora: las **redes** se suman entre todas las organizaciones de las que una cuenta es `owner` (`409 network_limit` si algún `owner` de la organización ya está en el tope) y los **dispositivos** se limitan por red en cualquier organización (`409 device_limit`). No se migra nada: quien ya tenga más de lo permitido lo conserva y solo se impide crear más; el operador puede subir los topes con `ATENEA_CP_PERSONAL_MAX_NETWORKS` y `ATENEA_CP_PERSONAL_MAX_DEVICES`, que conservan su nombre por compatibilidad. Una organización con varios `owner` queda bloqueada si cualquiera de ellos está en el tope (decisión conservadora, sin atribuir cada red a quien la creó, dato que no se guarda).
+
 ### D5. Organización personal automática
 
 Al crear una cuenta (local u OIDC) se crea una organización personal de la que es `owner`. Las redes que cree cuelgan de ella. **No cambia el esquema de organizaciones ni de redes.** La organización personal no admite añadir miembros (sería saltarse D6): las invitaciones van por red.
