@@ -141,7 +141,7 @@ class AteneaVpnService : VpnService() {
             return "Se desconectó antes de terminar de conectar."
         }
         live = s
-        Log.i(TAG, "motor arrancado: ${s.status()}")
+        if (BuildConfig.DEBUG) Log.d(TAG, "motor arrancado: ${s.status()}")
 
         // El motor aplica la configuración firmada y deja en `network_state` lo que hay que montar.
         val deadline = System.currentTimeMillis() + 30_000
@@ -157,10 +157,10 @@ class AteneaVpnService : VpnService() {
         }
         if (run.stopped) return "Se desconectó antes de terminar de conectar."
         if (net.addrs.isEmpty()) {
-            Log.e(TAG, "sin configuración vigente tras 30 s: ${s.status()}")
+            Log.e(TAG, "sin configuración vigente tras 30 s")
             return "El servidor no ha dado una configuración vigente en 30 s: ¿está aprobado este dispositivo?"
         }
-        Log.i(TAG, "red pedida: $net")
+        Log.i(TAG, "red pedida: ${net.addrs.size} direcciones, ${net.routes.size} rutas, ${net.dnsServers.size} DNS, MTU ${net.mtu}")
 
         val builder = Builder().setSession("Atenea").setMtu(net.mtu.toInt())
         for (a in net.addrs) {
@@ -231,7 +231,7 @@ class AteneaVpnService : VpnService() {
             var tick = 0
             while (!run.stopped) {
                 val st = s.status()
-                if (st != last) { Log.i(TAG, "estado: $st"); last = st }
+                if (st != last) { if (BuildConfig.DEBUG) Log.d(TAG, "estado: $st"); last = st }
                 if (st is StatusSnapshot.Failed) {
                     // El motor terminó (p. ej. el descriptor murió): sin esto el servicio seguía «conectado» y bloqueaba otro arranque.
                     Log.e(TAG, "motor fallido: ${st.reason}")
