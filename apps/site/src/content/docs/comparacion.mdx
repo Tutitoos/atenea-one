@@ -45,7 +45,7 @@ Atenea One no tiene una flota global de relays: la latencia por relay depende de
 
 En los tres hay una pieza que autoriza dispositivos, y comprometerla tiene consecuencias distintas:
 
-- **Atenea One** separa la raíz (fuera de línea) del emisor (en el servidor). Un emisor comprometido puede autorizar identidades hasta que caduque su certificado, acotado en tiempo y serial.
+- **Atenea One** tiene dos modos de custodia de la raíz, que se fijan al crear la red. En una red **gestionada** (por defecto) el servidor guarda la raíz cifrada y firma el certificado de emisor, así que quien comprometa el servidor puede emitir por esa red. Con **raíz propia** la raíz queda fuera del servidor y un emisor comprometido puede autorizar identidades hasta que caduque su certificado, acotado en tiempo y serial.
 - **Tailscale** confía por defecto en su coordinación para repartir claves de nodo. Tailnet Lock, opcional, mueve esa confianza a nodos firmantes tuyos con un modelo de confianza en el primer uso.
 - **ZeroTier** hace del controller la autoridad de certificación de la red: con su clave secreta se pueden emitir configuraciones fraudulentas.
 

@@ -18,13 +18,13 @@ Atenea One es un MVP administrable en laboratorio, **sin revisión criptográfic
 
 ## Visión general
 
-El sistema tiene tres partes: un **servidor** que tú operas, los **agentes** que corren en cada dispositivo y una **raíz de firma** que vive fuera del servidor.
+El sistema tiene tres partes: un **servidor** que tú operas, los **agentes** que corren en cada dispositivo y una **raíz de firma**. La raíz la custodia el servidor, cifrada, en las redes gestionadas (por defecto) y vive fuera de él en las de raíz propia.
 
 <Components />
 
 | Pieza | Qué hace | Confianza |
 | --- | --- | --- |
-| **Control plane y panel** | Crea redes, aprueba dispositivos, rutas y políticas, y firma las configuraciones con la clave del emisor. Autentica a los administradores con OIDC | Autoriza: su compromiso se acota por el certificado del emisor |
+| **Control plane y panel** | Crea redes, aprueba dispositivos, rutas y políticas, y firma las configuraciones con la clave del emisor. En las redes gestionadas también custodia la raíz cifrada y firma el certificado de emisor. Autentica a los administradores con OIDC | Autoriza: con raíz propia su compromiso se acota por el certificado del emisor; en una red gestionada, quien lo comprometa puede emitir por ella |
 | **Coordinator + STUN** | Anuncios de presencia, rendezvous y descubrimiento de la dirección pública. No consulta la base de datos del control plane | Sin confianza para confidencialidad ni integridad |
 | **Relay** | Reenvía datagramas ya cifrados entre dos agentes, por UDP o por TLS/TCP | Sin confianza: ve direcciones, tamaños y tiempos |
 | **HAProxy y Caddy** | Entrada compartida: HAProxy enruta TCP 443 por SNI y ALPN; Caddy sirve el panel y la API con TLS | Sin confianza para el tráfico de aplicación |
@@ -49,14 +49,16 @@ Un agente no pregunta a un servidor "¿puedo hablar con B?". Obedece una **confi
 
 <TrustChain />
 
-- **La raíz** se genera en una estación de administración, **nunca en un host expuesto**, y solo firma certificados de emisor. Su clave pública es el ancla que cada agente guarda al unirse. Antes del piloto se exige un token hardware; la elección de hardware sigue pendiente.
+- **La raíz** solo firma certificados de emisor. Su clave pública es el ancla que cada agente guarda al unirse. Se custodia de uno de dos modos, que se fija al crear la red y no cambia (ADR-029):
+  - **Gestionada (por defecto).** El servidor genera la raíz, y firma y renueva solo el certificado de emisor; el usuario no ve ninguna clave. La raíz se guarda cifrada en la base con XChaCha20-Poly1305 (con el identificador de la red como dato asociado) y una clave de envoltura que vive en un fichero aparte, fuera de la base y de sus copias. Solo se descifra en memoria al firmar y se borra después. Sin esa clave el servidor no crea redes gestionadas. Quien comprometa el servidor, o su proceso junto con esa clave, puede emitir por cualquier red gestionada; una copia de la base sin la clave no revela las raíces, y perder la clave equivale a perder todas las raíces gestionadas.
+  - **Raíz propia (avanzado, `root_mode: own`).** La raíz se genera en una estación de administración, **nunca en un host expuesto**, y el servidor solo conoce su ancla y el certificado de emisor que firmas tú. No puede crear certificados de emisor nuevos por esa red, aunque con el vigente sigue firmando configuraciones hasta que caduque. Antes del piloto se exige un token hardware; la elección de hardware sigue pendiente.
 - **El emisor** vive en el servidor y firma la configuración de cada dispositivo. Su certificado lleva una clave pública, un `issuer_serial` monótono, el ámbito de red y una validez (30 días en laboratorio).
 - **El agente** persiste el mayor serial y la mayor `version` vistos y rechaza los menores. Admite hasta **dos anclas** para rotar la raíz sin cortar el servicio.
 
 Qué protege esto y qué no:
 
 - Protege frente a un emisor falso, un control plane sustituido o un atacante en la red que sirva configuraciones.
-- No protege frente a la raíz comprometida (no hay recuperación automática: hay que reincorporar cada dispositivo), ni frente a un emisor mientras su certificado sea válido.
+- No protege frente a la raíz comprometida (no hay recuperación automática: hay que reincorporar cada dispositivo), ni frente a un emisor mientras su certificado sea válido. En una red gestionada tampoco protege frente a un servidor comprometido, que puede firmar certificados de emisor nuevos.
 
 ### Qué lleva la configuración
 
@@ -199,7 +201,7 @@ macOS y Windows son solo clientes: consumen rutas y DNS, pero no sirven subredes
 | Se revoca un dispositivo | Los pares que alcanzan al emisor lo dejan de aceptar en 60 s más el tiempo de recarga; un dispositivo aislado se corta solo a los 330 s como máximo |
 | El emisor cae más de unos 5 minutos | Los leases caducan y **todos los túneles caen**: falla cerrado. Vuelven al recuperar el emisor |
 | El reloj retrocede | El agente lo trata como anomalía y deniega hasta que se corrija: el reloj es parte de la seguridad |
-| Se pierde o compromete la raíz | No hay recuperación automática: hay que reincorporar cada dispositivo con un ancla nueva |
+| Se pierde o compromete la raíz (en una red gestionada, también si se pierde la clave de envoltura) | No hay recuperación automática: hay que reincorporar cada dispositivo con un ancla nueva |
 | Se reinicia un agente | Reconecta bajo demanda: en laboratorio, 0,34 s de media con un par conocido y 5,13 s con uno nuevo |
 
 La revocación nunca es inmediata. La garantía es una cota, no un instante.
