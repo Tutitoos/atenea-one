@@ -325,16 +325,29 @@ pub async fn request_join(
         Json(json!({"device_id":dev,"network_id":net,"status":"pending"})),
     ))
 }
+/// `?revocados=0` omite los dispositivos revocados (que nunca se borran y crecen sin límite en redes con rotación);
+/// `1` o ausente, el inventario completo.
+#[derive(Deserialize)]
+pub struct ListQuery {
+    revocados: Option<String>,
+}
 pub async fn list(
     State(s): State<AppState>,
     Path(net): Path<Uuid>,
+    Query(q): Query<ListQuery>,
     h: HeaderMap,
 ) -> Result<Json<Value>, ApiError> {
+    let with_revoked = match q.revocados.as_deref() {
+        None | Some("1") => true,
+        Some("0") => false,
+        _ => return Err(ApiError::bad("invalid_request")),
+    };
     networks::access(&s, &h, net, false).await?;
     let rows = sqlx::query(
-        "SELECT d.id,d.enrolled_by_device,d.name,d.role,d.name_source,d.hostname,d.services,d.services_at,d.versions,d.versions_at,d.status,d.join_origin,d.bundle,d.endpoints,d.enrolled_at,d.approved_at,d.revoked_at,d.last_config_at,(SELECT host(addr) FROM ip_allocations WHERE device_id=d.id AND family=4) ipv4,(SELECT host(addr) FROM ip_allocations WHERE device_id=d.id AND family=6) ipv6,r.reported_at,r.nat_mapping,r.paths,r.forwarding_ok,r.dns,r.routes,GREATEST(0,floor(extract(epoch FROM now()-r.reported_at))::bigint) age_secs FROM devices d LEFT JOIN device_reports r ON r.device_id=d.id WHERE d.network_id=$1 ORDER BY d.id",
+        "SELECT d.id,d.enrolled_by_device,d.name,d.role,d.name_source,d.hostname,d.services,d.services_at,d.versions,d.versions_at,d.status,d.join_origin,d.bundle,d.endpoints,d.enrolled_at,d.approved_at,d.revoked_at,d.last_config_at,(SELECT host(addr) FROM ip_allocations WHERE device_id=d.id AND family=4) ipv4,(SELECT host(addr) FROM ip_allocations WHERE device_id=d.id AND family=6) ipv6,r.reported_at,r.nat_mapping,r.paths,r.forwarding_ok,r.dns,r.routes,GREATEST(0,floor(extract(epoch FROM now()-r.reported_at))::bigint) age_secs FROM devices d LEFT JOIN device_reports r ON r.device_id=d.id WHERE d.network_id=$1 AND ($2 OR d.status<>'revoked') ORDER BY d.id",
     )
     .bind(net)
+    .bind(with_revoked)
     .fetch_all(&s.pool)
     .await?;
     let mut out = Vec::new();

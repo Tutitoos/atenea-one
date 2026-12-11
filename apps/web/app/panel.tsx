@@ -60,7 +60,7 @@ function Dashboard() {
     queryFn: () => result(api.GET('/api/v1/networks/{net}', { params: { path: { net } } })),
   });
   const devices = useQuery({ queryKey: ['network', net, 'devices'], enabled: !!session.data && !!net,
-    queryFn: () => result(api.GET('/api/v1/networks/{net}/devices', { params: { path: { net } } })) });
+    queryFn: () => result(api.GET('/api/v1/networks/{net}/devices', { params: { path: { net }, query: { revocados: '0' } } })) });
   const pending = devices.data?.filter(device => device.status === 'pending').length ?? 0;
   // Enlace directo desde escritorio: sin org se deduce de la red (la misma consulta de detalle, sin duplicarla); el
   // resto de parámetros (sección, filtros) se conserva.

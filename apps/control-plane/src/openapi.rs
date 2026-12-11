@@ -1213,6 +1213,16 @@ pub fn document() -> OpenApi {
                     .description(Some("0: código sin bloque de conectividad (clientes anteriores a la v0.1.9); 1 u omitido: con el bloque si el servidor lo tiene configurado. Cualquier otro valor: 400 invalid_request.")),
             );
         }
+        if id == "listDevices" {
+            operation = operation.parameter(
+                ParameterBuilder::new()
+                    .name("revocados")
+                    .parameter_in(ParameterIn::Query)
+                    .required(Required::False)
+                    .schema(Some(choices(&["0", "1"])))
+                    .description(Some("0: omite los dispositivos revocados (nunca se borran y crecen sin límite en redes con rotación); 1 u omitido: inventario completo. Cualquier otro valor: 400 invalid_request.")),
+            );
+        }
         if id == "oidcCallback" {
             for (name, required) in [("state", true), ("code", false), ("error", false)] {
                 operation = operation.parameter(

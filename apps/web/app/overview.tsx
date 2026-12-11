@@ -31,7 +31,6 @@ export function Overview({ net, network, devices, elapsed, canEdit, enroll }: Se
     <Card title="Dispositivos"><Status query={devices}/>{rows && <dl className="counts">
       <div><dt>Aprobados</dt><dd>{rows.filter(device => device.status === 'approved').length}</dd></div>
       <div><dt>Pendientes</dt><dd>{pending}</dd></div>
-      <div><dt>Revocados</dt><dd>{rows.filter(device => device.status === 'revoked').length}</dd></div>
       <div><dt>Conectados</dt><dd>{rows.filter(device => connection(device.report, elapsed) === 'online').length}</dd></div>
     </dl>}</Card>
     <Card title="Solicitudes pendientes"><Status query={devices}/>{rows && (pending ? <>
