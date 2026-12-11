@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ALLOWED_TEMPLATES, ApiError, Client } from "../mcp/client.ts";
 import { loadConfig } from "../mcp/config.ts";
-import { apiGet, getResource, search } from "../mcp/tools.ts";
+import { apiGet, getResource, registerTools, search } from "../mcp/tools.ts";
 import { D1, FakeClient, HOSTILE, NET1, NET2, dev } from "./fixtures.ts";
 
 const TOKEN = `atsvc_${"A".repeat(43)}`;
@@ -89,6 +89,21 @@ describe("Client", () => {
     expect(init?.method).toBe("GET");
     expect((init?.headers as Record<string, string>).Authorization).toBe(`Bearer ${TOKEN}`);
     expect(init?.redirect).toBe("error");
+  });
+
+  it("un 200 con cuerpo no JSON sale como error estructurado sin el cuerpo", async () => {
+    const c = mk(async () => new Response("<html>secreto-interno</html>", { status: 200 }));
+    const e: ApiError = await c.get("/api/v1/orgs").then(() => { throw new Error("debía fallar"); }, (err: ApiError) => err);
+    expect(e).toBeInstanceOf(ApiError);
+    expect(e).toMatchObject({ status: 200, code: "bad_body" });
+
+    const handlers: Record<string, (args: unknown) => Promise<unknown>> = {};
+    const server = { registerTool: (name: string, _cfg: unknown, h: (args: unknown) => Promise<unknown>) => { handlers[name] = h; } };
+    registerTools(server as never, c);
+    const out = (await handlers.atenea_api_get({ path: "/api/v1/orgs" })) as { isError: boolean; content: { text: string }[] };
+    expect(out.isError).toBe(true);
+    expect(JSON.parse(out.content[0].text)).toEqual({ error: { status: 200, code: "bad_body" } });
+    expect(JSON.stringify(out)).not.toContain("secreto-interno");
   });
 
   it("token_never_appears_in_errors", async () => {

@@ -74,6 +74,11 @@ export class Client implements Getter {
       }
       throw new ApiError(res.status, code);
     }
-    return res.json();
+    try {
+      return await res.json();
+    } catch {
+      // el SyntaxError de res.json() cita el inicio del cuerpo: no debe llegar al modelo
+      throw new ApiError(res.status, "bad_body");
+    }
   }
 }
