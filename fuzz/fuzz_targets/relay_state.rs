@@ -154,14 +154,18 @@ impl Harness {
 }
 
 fuzz_target!(|data: &[u8]| {
-    let mut u = Unstructured::new(data);
+    // Los cubos anti-DoS (1..=1000 por segundo, 2 × u16) salen de los 4 últimos bytes; el resto son las operaciones.
+    let (ops, tail) = data.split_at(data.len().saturating_sub(4));
+    let mut t = Unstructured::new(tail);
+    let mut rate = || 1 + u32::from(t.arbitrary::<u16>().unwrap_or(999)) % 1000;
+    let mut u = Unstructured::new(ops);
     let config = Config {
         relay_id: "11".repeat(16),
         max_allocations: MAX_ALLOCATIONS,
         max_per_network: MAX_PER_NETWORK,
         max_per_ip: MAX_PER_IP,
-        alloc_per_second: 1000,
-        cookie_per_second: 1000,
+        alloc_per_second: rate(),
+        cookie_per_second: rate(),
         ..Config::default()
     };
     let mut h = Harness {
