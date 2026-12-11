@@ -91,6 +91,44 @@ describe("Client", () => {
     expect(init?.redirect).toBe("error");
   });
 
+  it("un cuerpo que supera el tope se corta leyendo, sin materializarlo", async () => {
+    let pulled = 0;
+    const chunk = new Uint8Array(64 * 1024).fill(0x20);
+    const body = new ReadableStream<Uint8Array>({
+      pull(ctrl) {
+        if (pulled >= 64 * 1024 * 1024) return ctrl.close();
+        pulled += chunk.byteLength;
+        ctrl.enqueue(chunk);
+      },
+    });
+    const c = mk(async () => new Response(body, { status: 200 }));
+    const e: ApiError = await c.get("/api/v1/orgs").then(() => { throw new Error("debía fallar"); }, (err: ApiError) => err);
+    expect(e).toMatchObject({ status: 200, code: "too_large" });
+    expect(pulled).toBeLessThanOrEqual(8 * 1024 * 1024);
+  });
+
+  it("rechaza por Content-Length sin leer el cuerpo", async () => {
+    let pulls = 0;
+    const body = new ReadableStream<Uint8Array>(
+      {
+        pull(ctrl) {
+          if (pulls++ >= 1000) return ctrl.close();
+          ctrl.enqueue(new Uint8Array(1));
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const c = mk(async () => new Response(body, { status: 200, headers: { "content-length": String(50 * 1024 * 1024) } }));
+    await expect(c.get("/api/v1/orgs")).rejects.toMatchObject({ status: 200, code: "too_large" });
+    expect(pulls).toBe(0);
+  });
+
+  it("un listado de 1,1 MB sigue llegando completo a atenea_api_get para cortarlo allí", async () => {
+    const c = mk(async () => new Response(JSON.stringify({ x: "y".repeat(1_100_000) })));
+    const out = await apiGet(c, { path: "/api/v1/orgs" });
+    expect(out.truncated).toBe(true);
+  });
+
   it("un 200 con cuerpo no JSON sale como error estructurado sin el cuerpo", async () => {
     const c = mk(async () => new Response("<html>secreto-interno</html>", { status: 200 }));
     const e: ApiError = await c.get("/api/v1/orgs").then(() => { throw new Error("debía fallar"); }, (err: ApiError) => err);
