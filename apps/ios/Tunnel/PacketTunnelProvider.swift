@@ -13,8 +13,8 @@ import UserNotifications
 /// `networkStartConfig` dentro del App Group.
 final class PacketTunnelProvider: NEPacketTunnelProvider {
     private let log = Logger(subsystem: "one.atenea.spike", category: "tunnel")
-    private var session: Session?
-    private var channels: TunChannels?
+    // Sesión y canales bajo un cerrojo: `stopTunnel` y `handleAppMessage` los leen desde hilos distintos.
+    private let slot = OSAllocatedUnfairLock(initialState: SessionSlot<Session, TunChannels>())
     private let stopping = StopSignal()
     private var metricsURL: URL?
     // Paquetes que entran al motor (`packetFlow` → motor) y que salen de él.
@@ -42,10 +42,12 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         #endif
         metric("antes_de_start")
         let tun = TunChannels()
-        channels = tun
         let s = try start(config: config, tun: tun)
-        // Sin guardarla, `stopTunnel` no paraba el motor y `handleAppMessage` (`device_ping`) siempre decía «Conecta la red».
-        session = s
+        // Adoptar bajo el cerrojo: si `stopTunnel` llegó durante `start`, no vio sesión que parar y la paramos aquí.
+        guard slot.withLock({ $0.adopt(s, tun) }) else {
+            try? s.stop()
+            throw TunnelError.engine("Se desconectó antes de terminar de conectar.")
+        }
         metric("motor_arrancado")
         log.info("motor arrancado: \(String(describing: s.status()), privacy: .public)")
 
@@ -103,9 +105,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     override func stopTunnel(with reason: NEProviderStopReason) async {
         stopping.request()
         // Primero la parada del motor: así `nextOutbound` devuelve nil y el escritor termina.
-        try? session?.stop()
-        session = nil
-        channels = nil
+        let running = slot.withLock { $0.requestStop() }
+        try? running?.stop()
+        slot.withLock { $0.release() }
         log.info("túnel parado (\(reason.rawValue))")
     }
 
@@ -113,7 +115,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     /// dirección del par; la respuesta, `{"ok": <resumen>}` o `{"error": <texto para el usuario>}`.
     override func handleAppMessage(_ messageData: Data) async -> Data? {
         let address = String(decoding: messageData, as: UTF8.self)
-        guard let s = session else {
+        guard let s = slot.withLock({ $0.engine }) else {
             return Self.reply(["error": "Conecta la red para probar la conexión."])
         }
         // El ping bloquea unos 5 s: fuera del hilo cooperativo.
@@ -227,5 +229,5 @@ enum TunnelError: LocalizedError, CustomNSError {
 }
 
 
-// Los hilos y callbacks de arriba solo tocan estado protegido por `stopping` o inmutable tras `startTunnel`.
+// Los hilos y callbacks de arriba solo tocan estado protegido por `stopping` o `slot`; `metricsURL` se escribe antes de arrancarlos.
 extension PacketTunnelProvider: @unchecked Sendable {}
