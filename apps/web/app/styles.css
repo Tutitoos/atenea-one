@@ -755,6 +755,17 @@ summary {
   text-decoration: underline;
 }
 
+/* Misma especificidad que `.button:hover` y declaradas después de las variantes:
+   sin ellas el fondo propio de cada variante anula el hover de arriba. */
+.button.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--sel) 80%, var(--color-shell));
+}
+
+.button.danger:hover:not(:disabled),
+.button.link:hover:not(:disabled) {
+  background: var(--soft);
+}
+
 .action-form,
 .field {
   width: 100%;
