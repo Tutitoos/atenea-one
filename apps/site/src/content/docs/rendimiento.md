@@ -33,8 +33,10 @@ La meseta de unos 21,65 Mbit/s por relay es compatible con la cuota predetermina
 | Directo / agente A   |        118,9 |                6716 |
 | Directo / agente B   |        106,2 |                6848 |
 | Relay UDP / agente A |          7,3 |                7536 |
+| Relay UDP / agente B |          5,8 |                7428 |
 | Relay UDP / relay    |          4,8 |                4756 |
 | Relay TLS / agente A |          9,9 |                7636 |
+| Relay TLS / agente B |          7,2 |                7944 |
 | Relay TLS / relay    |          3,8 |                5600 |
 
 ## Reconexión tras reiniciar
