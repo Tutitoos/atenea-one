@@ -5,7 +5,10 @@ package one.atenea.spike
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import android.system.Os
+import android.system.OsConstants
 import java.io.File
+import java.io.FileOutputStream
 import java.security.KeyStore
 import java.security.SecureRandom
 import javax.crypto.Cipher
@@ -32,7 +35,7 @@ internal object StorageKey {
     fun ensure(context: Context, root: String) {
         if (installed) return
         val wrapper = File(context.noBackupFilesDir, FILE)
-        val key = if (wrapper.exists()) unwrap(wrapper.readBytes()) else create(wrapper)
+        val key = if (wrapper.exists()) unwrap(wrapper.readBytes()) else create(context.noBackupFilesDir)
         try {
             installStorageKey(root, key)
         } finally {
@@ -54,18 +57,21 @@ internal object StorageKey {
             .generateKey()
     }
 
-    private fun create(wrapper: File): ByteArray {
+    private fun create(dir: File): ByteArray {
         val key = ByteArray(32).also { SecureRandom().nextBytes(it) }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, keystoreKey()) }
-        val blob = cipher.iv + cipher.doFinal(key)
-        // Atómico: un fallo a medias no deja un envoltorio truncado que luego no se abra.
-        val tmp = File(wrapper.parentFile, "$FILE.tmp")
-        tmp.writeBytes(blob)
-        if (!tmp.renameTo(wrapper)) {
-            tmp.delete()
-            error("No se pudo guardar la clave de almacenamiento.")
-        }
+        writeWrapperDurably(dir, FILE, cipher.iv + cipher.doFinal(key)) { syncDirectory(it) }
         return key
+    }
+
+    /** Sin esto, el renombrado de [create] puede perderse en un corte aunque el contenido ya esté en disco. */
+    private fun syncDirectory(dir: File) {
+        val fd = Os.open(dir.path, OsConstants.O_RDONLY, 0)
+        try {
+            Os.fsync(fd)
+        } finally {
+            Os.close(fd)
+        }
     }
 
     private fun unwrap(blob: ByteArray): ByteArray {
@@ -82,4 +88,24 @@ internal object StorageKey {
 
     private const val UNREADABLE =
         "La clave de almacenamiento no se puede abrir (el Keystore de este teléfono ya no la reconoce). Borra los datos de la app y vuelve a unirte a la red."
+}
+
+/**
+ * Escribe [blob] como `dir/name` sin dejar un envoltorio truncado si se corta la energía: escribe un temporal, lo lleva
+ * al disco, lo renombra y sincroniza el directorio con [syncDir]. Si algo falla, el temporal no queda.
+ */
+internal fun writeWrapperDurably(dir: File, name: String, blob: ByteArray, syncDir: (File) -> Unit) {
+    val target = File(dir, name)
+    val tmp = File(dir, "$name.tmp")
+    try {
+        FileOutputStream(tmp).use { out ->
+            out.write(blob)
+            out.fd.sync()
+        }
+        if (!tmp.renameTo(target)) error("No se pudo guardar la clave de almacenamiento.")
+        syncDir(dir)
+    } catch (e: Throwable) {
+        tmp.delete()
+        throw e
+    }
 }

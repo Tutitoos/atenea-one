@@ -2,9 +2,14 @@
 // SPDX-License-Identifier: Apache-2.0
 package one.atenea.spike
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.net.VpnService
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.system.ErrnoException
 import android.system.Os
@@ -49,7 +54,10 @@ class AteneaVpnService : VpnService() {
                     is TunnelLifecycle.Decision.Connected -> report(null)
                     // Si aún conecta, el resultado llega a todos los que lo pidieron al terminar el arranque.
                     is TunnelLifecycle.Decision.Connecting -> {}
-                    is TunnelLifecycle.Decision.Start -> launch(decision.run)
+                    is TunnelLifecycle.Decision.Start -> {
+                        enterForeground()
+                        launch(decision.run)
+                    }
                 }
             }
         }
@@ -93,6 +101,24 @@ class AteneaVpnService : VpnService() {
             } finally {
                 runCatching { lifecycle.releaseUser(run)?.close() }
             }
+        }
+    }
+
+    // El túnel debe sobrevivir con la app en segundo plano: servicio en primer plano de tipo `specialUse` (el subtipo
+    // está en el manifiesto). Se llama antes de lanzar el arranque; `close` lo deja al parar.
+    private fun enterForeground() {
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(NotificationChannel(FOREGROUND_CHANNEL, "Conexión VPN", NotificationManager.IMPORTANCE_LOW))
+        val notification = Notification.Builder(this, FOREGROUND_CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setContentTitle("Atenea One")
+            .setContentText("VPN en marcha")
+            .setOngoing(true)
+            .build()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(FOREGROUND_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(FOREGROUND_ID, notification)
         }
     }
 
@@ -231,11 +257,16 @@ class AteneaVpnService : VpnService() {
         if (s != null && live === s) live = null
         runCatching { s?.stop() }.onFailure { Log.w(TAG, "stop", it) }
         runCatching { resources.tunnel?.close() }
+        stopForeground(STOP_FOREGROUND_REMOVE)
     }
 
     companion object {
         const val TAG = "atenea"
         const val ACTION_STOP = "one.atenea.spike.STOP"
+        private const val FOREGROUND_CHANNEL = "vpn"
+
+        // Los avisos de `Notices` cuentan desde 0: este id no puede coincidir con ellos.
+        private const val FOREGROUND_ID = 100_000
         private const val EXTRA_NETWORK = "network"
 
         /** Quien espera el resultado del último arranque; `null` = túnel establecido, texto = por qué no. */

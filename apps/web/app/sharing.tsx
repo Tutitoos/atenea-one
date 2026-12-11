@@ -133,7 +133,7 @@ export function Sharing({ net, canManage }: { net: string; canManage: boolean })
     <Card title="Invitaciones">
       <Status query={invitations}/>
       {invitations.data?.length === 0 && <p>Todavía no has creado invitaciones.</p>}
-      {invitations.data && invitations.data.length > 0 && <table><thead><tr><th>Rol</th><th>Estado</th><th>Caduca</th><th>Acciones</th></tr></thead>
+      {invitations.data && invitations.data.length > 0 && <div className="table-scroll"><table><thead><tr><th>Rol</th><th>Estado</th><th>Caduca</th><th>Acciones</th></tr></thead>
         <tbody>{invitations.data.map(invitation => <tr key={invitation.id}>
           <td>{roleLabels[invitation.role]}</td><td>{status(invitation)}</td>
           <td>{new Date(invitation.expires_at).toLocaleDateString('es')}</td>
@@ -141,12 +141,12 @@ export function Sharing({ net, canManage }: { net: string; canManage: boolean })
             description="El enlace dejará de funcionar. Si alguien ya lo había abierto sin aceptarlo, tendrá que pedir otro."
             label="Anular invitación" confirm={async () => {
               await api.DELETE('/api/v1/networks/{net}/invitations/{id}', { params: { path: { net, id: invitation.id } } }); await refresh();
-            }}/>}</td></tr>)}</tbody></table>}
+            }}/>}</td></tr>)}</tbody></table></div>}
     </Card>
     <Card title="Cuentas con acceso">
       <Status query={members}/><p role="alert">{membersMessage}</p>
       {members.data?.length === 0 && <p>Ninguna cuenta tiene acceso por invitación.</p>}
-      {members.data && members.data.length > 0 && <table><thead><tr><th>Cuenta</th><th>Rol</th><th>Acciones</th></tr></thead>
+      {members.data && members.data.length > 0 && <div className="table-scroll"><table><thead><tr><th>Cuenta</th><th>Rol</th><th>Acciones</th></tr></thead>
         <tbody>{members.data.map(member => <tr key={member.user_id}>
           <td>{member.display_name ?? 'Sin nombre'}</td>
           <td><Select aria-label={`Rol de ${member.display_name ?? member.user_id}`} value={member.role} onChange={role => {
@@ -158,7 +158,7 @@ export function Sharing({ net, canManage }: { net: string; canManage: boolean })
             description="Perderá el acceso a la red. Los dispositivos que aprobó siguen aprobados: la auditoría dice quién aprobó cada uno."
             label="Quitar acceso" confirm={async () => {
               await api.DELETE('/api/v1/networks/{net}/members/{user}', { params: { path: { net, user: member.user_id } } }); await refresh();
-            }}/></td></tr>)}</tbody></table>}
+            }}/></td></tr>)}</tbody></table></div>}
     </Card>
   </div>;
 }
