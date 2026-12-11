@@ -12,7 +12,7 @@ import { arrow, box, label, zone } from "./diagram";
 const shapes = [
   zone(200, 16, 600, 292, "tu servidor"),
 
-  box(16, 140, 156, 80, "administración", "raíz Ed25519 offline", "gold"),
+  box(16, 140, 156, 80, "raíz propia", "Ed25519 · offline", "gold"),
   label(94, 242, "firma certificados", { size: 11 }),
   label(94, 258, "de emisor", { size: 11 }),
 
@@ -20,6 +20,7 @@ const shapes = [
   box(400, 52, 150, 52, "Caddy", "TLS · panel y API"),
   box(220, 150, 190, 72, "control plane", "panel · emisor · leases"),
   label(315, 244, "con PostgreSQL 17 y Dex (OIDC)", { size: 11 }),
+  label(315, 260, "raíz cifrada si la red es gestionada", { size: 11 }),
   box(440, 150, 190, 72, "coordinator + STUN", "UDP 3478 y 3479"),
   label(535, 244, "no consulta la base de datos", { size: 11 }),
   box(660, 150, 120, 72, "relay", "UDP 443 · TLS", "relay"),
@@ -55,7 +56,7 @@ const shapes = [
 
 <DiagramFrame
   title="Componentes de Atenea One"
-  description="El servidor aloja HAProxy, Caddy, el control plane con su base de datos PostgreSQL y Dex, el coordinator con STUN y el relay. La raíz de firma queda fuera, en una estación de administración. Los agentes de los dispositivos hablan con el control plane, el coordinator y el relay, y entre sí por un camino directo."
+  description="El servidor aloja HAProxy, Caddy, el control plane con su base de datos PostgreSQL y Dex, el coordinator con STUN y el relay. En una red gestionada el control plane custodia la raíz de firma cifrada; con raíz propia queda fuera, en una estación de administración. Los agentes de los dispositivos hablan con el control plane, el coordinator y el relay, y entre sí por un camino directo."
   viewBox="0 0 960 452"
   minWidth={44}
 >
@@ -63,6 +64,6 @@ const shapes = [
   <Fragment slot="caption">
     Línea discontinua: señalización y sincronización. Dorado: autoridad de firma y
     datos directos. Claro: el relay. HAProxy y el relay comparten un namespace de
-    red, y la raíz de firma nunca se monta en el servidor.
+    red. Con raíz propia, la raíz de firma nunca se monta en el servidor.
   </Fragment>
 </DiagramFrame>

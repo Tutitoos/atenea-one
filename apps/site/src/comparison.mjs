@@ -279,7 +279,7 @@ export const GROUPS = [
         topic: "quién autoriza un dispositivo",
         cells: [
           [
-            "configuración firmada por un emisor que certifica una raíz fuera de línea",
+            "configuración firmada por un emisor que certifica una raíz: la custodia el servidor, cifrada (red gestionada, por defecto), o la tuya, fuera de línea (raíz propia)",
           ],
           [
             "el servicio de coordinación reparte las claves públicas de nodo",
@@ -295,7 +295,7 @@ export const GROUPS = [
         topic: "si se compromete esa pieza",
         cells: [
           [
-            "el emisor puede autorizar identidades hasta que caduque su certificado; la raíz no está en el servidor",
+            "el emisor puede autorizar identidades hasta que caduque su certificado; con raíz propia la raíz no está en el servidor, pero en una red gestionada quien lo comprometa puede emitir por ella",
           ],
           [
             "sin Tailnet Lock podría insertar nodos; con Tailnet Lock (opcional, TOFU, firmas Ed25519) no",

@@ -21,7 +21,7 @@ description: Qué ofrece hoy Atenea One, qué no soporta y qué falta por valida
 - L2, TAP o Ethernet.
 - Proxies HTTP ni redes con inspección TLS corporativa. TCP sobre TCP puede degradar el rendimiento.
 - Alta disponibilidad del control plane, el coordinator, la base de datos o la entrada, ni conmutación por error multirregión.
-- Recuperación automática de una clave raíz perdida o comprometida: hay que reincorporar todos los dispositivos.
+- Recuperación automática de una clave raíz perdida o comprometida (en redes gestionadas, también de la clave de envoltura que las cifra): hay que reincorporar todos los dispositivos.
 - Anonimato frente al relay o a un observador de red.
 - Compatibilidad con versiones del protocolo anteriores: el cable es wire-v2 y relay-v2, sin negociación mixta.
 - Instalar un cliente móvil: no hay apps de Android ni de iOS publicadas.
