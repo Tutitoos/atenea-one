@@ -20,7 +20,7 @@ const steps: { phase: Phase[]; label: string }[] = [
 function Step({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="bg-panel border border-rule px-3.5 py-3 text-sm">
-      <h2 className="mb-2 text-[15px] font-semibold">{title}</h2>
+      <h2 className="mb-2 text-[0.9375rem] font-semibold">{title}</h2>
       {children}
     </section>
   );

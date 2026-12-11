@@ -29,10 +29,10 @@ No se repiten aquí: el linter y CI las aplican. Si una regla molesta, se discut
 | Dependencias | Licencias, avisos, fuentes y versiones duplicadas | `deny.toml` |
 | Dependencias | Si ya está en `[workspace.dependencies]`, se usa con `dep.workspace = true` (se permite añadir `features`). 20 entradas previas en la lista base, que solo se encoge | `scripts/check-workspace-deps.py`, `scripts/workspace-deps-baseline.txt` |
 | Panel (`apps/web`) | Sin `fetch` directo (salvo `accounts.tsx`); `domain.ts` sin React; sin `any`, `@ts-ignore`, `console` ni imports de tipos sin `import type`; validar con `safeParse`, título de página con `<PageHeader>`, formularios con `<ActionForm>` y estado de carga de una consulta con `<Status>` (no un ternario con `isPending`). Las infracciones previas están en `eslint-suppressions.json`, que solo se encoge (`pnpm exec eslint . --prune-suppressions`). Se mantiene `px` en el CSS | `apps/web/eslint.config.js`, `apps/web/app/eslint-convenciones.test.ts` |
-| Paneles (`apps/web`, `apps/desktop`) | Tamaños de letra en `rem`, no en `px` en sus CSS (respeta el tamaño de letra del navegador); espaciado y bordes pueden ir en `px` | `scripts/check-css-units.py` |
+| Paneles (`apps/web`, `apps/desktop`) | Tamaños de letra en `rem`, no en `px`, en sus `.css` y en las clases `text-[…]` de Tailwind de los `.tsx` (respeta el tamaño de letra del navegador); espaciado y bordes pueden ir en `px` | `scripts/check-css-units.py` |
 | Todo | Cabeceras de licencia | `scripts/check-headers.py` |
 
-Huecos conocidos: `crates/windows` (`cfg(windows)`) se comprueba en `scripts/check.sh` con el target `x86_64-pc-windows-msvc` si está instalado; si no, solo lo cubre el job `windows` de CI. `expect` está limitado por el trinquete, no prohibido (invariantes con mensaje). Las macros `assert!` y `unreachable!` no se vigilan. El panel aún tiene 11 `!` (aserción no nula) sin regla. `check-css-units.py` solo lee ficheros `.css`: los tamaños de letra en px dentro de clases de Tailwind en `.tsx` (`text-[13px]`, 8 sitios) no se comprueban.
+Huecos conocidos: `crates/windows` (`cfg(windows)`) se comprueba en `scripts/check.sh` con el target `x86_64-pc-windows-msvc` si está instalado; si no, solo lo cubre el job `windows` de CI. `expect` está limitado por el trinquete, no prohibido (invariantes con mensaje). Las macros `assert!` y `unreachable!` no se vigilan. El panel aún tiene 11 `!` (aserción no nula) sin regla.
 
 ## Mapa
 

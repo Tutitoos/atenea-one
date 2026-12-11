@@ -15,7 +15,7 @@ import type { Agent } from '../lib/live';
 import { Dot, Pill } from '../ui';
 
 const NETWORK_KEY = 'atenea.network';
-const link = ({ isActive }: { isActive: boolean }) => `cursor-default whitespace-nowrap px-1.5 py-2.5 text-center font-mono text-[11px] max-md:flex-1 md:px-2.5 md:py-1.5 md:text-left md:text-sm ${isActive ? 'bg-raise text-accent-200' : ''}`;
+const link = ({ isActive }: { isActive: boolean }) => `cursor-default whitespace-nowrap px-1.5 py-2.5 text-center font-mono text-[0.6875rem] max-md:flex-1 md:px-2.5 md:py-1.5 md:text-left md:text-sm ${isActive ? 'bg-raise text-accent-200' : ''}`;
 
 export default function Shell() {
   const { pathname } = useLocation();
@@ -106,7 +106,7 @@ export default function Shell() {
             <div role="group" aria-label="Elegir red" className="mb-1 ml-4 flex flex-col border-l border-rule-strong pl-1.5 max-md:hidden">
               {groupServers(networks.data).map((server) => (
                 <div key={server.host} role="group" aria-label={server.host} className="flex flex-col gap-0.5 pb-1">
-                  <div aria-hidden="true" title={server.host} className="truncate px-2 pb-0.5 pt-1.5 text-[11px] font-medium text-gray-400">{server.host}</div>
+                  <div aria-hidden="true" title={server.host} className="truncate px-2 pb-0.5 pt-1.5 text-[0.6875rem] font-medium text-gray-400">{server.host}</div>
                   {server.networks.map((n) => <button key={n.network_id} type="button" title={`${n.name} · ${stateText[n.state]}`} aria-pressed={n.network_id === network} onClick={() => selectNetwork(n.network_id)} className={`flex cursor-default items-center gap-2 px-2 py-1 text-left text-sm focus-visible:outline-2 focus-visible:outline-accent-200 ${n.network_id === network ? 'bg-accent-200 font-medium text-shell' : 'text-gray-300 hover:bg-raise'}`}><Dot tone={stateTone[n.state]} /><span className="truncate">{n.name}</span></button>)}
                 </div>
               ))}

@@ -56,7 +56,7 @@ const Item = memo(function Item({ e, onMenu, stale }: { e: Entry; onMenu: OpenMe
         </span>
         {path && (
           <span className="flex shrink-0 flex-col items-end gap-0.5">
-            <span className="border border-current px-1 text-[11px] leading-4">{path.label}</span>
+            <span className="border border-current px-1 text-[0.6875rem] leading-4">{path.label}</span>
             <Sparkline points={e.points} />
           </span>
         )}
@@ -70,7 +70,7 @@ const Group = memo(function Group({ title, entries, onMenu, stale }: { title: st
   if (!entries.length) return null;
   return (
     <section aria-label={title}>
-      <h2 className="mx-2 mb-1 mt-3.5 text-[13px] font-semibold text-gray-400">{title}</h2>
+      <h2 className="mx-2 mb-1 mt-3.5 text-[0.8125rem] font-semibold text-gray-400">{title}</h2>
       {entries.map((e) => <Item key={e.id} e={e} onMenu={onMenu} stale={stale} />)}
     </section>
   );
