@@ -555,6 +555,16 @@ enum Slot {
 }
 
 impl Peer {
+    /// Olvida el endpoint directo aprendido si cae dentro de un prefijo alcanzable solo por túnel: el paquete UDP
+    /// viajaría anidado por él. Reinicia la salud del camino directo, que ya no existe.
+    fn forget_endpoint_if(&mut self, inside: impl Fn(&SocketAddr) -> bool) {
+        if self.endpoint.as_ref().is_some_and(inside) {
+            self.endpoint = None;
+            self.stat[0].last_rx = None;
+            self.stat[0].healthy_since = None;
+        }
+    }
+
     fn session(&mut self, slot: Slot) -> Option<&mut Session> {
         match slot {
             Slot::Current => self.current.as_mut(),
@@ -871,6 +881,8 @@ impl Engine {
                 .collect();
             peer.candidates
                 .retain(|c| !tunnel_only.iter().any(|t| prefix_contains(t, &c.ip())));
+            // Una configuración nueva puede cubrir con una ruta el endpoint que ya se había aprendido.
+            peer.forget_endpoint_if(|a| tunnel_only.iter().any(|t| prefix_contains(t, &a.ip())));
             self.peers.push(peer);
         }
         self.config_tunnel = config_tunnel;
@@ -902,11 +914,7 @@ impl Engine {
         let inside = |a: &SocketAddr| tunnel_only.iter().any(|t| prefix_contains(t, &a.ip()));
         for peer in &mut self.peers {
             peer.candidates.retain(|c| !inside(c));
-            if peer.endpoint.as_ref().is_some_and(inside) {
-                peer.endpoint = None;
-                peer.stat[0].last_rx = None;
-                peer.stat[0].healthy_since = None;
-            }
+            peer.forget_endpoint_if(inside);
         }
     }
 
@@ -2712,6 +2720,24 @@ mod tests {
             l.unix,
         );
         assert_eq!(l.a.peers[0].candidates, vec![ep("192.0.2.7:51820")]);
+    }
+
+    #[test]
+    fn a_new_config_forgets_a_learned_endpoint_it_now_routes_through_the_tunnel() {
+        let mut l = lab();
+        l.a.apply_config(&l.cfg_a);
+        l.a.peers[0].endpoint = Some(ep("192.168.50.1:51820"));
+        l.a.peers[0].stat[0].last_rx = Some(l.now);
+        // La misma configuración conserva el endpoint; con una ruta que lo cubre, se olvida.
+        l.a.apply_config(&l.cfg_a);
+        assert_eq!(l.a.peers[0].endpoint, Some(ep("192.168.50.1:51820")));
+        l.cfg_a.peers[0].routes = vec![Prefix {
+            addr: ip("192.168.50.0"),
+            len: 24,
+        }];
+        l.a.apply_config(&l.cfg_a);
+        assert_eq!(l.a.peers[0].endpoint, None);
+        assert_eq!(l.a.peers[0].stat[0].last_rx, None);
     }
 
     #[test]
