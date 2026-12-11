@@ -24,9 +24,8 @@ en `fuzz/regressions/<objetivo>/` (procedimiento en `fuzz/regressions/README.md`
 | `session_decrypt` | Recibe DATA wire-v2 completo; `decrypt` no entra en pánico y un fallo no avanza la ventana ni confirma la sesión |
 | `hex_decode` | `hex::decode` coincide con un modelo y hace ida y vuelta |
 | `signed_config_verify` | Entrada estructurada: el arnés **firma** con claves fijas de fuzz (certificado y cuerpo arbitrario), de modo que se alcanzan los pasos posteriores a la firma. Lo aceptado es canónico, del dispositivo, sin rollback de versión/serie/hora, con ≤ 2 anclas procedentes del estado o del `next_anchor`, persistible y re-aceptable de forma idempotente |
-| `device_config_parse` | `DeviceConfig::parse` no entra en pánico; lo aceptado se recodifica con los mismos bytes |
 | `cert_bundle_state_parse` | Parsers de `IssuerCert`, `DeviceBundle` y `AgentState`: sin pánico; lo aceptado se recodifica idéntico |
-| `config_v2_parse` | Configuración v2 y dominios DNS: parseo estricto y representación única |
+| `config_v2_parse` | `DeviceConfig::parse` sin pánico y lo aceptado se recodifica con los mismos bytes (codificación única); dominios DNS válidos y `valid_domain` estricto |
 | `ip_classify` | `classify` y `Policy::allows` sobre paquetes arbitrarios: sin pánico; una política sin reglas deniega |
 | `stun_parse` | STUN: sin pánico; lo aceptado se recodifica de forma equivalente y los candidatos saneados cumplen las reglas |
 | `relay_parse` | Relay (`parse`, `RelayToken::parse`, `FrameDecoder`): sin pánico; un token aceptado se recodifica idéntico y el decodificador no acumula de más |
