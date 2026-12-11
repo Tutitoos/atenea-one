@@ -10,8 +10,8 @@
  *   candidate, and what moves that metric is the *delay*, not the fade: a
  *   zero-delay fade measured `88 ms` against a `76 ms` baseline, while the same
  *   fade behind a `600 ms` delay measured `1112 ms`. So the hero may animate,
- *   but it may never be staggered after something else. The numbers and the
- *   probe that produced them are in `landing/AGENTS.md`.
+ *   but it may never be staggered after something else. The measurements
+ *   behind these figures are not kept in this repository.
  * - **The start state is set by GSAP, never in CSS.** `gsap.from` applies it,
  *   so a blocked or failed bundle leaves every section fully visible instead of
  *   hiding the page behind a script. No element rests at `opacity: 0`: the only
@@ -39,23 +39,14 @@ const REVEAL_STAGGER = 0.08;
  * candidate. Moving the eyebrow ahead of it would queue the `h1` behind
  * another element, which is the `1112 ms` case measured above.
  */
-const HERO_ORDER = [
-  "title",
-  "eyebrow",
-  "lede",
-  "actions",
-  "agents",
-  "install",
-  "facts",
-  "badge",
-] as const;
+const HERO_ORDER = ["title", "eyebrow", "lede", "actions", "facts"] as const;
 
 /** Seconds the sheen takes while it is making its entrance pass. */
 const IGNITION_SHEEN = 1.1;
 
 /**
  * The hero's entrance. The title is its own tween starting at zero, and the
- * rest are one staggered tween beside it: a single `stagger` across all eight
+ * rest are one staggered tween beside it: a single `stagger` across all of them
  * would put the title in a queue, and a queued title is the difference between
  * `88 ms` and `1112 ms` of LCP.
  */
