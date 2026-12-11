@@ -43,7 +43,11 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         metric("antes_de_start")
         let tun = TunChannels()
         channels = tun
-        let s = try start(config: config, tun: tun)
+        let s: Session
+        // Sin envolverlo, la app solo ve «Code=0 (null)» (`AlreadyRunning`, `StateDirTooLong`, `InvalidConfig`).
+        do { s = try start(config: config, tun: tun) }
+        catch MobileError.Operation(let reason) { throw TunnelError.engine(reason) }
+        catch { throw TunnelError.engine(error.localizedDescription) }
         // Sin guardarla, `stopTunnel` no paraba el motor y `handleAppMessage` (`device_ping`) siempre decía «Conecta la red».
         session = s
         metric("motor_arrancado")
