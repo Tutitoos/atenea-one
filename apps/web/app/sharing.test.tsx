@@ -73,6 +73,15 @@ it('las invitaciones y los miembros se listan, y anular o quitar piden confirmac
   await waitFor(() => expect(del).toHaveBeenCalledWith('/api/v1/networks/{net}/members/{user}', { params: { path: { net: 'red', user: '44444444-4444-4444-8444-444444444444' } } }));
 });
 
+it('las tablas de invitaciones y de cuentas van en un contenedor desplazable', async () => {
+  vi.spyOn(api, 'GET').mockImplementation((async (path: string) => reply(path.endsWith('members') ? [
+    { user_id: '44444444-4444-4444-8444-444444444444', role: 'enroller', display_name: 'Ana', created_at: '2026-01-01T00:00:00Z' },
+  ] : [invitation()])) as never);
+  wrap(<Sharing net="red" canManage/>);
+  expect((await screen.findByText('Ana')).closest('table')?.parentElement).toHaveClass('table-scroll');
+  expect(screen.getByText('Vigente').closest('table')?.parentElement).toHaveClass('table-scroll');
+});
+
 const pending = { ...device, status: 'pending' as const };
 const base = { accessRole: 'member' as const, net: 'red', elapsed: 0, refresh: async () => {} };
 
