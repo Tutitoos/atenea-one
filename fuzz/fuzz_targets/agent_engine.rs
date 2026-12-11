@@ -8,6 +8,7 @@
 //! Invariantes: sin pánico; todo lo emitido es un datagrama válido del protocolo; lo entregado a la
 //! TUN es exactamente lo que el otro extremo envió, como mucho una vez (sin falsificación ni
 //! replay); sin lease vigente no se entrega nada a la TUN ni se emite tráfico de datos.
+//! Lo emitido por UDP a un destino que no es el par no supera el tamaño del datagrama que lo provoca (sin amplificación).
 #![no_main]
 #![allow(dead_code, unused_imports)]
 
@@ -159,14 +160,18 @@ impl World {
         self.engines[i].lease_active(self.unix[i])
     }
 
-    /// Recoge las acciones de `from`: red a la cola, TUN comprobada contra lo enviado.
-    fn absorb(&mut self, from: usize, outs: Vec<Out>, had_lease: bool) {
+    /// Recoge las acciones de `from`: red a la cola, TUN comprobada contra lo enviado. `input` es el tamaño
+    /// del datagrama que provocó `outs` (ninguno si lo causó el reloj o la TUN). Lo emitido por UDP a un destino
+    /// que no es el par se cuenta y no puede superar ese tamaño.
+    fn absorb(&mut self, from: usize, outs: Vec<Out>, had_lease: bool, input: Option<usize>) {
+        let mut to_others = 0usize;
         for out in outs {
             match out {
                 Out::Udp(addr, dg) => {
                     assert!(atenea_protocol::parse(&dg).is_ok(), "datagrama emitido inválido");
-                    if let Some(to) = (0..2).find(|&j| j != from && ep(j) == addr) {
-                        self.queue.push(InFlight { to, via: Via::Direct, bytes: dg });
+                    match (0..2).find(|&j| j != from && ep(j) == addr) {
+                        Some(to) => self.queue.push(InFlight { to, via: Via::Direct, bytes: dg }),
+                        None => to_others += dg.len(),
                     }
                 }
                 Out::Relay { relay_id, kind, dg, .. } => {
@@ -182,16 +187,19 @@ impl World {
                 }
             }
         }
+        if let Some(n) = input {
+            assert!(to_others <= n, "respuesta de {to_others} bytes a un origen que no es el par ante una entrada de {n}");
+        }
     }
 
     fn deliver(&mut self, item: InFlight) {
         let (to, now, unix) = (item.to, self.now, self.unix[item.to]);
-        let lease = self.lease(to);
+        let (lease, input) = (self.lease(to), item.bytes.len());
         let outs = match item.via {
             Via::Direct => self.engines[to].on_udp(ep(1 - to), &item.bytes, now, unix),
             Via::Relay(relay_id, kind) => self.engines[to].on_relay_rx(&[(1 - to) as u8 + 1; 16], relay_id, kind, &item.bytes, now, unix),
         };
-        self.absorb(to, outs, lease);
+        self.absorb(to, outs, lease, Some(input));
     }
 
     fn tick(&mut self, i: usize) {
@@ -200,7 +208,7 @@ impl World {
         if !lease {
             assert!(outs.iter().all(|o| !matches!(o, Out::Tun(_))), "tick sin lease entregó a la TUN");
         }
-        self.absorb(i, outs, lease);
+        self.absorb(i, outs, lease, None);
         let _ = self.engines[i].status(self.now, self.unix[i]);
     }
 }
@@ -243,7 +251,7 @@ fuzz_target!(|data: &[u8]| {
                 } else {
                     w.pending[from].push(pkt);
                 }
-                w.absorb(from, outs, lease);
+                w.absorb(from, outs, lease, None);
             }
             // Entrega de un elemento cualquiera de la cola (reordenación).
             4 | 5 if !w.queue.is_empty() => {
@@ -274,7 +282,8 @@ fuzz_target!(|data: &[u8]| {
                 }
                 w.deliver(item);
             }
-            // Dos INIT válidos para alcanzar carga en la misma ventana; MAC1 inválido nunca responde.
+            // Dos INIT válidos para alcanzar carga en la misma ventana, desde el par o desde un origen ajeno (el desafío
+            // de cookie responde a ese origen); MAC1 inválido nunca responde.
             9 => {
                 let to = u.int_in_range(0..=1usize).unwrap_or(0);
                 let invalid_mac1 = u.arbitrary::<bool>().unwrap_or(false);
@@ -283,12 +292,13 @@ fuzz_target!(|data: &[u8]| {
                 if invalid_mac1 {
                     bytes[114] ^= 1;
                 }
+                let from = if u.arbitrary::<bool>().unwrap_or(false) { ep(1 - to) } else { "203.0.113.9:4000".parse().unwrap() };
                 for _ in 0..2 {
-                    let outs = w.engines[to].on_udp(ep(1 - to), &bytes, w.now, w.unix[to]);
+                    let outs = w.engines[to].on_udp(from, &bytes, w.now, w.unix[to]);
                     if invalid_mac1 {
                         assert!(outs.is_empty(), "MAC1 inválido produjo una respuesta");
                     }
-                    w.absorb(to, outs, w.lease(to));
+                    w.absorb(to, outs, w.lease(to), Some(bytes.len()));
                 }
             }
             // Respuesta de cookie cifrada para un INIT pendiente, válida o con tag corrupto.
@@ -312,7 +322,7 @@ fuzz_target!(|data: &[u8]| {
                 let kind = if u.arbitrary::<bool>().unwrap_or(false) { RelayKind::Tls } else { RelayKind::Udp };
                 let ready = u.arbitrary::<bool>().unwrap_or(false);
                 let outs = w.engines[side].set_relay_ready(&[(1 - side) as u8 + 1; 16], relay_id, kind, ready, w.now);
-                w.absorb(side, outs, w.lease(side));
+                w.absorb(side, outs, w.lease(side), None);
             }
             // Basura de un origen cualquiera (incluida la dirección real del par).
             _ => {
@@ -323,7 +333,7 @@ fuzz_target!(|data: &[u8]| {
                 let bytes: Vec<u8> = (0..n).map(|_| u.arbitrary::<u8>().unwrap_or(0)).collect();
                 let lease = w.lease(to);
                 let outs = w.engines[to].on_udp(from, &bytes, w.now, w.unix[to]);
-                w.absorb(to, outs, lease);
+                w.absorb(to, outs, lease, Some(bytes.len()));
             }
         }
     }

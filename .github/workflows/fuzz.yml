@@ -1,0 +1,52 @@
+name: Fuzzing
+
+# Ejecuta `fuzz/run.sh`: reproduce las regresiones versionadas y fuzzea cada
+# objetivo unos segundos con sus oráculos. No corre en los pull requests (es
+# lento); solo semanalmente y a demanda (`gh workflow run Fuzzing -f segundos=300`).
+# `scripts/check.sh` solo comprueba que los objetivos compilan.
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      segundos:
+        description: Segundos de fuzzing por objetivo
+        default: "60"
+      objetivo:
+        description: Un solo objetivo (vacío = todos)
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz
+  cancel-in-progress: false
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      SEGUNDOS: ${{ inputs.segundos || '60' }}
+      OBJETIVO: ${{ inputs.objetivo || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # `run.sh` ejecuta el contenedor sin red y toma las dependencias del volumen
+      # de caché: se rellena aquí, con red, antes de llamarlo.
+      - name: Construir la imagen y precargar las dependencias
+        run: |
+          docker build -q -t atenea-fuzz -f fuzz/Dockerfile fuzz
+          docker run --rm -v "$PWD":/work -v atenea-fuzz-cargo:/usr/local/cargo/registry \
+            atenea-fuzz cargo fetch --locked
+      - name: Fuzzear
+        run: fuzz/run.sh "$SEGUNDOS" "$OBJETIVO"
+      - name: Subir los reproductores del fallo
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: fuzz-artifacts
+          path: fuzz/artifacts/
+          if-no-files-found: ignore

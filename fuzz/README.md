@@ -30,7 +30,7 @@ en `fuzz/regressions/<objetivo>/` (procedimiento en `fuzz/regressions/README.md`
 | `ip_classify` | `classify` y `Policy::allows` sobre paquetes arbitrarios: sin pánico; una política sin reglas deniega |
 | `stun_parse` | STUN: sin pánico; lo aceptado se recodifica de forma equivalente y los candidatos saneados cumplen las reglas |
 | `relay_parse` | Relay (`parse`, `RelayToken::parse`, `FrameDecoder`): sin pánico; un token aceptado se recodifica idéntico y el decodificador no acumula de más |
-| `agent_engine` | Máquina de estados wire-v2 (ADR-003): dos motores reales de `crates/core/src/engine.rs` sobre red simulada, pérdida/duplicado/reordenación/corrupción, relojes, INIT con MAC1 válido/inválido, desafío bajo carga, COOKIE_REPLY válido/corrupto e identidad de ruta relay UDP/TLS. La TUN solo recibe una vez lo enviado por el par; sin lease no entrega ni emite datos; todo lo emitido es un datagrama válido y MAC1 inválido no genera respuesta |
+| `agent_engine` | Máquina de estados wire-v2 (ADR-003): dos motores reales de `crates/core/src/engine.rs` sobre red simulada, pérdida/duplicado/reordenación/corrupción, relojes, INIT con MAC1 válido/inválido desde el par o desde un origen ajeno, desafío bajo carga, COOKIE_REPLY válido/corrupto e identidad de ruta relay UDP/TLS. La TUN solo recibe una vez lo enviado por el par; sin lease no entrega ni emite datos; todo lo emitido es un datagrama válido; lo emitido por UDP a un origen que no es el par no supera el tamaño de la entrada que lo provoca (sin amplificación); MAC1 inválido no genera respuesta |
 | `join_code_parse` | `JoinCode::decode` (join-code-v1) con texto UTF-8 arbitrario: sin pánico; lo aceptado respeta el máximo de 512 caracteres, se re-codifica y vuelve a decodificar al mismo valor |
 | `authorization_parse` | `parse_authorization` (cabecera `Authorization: AtDevice v1 …`, control-plane-v1 §3.3) con texto UTF-8 arbitrario: sin pánico; lo aceptado tiene una única representación canónica (salvo mayúsculas del hex) y se parsea al mismo valor |
 | `proxy_v2_parse` | Cabecera PROXY v2 del relay: la función real (`apps/relay/src/tcp.rs::proxy`) leyendo de un `&[u8]`. Sin pánico; solo se acepta desde loopback, con comando PROXY y TCP4 (12 bytes) o TCP6 (36), sin TLV, LOCAL ni UNSPEC; la IP es la del cuerpo y se consumen exactamente 16 + longitud bytes; un origen no loopback no lee nada |
@@ -71,8 +71,14 @@ en `fuzz/regressions/<objetivo>/` (procedimiento en `fuzz/regressions/README.md`
 `replay_window` 0,21; `agent_engine` 0,06; `session_decrypt` 0,04. Es una prueba de humo de 20 minutos, no una
 campaña: el criterio de salida de la fase 11 pide fuzzing continuado (horas/días) con corpus persistente.
 
-La ejecución anterior es histórica, anterior al cutover wire-v2/relay-v2; no verifica los objetivos ni
-las semillas v2 modificados. Esta integración no ejecutó compilación, fuzzing ni Docker.
+La ejecución anterior es histórica, anterior al cutover wire-v2/relay-v2: no fuzzeó los objetivos ni las
+semillas v2 modificados. Desde el workflow `.github/workflows/fuzz.yml` (semanal, lunes 03:17 UTC, y a demanda
+con `gh workflow run Fuzzing -f segundos=300 -f objetivo=agent_engine`) el fuzzing se ejecuta de forma periódica;
+`scripts/check.sh` solo compila los objetivos. El workflow no corre en los pull requests. Si un objetivo falla,
+el job termina en rojo y sube `fuzz/artifacts/` como artefacto `fuzz-artifacts`.
+
+El workflow se ha escrito pero aún no se ha ejecutado: su primera ejecución real será la programada o la
+primera vez que se dispare a mano.
 
 ## Reproducir un fallo
 
