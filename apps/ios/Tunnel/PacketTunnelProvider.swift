@@ -106,10 +106,19 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
     override func stopTunnel(with reason: NEProviderStopReason) async {
         stopping.request()
-        // Primero la parada del motor: así `nextOutbound` devuelve nil y el escritor termina.
-        try? session?.stop()
-        session = nil
-        channels = nil
+        // Primero la parada del motor: así `nextOutbound` devuelve nil y el escritor termina. `stop` espera hasta cinco
+        // segundos; si no termina, se reintenta sin soltar la sesión, que sigue en marcha.
+        for attempt in 1...3 {
+            guard let s = session else { break }
+            do {
+                try s.stop()
+                session = nil
+                channels = nil
+                break
+            } catch {
+                log.error("el motor no paró (intento \(attempt)): \(String(describing: error), privacy: .public)")
+            }
+        }
         log.info("túnel parado (\(reason.rawValue))")
     }
 
