@@ -44,6 +44,8 @@ Como macOS y Windows (ADR-008 §2), el móvil consume rutas y DNS y **no sirve s
 
 Las claves privadas del dispositivo viven en el **Keychain** de iOS y en el **Android Keystore**, con el fichero de estado cifrado, y no entran en copias de seguridad del sistema. En iOS la **extensión** es dueña de las claves y de la firma, porque es la que corre el motor. La app pide el alta y el estado a través de un App Group y no maneja la clave privada. El núcleo recibe un almacén de secretos por interfaz, igual que `PrivateFiles` en el escritorio.
 
+**Enmienda (2026-12-11): la app sí maneja las claves de la red.** El párrafo anterior no describe el código actual. `networkJoin` corre en el proceso de la app (`apps/ios/App/App/AteneaPlugin.swift`): `device_create` crea `noise.key` e `identity.key` en la carpeta de cada red (`crates/mobile/src/ops.rs`), y `networkLeave` borra esa carpeta. La app también instala la clave de almacenamiento del Keychain en su proceso (`StorageKey.ensure`), como la extensión. Sigue en pie que el motor corre en la extensión. La custodia vigente, con su alcance y sus límites, está en [ADR-037](ADR-037-clave-de-almacenamiento-movil.md).
+
 ### 6. El usuario activa el túnel
 
 En esta entrega el usuario enciende y apaga el túnel con un interruptor en la app. La conexión automática por aprobación de ADR-031 decide qué dispositivos se ven entre sí, no cuándo está encendido el túnel. «Conectar bajo demanda» o siempre activo queda fuera.
