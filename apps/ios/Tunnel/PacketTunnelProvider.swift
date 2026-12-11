@@ -42,7 +42,11 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         #endif
         metric("antes_de_start")
         let tun = TunChannels()
-        let s = try start(config: config, tun: tun)
+        let s: Session
+        // Sin envolverlo, la app solo ve «Code=0 (null)» (`AlreadyRunning`, `StateDirTooLong`, `InvalidConfig`).
+        do { s = try start(config: config, tun: tun) }
+        catch MobileError.Operation(let reason) { throw TunnelError.engine(reason) }
+        catch { throw TunnelError.engine(error.localizedDescription) }
         // Adoptar bajo el cerrojo: si `stopTunnel` llegó durante `start`, no vio sesión que parar y la paramos aquí.
         guard slot.withLock({ $0.adopt(s, tun) }) else {
             try? s.stop()
@@ -104,10 +108,20 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
     override func stopTunnel(with reason: NEProviderStopReason) async {
         stopping.request()
-        // Primero la parada del motor: así `nextOutbound` devuelve nil y el escritor termina.
+        // Primero la parada del motor: así `nextOutbound` devuelve nil y el escritor termina. `stop` espera hasta cinco
+        // segundos; si no termina, se reintenta sin soltar la sesión, que sigue en marcha.
         let running = slot.withLock { $0.requestStop() }
-        try? running?.stop()
-        slot.withLock { $0.release() }
+        if let s = running {
+            for attempt in 1...3 {
+                do {
+                    try s.stop()
+                    slot.withLock { $0.release() }
+                    break
+                } catch {
+                    log.error("el motor no paró (intento \(attempt)): \(String(describing: error), privacy: .public)")
+                }
+            }
+        }
         log.info("túnel parado (\(reason.rawValue))")
     }
 
@@ -156,9 +170,17 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private func monitorLoop(_ s: Session) {
         var last = ""
         while !stopping.isRequested {
-            let st = String(describing: s.status())
+            let status = s.status()
+            let st = String(describing: status)
             if st != last { log.info("estado: \(st, privacy: .public)"); last = st }
             metric("status=\(st)")
+            // El motor terminó con el túnel ya montado (`run_with` devolvió un error, el canal de entrada murió...): sin
+            // esto iOS sigue mostrando «Conectado» y el tráfico se pierde. Como `stopSelf` en Android: el sistema llama a
+            // `stopTunnel`, que libera el motor.
+            if case let .failed(reason) = status {
+                cancelTunnelWithError(TunnelError.engine(reason))
+                return
+            }
             Thread.sleep(forTimeInterval: 10)
         }
     }
