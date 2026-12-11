@@ -328,7 +328,7 @@ small,.muted,.status {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  background: var(--surface);
+  background: var(--side);
 }
 
 .brand {
@@ -566,14 +566,8 @@ td {
   top: 16px;
 }
 
-.obs-topology > svg {
-  max-height: 520px;
-  width: 100%;
-}
-
 .chart {
   width: 100%;
-  min-width: 250px;
   margin: 24px 0;
 }
 
@@ -632,11 +626,6 @@ summary {
   overflow-wrap: anywhere;
 }
 
-.join-code:focus-visible {
-  outline: 1px solid var(--color-accent-200);
-  outline-offset: 2px;
-}
-
 @media(max-width:900px) {
   .shell {
     display: block;
@@ -683,10 +672,6 @@ summary {
     flex-direction: column;
   }
 
-  h1 {
-    font-size: 1.625rem;
-  }
-
   .dialog {
     padding: 20px;
   }
@@ -730,11 +715,6 @@ summary {
     transform: none;
   }
 
-}
-
-
-.shell > .sidebar {
-  background: var(--side);
 }
 
 .button.primary {
@@ -930,10 +910,6 @@ svg.copy-icon {
   background: var(--soft);
 }
 
-.nav-group a[aria-current=page]:hover {
-  background: var(--soft);
-}
-
 .overview-grid .card {
   padding: 16px;
 }
@@ -970,6 +946,7 @@ svg.copy-icon {
 .obs-topology > svg {
   display: block;
   width: 100%;
+  max-height: 520px;
   max-width: 680px;
   margin-inline: auto;
 }
