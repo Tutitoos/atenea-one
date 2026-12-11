@@ -493,7 +493,13 @@ export const GROUPS = [
       },
       {
         topic: "escala por red",
-        cells: [["256 dispositivos aprobados por red"], ["—"], ["—"]],
+        cells: [
+          [
+            "500 dispositivos aprobados por red (tope del protocolo; cuota configurable, 64 por defecto)",
+          ],
+          ["—"],
+          ["—"],
+        ],
       },
     ],
   },
