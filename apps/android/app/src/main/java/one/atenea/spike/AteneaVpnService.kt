@@ -171,6 +171,8 @@ class AteneaVpnService : VpnService() {
             val (ip, len) = r.split("/")
             builder.addRoute(ip, len.toInt())
         }
+        // Sin dominios de enrutamiento (la API no los ofrece): los servidores de la red resuelven todo mientras el
+        // túnel está activo (ADR-041).
         for (d in net.dnsServers) builder.addDnsServer(d)
         for (d in net.dnsDomains) builder.addSearchDomain(d)
         // Opción A del spike: el propio proceso queda fuera de la VPN, así sus sockets (UDP al par,

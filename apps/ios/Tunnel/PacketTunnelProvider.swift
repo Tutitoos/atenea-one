@@ -144,6 +144,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             v6.includedRoutes = plan6.routes.map { NEIPv6Route(destinationAddress: $0.destination, networkPrefixLength: NSNumber(value: $0.prefix)) }
             settings.ipv6Settings = v6
         }
+        // Sin `matchDomains`: los servidores de la red resuelven todo mientras el túnel está activo (ADR-041). No se
+        // corrige solo aquí: Android no tiene dominios de enrutamiento.
         if !net.dnsServers.isEmpty {
             let dns = NEDNSSettings(servers: net.dnsServers)
             dns.searchDomains = net.dnsDomains
