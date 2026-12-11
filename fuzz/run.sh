@@ -14,7 +14,8 @@ IMAGE=atenea-fuzz
 docker build -q -t "$IMAGE" -f "$DIR/Dockerfile" "$DIR" >/dev/null
 
 # Dentro del contenedor: reproduce primero las regresiones versionadas (-runs=0 solo las ejecuta),
-# copia las semillas al corpus (sin pisar) y ejecuta cada objetivo.
+# copia las semillas al corpus (sin pisar) y ejecuta cada objetivo. Cada entrada tiene 25 s de tiempo (libFuzzer
+# espera 20 min por defecto) y el proceso 2 GiB (el valor por defecto, fijado aquí para que no cambie en silencio).
 INNER='
 set -u
 rc=0
@@ -24,10 +25,10 @@ for t in $targets; do
   [ -d "seeds/$t" ] && cp -n seeds/"$t"/* "corpus/$t"/ 2>/dev/null
   if ls regressions/"$t"/* >/dev/null 2>&1; then
     echo "=== $t: regresiones ==="
-    cargo +nightly fuzz run "$t" regressions/"$t"/* -- -runs=0 || rc=1
+    cargo +nightly fuzz run "$t" regressions/"$t"/* -- -runs=0 -timeout=25 -rss_limit_mb=2048 || rc=1
   fi
   echo "=== $t (${SECS}s) ==="
-  cargo +nightly fuzz run "$t" "corpus/$t" -- -max_total_time="$SECS" -print_final_stats=1 || rc=1
+  cargo +nightly fuzz run "$t" "corpus/$t" -- -max_total_time="$SECS" -timeout=25 -rss_limit_mb=2048 -print_final_stats=1 || rc=1
 done
 exit $rc
 '

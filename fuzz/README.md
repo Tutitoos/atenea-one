@@ -14,6 +14,8 @@ romperse. El `target` se cachea en el volumen Docker `atenea-fuzz-target`. El co
 `fuzz/seeds/<objetivo>/` (se copian al corpus al ejecutar) y reproductores mínimos de fallos ya corregidos
 en `fuzz/regressions/<objetivo>/` (procedimiento en `fuzz/regressions/README.md`).
 
+Cada entrada tiene 25 s de tiempo y el proceso 2 GiB de memoria (`-timeout=25 -rss_limit_mb=2048`): una entrada colgada falla en segundos, no tras los 20 minutos por defecto de libFuzzer.
+
 ## Objetivos
 
 | Objetivo | Comprueba |
