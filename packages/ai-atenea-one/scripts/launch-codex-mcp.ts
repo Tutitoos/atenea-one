@@ -15,26 +15,30 @@ if (!target) {
 const sdkEntry = join(process.cwd(), "node_modules", "@modelcontextprotocol", "sdk", "dist", "esm", "server", "mcp.js");
 
 if (!existsSync(sdkEntry)) {
-  let prepared = false;
-  let lastExitCode = 1;
-  for (const [command, ...args] of [
-    ["pnpm", "install", "--prod"],
-    ["npm", "install", "--omit=dev"],
-  ]) {
-    const install = spawnSync(command, args, { cwd: process.cwd() });
-    if (install.error !== undefined) continue; // binario ausente
-    // stdout del MCP está reservado a JSON-RPC: la salida de la instalación va a stderr.
-    if (install.stdout) process.stderr.write(install.stdout);
-    if (install.stderr) process.stderr.write(install.stderr);
-    lastExitCode = install.status ?? 1;
-    if (lastExitCode === 0 && existsSync(sdkEntry)) {
-      prepared = true;
-      break;
-    }
+  // Solo instalación reproducible: el lockfile junto al plugin fija las versiones y no se ejecutan scripts de ciclo de vida.
+  const plan: [string, string[]] | undefined = existsSync(join(process.cwd(), "pnpm-lock.yaml"))
+    ? ["pnpm", ["install", "--prod", "--frozen-lockfile", "--ignore-scripts"]]
+    : existsSync(join(process.cwd(), "package-lock.json"))
+      ? ["npm", ["ci", "--omit=dev", "--ignore-scripts"]]
+      : undefined;
+  if (plan === undefined) {
+    console.error(
+      "Faltan node_modules y un lockfile junto al plugin: no se instalan dependencias sin uno. Ejecuta `pnpm install --frozen-lockfile` en el monorepo o incluye pnpm-lock.yaml o package-lock.json con el plugin.",
+    );
+    process.exit(1);
   }
-  if (!prepared) {
+  const [command, args] = plan;
+  const install = spawnSync(command, args, { cwd: process.cwd() });
+  if (install.error !== undefined) {
+    console.error(`No se pudo ejecutar ${command} para instalar las dependencias del MCP.`);
+    process.exit(1);
+  }
+  // stdout del MCP está reservado a JSON-RPC: la salida de la instalación va a stderr.
+  if (install.stdout) process.stderr.write(install.stdout);
+  if (install.stderr) process.stderr.write(install.stderr);
+  if (install.status !== 0 || !existsSync(sdkEntry)) {
     console.error("No se pudieron preparar las dependencias del MCP para Codex.");
-    process.exit(lastExitCode);
+    process.exit(install.status || 1);
   }
 }
 
