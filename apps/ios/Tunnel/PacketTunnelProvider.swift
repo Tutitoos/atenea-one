@@ -154,9 +154,17 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private func monitorLoop(_ s: Session) {
         var last = ""
         while !stopping.isRequested {
-            let st = String(describing: s.status())
+            let status = s.status()
+            let st = String(describing: status)
             if st != last { log.info("estado: \(st, privacy: .public)"); last = st }
             metric("status=\(st)")
+            // El motor terminó con el túnel ya montado (`run_with` devolvió un error, el canal de entrada murió...): sin
+            // esto iOS sigue mostrando «Conectado» y el tráfico se pierde. Como `stopSelf` en Android: el sistema llama a
+            // `stopTunnel`, que libera el motor.
+            if case let .failed(reason) = status {
+                cancelTunnelWithError(TunnelError.engine(reason))
+                return
+            }
             Thread.sleep(forTimeInterval: 10)
         }
     }
