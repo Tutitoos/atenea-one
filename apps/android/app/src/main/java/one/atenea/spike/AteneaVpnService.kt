@@ -19,6 +19,8 @@ import uniffi.atenea_mobile.networkStartConfig
 import uniffi.atenea_mobile.notificationsGet
 import uniffi.atenea_mobile.start
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
 /**
@@ -35,19 +37,20 @@ class AteneaVpnService : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             shutdown()
-            report("Se desconectó antes de terminar de conectar.") // sin efecto si nadie espera
             stopSelf()
         } else {
+            // Quien pidió este arranque espera su respuesta; un intent sin petición no tiene a quién avisar.
+            val onResult = pendingResults.remove(intent?.getIntExtra(EXTRA_REQUEST, 0) ?: 0) ?: nobody
             val requested = intent?.getStringExtra(EXTRA_NETWORK)
             if (requested == null) {
-                report("Falta la red que arrancar.")
+                onResult("Falta la red que arrancar.")
             } else {
-                when (val decision = lifecycle.request(requested)) {
+                when (val decision = lifecycle.request(requested, onResult)) {
                     // Un solo túnel a la vez: pedir otra red mientras hay una en marcha no se ignora en silencio.
                     is TunnelLifecycle.Decision.OtherNetwork ->
-                        report("Ya hay otra red conectada: desconéctala antes de conectar esta.")
-                    is TunnelLifecycle.Decision.Connected -> report(null)
-                    // Si aún conecta, el resultado llega a todos los que lo pidieron al terminar el arranque.
+                        onResult("Ya hay otra red conectada: desconéctala antes de conectar esta.")
+                    is TunnelLifecycle.Decision.Connected -> onResult(null)
+                    // Si aún conecta, el resultado llega a quien lo pidió al terminar el arranque.
                     is TunnelLifecycle.Decision.Connecting -> {}
                     is TunnelLifecycle.Decision.Start -> launch(decision.run)
                 }
@@ -70,7 +73,7 @@ class AteneaVpnService : VpnService() {
                 close(lifecycle.stop(run))
                 stopSelf()
             }
-            report(error)
+            lifecycle.finish(run).forEach { it(error) }
         }
     }
 
@@ -224,9 +227,12 @@ class AteneaVpnService : VpnService() {
         const val TAG = "atenea"
         const val ACTION_STOP = "one.atenea.spike.STOP"
         private const val EXTRA_NETWORK = "network"
+        private const val EXTRA_REQUEST = "request"
 
-        /** Quien espera el resultado del último arranque; `null` = túnel establecido, texto = por qué no. */
-        private val results = StartResults()
+        /** Callbacks de las peticiones de arranque aún no atendidas; el intent lleva solo el id de la suya. */
+        private val pendingResults = ConcurrentHashMap<Int, (String?) -> Unit>()
+        private val nextRequest = AtomicInteger()
+        private val nobody: (String?) -> Unit = {}
 
         /** Sesión del túnel en marcha, para `device_ping` desde el plugin (mismo proceso). */
         @Volatile private var live: Session? = null
@@ -237,10 +243,11 @@ class AteneaVpnService : VpnService() {
 
         /** Arranca la red elegida (id, prefijo o nombre) y avisa una sola vez del resultado. */
         fun start(context: Context, network: String, onResult: (String?) -> Unit) {
-            results.add(onResult)
-            context.startService(Intent(context, AteneaVpnService::class.java).putExtra(EXTRA_NETWORK, network))
+            val request = nextRequest.incrementAndGet()
+            pendingResults[request] = onResult
+            context.startService(
+                Intent(context, AteneaVpnService::class.java).putExtra(EXTRA_NETWORK, network).putExtra(EXTRA_REQUEST, request)
+            )
         }
-
-        private fun report(error: String?) = results.report(error)
     }
 }
