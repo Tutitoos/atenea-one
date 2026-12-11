@@ -1,6 +1,6 @@
 [package]
 name = "atenea-mobile"
-version = "0.1.44"
+version = "0.1.45"
 publish = false
 edition.workspace = true
 license.workspace = true
