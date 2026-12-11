@@ -1,6 +1,6 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -133,6 +133,23 @@ it('el enlace desde el escritorio conserva el filtro de pendientes al deducir la
   await waitFor(()=>expect(screen.getByRole('navigation',{name:'Secciones de red'})).toBeInTheDocument());
   // Una sola petición del detalle de la red: ni la deducción de la organización ni la vista la repiten.
   expect((get.mock.calls as unknown[][]).filter(call=>call[0]==='/api/v1/networks/{net}')).toHaveLength(1);
+});
+it('cada vista del panel fija el título de la pestaña y lo devuelve al salir',async()=>{
+  const org='0199ab12-3456-7def-8abc-0123456789aa',net='0199ab12-3456-7def-8abc-0123456789bb';
+  vi.spyOn(api,'GET').mockImplementation((async(path:string)=>{
+    if(path==='/api/v1/session')return {data:{user:{display_name:'Prueba'},memberships:[{org_id:org,role:'admin'}],csrf_token:'x'}};
+    if(path==='/api/v1/orgs')return {data:[{id:org,name:'org-de-prueba',role:'admin'}]};
+    if(path==='/api/v1/networks/{net}')return {data:{id:net,org_id:org,name:'red',ipv4_cidr:'10.0.0.0/24',ipv6_cidr:'fd00::/64',root_anchor:'00',has_issuer_cert:true,join_policy:'cerrada'}};
+    return {data:[]};
+  }) as never);
+  document.title='Atenea One · Red privada';
+  const user=userEvent.setup();
+  const view=render(<MemoryRouter initialEntries={[`/?org=${org}&net=${net}&view=Dispositivos`]}><QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><Panel/></QueryClientProvider></MemoryRouter>);
+  await waitFor(()=>expect(document.title).toBe('red · Dispositivos · Atenea One'));
+  await user.click(within(screen.getByRole('navigation',{name:'Secciones de red'})).getByRole('link',{name:/Topología/}));
+  await waitFor(()=>expect(document.title).toBe('red · Topología · Atenea One'));
+  view.unmount();
+  expect(document.title).toBe('Atenea One · Red privada');
 });
 it('el panel no carga los dispositivos revocados salvo que se pidan',async()=>{
   const org='0199ab12-3456-7def-8abc-0123456789aa',net='0199ab12-3456-7def-8abc-0123456789bb';

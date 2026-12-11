@@ -126,6 +126,15 @@ function Dashboard() {
     </>}</main>
   </div>;
 }
+// Cada vista fija el título de la pestaña (red · sección): con varias abiertas se distinguen, el historial y los
+// marcadores dicen dónde estaba el usuario y un lector de pantalla anuncia el cambio. Al salir devuelve el anterior.
+function useDocumentTitle(title: string) {
+  useEffect(() => {
+    const previous = document.title;
+    document.title = title;
+    return () => { document.title = previous; };
+  }, [title]);
+}
 // La red y sus dispositivos los consulta quien muestra la insignia de pendientes (Dashboard): una sola petición por vista.
 function Network({ net, section, network, devices, organization, memberships, sharedRole }: {
   net: string; section: typeof sections[number]; organization: Model<'Organization'>; memberships: Model<'Membership'>[];
@@ -139,6 +148,7 @@ function Network({ net, section, network, devices, organization, memberships, sh
     queryFn: () => result(api.GET('/api/v1/networks/{net}/routes', { params: { path: { net } } })) });
   const role = memberships.find(membership => membership.org_id === network.data?.org_id)?.role ?? 'member';
   const Component = section.Component;
+  useDocumentTitle(`${network.data?.name ?? 'Red'} · ${section.label} · Atenea One`);
   return <><Breadcrumbs organization={organization} network={{ id: net, name: network.data?.name ?? 'Red' }} section={section.label}/>
     <PageHeader title={`${network.data?.name ?? 'Red'} · ${section.label}`}
       description={network.data && ranges(network.data)}
