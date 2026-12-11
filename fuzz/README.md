@@ -71,8 +71,14 @@ en `fuzz/regressions/<objetivo>/` (procedimiento en `fuzz/regressions/README.md`
 `replay_window` 0,21; `agent_engine` 0,06; `session_decrypt` 0,04. Es una prueba de humo de 20 minutos, no una
 campaña: el criterio de salida de la fase 11 pide fuzzing continuado (horas/días) con corpus persistente.
 
-La ejecución anterior es histórica, anterior al cutover wire-v2/relay-v2; no verifica los objetivos ni
-las semillas v2 modificados. Esta integración no ejecutó compilación, fuzzing ni Docker.
+La ejecución anterior es histórica, anterior al cutover wire-v2/relay-v2: no fuzzeó los objetivos ni las
+semillas v2 modificados. Desde el workflow `.github/workflows/fuzz.yml` (semanal, lunes 03:17 UTC, y a demanda
+con `gh workflow run Fuzzing -f segundos=300 -f objetivo=agent_engine`) el fuzzing se ejecuta de forma periódica;
+`scripts/check.sh` solo compila los objetivos. El workflow no corre en los pull requests. Si un objetivo falla,
+el job termina en rojo y sube `fuzz/artifacts/` como artefacto `fuzz-artifacts`.
+
+El workflow se ha escrito pero aún no se ha ejecutado: su primera ejecución real será la programada o la
+primera vez que se dispare a mano.
 
 ## Reproducir un fallo
 
