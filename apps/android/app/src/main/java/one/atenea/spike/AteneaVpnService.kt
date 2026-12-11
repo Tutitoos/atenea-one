@@ -268,7 +268,7 @@ class AteneaVpnService : VpnService() {
         const val ACTION_STOP = "one.atenea.spike.STOP"
         private const val FOREGROUND_CHANNEL = "vpn"
 
-        // Los avisos de `Notices` cuentan desde 0: este id no puede coincidir con ellos.
+        // Los avisos de `Notices` van con etiqueta (su texto) y sin este id; el de primer plano no colisiona con ellos.
         private const val FOREGROUND_ID = 100_000
         private const val EXTRA_NETWORK = "network"
         private const val EXTRA_REQUEST = "request"
