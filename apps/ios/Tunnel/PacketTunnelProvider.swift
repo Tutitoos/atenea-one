@@ -200,7 +200,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                     if let error { self?.log.error("reaplicar la red: \(error.localizedDescription, privacy: .private)") }
                 }
             }
-            Thread.sleep(forTimeInterval: 10)
+            sleepUnlessStopping(10)
         }
     }
 
@@ -213,7 +213,16 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             if (try? notificationsGet(root: root)) == true {
                 for text in texts { Self.post(text) }
             }
-            Thread.sleep(forTimeInterval: 5)
+            sleepUnlessStopping(5)
+        }
+    }
+
+    // Duerme en tramos de 250 ms: una parada corta la espera en vez de dejar el bucle hasta 10 s haciendo IPC
+    // contra un motor parado y reteniendo la sesión.
+    private func sleepUnlessStopping(_ seconds: Double) {
+        let end = Date().addingTimeInterval(seconds)
+        while !stopping.isRequested, Date() < end {
+            Thread.sleep(forTimeInterval: 0.25)
         }
     }
 
