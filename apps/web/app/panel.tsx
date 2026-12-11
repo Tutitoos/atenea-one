@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { api, ApiError, result, type Model } from '@atenea/api-client';
 import { Field, PageHeader, QueryAnnouncements, RunButton, Select, Status, StatusBadge, UpdatedIndicator } from './ui';
 import { CreateOrganization, Organizations } from './organizations';
@@ -62,16 +62,16 @@ function Dashboard() {
   const devices = useQuery({ queryKey: ['network', net, 'devices'], enabled: !!session.data && !!net,
     queryFn: () => result(api.GET('/api/v1/networks/{net}/devices', { params: { path: { net } } })) });
   const pending = devices.data?.filter(device => device.status === 'pending').length ?? 0;
-  // Enlace directo desde escritorio: sin org se deduce de la red; el resto de parámetros (sección, filtros) se conserva.
-  const owner = useQuery({ queryKey: ['network-org', net], enabled: !!session.data && !!net && !params.get('org'),
-    queryFn: () => result(api.GET('/api/v1/networks/{net}', { params: { path: { net } } })) });
+  // Enlace directo desde escritorio: sin org se deduce de la red (la misma consulta de detalle, sin duplicarla); el
+  // resto de parámetros (sección, filtros) se conserva.
+  const owner = params.get('org') ? undefined : selectedNetwork.data;
   useEffect(() => {
-    if (owner.data && !sharedNets.isPending) setParams(prev => {
+    if (owner && !sharedNets.isPending) setParams(prev => {
       const next = new URLSearchParams(prev);
-      next.set('org', sharedNets.data?.some(network => network.id === net) ? SHARED : owner.data.org_id);
+      next.set('org', sharedNets.data?.some(network => network.id === net) ? SHARED : owner.org_id);
       return next;
     }, { replace: true });
-  }, [owner.data, sharedNets.isPending, sharedNets.data, net, setParams]);
+  }, [owner, sharedNets.isPending, sharedNets.data, net, setParams]);
   // Una cuenta nueva solo tiene su organización personal: se abre sin pedir que la elija. Un invitado sin organizaciones
   // abre «Compartidas conmigo», que es lo único que tiene.
   useEffect(() => {
@@ -118,7 +118,7 @@ function Dashboard() {
     </aside>
     <main id="contenido">{invitation.token && <AcceptInvitation token={invitation.token} dismiss={invitation.clear}
       done={access => { invitation.clear(); setParams({ org: SHARED, net: access.network_id, view: sections[0].id }); }}/>}
-      {net && (selected || shared) ? <Network key={net} net={net} section={section}
+      {net && (selected || shared) ? <Network key={net} net={net} section={section} network={selectedNetwork} devices={devices}
         organization={selected ?? sharedOrganization} memberships={session.data.memberships} sharedRole={sharedRole}/> : <>
       {selected && <Breadcrumbs organization={selected}/>}
       {shared ? <SharedNetworks choose={network => navigate(SHARED, network)}/> :
@@ -126,17 +126,15 @@ function Dashboard() {
     </>}</main>
   </div>;
 }
-function Network({ net, section, organization, memberships, sharedRole }: {
+// La red y sus dispositivos los consulta quien muestra la insignia de pendientes (Dashboard): una sola petición por vista.
+function Network({ net, section, network, devices, organization, memberships, sharedRole }: {
   net: string; section: typeof sections[number]; organization: Model<'Organization'>; memberships: Model<'Membership'>[];
+  network: UseQueryResult<Model<'Network'>>; devices: UseQueryResult<Model<'Device'>[]>;
   sharedRole?: Model<'NewInvitation'>['role'];
 }) {
   const cache = useQueryClient();
   const connected = useNetworkEvents(net);
   const now = useClock(5000);
-  const network = useQuery({ queryKey: ['network', net, 'detail'],
-    queryFn: () => result(api.GET('/api/v1/networks/{net}', { params: { path: { net } } })) });
-  const devices = useQuery({ queryKey: ['network', net, 'devices'],
-    queryFn: () => result(api.GET('/api/v1/networks/{net}/devices', { params: { path: { net } } })) });
   const routes = useQuery({ queryKey: ['network', net, 'routes'],
     queryFn: () => result(api.GET('/api/v1/networks/{net}/routes', { params: { path: { net } } })) });
   const role = memberships.find(membership => membership.org_id === network.data?.org_id)?.role ?? 'member';
