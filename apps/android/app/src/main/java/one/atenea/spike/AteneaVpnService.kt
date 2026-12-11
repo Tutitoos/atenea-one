@@ -93,6 +93,7 @@ class AteneaVpnService : VpnService() {
     // Otra VPN (o el usuario) quitó el permiso: el descriptor ya está muerto y el servicio no debe quedar «conectado».
     override fun onRevoke() {
         shutdown()
+        stopSelf()
         super.onRevoke()
     }
 
