@@ -41,6 +41,8 @@ Una ruta aprobada no se instala (y se informa `conflict` con el motivo) si: se s
 
 La red define servidores (direcciones alcanzables por el túnel) y **dominios de enrutamiento**. El agente los aplica **solo** con `systemd-resolved` por enlace (`resolvectl dns/domain atenea0 … ~dominio`), sin `~.`: nunca captura el DNS general. Al desaparecer el enlace, resolved descarta la configuración (restauración automática). Sin `resolvectl` o sin resolved activo se informa `dns: unsupported` y **no** se edita `/etc/resolv.conf`. No hay resolución de nombres de dispositivo propia (fuera de alcance).
 
+> **Móvil (ADR-041).** Este párrafo describe Linux. Los clientes móviles no hacen DNS dividido: si la red define servidores DNS, resuelven todo el teléfono mientras el túnel está activo.
+
 ### 6. Privilegios y control local
 
 - El agente corre como root con las capacidades mínimas que da systemd (`CAP_NET_ADMIN`; `CAP_NET_RAW` no) y endurecimiento (`NoNewPrivileges`, `ProtectSystem=strict`, etc.); se evita un usuario sin privilegios porque `resolvectl` y nftables exigirían reglas polkit adicionales.
