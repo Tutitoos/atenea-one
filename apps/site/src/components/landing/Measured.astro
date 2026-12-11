@@ -96,12 +96,12 @@ const steady = [
   <dl class="grid grid-cols-1 gap-px border border-rule bg-rule sm:grid-cols-2 lg:grid-cols-4">
     {
       stats.map((stat) => (
-        <div class="bg-panel p-5">
-          <dd class="font-mono text-2xl font-medium tracking-tight text-gray-100">
+        <div class="flex flex-col bg-panel p-5">
+          <dt class="order-2 mt-2 text-xs text-gray-300">{stat.label}</dt>
+          <dd class="order-1 font-mono text-2xl font-medium tracking-tight text-gray-100">
             {stat.value}
           </dd>
-          <dt class="mt-2 text-xs text-gray-300">{stat.label}</dt>
-          <p class="mt-1 text-xs text-gray-400">{stat.detail}</p>
+          <dd class="order-3 mt-1 text-xs text-gray-400">{stat.detail}</dd>
         </div>
       ))
     }
@@ -155,12 +155,12 @@ const steady = [
     <dl class="mt-5 grid grid-cols-1 gap-px border border-rule bg-rule sm:grid-cols-2 lg:grid-cols-4">
       {
         steady.map((stat) => (
-          <div class="bg-panel p-5">
-            <dd class="font-mono text-2xl font-medium tracking-tight text-gray-100">
+          <div class="flex flex-col bg-panel p-5">
+            <dt class="order-2 mt-2 text-xs text-gray-300">{stat.label}</dt>
+            <dd class="order-1 font-mono text-2xl font-medium tracking-tight text-gray-100">
               {stat.value}
             </dd>
-            <dt class="mt-2 text-xs text-gray-300">{stat.label}</dt>
-            <p class="mt-1 text-xs text-gray-400">{stat.detail}</p>
+            <dd class="order-3 mt-1 text-xs text-gray-400">{stat.detail}</dd>
           </div>
         ))
       }
