@@ -168,4 +168,16 @@ describe("loadConfig", () => {
     expect(msg(() => loadConfig(bad, "/x"))).toMatch(/atsvc_/);
     expect(msg(() => loadConfig(bad, "/x"))).not.toContain("secreto-raro");
   });
+
+  it("ATENEA_AI_URL solo admite un origen http(s), sin ruta, query, fragmento ni credenciales", () => {
+    for (const u of [
+      "https://control.example.test/base", "https://control.example.test/x?a=", "https://control.example.test/?",
+      "https://control.example.test/#x", "https://usuario@otro.example.test", "https://a:b@otro.example.test",
+      "ftp://control.example.test", "control.example.test",
+    ]) {
+      expect(msg(() => loadConfig({ ATENEA_AI_URL: u, ATENEA_AI_TOKEN: TOKEN }, "/nonexistent")), u).toMatch(/URL del control plane/);
+    }
+    expect(loadConfig({ ATENEA_AI_URL: "https://control.example.test/", ATENEA_AI_TOKEN: TOKEN }, "/x").url).toBe("https://control.example.test");
+    expect(loadConfig({ ATENEA_AI_URL: "http://127.0.0.1:8080", ATENEA_AI_TOKEN: TOKEN }, "/x").url).toBe("http://127.0.0.1:8080");
+  });
 });

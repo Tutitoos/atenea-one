@@ -14,6 +14,20 @@ function parseToml(text: string): Record<string, string> {
   return out;
 }
 
+const URL_ERROR = "La URL del control plane debe ser http(s)://host[:puerto].";
+
+/** Solo un origen: http(s), sin ruta, query, fragmento ni credenciales. `new URL` no admite un regex sin anclar. */
+function urlOrigin(raw: string | undefined): string {
+  let u: URL;
+  try {
+    u = new URL(raw ?? "");
+  } catch {
+    throw new Error(URL_ERROR);
+  }
+  if (!/^https?:$/.test(u.protocol) || u.pathname !== "/" || /[?#]/.test(raw ?? "") || u.username || u.password) throw new Error(URL_ERROR);
+  return u.origin;
+}
+
 /** Ninguno de los errores incluye el valor del token. */
 export function loadConfig(env: Record<string, string | undefined>, homeDir: string): Config {
   let url = env.ATENEA_AI_URL;
@@ -31,7 +45,7 @@ export function loadConfig(env: Record<string, string | undefined>, homeDir: str
     url = cfg.url;
     token = cfg.token;
   }
-  if (!url || !/^https?:\/\/[^\s/]+/.test(url)) throw new Error("La URL del control plane debe ser http(s)://host[:puerto].");
+  const origin = urlOrigin(url);
   if (!token || !TOKEN_RE.test(token)) throw new Error("El token de servicio debe tener la forma atsvc_<43 caracteres base64url>.");
-  return { url: url.replace(/\/+$/, ""), token };
+  return { url: origin, token };
 }
