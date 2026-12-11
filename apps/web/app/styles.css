@@ -691,6 +691,32 @@ summary {
     padding: 20px;
   }
 
+  /* Áreas táctiles de 44 px en móvil: botones, campos y el texto de casillas y radios (la casilla o el radio en sí no cambia). */
+  button,.button {
+    min-height: 44px;
+  }
+
+  input,textarea,.select {
+    min-height: 44px;
+  }
+
+  label:has(> input[type=checkbox]),label:has(> input[type=radio]) {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .field:has(input[type=checkbox]) > label {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .field:has(input[type=checkbox]) > input[type=checkbox] {
+    align-self: center;
+    margin: 0;
+  }
+
 }
 
 @media(prefers-reduced-motion:reduce) {
