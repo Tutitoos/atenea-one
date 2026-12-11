@@ -119,7 +119,7 @@ it('un enlace con solo la red (desde la aplicación de escritorio) selecciona su
 });
 it('el enlace desde el escritorio conserva el filtro de pendientes al deducir la organización',async()=>{
   const org='0199ab12-3456-7def-8abc-0123456789aa',net='0199ab12-3456-7def-8abc-0123456789bb';
-  vi.spyOn(api,'GET').mockImplementation((async(path:string)=>{
+  const get=vi.spyOn(api,'GET').mockImplementation((async(path:string)=>{
     if(path==='/api/v1/session')return {data:{user:{display_name:'Prueba'},memberships:[{org_id:org,role:'admin'}],csrf_token:'x'}};
     if(path==='/api/v1/orgs')return {data:[{id:org,name:'org-de-prueba',role:'admin'}]};
     if(path==='/api/v1/networks/{net}')return {data:{id:net,org_id:org,name:'red',ipv4_cidr:'10.0.0.0/24',ipv6_cidr:'fd00::/64',root_anchor:'00',has_issuer_cert:true,join_policy:'cerrada'}};
@@ -130,6 +130,9 @@ it('el enlace desde el escritorio conserva el filtro de pendientes al deducir la
   await waitFor(()=>expect(screen.getByLabelText('búsqueda')).toHaveTextContent(`org=${org}`));
   expect(screen.getByLabelText('búsqueda')).toHaveTextContent('status=pending');
   expect(screen.getByLabelText('búsqueda')).toHaveTextContent('view=Dispositivos');
+  await waitFor(()=>expect(screen.getByRole('navigation',{name:'Secciones de red'})).toBeInTheDocument());
+  // Una sola petición del detalle de la red: ni la deducción de la organización ni la vista la repiten.
+  expect((get.mock.calls as unknown[][]).filter(call=>call[0]==='/api/v1/networks/{net}')).toHaveLength(1);
 });
 
 it('crea políticas por nombre y prefijo con protocolo legible y validación', async () => {
