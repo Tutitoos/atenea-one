@@ -138,6 +138,15 @@ describe("atenea_api_get", () => {
     expect(small).toEqual({ truncated: false, data: [1] });
   });
 
+  it("api_get_no_corta_un_caracter_multibyte_a_la_mitad", async () => {
+    // `{"x":"` ocupa 6 bytes y "€" 3: el byte 1 MiB cae dentro de un "€" y el corte no debe dejar U+FFFD.
+    const out = await apiGet({ get: async () => ({ x: "€".repeat(500_000) }) } as never, { path: "/api/v1/orgs" });
+    if (!out.truncated) throw new Error("un listado de 1,5 MB debe cortarse");
+    expect(out.text).not.toContain("\uFFFD");
+    expect(Buffer.byteLength(out.text)).toBeLessThanOrEqual(1024 * 1024);
+    expect(out.text.startsWith('{"x":"€')).toBe(true);
+  });
+
   it("api_get_keeps_a_500_device_listing_whole", async () => {
     const equipos = Array.from({ length: 500 }, (_, i) => ({ id: `dispositivo-${i}`, name: `equipo-${i}`, ipv4: "10.77.0.1", nota: "x".repeat(1000) }));
     const out = await apiGet({ get: async () => equipos } as never, { path: "/api/v1/networks/red/devices" });
