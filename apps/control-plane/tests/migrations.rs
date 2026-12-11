@@ -108,7 +108,7 @@ async fn migracion_indice_asignaciones_cubre_emision_y_listado_e_idempotencia() 
             .fetch_all(&t.pool)
             .await
             .unwrap();
-    assert_eq!(versions, (1..=24).collect::<Vec<i64>>());
+    assert_eq!(versions, (1..=25).collect::<Vec<i64>>());
     // Reconstruye el estado 0006: redes y dispositivos previos quedan `cerrada` y `token`.
     t.pool
         .execute(
