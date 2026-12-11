@@ -59,6 +59,9 @@ fuzz_target!(|data: &[u8]| {
     state.max_time_observed = u64_at(data, 40);
     let now = u64_at(data, 48);
     let local = LocalKeys { noise_pub: [6; 32], identity_pub: identity };
+    // Los pasos previos a la firma (tamaños, cabecera y versión) reciben los bytes crudos, no la envoltura válida.
+    let _ = atenea_identity::claimed_network(data);
+    let _ = verify_config(data, &local, &state, now);
 
     let signed = file(&issuer, &cert, &data[CONTROL..]);
     let Ok(v) = verify_config(&signed, &local, &state, now) else { return };
