@@ -80,7 +80,7 @@ function DeviceNote({ device, net }: { device: Model<'Device'>; net: string }) {
   return <>
     <h4>Nota del administrador</h4>
     <Status query={query}/>
-    {query.data && (note ? <p className="devices-note">{note}</p> : <p>Sin nota.</p>)}
+    {query.data && (note ? <p>{note}</p> : <p>Sin nota.</p>)}
     {query.data && <div className="actions">
       <Dialog trigger={note ? 'Editar nota' : 'Añadir nota'} title={`Nota de ${device.name}`}
         description="Solo la ven los administradores. No forma parte de la configuración de la red; máximo 500 caracteres.">

@@ -977,6 +977,7 @@ svg.copy-icon {
 /* PanelDispositivos: inventario compacto y detalles progresivos. */
 .devices-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 .devices-pending ul { list-style: none; margin: 0; padding: 0; }
+.devices-services { list-style: none; margin: 0; padding: 0; }
 .devices-pending li {
   display: flex;
   align-items: center;
