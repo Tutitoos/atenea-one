@@ -91,7 +91,7 @@ main a:not(.button) {
 
 button,.button {
   border: 1px solid var(--color-rule-strong);
-  border-radius: 0;
+  border-radius: var(--radius);
   background: var(--surface);
   padding: 7px 13px;
   color: var(--fg);
@@ -123,7 +123,7 @@ input,textarea,.select {
   display: block;
   width: 100%;
   border: 1px solid var(--color-rule-strong);
-  border-radius: 0;
+  border-radius: var(--radius);
   background: var(--bg);
   color: var(--fg);
   font: 400 0.8125rem/1.6 var(--font-mono);
@@ -296,7 +296,7 @@ code,pre {
 pre {
   padding: 16px;
   background: var(--soft);
-  border-radius: 0;
+  border-radius: var(--radius);
   white-space: pre-wrap;
   overflow: auto;
 }
@@ -386,7 +386,7 @@ small,.muted,.status {
   color: var(--warn-ink);
   border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--bg));
   padding: 12px 16px;
-  border-radius: 0;
+  border-radius: var(--radius);
 }
 
 .cards {
@@ -401,7 +401,7 @@ small,.muted,.status {
 .card {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 0;
+  border-radius: var(--radius);
   padding: 22px;
 }
 
@@ -410,7 +410,7 @@ small,.muted,.status {
   padding: 45px 24px;
   text-align: center;
   color: var(--muted);
-  border-radius: 0;
+  border-radius: var(--radius);
 }
 
 .table-scroll {
@@ -481,7 +481,7 @@ td {
   background: var(--surface);
   color: inherit;
   border: 1px solid var(--line);
-  border-radius: 0;
+  border-radius: var(--radius);
   padding: 26px;
   z-index: 21;
   border-color: var(--color-rule-strong);
@@ -588,7 +588,7 @@ summary {
   margin: 20px 0;
   padding: 14px;
   border: 1px solid var(--line);
-  border-radius: 0;
+  border-radius: var(--radius);
 }
 
 .snat-options legend {
@@ -618,7 +618,7 @@ summary {
   margin: 6px 0 12px;
   padding: 10px;
   border: 1px solid var(--line);
-  border-radius: 0;
+  border-radius: var(--radius);
   background: var(--surface);
   color: inherit;
   font-family: var(--font-mono);
@@ -771,7 +771,7 @@ summary {
   align-items: center;
   gap: 5px;
   border: 1px solid var(--line);
-  border-radius: 0;
+  border-radius: var(--radius);
   padding: 2px 8px;
   font-size: 0.75rem;
 }
@@ -780,7 +780,7 @@ summary {
   content: '';
   width: 7px;
   height: 7px;
-  border-radius: 0;
+  border-radius: var(--radius);
   background: var(--off);
 }
 
