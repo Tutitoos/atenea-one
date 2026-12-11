@@ -10,13 +10,13 @@ import android.content.Context
 /** Entrega al sistema los avisos que decide el núcleo (`Session.notices`). Sin permiso, no hace nada. */
 object Notices {
     private const val CHANNEL = "avisos"
-    private var next = 0
 
     /** El sistema permite avisos de esta app (en Android 13+, tras conceder `POST_NOTIFICATIONS`). */
     fun allowed(context: Context): Boolean =
         context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
 
-    @Synchronized
+    // La etiqueta es el texto y el id es fijo: el mismo aviso reemplaza al anterior (no se acumulan) y no depende de
+    // un contador que, tras reiniciar el proceso, volvería a 0 y pisaría un aviso distinto.
     fun show(context: Context, text: String) {
         val manager = context.getSystemService(NotificationManager::class.java)
         if (!manager.areNotificationsEnabled()) return
@@ -27,6 +27,6 @@ object Notices {
             .setContentText(text)
             .setAutoCancel(true)
             .build()
-        manager.notify(next++, notification)
+        manager.notify(text, 0, notification)
     }
 }

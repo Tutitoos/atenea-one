@@ -34,7 +34,7 @@ import uniffi.atenea_mobile.networkServiceUrl
 import uniffi.atenea_mobile.servicesPublishSet
 import uniffi.atenea_mobile.networkStatus
 import java.io.File
-import kotlin.concurrent.thread
+import java.util.concurrent.Executors
 
 /**
  * Puente de la SPA (ADR-036): `call({cmd, args})` es la misma orden que el escritorio manda a Go y la
@@ -46,6 +46,10 @@ import kotlin.concurrent.thread
     permissions = [Permission(strings = [Manifest.permission.POST_NOTIFICATIONS], alias = "notifications")],
 )
 class AteneaPlugin : Plugin() {
+    // Pool que reutiliza hilos sin tope: una llamada bloqueante (p. ej. `device_ping`, 5 s) no debe retrasar a las demás.
+    // Hilos daemon, que no retienen el proceso.
+    private val calls = Executors.newCachedThreadPool { r -> Thread(r, "atenea-call").apply { isDaemon = true } }
+
     private val root: String
         get() = File(context.filesDir, "atenea").apply { mkdirs() }.absolutePath
 
@@ -54,7 +58,7 @@ class AteneaPlugin : Plugin() {
         val cmd = call.getString("cmd") ?: return call.reject("Operación desconocida.")
         val args = call.getObject("args") ?: JSObject()
         // El núcleo hace E/S y red: fuera del hilo principal.
-        thread(name = "atenea-call") {
+        calls.execute {
             try {
                 dispatch(call, cmd, args)
             } catch (e: MobileException) {

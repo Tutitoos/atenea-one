@@ -23,9 +23,10 @@
   --color-gray-800: #262626;
   --color-gray-900: #171717;
 
-  /* Estado: tiene / correcto (verde) y no tiene / error (rojo). */
+  /* Estado: tiene / correcto (verde), no tiene / error (rojo) y aviso (naranja propio, no el dorado de accent). */
   --color-ok: #3fb97f;
   --color-no: #ec5b60;
+  --color-warn: #e5934a;
 
   /* Superficies: casi negros fríos, nunca #000. */
   --color-shell: #0a0b0d;

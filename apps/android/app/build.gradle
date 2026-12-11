@@ -30,6 +30,9 @@ android {
         targetCompatibility JavaVersion.VERSION_21
     }
 
+    // `BuildConfig.DEBUG` decide qué trazas de estado se registran (los datos de la red no salen en versiones no depuradas).
+    buildFeatures { buildConfig = true }
+
     sourceSets.main.jniLibs.srcDir 'src/main/jniLibs'
     // JNA carga libjnidispatch desde el sistema de ficheros: las .so se extraen al instalar.
     packaging { jniLibs { useLegacyPackaging = true } }

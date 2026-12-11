@@ -93,6 +93,7 @@ class AteneaVpnService : VpnService() {
     // Otra VPN (o el usuario) quitó el permiso: el descriptor ya está muerto y el servicio no debe quedar «conectado».
     override fun onRevoke() {
         shutdown()
+        stopSelf()
         super.onRevoke()
     }
 
@@ -140,7 +141,7 @@ class AteneaVpnService : VpnService() {
             return "Se desconectó antes de terminar de conectar."
         }
         live = s
-        Log.i(TAG, "motor arrancado: ${s.status()}")
+        if (BuildConfig.DEBUG) Log.d(TAG, "motor arrancado: ${s.status()}")
 
         // El motor aplica la configuración firmada y deja en `network_state` lo que hay que montar.
         val deadline = System.currentTimeMillis() + 30_000
@@ -156,10 +157,10 @@ class AteneaVpnService : VpnService() {
         }
         if (run.stopped) return "Se desconectó antes de terminar de conectar."
         if (net.addrs.isEmpty()) {
-            Log.e(TAG, "sin configuración vigente tras 30 s: ${s.status()}")
+            Log.e(TAG, "sin configuración vigente tras 30 s")
             return "El servidor no ha dado una configuración vigente en 30 s: ¿está aprobado este dispositivo?"
         }
-        Log.i(TAG, "red pedida: $net")
+        Log.i(TAG, "red pedida: ${net.addrs.size} direcciones, ${net.routes.size} rutas, ${net.dnsServers.size} DNS, MTU ${net.mtu}")
 
         val builder = Builder().setSession("Atenea").setMtu(net.mtu.toInt())
         for (a in net.addrs) {
@@ -230,7 +231,7 @@ class AteneaVpnService : VpnService() {
             var tick = 0
             while (!run.stopped) {
                 val st = s.status()
-                if (st != last) { Log.i(TAG, "estado: $st"); last = st }
+                if (st != last) { if (BuildConfig.DEBUG) Log.d(TAG, "estado: $st"); last = st }
                 if (st is StatusSnapshot.Failed) {
                     // El motor terminó (p. ej. el descriptor murió): sin esto el servicio seguía «conectado» y bloqueaba otro arranque.
                     Log.e(TAG, "motor fallido: ${st.reason}")
@@ -268,7 +269,7 @@ class AteneaVpnService : VpnService() {
         const val ACTION_STOP = "one.atenea.spike.STOP"
         private const val FOREGROUND_CHANNEL = "vpn"
 
-        // Los avisos de `Notices` cuentan desde 0: este id no puede coincidir con ellos.
+        // Los avisos de `Notices` van con etiqueta (su texto) y sin este id; el de primer plano no colisiona con ellos.
         private const val FOREGROUND_ID = 100_000
         private const val EXTRA_NETWORK = "network"
         private const val EXTRA_REQUEST = "request"

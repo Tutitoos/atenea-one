@@ -17,26 +17,25 @@ struct Ipv4Plan: Equatable {
     let routes: [Route]
 
     init(addrs: [String], routes extra: [String]) {
-        let v4 = addrs.filter(Self.isV4)
-        addresses = v4.map { String($0.split(separator: "/")[0]) }
-        masks = v4.map { Self.mask(prefix: Int($0.split(separator: "/")[1]) ?? 32) }
+        let v4 = addrs.compactMap(Self.parse)
+        addresses = v4.map { $0.ip }
+        masks = v4.map { Self.mask(prefix: $0.prefix) }
         let subnets = v4.compactMap { a -> Route? in
-            let p = a.split(separator: "/")
-            guard let prefix = Int(p[1]), prefix < 32, let network = Self.network(String(p[0]), prefix: prefix) else { return nil }
-            return Route(destination: network, mask: Self.mask(prefix: prefix))
+            guard a.prefix < 32, let network = Self.network(a.ip, prefix: a.prefix) else { return nil }
+            return Route(destination: network, mask: Self.mask(prefix: a.prefix))
         }
-        routes = subnets + extra.filter(Self.isV4).compactMap { e -> Route? in
-            let p = e.split(separator: "/")
-            let prefix = Int(p[1]) ?? 32
-            return Self.network(String(p[0]), prefix: prefix).map { Route(destination: $0, mask: Self.mask(prefix: prefix)) }
+        routes = subnets + extra.compactMap(Self.parse).compactMap { e -> Route? in
+            Self.network(e.ip, prefix: e.prefix).map { Route(destination: $0, mask: Self.mask(prefix: e.prefix)) }
         }
     }
 
-    /// `ip/prefijo` con una dirección IPv4 válida.
-    static func isV4(_ cidr: String) -> Bool {
+    /// `ip/prefijo` con una dirección IPv4 válida y un prefijo de 0 a 32.
+    static func parse(_ cidr: String) -> (ip: String, prefix: Int)? {
         let p = cidr.split(separator: "/")
+        guard p.count == 2, let prefix = Int(p[1]), (0...32).contains(prefix) else { return nil }
         var a = in_addr()
-        return p.count == 2 && inet_pton(AF_INET, String(p[0]), &a) == 1
+        guard inet_pton(AF_INET, String(p[0]), &a) == 1 else { return nil }
+        return (String(p[0]), prefix)
     }
 
     /// Dirección de red de `ip/prefix` (solo IPv4).
