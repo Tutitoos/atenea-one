@@ -43,6 +43,32 @@ export class ApiError extends Error {
 
 export type Getter = { get(path: string): Promise<unknown> };
 
+/** Tope del cuerpo crudo: por encima se corta leyendo y no se materializa. Un listado de 500 equipos cabe holgado. */
+const MAX_BODY_BYTES = 4 * 1024 * 1024;
+
+/** Lee el cuerpo como texto sin pasar de MAX_BODY_BYTES; lo rechaza antes de leer si Content-Length ya lo excede. */
+async function readText(res: Response): Promise<string> {
+  if (Number(res.headers.get("content-length")) > MAX_BODY_BYTES) {
+    await res.body?.cancel();
+    throw new ApiError(res.status, "too_large");
+  }
+  if (!res.body) return "";
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_BODY_BYTES) {
+      await reader.cancel();
+      throw new ApiError(res.status, "too_large");
+    }
+    chunks.push(value);
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks));
+}
+
 export class Client implements Getter {
   private cfg: Config;
   private fetchImpl: typeof fetch;
@@ -74,6 +100,12 @@ export class Client implements Getter {
       }
       throw new ApiError(res.status, code);
     }
-    return res.json();
+    const text = await readText(res);
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      // el SyntaxError de JSON.parse cita el inicio del cuerpo: no debe llegar al modelo
+      throw new ApiError(res.status, "bad_body");
+    }
   }
 }
