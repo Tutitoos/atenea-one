@@ -13,8 +13,8 @@ import UserNotifications
 /// `networkStartConfig` dentro del App Group.
 final class PacketTunnelProvider: NEPacketTunnelProvider {
     private let log = Logger(subsystem: "one.atenea.spike", category: "tunnel")
-    private var session: Session?
-    private var channels: TunChannels?
+    // Sesión y canales bajo un cerrojo: `stopTunnel` y `handleAppMessage` los leen desde hilos distintos.
+    private let slot = OSAllocatedUnfairLock(initialState: SessionSlot<Session, TunChannels>())
     private let stopping = StopSignal()
     private var metricsURL: URL?
     // Paquetes que entran al motor (`packetFlow` → motor) y que salen de él.
@@ -42,14 +42,16 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         #endif
         metric("antes_de_start")
         let tun = TunChannels()
-        channels = tun
         let s: Session
         // Sin envolverlo, la app solo ve «Code=0 (null)» (`AlreadyRunning`, `StateDirTooLong`, `InvalidConfig`).
         do { s = try start(config: config, tun: tun) }
         catch MobileError.Operation(let reason) { throw TunnelError.engine(reason) }
         catch { throw TunnelError.engine(error.localizedDescription) }
-        // Sin guardarla, `stopTunnel` no paraba el motor y `handleAppMessage` (`device_ping`) siempre decía «Conecta la red».
-        session = s
+        // Adoptar bajo el cerrojo: si `stopTunnel` llegó durante `start`, no vio sesión que parar y la paramos aquí.
+        guard slot.withLock({ $0.adopt(s, tun) }) else {
+            try? s.stop()
+            throw TunnelError.engine("Se desconectó antes de terminar de conectar.")
+        }
         metric("motor_arrancado")
         log.info("motor arrancado: \(String(describing: s.status()), privacy: .public)")
 
@@ -66,6 +68,67 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         guard !net.addrs.isEmpty else { throw TunnelError.engine("sin configuración vigente tras 30 s") }
         log.info("red pedida: \(String(describing: net), privacy: .public)")
 
+        let settings = Self.tunnelSettings(net)
+        try await setTunnelNetworkSettings(settings)
+        // `setTunnelNetworkSettings` cede el control: la parada puede haber llegado mientras tanto. Fallar aquí hace que
+        // el sistema desmonte lo que se acaba de montar, y no se arrancan los hilos de lectura y escritura.
+        try stopping.throwIfRequested(TunnelError.engine("Se desconectó antes de terminar de conectar."))
+        log.info("túnel establecido")
+
+        readLoop(tun)
+        let writer = Thread { [weak self] in self?.writeLoop(tun) }
+        writer.name = "atenea-tun-out"
+        writer.start()
+        let applied = net
+        let monitor = Thread { [weak self] in self?.monitorLoop(s, applied: applied) }
+        monitor.name = "atenea-monitor"
+        monitor.start()
+        let notices = Thread { [weak self] in self?.noticesLoop(s, root: base.path) }
+        notices.name = "atenea-notices"
+        notices.start()
+    }
+
+    override func stopTunnel(with reason: NEProviderStopReason) async {
+        stopping.request()
+        // Primero la parada del motor: así `nextOutbound` devuelve nil y el escritor termina. `stop` espera hasta cinco
+        // segundos; si no termina, se reintenta sin soltar la sesión, que sigue en marcha.
+        let running = slot.withLock { $0.requestStop() }
+        if let s = running {
+            for attempt in 1...3 {
+                do {
+                    try s.stop()
+                    slot.withLock { $0.release() }
+                    break
+                } catch {
+                    log.error("el motor no paró (intento \(attempt)): \(String(describing: error), privacy: .public)")
+                }
+            }
+        }
+        log.info("túnel parado (\(reason.rawValue))")
+    }
+
+    /// `device_ping` de la app: la extensión es la dueña del túnel, así que el ping corre aquí. El mensaje es la
+    /// dirección del par; la respuesta, `{"ok": <resumen>}` o `{"error": <texto para el usuario>}`.
+    override func handleAppMessage(_ messageData: Data) async -> Data? {
+        let address = String(decoding: messageData, as: UTF8.self)
+        guard let s = slot.withLock({ $0.engine }) else {
+            return Self.reply(["error": "Conecta la red para probar la conexión."])
+        }
+        // El ping bloquea unos 5 s: fuera del hilo cooperativo.
+        let result: [String: String] = await Task.detached {
+            do { return ["ok": try s.ping(address: address)] }
+            catch MobileError.Operation(let reason) { return ["error": reason] }
+            catch { return ["error": "La operación falló."] }
+        }.value
+        return Self.reply(result)
+    }
+
+    private static func reply(_ value: [String: String]) -> Data? {
+        try? JSONSerialization.data(withJSONObject: value)
+    }
+
+    /// La configuración de la VPN que pide el motor. Se monta al arrancar y de nuevo cuando la red cambia (`monitorLoop`).
+    private static func tunnelSettings(_ net: NetworkSnapshot) -> NEPacketTunnelNetworkSettings {
         // El destino remoto no se usa para enrutar: la extensión no tiene un único servidor.
         let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: "127.0.0.1")
         // `NEIPv4Settings` solo admite IPv4 y iOS no añade la ruta de la subred de la dirección: `Ipv4Plan` lo resuelve;
@@ -86,60 +149,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             settings.dnsSettings = dns
         }
         settings.mtu = NSNumber(value: net.mtu)
-        try await setTunnelNetworkSettings(settings)
-        // `setTunnelNetworkSettings` cede el control: la parada puede haber llegado mientras tanto. Fallar aquí hace que
-        // el sistema desmonte lo que se acaba de montar, y no se arrancan los hilos de lectura y escritura.
-        try stopping.throwIfRequested(TunnelError.engine("Se desconectó antes de terminar de conectar."))
-        log.info("túnel establecido")
-
-        readLoop(tun)
-        let writer = Thread { [weak self] in self?.writeLoop(tun) }
-        writer.name = "atenea-tun-out"
-        writer.start()
-        let monitor = Thread { [weak self] in self?.monitorLoop(s) }
-        monitor.name = "atenea-monitor"
-        monitor.start()
-        let notices = Thread { [weak self] in self?.noticesLoop(s, root: base.path) }
-        notices.name = "atenea-notices"
-        notices.start()
-    }
-
-    override func stopTunnel(with reason: NEProviderStopReason) async {
-        stopping.request()
-        // Primero la parada del motor: así `nextOutbound` devuelve nil y el escritor termina. `stop` espera hasta cinco
-        // segundos; si no termina, se reintenta sin soltar la sesión, que sigue en marcha.
-        for attempt in 1...3 {
-            guard let s = session else { break }
-            do {
-                try s.stop()
-                session = nil
-                channels = nil
-                break
-            } catch {
-                log.error("el motor no paró (intento \(attempt)): \(String(describing: error), privacy: .public)")
-            }
-        }
-        log.info("túnel parado (\(reason.rawValue))")
-    }
-
-    /// `device_ping` de la app: la extensión es la dueña del túnel, así que el ping corre aquí. El mensaje es la
-    /// dirección del par; la respuesta, `{"ok": <resumen>}` o `{"error": <texto para el usuario>}`.
-    override func handleAppMessage(_ messageData: Data) async -> Data? {
-        let address = String(decoding: messageData, as: UTF8.self)
-        guard let s = session else {
-            return Self.reply(["error": "Conecta la red para probar la conexión."])
-        }
-        // El ping bloquea unos 5 s: fuera del hilo cooperativo.
-        let result: [String: String] = await Task.detached {
-            do { return ["ok": try s.ping(address: address)] }
-            catch MobileError.Operation(let reason) { return ["error": reason] }
-            catch { return ["error": "La operación falló."] }
-        }.value
-        return Self.reply(result)
-    }
-
-    private static func reply(_ value: [String: String]) -> Data? {
-        try? JSONSerialization.data(withJSONObject: value)
+        return settings
     }
 
     // `readPackets` entrega lotes y hay que volver a pedirlos; termina solo cuando la extensión para.
@@ -164,8 +174,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
     // Memoria de la extensión (Step 3 del plan): el límite de iOS es el dato que decide. Se anota en
     // `metrics.log` del App Group, que se lee desde el Mac con `devicectl device copy from`.
-    private func monitorLoop(_ s: Session) {
+    private func monitorLoop(_ s: Session, applied: NetworkSnapshot) {
         var last = ""
+        var lastApplied = applied
         while !stopping.isRequested {
             let status = s.status()
             let st = String(describing: status)
@@ -177,6 +188,16 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             if case let .failed(reason) = status {
                 cancelTunnelWithError(TunnelError.engine(reason))
                 return
+            }
+            // El servidor puede cambiar la ruta, el DNS o el MTU después de arrancar: se vuelve a montar. Sin direcciones
+            // no hay configuración que montar (el motor está parando): se espera al siguiente ciclo.
+            let current = s.networkState()
+            if current != lastApplied, !current.addrs.isEmpty {
+                lastApplied = current
+                log.info("red cambiada: se vuelve a montar")
+                setTunnelNetworkSettings(Self.tunnelSettings(current)) { [weak self] error in
+                    if let error { self?.log.error("reaplicar la red: \(error.localizedDescription, privacy: .public)") }
+                }
             }
             Thread.sleep(forTimeInterval: 10)
         }
@@ -248,5 +269,5 @@ enum TunnelError: LocalizedError, CustomNSError {
 }
 
 
-// Los hilos y callbacks de arriba solo tocan estado protegido por `stopping` o inmutable tras `startTunnel`.
+// Los hilos y callbacks de arriba solo tocan estado protegido por `stopping` o `slot`; `metricsURL` se escribe antes de arrancarlos.
 extension PacketTunnelProvider: @unchecked Sendable {}

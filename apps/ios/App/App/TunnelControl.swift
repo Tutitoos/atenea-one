@@ -19,7 +19,7 @@ enum TunnelControl {
         manager.isEnabled = true
         try await manager.saveToPreferences()
         try await manager.loadFromPreferences()
-        try manager.connection.startVPNTunnel()
+        try await connect(manager.connection)
     }
 
     static func down() async throws {
@@ -45,6 +45,49 @@ enum TunnelControl {
         throw PingError(message: object["error"] ?? "La operación falló.")
     }
 
+    /// Arranca el túnel y espera a que conecte. `startVPNTunnel` vuelve antes de que el proveedor arranque: sin esta
+    /// espera, un fallo del motor nunca llega a la app. Se suscribe antes de arrancar para no perder ningún cambio.
+    private static func connect(_ connection: NEVPNConnection) async throws {
+        // El iterador se crea antes de arrancar: así no se pierde ningún cambio de estado.
+        let changes = NotificationCenter.default.notifications(named: .NEVPNStatusDidChange, object: connection).makeAsyncIterator()
+        try connection.startVPNTunnel()
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            group.addTask { [changes] in
+                var changes = changes
+                // Un «desconectado» sin «conectando» antes es el estado anterior, que llega tarde: no cuenta.
+                var connecting = false
+                while await changes.next() != nil {
+                    switch connection.status {
+                    case .connected:
+                        return
+                    case .connecting, .reasserting:
+                        connecting = true
+                    case .disconnected where connecting, .invalid:
+                        throw ConnectError(message: await lastDisconnectMessage(connection))
+                    default:
+                        break
+                    }
+                }
+                throw ConnectError(message: "El túnel no ha conectado.")
+            }
+            group.addTask {
+                // Cancelada cuando ya conectó o falló: no es un error.
+                do { try await Task.sleep(nanoseconds: 60_000_000_000) } catch { return }
+                throw ConnectError(message: "El túnel no ha conectado en 60 s.")
+            }
+            _ = try await group.next()
+            group.cancelAll()
+        }
+    }
+
+    /// El motivo de la última desconexión, en el texto que ve el usuario.
+    private static func lastDisconnectMessage(_ connection: NEVPNConnection) async -> String {
+        let error = await withCheckedContinuation { (cont: CheckedContinuation<Error?, Never>) in
+            connection.fetchLastDisconnectError { cont.resume(returning: $0) }
+        }
+        return error?.localizedDescription ?? "El túnel no ha podido conectar."
+    }
+
     private static var tunnelBundleId: String? {
         Bundle.main.object(forInfoDictionaryKey: "AteneaTunnelBundleId") as? String
     }
@@ -58,6 +101,11 @@ enum TunnelControl {
 }
 
 struct PingError: LocalizedError {
+    let message: String
+    var errorDescription: String? { message }
+}
+
+struct ConnectError: LocalizedError {
     let message: String
     var errorDescription: String? { message }
 }

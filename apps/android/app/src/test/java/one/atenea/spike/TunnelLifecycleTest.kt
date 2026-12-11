@@ -14,23 +14,23 @@ class TunnelLifecycleTest {
     private val lifecycle = TunnelLifecycle<String, String>()
 
     private fun start(network: String = "casa"): TunnelLifecycle.Run<String, String> =
-        (lifecycle.request(network) as TunnelLifecycle.Decision.Start).run
+        (lifecycle.request(network) {} as TunnelLifecycle.Decision.Start).run
 
     @Test fun `la primera peticion arranca y la misma red mientras conecta espera sin arrancar otra`() {
         val run = start()
-        assertTrue(lifecycle.request("casa") is TunnelLifecycle.Decision.Connecting)
+        assertTrue(lifecycle.request("casa") {} is TunnelLifecycle.Decision.Connecting)
         assertTrue(lifecycle.adoptSession(run, "sesion"))
-        assertTrue(lifecycle.request("casa") is TunnelLifecycle.Decision.Connecting)
+        assertTrue(lifecycle.request("casa") {} is TunnelLifecycle.Decision.Connecting)
         assertTrue(lifecycle.adoptTunnel(run, "tun"))
-        assertTrue(lifecycle.request("casa") is TunnelLifecycle.Decision.Connected)
+        assertTrue(lifecycle.request("casa") {} is TunnelLifecycle.Decision.Connected)
     }
 
     @Test fun `otra red se rechaza mientras conecta y una vez conectada`() {
         val run = start("casa")
-        val connecting = lifecycle.request("oficina") as TunnelLifecycle.Decision.OtherNetwork
+        val connecting = lifecycle.request("oficina") {} as TunnelLifecycle.Decision.OtherNetwork
         assertEquals("casa", connecting.running)
         lifecycle.adoptTunnel(run, "tun")
-        assertTrue(lifecycle.request("oficina") is TunnelLifecycle.Decision.OtherNetwork)
+        assertTrue(lifecycle.request("oficina") {} is TunnelLifecycle.Decision.OtherNetwork)
     }
 
     @Test fun `una parada durante el arranque deja el recurso que llega despues en manos de quien lo creo`() {
@@ -66,7 +66,7 @@ class TunnelLifecycleTest {
         val late = lifecycle.stop(old)
         assertNull(late.session)
         assertFalse(fresh.stopped)
-        assertTrue(lifecycle.request("casa") is TunnelLifecycle.Decision.Connecting)
+        assertTrue(lifecycle.request("casa") {} is TunnelLifecycle.Decision.Connecting)
         assertEquals("nueva", lifecycle.stop(fresh).session)
     }
 
@@ -80,7 +80,7 @@ class TunnelLifecycleTest {
     @Test fun `una parada concurrente con el arranque nunca pierde ni duplica la sesion`() {
         repeat(200) {
             val l = TunnelLifecycle<String, String>()
-            val run = (l.request("casa") as TunnelLifecycle.Decision.Start).run
+            val run = (l.request("casa") {} as TunnelLifecycle.Decision.Start).run
             val adopted = java.util.concurrent.atomic.AtomicBoolean()
             val starter = Thread { adopted.set(l.adoptSession(run, "s")) }
             var released: String? = null
@@ -91,21 +91,32 @@ class TunnelLifecycleTest {
         }
     }
 
-    @Test fun `los avisos del arranque llegan a todos los que lo pidieron y una sola vez`() {
-        val results = StartResults()
+    @Test fun `quienes piden la misma red mientras conecta reciben el resultado del arranque, una sola vez`() {
         val seen = mutableListOf<String>()
-        results.add { seen += "a:$it" }
-        results.add { seen += "b:$it" }
-        results.report("fallo")
-        results.report("otro")
+        val run = (lifecycle.request("casa") { seen += "a:$it" } as TunnelLifecycle.Decision.Start).run
+        assertTrue(lifecycle.request("casa") { seen += "b:$it" } is TunnelLifecycle.Decision.Connecting)
+        lifecycle.finish(run).forEach { it("fallo") }
         assertEquals(listOf("a:fallo", "b:fallo"), seen)
-        results.add { seen += "c:$it" }
-        results.report(null)
-        assertEquals("c:null", seen.last())
+        assertTrue(lifecycle.finish(run).isEmpty())
     }
 
-    @Test fun `un aviso sin nadie esperando no falla`() {
-        StartResults().report("nadie")
+    @Test fun `la respuesta de otra red no llega a quien ya espera el arranque de la red en marcha`() {
+        val casa = mutableListOf<String?>()
+        val oficina = mutableListOf<String?>()
+        val run = (lifecycle.request("casa") { casa += it } as TunnelLifecycle.Decision.Start).run
+        assertTrue(lifecycle.request("oficina") { oficina += it } is TunnelLifecycle.Decision.OtherNetwork)
+        lifecycle.finish(run).forEach { it(null) }
+        assertEquals(listOf<String?>(null), casa)
+        assertTrue(oficina.isEmpty())
+    }
+
+    @Test fun `una peticion de la red ya conectada no queda esperando el resultado del arranque`() {
+        val casa = mutableListOf<String?>()
+        val run = (lifecycle.request("casa") { casa += it } as TunnelLifecycle.Decision.Start).run
+        assertTrue(lifecycle.adoptTunnel(run, "tun"))
+        assertTrue(lifecycle.request("casa") { casa += "tarde" } is TunnelLifecycle.Decision.Connected)
+        lifecycle.finish(run).forEach { it(null) }
+        assertEquals(listOf<String?>(null), casa)
     }
 
     @Test fun `la parada no entrega el descriptor mientras un hilo del tunel lo usa, y lo entrega el ultimo en soltarlo`() {

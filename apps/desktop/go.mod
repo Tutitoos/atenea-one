@@ -1,6 +1,6 @@
 module github.com/Tutitoos/atenea-one/apps/desktop
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/wailsapp/wails/v3 v3.0.0

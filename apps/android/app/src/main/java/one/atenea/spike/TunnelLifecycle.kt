@@ -11,6 +11,7 @@ package one.atenea.spike
  * recurso es suyo para cerrarlo (nadie más lo conoce).
  * Los hilos que usan el descriptor se registran con [addUsers] y lo sueltan con [releaseUser]: si la parada llega antes,
  * el último en soltarlo es quien lo cierra, así que nunca se cierra con un hilo aún leyendo o escribiendo.
+ * Quien pide un arranque deja su respuesta en el [Run] ([request]) y la recibe al terminar ([finish]), una sola vez.
  */
 class TunnelLifecycle<S : Any, T : Any> {
     private val lock = Any()
@@ -23,6 +24,8 @@ class TunnelLifecycle<S : Any, T : Any> {
         @Volatile internal var tunnel: T? = null
         /** Hilos que usan el descriptor y aún no lo han soltado; solo se toca con el lock del ciclo de vida. */
         internal var users = 0
+        /** Quienes esperan el resultado de este arranque; solo se tocan con el lock del ciclo de vida. */
+        internal val waiters = mutableListOf<(String?) -> Unit>()
 
         /** El descriptor ya está establecido. */
         val connected: Boolean get() = tunnel != null
@@ -42,14 +45,23 @@ class TunnelLifecycle<S : Any, T : Any> {
         class Connecting<S : Any, T : Any> : Decision<S, T>
     }
 
-    fun request(network: String): Decision<S, T> = synchronized(lock) {
+    /** Quien pide la red espera su resultado en el arranque que la produce; si la red ya conecta o hay otra, responde al momento el llamador. */
+    fun request(network: String, onResult: (String?) -> Unit): Decision<S, T> = synchronized(lock) {
         val run = current
         when {
-            run == null -> Decision.Start(Run<S, T>(network).also { current = it })
+            run == null -> Decision.Start(Run<S, T>(network).also { it.waiters += onResult; current = it })
             run.network != network -> Decision.OtherNetwork(run.network)
             run.connected -> Decision.Connected()
-            else -> Decision.Connecting()
+            else -> {
+                run.waiters += onResult
+                Decision.Connecting()
+            }
         }
+    }
+
+    /** El arranque termina: devuelve a quien esperaba su resultado y lo olvida, así cada respuesta sale una sola vez. */
+    fun finish(run: Run<S, T>): List<(String?) -> Unit> = synchronized(lock) {
+        run.waiters.toList().also { run.waiters.clear() }
     }
 
     fun adoptSession(run: Run<S, T>, session: S): Boolean = synchronized(lock) {
@@ -83,22 +95,5 @@ class TunnelLifecycle<S : Any, T : Any> {
         val tunnel = if (run.users == 0) run.tunnel.also { run.tunnel = null } else null
         if (current === run) current = null
         Resources(session, tunnel)
-    }
-}
-
-/** Quién espera el resultado del último arranque (`null` = establecido, texto = por qué no); se avisa una sola vez. */
-class StartResults {
-    private var pending: ((String?) -> Unit)? = null
-
-    /** Una segunda petición mientras la primera conecta no debe quitarle su respuesta. */
-    @Synchronized
-    fun add(onResult: (String?) -> Unit) {
-        val previous = pending
-        pending = if (previous == null) onResult else ({ error: String? -> previous(error); onResult(error) })
-    }
-
-    fun report(error: String?) {
-        val callback = synchronized(this) { pending.also { pending = null } }
-        callback?.invoke(error)
     }
 }
