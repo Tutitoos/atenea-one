@@ -25,9 +25,10 @@ struct Ipv4Plan: Equatable {
             guard let prefix = Int(p[1]), prefix < 32, let network = Self.network(String(p[0]), prefix: prefix) else { return nil }
             return Route(destination: network, mask: Self.mask(prefix: prefix))
         }
-        routes = subnets + extra.filter(Self.isV4).map {
-            let p = $0.split(separator: "/")
-            return Route(destination: String(p[0]), mask: Self.mask(prefix: Int(p[1]) ?? 32))
+        routes = subnets + extra.filter(Self.isV4).compactMap { e -> Route? in
+            let p = e.split(separator: "/")
+            let prefix = Int(p[1]) ?? 32
+            return Self.network(String(p[0]), prefix: prefix).map { Route(destination: $0, mask: Self.mask(prefix: prefix)) }
         }
     }
 

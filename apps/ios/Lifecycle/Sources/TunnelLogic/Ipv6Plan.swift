@@ -22,7 +22,9 @@ struct Ipv6Plan: Equatable {
             guard a.prefix < 128, let network = Self.network(a.ip, prefix: a.prefix) else { return nil }
             return Route(destination: network, prefix: a.prefix)
         }
-        routes = subnets + extra.compactMap(Self.parse).map { Route(destination: $0.ip, prefix: $0.prefix) }
+        routes = subnets + extra.compactMap(Self.parse).compactMap { r -> Route? in
+            Self.network(r.ip, prefix: r.prefix).map { Route(destination: $0, prefix: r.prefix) }
+        }
     }
 
     /// `ip/prefijo` con una dirección IPv6 válida y un prefijo de 0 a 128.

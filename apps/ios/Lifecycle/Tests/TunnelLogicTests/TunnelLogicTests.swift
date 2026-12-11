@@ -78,6 +78,15 @@ final class Ipv4PlanTests: XCTestCase {
         XCTAssertEqual(Ipv4Plan.mask(prefix: 32), "255.255.255.255")
         XCTAssertEqual(Ipv4Plan.mask(prefix: 40), "255.255.255.255")
     }
+
+    func testExtraRoutesAreNormalizedToTheirNetwork() {
+        let plan = Ipv4Plan(addrs: [], routes: ["10.65.1.5/16", "10.1.2.3/32", "10.9.9.9/0"])
+        XCTAssertEqual(plan.routes, [
+            .init(destination: "10.65.0.0", mask: "255.255.0.0"),
+            .init(destination: "10.1.2.3", mask: "255.255.255.255"),
+            .init(destination: "0.0.0.0", mask: "0.0.0.0"),
+        ])
+    }
 }
 
 final class Ipv6PlanTests: XCTestCase {
@@ -108,5 +117,10 @@ final class Ipv6PlanTests: XCTestCase {
         XCTAssertEqual(Ipv6Plan.network("fd64:1:2:3::9", prefix: 52), "fd64:1:2::")
         XCTAssertEqual(Ipv6Plan.network("fd64::5", prefix: 0), "::")
         XCTAssertNil(Ipv6Plan.network("10.0.0.1", prefix: 24))
+    }
+
+    func testExtraRoutesAreNormalizedToTheirNetwork() {
+        let plan = Ipv6Plan(addrs: [], routes: ["fd64:1:2::5/64", "fd64::9/128"])
+        XCTAssertEqual(plan.routes, [.init(destination: "fd64:1:2::", prefix: 64), .init(destination: "fd64::9", prefix: 128)])
     }
 }
