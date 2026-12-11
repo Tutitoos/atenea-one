@@ -397,6 +397,51 @@ async fn endpoints_fijados_se_sanean() {
     t.finish().await;
 }
 
+async fn inventory(t: &TestApp, s: &Session, net: Uuid, query: &str) -> Reply {
+    t.json(
+        "GET",
+        &format!("/api/v1/networks/{net}/devices{query}"),
+        Some(s),
+        serde_json::Value::Null,
+    )
+    .await
+}
+
+/// `?revocados=0` omite los revocados del inventario (que no se borran y crecen sin límite); sin parámetro o con `1`
+/// la respuesta es la de siempre; cualquier otro valor es 400.
+#[tokio::test]
+async fn el_inventario_puede_omitir_los_revocados() {
+    let Some(t) = TestApp::new().await else {
+        return;
+    };
+    let (s, net, d) = approved(&t).await;
+    assert_eq!(
+        inventory(&t, &s, net, "")
+            .await
+            .json
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(
+        t.action(&s, net, d.id, "revoke").await.status,
+        StatusCode::OK
+    );
+    let all = inventory(&t, &s, net, "").await;
+    assert_eq!(all.json.as_array().unwrap().len(), 1, "{}", all.json);
+    assert_eq!(all.json[0]["status"], "revoked");
+    let one = inventory(&t, &s, net, "?revocados=1").await;
+    assert_eq!(one.json.as_array().unwrap().len(), 1);
+    let live = inventory(&t, &s, net, "?revocados=0").await;
+    assert_eq!(live.status, StatusCode::OK);
+    assert!(live.json.as_array().unwrap().is_empty(), "{}", live.json);
+    inventory(&t, &s, net, "?revocados=x")
+        .await
+        .error(StatusCode::BAD_REQUEST, "invalid_request");
+    t.finish().await;
+}
+
 #[tokio::test]
 async fn token_sin_cache_y_revocacion_idempotente() {
     let Some(t) = TestApp::new().await else {

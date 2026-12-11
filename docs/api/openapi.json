@@ -2778,6 +2778,19 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "revocados",
+            "in": "query",
+            "description": "0: omite los dispositivos revocados (nunca se borran y crecen sin límite en redes con rotación); 1 u omitido: inventario completo. Cualquier otro valor: 400 invalid_request.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            }
           }
         ],
         "responses": {

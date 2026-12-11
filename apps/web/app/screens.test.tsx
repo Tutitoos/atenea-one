@@ -134,6 +134,25 @@ it('el enlace desde el escritorio conserva el filtro de pendientes al deducir la
   // Una sola petición del detalle de la red: ni la deducción de la organización ni la vista la repiten.
   expect((get.mock.calls as unknown[][]).filter(call=>call[0]==='/api/v1/networks/{net}')).toHaveLength(1);
 });
+it('el panel no carga los dispositivos revocados salvo que se pidan',async()=>{
+  const org='0199ab12-3456-7def-8abc-0123456789aa',net='0199ab12-3456-7def-8abc-0123456789bb';
+  const live={...device,id:'0199ab12-3456-7def-8abc-0123456789c1',name:'activo-sintetico',status:'approved' as const};
+  const gone={...device,id:'0199ab12-3456-7def-8abc-0123456789c2',name:'revocado-sintetico',status:'revoked' as const};
+  const get=vi.spyOn(api,'GET').mockImplementation((async(path:string,init?:{params?:{query?:{revocados?:string}}})=>{
+    if(path==='/api/v1/session')return {data:{user:{display_name:'Prueba'},memberships:[{org_id:org,role:'admin'}],csrf_token:'x'}};
+    if(path==='/api/v1/orgs')return {data:[{id:org,name:'org-de-prueba',role:'admin'}]};
+    if(path==='/api/v1/networks/{net}')return {data:{id:net,org_id:org,name:'red',ipv4_cidr:'10.0.0.0/24',ipv6_cidr:'fd00::/64',root_anchor:'00',has_issuer_cert:true,join_policy:'cerrada'}};
+    if(path==='/api/v1/networks/{net}/devices')return {data:init?.params?.query?.revocados==='0'?[live]:[live,gone]};
+    return {data:[]};
+  }) as never);
+  const user=userEvent.setup();
+  render(<MemoryRouter initialEntries={[`/?org=${org}&net=${net}&view=Dispositivos`]}><QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><Panel/></QueryClientProvider></MemoryRouter>);
+  expect(await screen.findByText('activo-sintetico')).toBeInTheDocument();
+  expect(screen.queryByText('revocado-sintetico')).not.toBeInTheDocument();
+  await user.click(screen.getByRole('checkbox',{name:'Incluir dispositivos revocados'}));
+  expect(await screen.findByText('revocado-sintetico')).toBeInTheDocument();
+  expect((get.mock.calls as unknown[][]).filter(call=>call[0]==='/api/v1/networks/{net}/devices')).toHaveLength(2);
+});
 
 it('crea políticas por nombre y prefijo con protocolo legible y validación', async () => {
   vi.spyOn(api, 'GET').mockResolvedValue({ data: [], response: new Response() });

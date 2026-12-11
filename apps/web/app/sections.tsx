@@ -1,5 +1,6 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { api, result, type Model } from '@atenea/api-client';
@@ -36,11 +37,18 @@ function DeviceSection(props: SectionProps) {
   const notes = useQuery({ queryKey: ['network', props.net, 'device-notes'], enabled: props.role !== 'member', retry: false,
     queryFn: () => result(api.GET('/api/v1/networks/{net}/device-notes', { params: { path: { net: props.net } } })) });
   const pendingOnly = params.get('status') === 'pending';
-  return <><Status query={props.devices}/><Status query={props.routes}/>
+  // El panel carga solo los dispositivos no revocados (no se borran y crecen sin límite); los revocados, a petición.
+  const [withRevoked, setWithRevoked] = useState(false);
+  const everything = useQuery({ queryKey: ['network', props.net, 'devices', 'with-revoked'], enabled: withRevoked,
+    queryFn: () => result(api.GET('/api/v1/networks/{net}/devices', { params: { path: { net: props.net } } })) });
+  const source = withRevoked ? everything : props.devices;
+  return <><Status query={source}/><Status query={props.routes}/>
     {pendingOnly && <p>Solicitudes pendientes · <Link to={`/?org=${props.network.data?.org_id ?? ''}&net=${props.net}&view=Dispositivos`}>Ver todos los dispositivos</Link></p>}
+    <label className="checkbox"><input type="checkbox" checked={withRevoked} onChange={event => setWithRevoked(event.target.checked)}/>
+      {' '}Incluir dispositivos revocados</label>
     {props.routes.isError && <p className="warning">No se han podido consultar las rutas aprobadas; no se puede evaluar la advertencia de forwarding del router.</p>}
-    {props.devices.data && <Devices key={pendingOnly ? 'pending' : 'all'}
-      devices={props.devices.data} status={pendingOnly ? 'pending' : 'all'}
+    {source.data && <Devices key={`${pendingOnly ? 'pending' : 'all'}-${withRevoked}`}
+      devices={source.data} status={pendingOnly ? 'pending' : 'all'}
       accessRole={props.role} net={props.net} elapsed={props.elapsed} enroll={props.enroll}
       refresh={props.refresh} routes={props.routes.data} grants={grants.data} autoConnections deviceNotes notes={notes.data}/>}</>;
 }
