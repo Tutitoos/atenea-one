@@ -54,8 +54,10 @@ export function NetworkSettings({ net, network, canEdit, refresh }: SectionProps
       <RunButton variant="primary" run={async () => {
         await api.PATCH('/api/v1/networks/{net}', { params: { path: { net } },
           body: { auto_connect: autoConnectDraft ?? data.auto_connect } });
-        setAutoConnectDraft(undefined);
+        // El borrador se suelta cuando el refresco ya trajo el valor guardado: antes, la casilla volvía al valor viejo
+        // mientras duraba la petición.
         await refresh();
+        setAutoConnectDraft(undefined);
       }}>Guardar conexiones automáticas</RunButton>
     </Card>}
     {data && canEdit && <ConnectApproved net={net} refresh={refresh}/>}
