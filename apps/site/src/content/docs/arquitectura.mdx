@@ -210,7 +210,7 @@ La revocación nunca es inmediata. La garantía es una cota, no un instante.
 
 - Hasta 500 dispositivos aprobados por red: es el tope del protocolo (ADR-031). Una configuración firmada v3 admite 499 pares. Un agente anterior, que no declara `config_v3`, admite 256 pares y 256 reglas; una aprobación que dejaría su configuración sin representar se rechaza entera.
 - Cuota por defecto de 64 dispositivos no revocados por red, configurable con `ATENEA_CP_PERSONAL_MAX_DEVICES`; por encima responde `409 device_limit`. Es una cuota del operador, no un límite del protocolo.
-- El coordinator admite 4096 presencias y 256 long-polls simultáneos de forma predeterminada.
+- El coordinator admite 4096 presencias y 2048 long-polls simultáneos de forma predeterminada.
 - El relay admite 4096 asignaciones (1024 por red, 32 por origen).
 - La entrada admite 2048 conexiones, con un tope de 128 por origen.
 - No hay alta disponibilidad del control plane, el coordinator, la base de datos ni la entrada, ni conmutación multirregión.
