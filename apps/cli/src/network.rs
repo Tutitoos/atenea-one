@@ -916,8 +916,10 @@ mod imp {
         }
         ensure_resolver_owner(ctx, &m.network_id)?;
         if service != Service::Process {
-            network_service::start(service, &ctx.root, &m.network_id)?;
+            // El gestor se guarda antes de arrancar: si `start` se interrumpe o falla tras `enable`, `down` sabe que
+            // hay una unidad que parar (sin él daría la red por detenida y la dejaría habilitada).
             save_backend(ctx, m, service)?;
+            network_service::start(service, &ctx.root, &m.network_id)?;
             println!("red «{}» iniciada mediante {}", m.name, service.name());
             return Ok(());
         }
