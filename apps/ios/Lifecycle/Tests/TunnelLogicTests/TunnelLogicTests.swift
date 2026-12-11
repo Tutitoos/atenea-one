@@ -78,6 +78,20 @@ final class Ipv4PlanTests: XCTestCase {
         XCTAssertEqual(Ipv4Plan.mask(prefix: 32), "255.255.255.255")
         XCTAssertEqual(Ipv4Plan.mask(prefix: 40), "255.255.255.255")
     }
+
+    func testPrefixOutsideZeroToThirtyTwoIsRejected() {
+        let plan = Ipv4Plan(addrs: ["10.0.0.1/33", "10.0.0.2/-1", "10.0.0.3/abc"], routes: ["10.1.0.0/33", "10.2.0.0/-1"])
+        XCTAssertEqual(plan.addresses, [])
+        XCTAssertEqual(plan.masks, [])
+        XCTAssertEqual(plan.routes, [])
+    }
+
+    func testPrefixZeroAndThirtyTwoAreAccepted() {
+        let plan = Ipv4Plan(addrs: ["10.0.0.1/0", "10.0.0.2/32"], routes: [])
+        XCTAssertEqual(plan.addresses, ["10.0.0.1", "10.0.0.2"])
+        XCTAssertEqual(plan.masks, ["0.0.0.0", "255.255.255.255"])
+        XCTAssertEqual(plan.routes, [Ipv4Plan.Route(destination: "0.0.0.0", mask: "0.0.0.0")])
+    }
 }
 
 final class Ipv6PlanTests: XCTestCase {
