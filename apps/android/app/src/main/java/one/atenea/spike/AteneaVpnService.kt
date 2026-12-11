@@ -85,6 +85,17 @@ class AteneaVpnService : VpnService() {
         super.onRevoke()
     }
 
+    /** Hilo que usa el descriptor del túnel: al terminar lo suelta, y el último que lo suelta lo cierra si ya hubo parada. */
+    private fun tunnelThread(run: TunnelLifecycle.Run<Session, ParcelFileDescriptor>, name: String, body: () -> Unit) {
+        thread(name = name) {
+            try {
+                body()
+            } finally {
+                runCatching { lifecycle.releaseUser(run)?.close() }
+            }
+        }
+    }
+
     // Se ejecuta fuera del hilo principal: espera al motor y al primer estado de red. Devuelve el motivo si no
     // consigue levantar el túnel (`null` = establecido); el llamador limpia el motor a medio arrancar.
     private fun bringUp(run: TunnelLifecycle.Run<Session, ParcelFileDescriptor>): String? {
@@ -145,11 +156,13 @@ class AteneaVpnService : VpnService() {
             return "Se desconectó antes de terminar de conectar."
         }
         Log.i(TAG, "VPN establecida")
+        // Los dos hilos del túnel usan el descriptor: el último que termine lo cierra (`TunnelLifecycle.stop` y `releaseUser`).
+        if (!lifecycle.addUsers(run, 2)) return "Se desconectó antes de terminar de conectar."
 
         // `Os.read` y `Os.write` en vez de FileInputStream: el descriptor del TUN puede ser no
         // bloqueante, y `FileInputStream` lo tomó por fin de fichero (devolvió 0 al instante).
         val fd = pfd.fileDescriptor
-        thread(name = "atenea-tun-in") {
+        tunnelThread(run, "atenea-tun-in") {
             val buf = ByteArray(65_535)
             try {
                 while (!run.stopped) {
@@ -168,7 +181,7 @@ class AteneaVpnService : VpnService() {
             }
             if (!run.stopped) tun.endInput() // el descriptor murió: el motor pasa a Failed
         }
-        thread(name = "atenea-tun-out") {
+        tunnelThread(run, "atenea-tun-out") {
             try {
                 while (true) {
                     val p = tun.nextOutbound() ?: break

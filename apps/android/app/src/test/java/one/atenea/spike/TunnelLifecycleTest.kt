@@ -107,4 +107,28 @@ class TunnelLifecycleTest {
     @Test fun `un aviso sin nadie esperando no falla`() {
         StartResults().report("nadie")
     }
+
+    @Test fun `la parada no entrega el descriptor mientras un hilo del tunel lo usa, y lo entrega el ultimo en soltarlo`() {
+        val run = start()
+        assertTrue(lifecycle.adoptTunnel(run, "tun"))
+        assertTrue(lifecycle.addUsers(run, 2))
+        assertNull(lifecycle.stop(run).tunnel)
+        assertNull(lifecycle.releaseUser(run))
+        assertEquals("tun", lifecycle.releaseUser(run))
+    }
+
+    @Test fun `un hilo que termina antes de la parada no se lleva el descriptor`() {
+        val run = start()
+        assertTrue(lifecycle.adoptTunnel(run, "tun"))
+        assertTrue(lifecycle.addUsers(run, 1))
+        assertNull(lifecycle.releaseUser(run))
+        assertEquals("tun", lifecycle.stop(run).tunnel)
+    }
+
+    @Test fun `un hilo que se registra despues de la parada no arranca`() {
+        val run = start()
+        assertTrue(lifecycle.adoptTunnel(run, "tun"))
+        assertEquals("tun", lifecycle.stop(run).tunnel)
+        assertFalse(lifecycle.addUsers(run, 2))
+    }
 }
