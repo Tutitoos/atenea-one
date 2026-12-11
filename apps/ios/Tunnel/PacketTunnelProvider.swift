@@ -68,26 +68,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         guard !net.addrs.isEmpty else { throw TunnelError.engine("sin configuración vigente tras 30 s") }
         log.info("red pedida: \(String(describing: net), privacy: .public)")
 
-        // El destino remoto no se usa para enrutar: la extensión no tiene un único servidor.
-        let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: "127.0.0.1")
-        // `NEIPv4Settings` solo admite IPv4 y iOS no añade la ruta de la subred de la dirección: `Ipv4Plan` lo resuelve;
-        // `Ipv6Plan` hace lo mismo con IPv6 (como Android, que monta ambas familias).
-        let plan = Ipv4Plan(addrs: net.addrs, routes: net.routes)
-        let v4 = NEIPv4Settings(addresses: plan.addresses, subnetMasks: plan.masks)
-        v4.includedRoutes = plan.routes.map { NEIPv4Route(destinationAddress: $0.destination, subnetMask: $0.mask) }
-        settings.ipv4Settings = v4
-        let plan6 = Ipv6Plan(addrs: net.addrs, routes: net.routes)
-        if !plan6.addresses.isEmpty {
-            let v6 = NEIPv6Settings(addresses: plan6.addresses, networkPrefixLengths: plan6.prefixes.map { NSNumber(value: $0) })
-            v6.includedRoutes = plan6.routes.map { NEIPv6Route(destinationAddress: $0.destination, networkPrefixLength: NSNumber(value: $0.prefix)) }
-            settings.ipv6Settings = v6
-        }
-        if !net.dnsServers.isEmpty {
-            let dns = NEDNSSettings(servers: net.dnsServers)
-            dns.searchDomains = net.dnsDomains
-            settings.dnsSettings = dns
-        }
-        settings.mtu = NSNumber(value: net.mtu)
+        let settings = Self.tunnelSettings(net)
         try await setTunnelNetworkSettings(settings)
         // `setTunnelNetworkSettings` cede el control: la parada puede haber llegado mientras tanto. Fallar aquí hace que
         // el sistema desmonte lo que se acaba de montar, y no se arrancan los hilos de lectura y escritura.
@@ -98,7 +79,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         let writer = Thread { [weak self] in self?.writeLoop(tun) }
         writer.name = "atenea-tun-out"
         writer.start()
-        let monitor = Thread { [weak self] in self?.monitorLoop(s) }
+        let applied = net
+        let monitor = Thread { [weak self] in self?.monitorLoop(s, applied: applied) }
         monitor.name = "atenea-monitor"
         monitor.start()
         let notices = Thread { [weak self] in self?.noticesLoop(s, root: base.path) }
@@ -145,6 +127,31 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         try? JSONSerialization.data(withJSONObject: value)
     }
 
+    /// La configuración de la VPN que pide el motor. Se monta al arrancar y de nuevo cuando la red cambia (`monitorLoop`).
+    private static func tunnelSettings(_ net: NetworkSnapshot) -> NEPacketTunnelNetworkSettings {
+        // El destino remoto no se usa para enrutar: la extensión no tiene un único servidor.
+        let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: "127.0.0.1")
+        // `NEIPv4Settings` solo admite IPv4 y iOS no añade la ruta de la subred de la dirección: `Ipv4Plan` lo resuelve;
+        // `Ipv6Plan` hace lo mismo con IPv6 (como Android, que monta ambas familias).
+        let plan = Ipv4Plan(addrs: net.addrs, routes: net.routes)
+        let v4 = NEIPv4Settings(addresses: plan.addresses, subnetMasks: plan.masks)
+        v4.includedRoutes = plan.routes.map { NEIPv4Route(destinationAddress: $0.destination, subnetMask: $0.mask) }
+        settings.ipv4Settings = v4
+        let plan6 = Ipv6Plan(addrs: net.addrs, routes: net.routes)
+        if !plan6.addresses.isEmpty {
+            let v6 = NEIPv6Settings(addresses: plan6.addresses, networkPrefixLengths: plan6.prefixes.map { NSNumber(value: $0) })
+            v6.includedRoutes = plan6.routes.map { NEIPv6Route(destinationAddress: $0.destination, networkPrefixLength: NSNumber(value: $0.prefix)) }
+            settings.ipv6Settings = v6
+        }
+        if !net.dnsServers.isEmpty {
+            let dns = NEDNSSettings(servers: net.dnsServers)
+            dns.searchDomains = net.dnsDomains
+            settings.dnsSettings = dns
+        }
+        settings.mtu = NSNumber(value: net.mtu)
+        return settings
+    }
+
     // `readPackets` entrega lotes y hay que volver a pedirlos; termina solo cuando la extensión para.
     private func readLoop(_ tun: TunChannels) {
         packetFlow.readPackets { [weak self] packets, _ in
@@ -167,8 +174,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
     // Memoria de la extensión (Step 3 del plan): el límite de iOS es el dato que decide. Se anota en
     // `metrics.log` del App Group, que se lee desde el Mac con `devicectl device copy from`.
-    private func monitorLoop(_ s: Session) {
+    private func monitorLoop(_ s: Session, applied: NetworkSnapshot) {
         var last = ""
+        var lastApplied = applied
         while !stopping.isRequested {
             let status = s.status()
             let st = String(describing: status)
@@ -180,6 +188,16 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             if case let .failed(reason) = status {
                 cancelTunnelWithError(TunnelError.engine(reason))
                 return
+            }
+            // El servidor puede cambiar la ruta, el DNS o el MTU después de arrancar: se vuelve a montar. Sin direcciones
+            // no hay configuración que montar (el motor está parando): se espera al siguiente ciclo.
+            let current = s.networkState()
+            if current != lastApplied, !current.addrs.isEmpty {
+                lastApplied = current
+                log.info("red cambiada: se vuelve a montar")
+                setTunnelNetworkSettings(Self.tunnelSettings(current)) { [weak self] error in
+                    if let error { self?.log.error("reaplicar la red: \(error.localizedDescription, privacy: .public)") }
+                }
             }
             Thread.sleep(forTimeInterval: 10)
         }
