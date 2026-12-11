@@ -81,16 +81,15 @@ pub async fn access_enroll(
 /// Dispositivos aprobados por red (ADR-031): el tope de 256 pasa a 500.
 pub const MAX_APPROVED: i64 = 500;
 
-/// Tope de dispositivos vivos de una red de organización personal (ADR-028 D4). Se llama con la fila de la red
-/// bloqueada. Las organizaciones normales no tienen tope.
+/// Tope de dispositivos vivos por red (ADR-028 D4), en toda red, sea de la organización que sea: si solo contara en
+/// las personales, bastaría crear otra organización para esquivarlo. Se llama con la fila de la red bloqueada.
 pub async fn check_device_quota(
     tx: &mut PgConnection,
     net: Uuid,
     limit: u32,
 ) -> Result<(), ApiError> {
     let full: bool = sqlx::query_scalar(
-        "SELECT o.personal AND (SELECT count(*) FROM devices WHERE network_id=n.id AND status<>'revoked') >= $2 \
-         FROM networks n JOIN organizations o ON o.id=n.org_id WHERE n.id=$1",
+        "SELECT count(*) >= $2 FROM devices WHERE network_id=$1 AND status<>'revoked'",
     )
     .bind(net)
     .bind(i64::from(limit))
@@ -326,9 +325,13 @@ pub async fn create(
         .bind(NETWORK_CREATE_LOCK)
         .execute(&mut *tx)
         .await?;
-    // ADR-028 D4: tope de redes de una organización personal; las demás no tienen tope.
+    // ADR-028 D4: las redes se cuentan por cuenta propietaria, sumando todas las organizaciones de las que es `owner`
+    // (personales o no): crear otra organización no da otro cupo. Se bloquea si alguno de los `owner` de esta
+    // organización ya está en el tope. Quien tenga más de las permitidas las conserva; solo se impide crear más.
     let full: bool = sqlx::query_scalar(
-        "SELECT personal AND (SELECT count(*) FROM networks WHERE org_id=$1) >= $2 FROM organizations WHERE id=$1",
+        "SELECT EXISTS (SELECT 1 FROM memberships o WHERE o.org_id=$1 AND o.role='owner' AND \
+         (SELECT count(*) FROM networks n JOIN memberships m ON m.org_id=n.org_id AND m.role='owner' \
+          WHERE m.user_id=o.user_id) >= $2)",
     )
     .bind(org)
     .bind(i64::from(s.config.personal_max_networks))

@@ -36,9 +36,10 @@ pub struct Config {
     /// Fichero (0400/0600, 64 hex) con la clave que cifra las raíces de las redes gestionadas (ADR-029). Sin él no se
     /// crean redes gestionadas; las de raíz propia siguen funcionando.
     pub root_wrap_key_file: Option<std::path::PathBuf>,
-    /// Redes que puede tener una organización personal (ADR-028 D4). Las demás organizaciones no tienen tope.
+    /// Redes que puede poseer una cuenta (ADR-028 D4), sumadas entre todas las organizaciones de las que es `owner`.
+    /// El nombre conserva el prefijo `personal_` por compatibilidad con `ATENEA_CP_PERSONAL_MAX_NETWORKS`.
     pub personal_max_networks: u32,
-    /// Dispositivos vivos (no revocados) por red de una organización personal.
+    /// Dispositivos vivos (no revocados) por red, en cualquier organización. Mismo prefijo por compatibilidad.
     pub personal_max_devices: u32,
     /// Invitaciones vigentes (sin usar, sin anular y sin caducar) por red.
     pub max_open_invitations: u32,
