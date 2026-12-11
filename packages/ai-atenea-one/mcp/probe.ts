@@ -33,6 +33,8 @@ const defaults: ProbeDeps = {
 const TIMEOUT_MS = 3000;
 const BANNER_MAX = 255;
 const NAME_RE = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,252}$/;
+// DNS no distingue mayúsculas y admite un punto final.
+const norm = (s: string): string => s.toLowerCase().replace(/^\.|\.$/g, "");
 
 // Una sonda a la vez: se encadenan, no se rechazan.
 let queue: Promise<unknown> = Promise.resolve();
@@ -86,6 +88,13 @@ async function probe(client: Getter, { device, check, family, port, name }: Prob
     const servers = recs.find((r) => r.kind === "dns" && r.id === dev.network)?.data.servers;
     const list = Array.isArray(servers) ? servers.filter((s): s is string => typeof s === "string" && isIP(s) !== 0) : [];
     if (list.length === 0) throw new Error("la red no tiene servidores DNS");
+    const domains = recs.find((r) => r.kind === "dns" && r.id === dev.network)?.data.domains;
+    const suffixes = Array.isArray(domains) ? domains.filter((d): d is string => typeof d === "string").map(norm) : [];
+    const q = norm(name!);
+    const known = recs.some((r) => r.kind === "device" && [r.name, r.data.hostname].some((v) => typeof v === "string" && norm(v) === q));
+    // El nombre consultado no puede salir hacia un dominio ajeno: solo inventario o dominios de la red.
+    if (!known && !suffixes.some((d) => d !== "" && (q === d || q.endsWith(`.${d}`))))
+      throw new Error("name debe ser un dispositivo del inventario o estar bajo un dominio DNS de su red");
     try {
       const answers = await deps.resolve(list, name!, fam);
       return { check, target: list.join(","), ok: answers.length > 0, ms: ms(), detail: answers.slice(0, 8).join(",") };
