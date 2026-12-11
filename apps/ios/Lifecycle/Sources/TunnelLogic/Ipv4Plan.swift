@@ -24,7 +24,9 @@ struct Ipv4Plan: Equatable {
             guard a.prefix < 32, let network = Self.network(a.ip, prefix: a.prefix) else { return nil }
             return Route(destination: network, mask: Self.mask(prefix: a.prefix))
         }
-        routes = subnets + extra.compactMap(Self.parse).map { Route(destination: $0.ip, mask: Self.mask(prefix: $0.prefix)) }
+        routes = subnets + extra.compactMap(Self.parse).compactMap { e -> Route? in
+            Self.network(e.ip, prefix: e.prefix).map { Route(destination: $0, mask: Self.mask(prefix: e.prefix)) }
+        }
     }
 
     /// `ip/prefijo` con una dirección IPv4 válida y un prefijo de 0 a 32.
