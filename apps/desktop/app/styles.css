@@ -13,6 +13,8 @@ a, button { transition-property: color, background-color, border-color; transiti
 /* Aviso breve: entra y sale con fundido dentro de sus 2 s de vida. */
 @keyframes toast { 0% { opacity: 0; } 8% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; } }
 .toast { animation: toast 2s ease-out forwards; }
+/* Con movimiento reducido `base.css` acorta la animación a 0,01 ms y `forwards` dejaría el aviso en opacidad 0: se muestra fijo y lo retira su temporizador. */
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; opacity: 1; } }
 /* Esqueletos de carga: pulso suave; la regla de movimiento reducido de `base.css` lo anula. */
 @keyframes skeleton { 50% { opacity: 0.5; } }
 .skeleton { animation: skeleton 1.5s ease-in-out infinite; }
