@@ -16,8 +16,8 @@
   --sel: var(--color-accent-200);
   --ok: var(--color-ok);
   /* Naranja propio: con el dorado de `--sel` se confundían el relay (selección) y el sondeo/aviso. */
-  --warn: #e5934a;
-  --warn-ink: #e5934a;
+  --warn: var(--color-warn);
+  --warn-ink: var(--color-warn);
   --bad: var(--color-no);
   --off: var(--color-gray-500);
   --radius: 0;

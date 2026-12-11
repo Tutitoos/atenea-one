@@ -15,7 +15,7 @@ const contrast = (a: string, b: string) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
-const texts = ['gray-300', 'gray-400', 'accent-200', 'ok', 'no'];
+const texts = ['gray-300', 'gray-400', 'accent-200', 'ok', 'no', 'warn'];
 const grounds = ['shell', 'panel', 'raise'];
 it.each(texts.flatMap((f) => grounds.map((b) => [f, b])))('%s sobre %s cumple AA', (f, b) => {
   expect(contrast(t[f], t[b])).toBeGreaterThanOrEqual(4.5);
