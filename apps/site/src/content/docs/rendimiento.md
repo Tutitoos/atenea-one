@@ -66,7 +66,7 @@ Un ensayo de 12 minutos con el stack completo y dos agentes, con una transferenc
 
 - **Relay:** admite 4096 asignaciones simultáneas por defecto (1024 por red, 32 por origen); la 4097 se rechaza.
 - **Coordinator:** hasta 10 000 presencias, con una configuración de ensayo distinta de la predeterminada de 4096.
-- **Control plane:** 10 000 dispositivos repartidos en 79 redes (la API admite como máximo 256 dispositivos aprobados por red). Con 200 clientes y tras el índice `0005`, unas 788 lecturas/s (p95 ≈0,43 s) y unas 177 emisiones/s (p95 ≈1,41 s). No es un A/B aislado y solo se ha medido en el laboratorio.
+- **Control plane:** 10 000 dispositivos repartidos en 79 redes (el tope del protocolo es de 500 dispositivos aprobados por red; la cuota por defecto son 64). Con 200 clientes y tras el índice `0005`, unas 788 lecturas/s (p95 ≈0,43 s) y unas 177 emisiones/s (p95 ≈1,41 s). No es un A/B aislado y solo se ha medido en el laboratorio.
 
 ## Presupuestos de regresión
 
