@@ -117,6 +117,22 @@ describe("atenea_probe", () => {
     await expect(runProbe(new FakeClient(), { device: "servidor-dos", check: "dns", name: "a.example.test" }, d)).rejects.toThrow(/DNS/);
   });
 
+  it("dns_rejects_names_outside_inventory_and_network_domains_without_querying", async () => {
+    const { d } = deps();
+    for (const name of ["exfiltra.example.test", "xlab.internal", "lab.internal.example.test"]) {
+      await expect(runProbe(new FakeClient(), { device: D1, check: "dns", name }, d)).rejects.toThrow(/inventario/);
+    }
+    expect(d.resolve).not.toHaveBeenCalled();
+  });
+
+  it("dns_accepts_device_hostnames_and_names_under_network_domains", async () => {
+    const { d } = deps();
+    await runProbe(new FakeClient(), { device: D1, check: "dns", name: "SRV1" }, d);
+    await runProbe(new FakeClient(), { device: D1, check: "dns", name: "host.lab.internal." }, d);
+    expect(d.resolve).toHaveBeenNthCalledWith(1, ["10.77.0.1"], "SRV1", 4);
+    expect(d.resolve).toHaveBeenNthCalledWith(2, ["10.77.0.1"], "host.lab.internal.", 4);
+  });
+
   it("port_out_of_range_rejected", async () => {
     const { d } = deps();
     for (const port of [0, 65536, -1, 1.5, undefined]) {

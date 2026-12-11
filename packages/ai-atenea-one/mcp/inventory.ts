@@ -19,8 +19,10 @@ export type InvRecord = {
 const CACHE_MS = 30_000;
 const PROTO: Record<number, string> = { 0: "any", 1: "icmp", 6: "tcp", 17: "udp", 58: "icmpv6" };
 
-// Controles C0/C1 y marcas/aislamientos bidireccionales: un nombre hostil no debe reordenar ni ocultar texto.
-export const clean = (s: string): string => s.replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "");
+// Controles C0/C1, marcas/aislamientos bidireccionales y caracteres invisibles (guion blando, ancho cero, separadores de línea,
+// operadores invisibles, BOM y zona Tags U+E0000–E007F): un nombre hostil no debe reordenar, ocultar ni inyectar texto.
+export const clean = (s: string): string =>
+  s.replace(/[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u200b-\u200f\u2028-\u202e\u2060-\u2064\u2066-\u2069\ufeff\u{e0000}-\u{e007f}]/gu, "");
 /** Texto no confiable para mostrar: saneado y a 64 caracteres como máximo. */
 export const shown = (s: string): string => Array.from(clean(s)).slice(0, 64).join("");
 
