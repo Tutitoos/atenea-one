@@ -53,7 +53,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             throw TunnelError.engine("Se desconectó antes de terminar de conectar.")
         }
         metric("motor_arrancado")
-        log.info("motor arrancado: \(String(describing: s.status()), privacy: .public)")
+        log.info("motor arrancado: \(Self.kind(s.status()), privacy: .public)")
 
         // El motor aplica la configuración firmada y deja en `networkState` lo que hay que montar.
         let deadline = Date().addingTimeInterval(30)
@@ -66,7 +66,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         // Una parada que llegó durante la espera ya devolvió: `stopTunnel` no ve nada que deshacer aquí.
         try stopping.throwIfRequested(TunnelError.engine("Se desconectó antes de terminar de conectar."))
         guard !net.addrs.isEmpty else { throw TunnelError.engine("sin configuración vigente tras 30 s") }
-        log.info("red pedida: \(String(describing: net), privacy: .public)")
+        // Solo cardinalidades y MTU en claro: direcciones, rutas, DNS y dominios describen la red del usuario.
+        log.info("red pedida: \(net.addrs.count, privacy: .public) direcciones, \(net.routes.count, privacy: .public) rutas, \(net.dnsServers.count, privacy: .public) DNS, \(net.dnsDomains.count, privacy: .public) dominios, mtu \(net.mtu, privacy: .public)")
 
         let settings = Self.tunnelSettings(net)
         try await setTunnelNetworkSettings(settings)
@@ -100,7 +101,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                     slot.withLock { $0.release() }
                     break
                 } catch {
-                    log.error("el motor no paró (intento \(attempt)): \(String(describing: error), privacy: .public)")
+                    log.error("el motor no paró (intento \(attempt)): \(String(describing: error), privacy: .private)")
                 }
             }
         }
@@ -180,7 +181,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         while !stopping.isRequested {
             let status = s.status()
             let st = String(describing: status)
-            if st != last { log.info("estado: \(st, privacy: .public)"); last = st }
+            if st != last { log.info("estado: \(Self.kind(status), privacy: .public) \(st, privacy: .private)"); last = st }
             metric("status=\(st)")
             // El motor terminó con el túnel ya montado (`run_with` devolvió un error, el canal de entrada murió...): sin
             // esto iOS sigue mostrando «Conectado» y el tráfico se pierde. Como `stopSelf` en Android: el sistema llama a
@@ -196,7 +197,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                 lastApplied = current
                 log.info("red cambiada: se vuelve a montar")
                 setTunnelNetworkSettings(Self.tunnelSettings(current)) { [weak self] error in
-                    if let error { self?.log.error("reaplicar la red: \(error.localizedDescription, privacy: .public)") }
+                    if let error { self?.log.error("reaplicar la red: \(error.localizedDescription, privacy: .private)") }
                 }
             }
             Thread.sleep(forTimeInterval: 10)
@@ -271,3 +272,15 @@ enum TunnelError: LocalizedError, CustomNSError {
 
 // Los hilos y callbacks de arriba solo tocan estado protegido por `stopping` o `slot`; `metricsURL` se escribe antes de arrancarlos.
 extension PacketTunnelProvider: @unchecked Sendable {}
+
+extension PacketTunnelProvider {
+    /// Estado sin el texto de `Failed`, que puede llevar rutas y direcciones: es lo único apto para el registro público.
+    fileprivate static func kind(_ status: StatusSnapshot) -> String {
+        switch status {
+        case .stopped: return "stopped"
+        case .starting: return "starting"
+        case .running: return "running"
+        case .failed: return "failed"
+        }
+    }
+}
