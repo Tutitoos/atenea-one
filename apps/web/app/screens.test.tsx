@@ -3,7 +3,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { axe } from 'vitest-axe';
 import { expect, it, vi } from 'vitest';
 import { api } from '@atenea/api-client';
@@ -116,6 +116,20 @@ it('un enlace con solo la red (desde la aplicación de escritorio) selecciona su
   render(<MemoryRouter initialEntries={[`/?net=${net}&view=Dispositivos`]}><QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><Panel/></QueryClientProvider></MemoryRouter>);
   await waitFor(()=>expect(screen.getByRole('combobox',{name:/Organización/})).toHaveTextContent('org-de-prueba · admin'));
   expect(screen.getByRole('navigation',{name:'Secciones de red'})).toBeInTheDocument();
+});
+it('el enlace desde el escritorio conserva el filtro de pendientes al deducir la organización',async()=>{
+  const org='0199ab12-3456-7def-8abc-0123456789aa',net='0199ab12-3456-7def-8abc-0123456789bb';
+  vi.spyOn(api,'GET').mockImplementation((async(path:string)=>{
+    if(path==='/api/v1/session')return {data:{user:{display_name:'Prueba'},memberships:[{org_id:org,role:'admin'}],csrf_token:'x'}};
+    if(path==='/api/v1/orgs')return {data:[{id:org,name:'org-de-prueba',role:'admin'}]};
+    if(path==='/api/v1/networks/{net}')return {data:{id:net,org_id:org,name:'red',ipv4_cidr:'10.0.0.0/24',ipv6_cidr:'fd00::/64',root_anchor:'00',has_issuer_cert:true,join_policy:'cerrada'}};
+    return {data:[]};
+  }) as never);
+  function Search(){return <output aria-label="búsqueda">{useLocation().search}</output>;}
+  render(<MemoryRouter initialEntries={[`/?net=${net}&view=Dispositivos&status=pending`]}><QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><Panel/><Search/></QueryClientProvider></MemoryRouter>);
+  await waitFor(()=>expect(screen.getByLabelText('búsqueda')).toHaveTextContent(`org=${org}`));
+  expect(screen.getByLabelText('búsqueda')).toHaveTextContent('status=pending');
+  expect(screen.getByLabelText('búsqueda')).toHaveTextContent('view=Dispositivos');
 });
 
 it('crea políticas por nombre y prefijo con protocolo legible y validación', async () => {

@@ -62,14 +62,16 @@ function Dashboard() {
   const devices = useQuery({ queryKey: ['network', net, 'devices'], enabled: !!session.data && !!net,
     queryFn: () => result(api.GET('/api/v1/networks/{net}/devices', { params: { path: { net } } })) });
   const pending = devices.data?.filter(device => device.status === 'pending').length ?? 0;
-  // Enlace directo desde escritorio: sin org se deduce de la red, conservando la sección.
+  // Enlace directo desde escritorio: sin org se deduce de la red; el resto de parámetros (sección, filtros) se conserva.
   const owner = useQuery({ queryKey: ['network-org', net], enabled: !!session.data && !!net && !params.get('org'),
     queryFn: () => result(api.GET('/api/v1/networks/{net}', { params: { path: { net } } })) });
   useEffect(() => {
-    if (owner.data && !sharedNets.isPending) setParams({
-      org: sharedNets.data?.some(network => network.id === net) ? SHARED : owner.data.org_id, net, view: section.id,
+    if (owner.data && !sharedNets.isPending) setParams(prev => {
+      const next = new URLSearchParams(prev);
+      next.set('org', sharedNets.data?.some(network => network.id === net) ? SHARED : owner.data.org_id);
+      return next;
     }, { replace: true });
-  }, [owner.data, sharedNets.isPending, sharedNets.data, net, section.id, setParams]);
+  }, [owner.data, sharedNets.isPending, sharedNets.data, net, setParams]);
   // Una cuenta nueva solo tiene su organización personal: se abre sin pedir que la elija. Un invitado sin organizaciones
   // abre «Compartidas conmigo», que es lo único que tiene.
   useEffect(() => {
