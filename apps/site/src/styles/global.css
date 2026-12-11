@@ -29,6 +29,8 @@
    Starlight. The latter gets the rest of its skin from docs.css; the landing
    shell needs the same contract here because it does not load that file. */
 :root {
+  /* El sitio es de aristas rectas: un solo punto de control para todas las superficies. */
+  --radius: 0;
   --ec-brdRad: 0px;
   --ec-brdWd: 1px;
   --ec-brdCol: var(--color-rule);
@@ -81,16 +83,16 @@
   }
 
   .expressive-code .frame {
-    --header-border-radius: 0;
+    --header-border-radius: var(--radius);
 
-    border-radius: 0;
+    border-radius: var(--radius);
   }
 
   .expressive-code .frame pre,
   .expressive-code .frame pre::-webkit-scrollbar,
   .expressive-code .frame pre::-webkit-scrollbar-track,
   .expressive-code .frame pre::-webkit-scrollbar-thumb {
-    border-radius: 0;
+    border-radius: var(--radius);
   }
 
   .expressive-code .frame.is-terminal .header {
@@ -108,7 +110,7 @@
   .expressive-code .copy button {
     width: 2rem;
     height: 2rem;
-    border-radius: 0;
+    border-radius: var(--radius);
     opacity: 1;
   }
 
