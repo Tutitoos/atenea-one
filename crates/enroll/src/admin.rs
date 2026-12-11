@@ -339,8 +339,9 @@ pub fn apply(op: &str, t: &Target, p: &Params) -> Result<String, String> {
                 &format!("/devices/{did}/grant"),
                 Some(&json!({"scopes": scopes, "scope": scope})),
             )?;
+            // El nombre no llega aquí (`Params` solo lleva el id y la respuesta del servidor no lo trae): el id, una vez.
             Ok(format!(
-                "Permisos de «{did}» ({did}): {} | {}",
+                "Permisos de {did}: {} | {}",
                 scopes.join(", "),
                 scope_text(&r["scope"])
             ))
@@ -503,6 +504,29 @@ mod tests {
         assert!(
             lines[1].starts_with(&format!("DELETE /api/v1/device/admin/devices/{B}/grant ")),
             "{lines:?}"
+        );
+    }
+
+    #[test]
+    fn grant_reply_names_the_device_id_once() {
+        let dir = std::env::temp_dir().join(format!("atenea-admin-grant-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        crate::device_create(&dir).unwrap();
+        let (url, _seen) = server(r#"{"scope":{"kind":"network"}}"#);
+        let t = Target {
+            url,
+            device_id: A.into(),
+            dir,
+        };
+        let message = apply(
+            "grant",
+            &t,
+            &params(json!({"device": B, "permissions": ["read:devices"], "scope": "network"})),
+        )
+        .unwrap();
+        assert_eq!(
+            message,
+            format!("Permisos de {B}: read:devices | toda la red")
         );
     }
 }
