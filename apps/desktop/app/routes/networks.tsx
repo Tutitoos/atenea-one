@@ -71,7 +71,7 @@ export default function Networks() {
       {list.error && <><Empty tone="error">{list.error.message}</Empty><button type="button" className={`${button} mb-3`} onClick={() => { void list.refetch(); }}>Reintentar</button></>}
       {list.data?.length === 0 && <Empty>{canJoin ? 'No hay redes unidas. Para conectar este equipo, pega un código de red en «Unirse a una red», más abajo.' : 'No hay ninguna red instalada en este equipo.'}</Empty>}
       {list.data?.map((n) => <NetworkCard key={n.network_id} net={n} busy={change.isPending} pending={change.isPending && change.variables?.id === n.network_id} manage={canJoin} onChange={(op, id) => change.mutate({ op, id })} />)}
-      {canJoin && <><h2 className="mb-2 mt-6 text-[15px] font-semibold">Unirse a una red</h2>
+      {canJoin && <><h2 className="mb-2 mt-6 text-[0.9375rem] font-semibold">Unirse a una red</h2>
       <Join onDone={refresh} /></>}
       {!canJoin && <p className="mt-6 text-sm text-gray-400">En Windows todavía no se puede unir ni gestionar redes desde la aplicación; puedes ver el estado de la red ya instalada.</p>}
     </main>

@@ -12,7 +12,7 @@ import type { Reply } from '../lib/status';
 import { useToast } from '../toast';
 import { button, Card, Dot, Empty, Loading, Row, Skeleton } from '../ui';
 
-const heading = 'mb-2 mt-6 text-[15px] font-semibold';
+const heading = 'mb-2 mt-6 text-[0.9375rem] font-semibold';
 
 function Services({ status }: { status: Reply['status'] }) {
   const { sync, coordinator, relay } = status;

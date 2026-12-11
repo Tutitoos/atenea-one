@@ -14,7 +14,7 @@ export const Pill = ({ tone, children }: { tone: Tone; children: ReactNode }) =>
   <span role="status" className={`ml-auto border border-current px-3 py-0.5 font-mono text-xs uppercase ${fg[tone]}`}>{children}</span>
 );
 
-export const Heading = ({ children }: { children: ReactNode }) => <h2 className="mb-2 mt-6 font-mono text-[15px] font-semibold text-gray-100">{children}</h2>;
+export const Heading = ({ children }: { children: ReactNode }) => <h2 className="mb-2 mt-6 font-mono text-[0.9375rem] font-semibold text-gray-100">{children}</h2>;
 
 export const Card = ({ children }: { children: ReactNode }) => <dl className="bg-panel border border-rule px-3.5">{children}</dl>;
 
