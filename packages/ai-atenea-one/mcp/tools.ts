@@ -53,7 +53,10 @@ export async function apiGet(client: Getter, { path, query }: { path: string; qu
   const body = JSON.stringify(data, (_k, v: unknown) => (typeof v === "string" ? clean(v) : v));
   const bytes = Buffer.from(body);
   if (bytes.length <= MAX_RESPONSE) return { truncated: false as const, data: JSON.parse(body) as unknown };
-  return { truncated: true as const, text: bytes.subarray(0, MAX_RESPONSE).toString() };
+  // Retrocede hasta el inicio del carácter que cruza el tope: un corte a media secuencia dejaría U+FFFD.
+  let end = MAX_RESPONSE;
+  while ((bytes[end] & 0xc0) === 0x80) end--;
+  return { truncated: true as const, text: bytes.subarray(0, end).toString() };
 }
 
 async function reply(run: () => Promise<unknown>) {
