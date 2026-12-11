@@ -44,7 +44,7 @@ function DeviceSection(props: SectionProps) {
   const source = withRevoked ? everything : props.devices;
   return <><Status query={source}/><Status query={props.routes}/>
     {pendingOnly && <p>Solicitudes pendientes · <Link to={`/?org=${props.network.data?.org_id ?? ''}&net=${props.net}&view=Dispositivos`}>Ver todos los dispositivos</Link></p>}
-    <label className="checkbox"><input type="checkbox" checked={withRevoked} onChange={event => setWithRevoked(event.target.checked)}/>
+    <label><input type="checkbox" checked={withRevoked} onChange={event => setWithRevoked(event.target.checked)}/>
       {' '}Incluir dispositivos revocados</label>
     {props.routes.isError && <p className="warning">No se han podido consultar las rutas aprobadas; no se puede evaluar la advertencia de forwarding del router.</p>}
     {source.data && <Devices key={`${pendingOnly ? 'pending' : 'all'}-${withRevoked}`}
