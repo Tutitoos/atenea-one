@@ -5,3 +5,9 @@ services:
     image: {{ image }}
     pull_policy: never
 {% endfor %}
+{% if 'caddy' in atenea_stack_images %}
+{# El servicio efímero que entrega el volumen a Caddy usa su misma imagen: el operador no declara otra. #}
+  caddy-data-init:
+    image: {{ atenea_stack_images.caddy }}
+    pull_policy: never
+{% endif %}

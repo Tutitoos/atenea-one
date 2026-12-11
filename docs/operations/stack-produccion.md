@@ -2,7 +2,7 @@
 
 ## Arquitectura y frontera de confianza
 
-`deploy/compose/prod/compose.yaml` contiene ocho servicios: `netns`, HAProxy, Caddy, PostgreSQL 17, Dex, control plane (con panel estático), coordinator y relay. `backend` es una red `internal: true`; `edge` permite entrada/salida. PostgreSQL y Dex no publican puertos. El control plane y coordinator solo reciben tráfico HTTP por la red de contenedores, detrás de Caddy.
+`deploy/compose/prod/compose.yaml` contiene ocho servicios de larga vida: `netns`, HAProxy, Caddy, PostgreSQL 17, Dex, control plane (con panel estático), coordinator y relay, más `caddy-data-init`, un contenedor efímero que termina con código 0 (véase abajo). `backend` es una red `internal: true`; `edge` permite entrada/salida. PostgreSQL y Dex no publican puertos. El control plane y coordinator solo reciben tráfico HTTP por la red de contenedores, detrás de Caddy.
 
 | Puerto host | Destino |
 | --- | --- |
@@ -29,7 +29,7 @@ Medición de esta recuperación (Docker anidado 26.1.5, almacén vfs): antes, **
 
 La regresión posterior del Compose reforzado (`tests/stack/run.sh`, una pasada) terminó **0** en **75,83 s**, ocho servicios healthy en **29 s**, y transfirió 1 MB con SHA-256 por directo/relay UDP/relay TLS. OIDC, CSRF, enrollment, revocación, SNI/ALPN y rechazo de PROXY externo pasaron sin ampliar la confianza loopback. Se usó una imagen temporal con el healthcheck actual y se eliminó al acabar; los tags locales protegidos no fueron sustituidos.
 
-Los binarios se construyen `--locked` con Rust 1.99 fijado por digest. El panel se construye con pnpm frozen-lockfile dentro de Node y se copia a `/usr/share/atenea/web`, servido mediante `ATENEA_CP_WEB_DIR`. Los tres runtimes distroless usan UID/GID 65532, sin shell. Todos los servicios tienen límites, `read_only`, `cap_drop: ALL`, `no-new-privileges`, reinicio y healthcheck; solo listeners bajos reciben `NET_BIND_SERVICE`. PostgreSQL usa UID 999; Caddy conserva el usuario de su imagen para escribir su volumen privado. Los healthchecks Rust realizan HTTP, conexión Unix/TCP y comprobación de namespace Linux, sin instalar herramientas en runtime.
+Los binarios se construyen `--locked` con Rust 1.99 fijado por digest. El panel se construye con pnpm frozen-lockfile dentro de Node y se copia a `/usr/share/atenea/web`, servido mediante `ATENEA_CP_WEB_DIR`. Los tres runtimes distroless usan UID/GID 65532, sin shell. Todos los servicios tienen límites, `read_only`, `cap_drop: ALL`, `no-new-privileges`, reinicio y healthcheck; solo listeners bajos reciben `NET_BIND_SERVICE`. PostgreSQL usa UID 999 y Caddy UID 99, como HAProxy: ninguno corre como root. El volumen `caddy-data` nació de root, así que `caddy-data-init` (misma imagen que Caddy, `CHOWN` y `DAC_READ_SEARCH`, sin red, `restart: 'no'`) ejecuta `chown -R 99:99 /data` antes de que Caddy arranque (`service_completed_successfully`); es idempotente y migra solo los despliegues anteriores. Su imagen se deriva de la de `caddy` en el mapa de digests: el operador no declara otra. Los healthchecks Rust realizan HTTP, conexión Unix/TCP y comprobación de namespace Linux, sin instalar herramientas en runtime.
 
 Volúmenes: `pgdata`, `caddy-data`, `atenea-state`. Dex del piloto mantiene estado efímero en memoria y usuarios/clientes declarados; reiniciar Dex invalida el estado transitorio del proveedor. `atenea-state` queda reservado como almacenamiento de operación, no convierte Dex en HA ni persiste su memoria.
 

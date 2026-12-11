@@ -11,7 +11,7 @@ import time
 stage = sys.argv[1] if len(sys.argv) == 2 else 'after'
 assert stage in ('before', 'after')
 compose = ['docker', 'compose', '--project-directory', '/opt/atenea']
-expected = {'netns', 'haproxy', 'relay', 'caddy', 'control-plane', 'coordinator', 'dex', 'postgres'}
+expected = {'netns', 'haproxy', 'relay', 'caddy', 'caddy-data-init', 'control-plane', 'coordinator', 'dex', 'postgres'}
 
 
 def snapshot(probes=True):
@@ -36,7 +36,9 @@ def snapshot(probes=True):
 
 def assert_healthy(state):
     assert set(state) == expected, state
-    assert all(s['health'] == 'healthy' for s in state.values()), state
+    # caddy-data-init termina con 0 y no tiene healthcheck.
+    assert state['caddy-data-init']['state'] == 'exited', state
+    assert all(s['health'] == 'healthy' for n, s in state.items() if n != 'caddy-data-init'), state
     assert all(state[n]['netns'] == state['netns']['netns'] for n in ('haproxy', 'relay')), state
     assert all(state[n]['probe_exit'] == 0 for n in ('haproxy', 'relay')), state
 

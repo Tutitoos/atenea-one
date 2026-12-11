@@ -10,7 +10,13 @@
         expected = set(subprocess.check_output(base + ['config', '--services'], text=True).split())
         ids = subprocess.check_output(base + ['ps', '--all', '-q'], text=True).split()
         states = json.loads(subprocess.check_output(['docker', 'inspect', *ids], text=True)) if ids else []
-        actual = {s['Config']['Labels']['com.docker.compose.service']: s['State'].get('Health', {}).get('Status', s['State']['Status']) for s in states}
+        def state(s):
+            health = s['State'].get('Health', {}).get('Status')
+            # El servicio efímero de ownership del volumen de Caddy termina: sano es haber salido con 0.
+            if not health and s['Config']['Labels']['com.docker.compose.service'] == 'caddy-data-init':
+                return 'healthy' if s['State']['Status'] == 'exited' and s['State']['ExitCode'] == 0 else s['State']['Status']
+            return health or s['State']['Status']
+        actual = {s['Config']['Labels']['com.docker.compose.service']: state(s) for s in states}
         assert set(actual) == expected and all(v == 'healthy' for v in actual.values()), f'Salud incompleta: esperados={sorted(expected)}, estado={actual}'
         print(f'{len(actual)} servicios healthy: {sorted(actual)}')
       - "{{ atenea_stack_dir }}"

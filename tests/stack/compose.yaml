@@ -1,7 +1,12 @@
 services:
   netns:
     ports: !override []
+  # El laboratorio sirve el certificado del relay con su clave (65532, modo 0400): Caddy corre con ese UID y su volumen
+  # es suyo, en lugar del 99 de producción.
+  caddy-data-init:
+    entrypoint: [chown, -R, '65532:65532', /data]
   caddy:
+    user: '65532:65532'
     ports: !override []
     environment:
       CADDY_TLS: /etc/atenea/relay.pem /run/secrets/relay.key
