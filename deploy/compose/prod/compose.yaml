@@ -48,9 +48,24 @@ services:
     depends_on:
       caddy: {condition: service_healthy}
       netns: {condition: service_healthy}
+  # Caddy no corre como root, pero su volumen (CA interna, estado ACME) nació de root: este servicio efímero, el único
+  # con privilegios de propietario (CHOWN y DAC_READ_SEARCH para recorrer directorios 0700 ya del UID 99; sin red), lo
+  # entrega al UID 99 antes de que Caddy arranque. Es idempotente, así que también migra los despliegues anteriores.
+  caddy-data-init:
+    <<: *hardening
+    image: caddy:2.10-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
+    restart: 'no'
+    user: '0:0'
+    cap_add: [CHOWN, DAC_READ_SEARCH]
+    entrypoint: [chown, -R, '99:99', /data]
+    command: []
+    volumes:
+      - caddy-data:/data
+    network_mode: none
   caddy:
     <<: *hardening
     image: caddy:2.10-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
+    user: '99:99'
     cap_add: [NET_BIND_SERVICE]
     environment:
       PANEL_HOST: ${PANEL_HOST:?}
@@ -71,6 +86,7 @@ services:
       <<: *health
       test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:2019/config/]
     depends_on:
+      caddy-data-init: {condition: service_completed_successfully}
       control-plane: {condition: service_healthy}
       dex: {condition: service_healthy}
       coordinator: {condition: service_healthy}

@@ -32,6 +32,11 @@ base = ['docker', 'compose', '--project-directory', str(root)]
 ids = subprocess.check_output(base + ['ps', '--all', '-q'], text=True).split()
 containers = json.loads(subprocess.check_output(['docker', 'inspect', *ids], text=True))
 expected = {'relay', 'stun'} if relay else {'netns', 'haproxy', 'caddy', 'postgres', 'dex', 'control-plane', 'coordinator', 'relay'}
+# El servicio efímero que entrega el volumen a Caddy (UID 99) termina con 0; no es un servicio de larga vida.
+init = [c for c in containers if c['Config']['Labels']['com.docker.compose.service'] == 'caddy-data-init']
+assert len(init) == (0 if relay else 1), init
+assert all(c['State']['Status'] == 'exited' and c['State']['ExitCode'] == 0 for c in init), init
+containers = [c for c in containers if c not in init]
 assert {c['Config']['Labels']['com.docker.compose.service'] for c in containers} == expected
 assert all(c['State'].get('Health', {}).get('Status') == 'healthy' for c in containers)
 assert len(containers) == len(expected)
@@ -48,6 +53,10 @@ if not relay:
     for service in ('haproxy', 'relay'):
         assert by_service[service]['HostConfig']['NetworkMode'] == 'container:'+owner['Id']
         assert not by_service[service]['HostConfig']['PortBindings']
+    # Caddy no corre como root y su volumen de datos es suyo (lo entrega caddy-data-init).
+    assert by_service['caddy']['Config']['User'] == '99:99', by_service['caddy']['Config']['User']
+    caddy_uid = subprocess.check_output(['docker', 'exec', by_service['caddy']['Id'], 'stat', '-c', '%u:%g', '/data'], text=True).strip()
+    assert caddy_uid == '99:99', caddy_uid
 ports = set()
 for container in containers:
     for key, bindings in container['NetworkSettings']['Ports'].items():
