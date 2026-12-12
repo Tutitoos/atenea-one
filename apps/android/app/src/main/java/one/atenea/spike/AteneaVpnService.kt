@@ -278,6 +278,8 @@ class AteneaVpnService : VpnService() {
                 if (st is StatusSnapshot.Failed) {
                     // El motor terminó (p. ej. el descriptor murió): sin esto el servicio seguía «conectado» y bloqueaba otro arranque.
                     Log.e(TAG, "motor fallido: ${st.reason}")
+                    // Última muestra: el motor ya no contesta y `notices` avisa una vez si la red estaba conectada.
+                    showNotices(s, root)
                     close(lifecycle.stop(run))
                     break
                 }
@@ -286,15 +288,20 @@ class AteneaVpnService : VpnService() {
                 // y solo se muestra si el usuario lo activó.
                 if (tick++ % 5 == 0) {
                     runCatching { s.setLocalPrefixes(LocalNetworks.prefixes(this)) }.onFailure { Log.w(TAG, "redes locales", it) }
-                    runCatching {
-                        val texts = s.notices()
-                        if (notificationsGet(root.absolutePath)) texts.forEach { Notices.show(this, it) }
-                    }.onFailure { Log.w(TAG, "avisos", it) }
+                    showNotices(s, root)
                 }
                 Thread.sleep(1000)
             }
         }
         return null
+    }
+
+    /** Avanza `notices` siempre y entrega los textos solo si el usuario activó los avisos. */
+    private fun showNotices(s: Session, root: File) {
+        runCatching {
+            val texts = s.notices()
+            if (notificationsGet(root.absolutePath)) texts.forEach { Notices.show(this, it) }
+        }.onFailure { Log.w(TAG, "avisos", it) }
     }
 
     private fun shutdown() = close(lifecycle.stopCurrent(), stopService = false)
