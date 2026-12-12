@@ -6,6 +6,7 @@
 use crate::TunChannels;
 use serde_json::{Value, json};
 use std::net::Ipv4Addr;
+use std::sync::atomic::{AtomicU16, Ordering};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
@@ -13,11 +14,18 @@ use std::time::{Duration, Instant};
 const PACKETS: u16 = 5;
 /// Un envío por segundo; el último espera además su respuesta dentro de su propia ranura.
 pub(crate) const SLOT: Duration = Duration::from_secs(1);
-const IDENT: u16 = 0x4242;
+/// Identificador ICMP del siguiente ping. Cada ronda lleva el suyo: una respuesta tardía de la anterior tiene las mismas
+/// secuencias y no debe contar en esta.
+static NEXT_IDENT: AtomicU16 = AtomicU16::new(0x4242);
+
+pub(crate) fn next_ident() -> u16 {
+    NEXT_IDENT.fetch_add(1, Ordering::Relaxed)
+}
 
 /// Quien espera respuestas de un par: el ping en curso.
 pub(crate) struct Tap {
     peer: Ipv4Addr,
+    ident: u16,
     replies: mpsc::Sender<u16>,
 }
 
@@ -33,14 +41,14 @@ fn checksum(data: &[u8]) -> u16 {
 }
 
 /// Eco ICMP IPv4 mínimo (sin datos) de `src` a `dst`.
-pub(crate) fn echo_request(src: Ipv4Addr, dst: Ipv4Addr, seq: u16) -> Vec<u8> {
+pub(crate) fn echo_request(src: Ipv4Addr, dst: Ipv4Addr, ident: u16, seq: u16) -> Vec<u8> {
     let mut icmp = vec![
         8,
         0,
         0,
         0,
-        (IDENT >> 8) as u8,
-        IDENT as u8,
+        (ident >> 8) as u8,
+        ident as u8,
         (seq >> 8) as u8,
         seq as u8,
     ];
@@ -55,8 +63,8 @@ pub(crate) fn echo_request(src: Ipv4Addr, dst: Ipv4Addr, seq: u16) -> Vec<u8> {
     ip
 }
 
-/// Número de secuencia si `packet` es la respuesta de eco de `peer` a uno de nuestros ecos.
-pub(crate) fn echo_reply_seq(packet: &[u8], peer: Ipv4Addr) -> Option<u16> {
+/// Número de secuencia si `packet` es la respuesta de eco de `peer` a uno de nuestros ecos con `ident`.
+pub(crate) fn echo_reply_seq(packet: &[u8], peer: Ipv4Addr, ident: u16) -> Option<u16> {
     let ihl = usize::from(*packet.first()? & 0x0f) * 4;
     // Una cabecera IPv4 mide al menos 20 bytes: con menos, los índices fijos de abajo se saldrían.
     let icmp = packet.get(ihl.max(20)..ihl.max(20) + 8)?;
@@ -64,14 +72,15 @@ pub(crate) fn echo_reply_seq(packet: &[u8], peer: Ipv4Addr) -> Option<u16> {
         && packet[9] == 1
         && packet[12..16] == peer.octets()
         && icmp[0] == 0
-        && u16::from_be_bytes([icmp[4], icmp[5]]) == IDENT)
+        && u16::from_be_bytes([icmp[4], icmp[5]]) == ident)
         .then(|| u16::from_be_bytes([icmp[6], icmp[7]]))
 }
 
 impl Tap {
     /// Si es la respuesta que espera el ping, la entrega a él y devuelve `true` (no debe llegar al sistema).
     pub(crate) fn take(&self, packet: &[u8]) -> bool {
-        echo_reply_seq(packet, self.peer).is_some_and(|seq| self.replies.send(seq).is_ok())
+        echo_reply_seq(packet, self.peer, self.ident)
+            .is_some_and(|seq| self.replies.send(seq).is_ok())
     }
 }
 
@@ -111,7 +120,12 @@ pub(crate) fn run(
     slot: Duration,
 ) -> Result<String, String> {
     let (tx, rx) = mpsc::channel();
-    if !tun.set_tap_if_free(Tap { peer, replies: tx }) {
+    let ident = next_ident();
+    if !tun.set_tap_if_free(Tap {
+        peer,
+        ident,
+        replies: tx,
+    }) {
         return Err("ya hay un ping en curso".into());
     }
     let _armed = Armed(tun);
@@ -121,7 +135,7 @@ pub(crate) fn run(
     let mut answered = [false; PACKETS as usize];
     for seq in 0..PACKETS {
         sent_at.push(Instant::now());
-        tun.push_packet(echo_request(me, peer, seq));
+        tun.push_packet(echo_request(me, peer, ident, seq));
         let end = sent_at[usize::from(seq)] + slot;
         while let Some(left) = end.checked_duration_since(Instant::now()) {
             let Ok(got) = rx.recv_timeout(left) else {
@@ -222,17 +236,50 @@ mod tests {
     }
 
     #[test]
-    fn replies_from_other_hosts_are_not_taken() {
-        let ping = echo_request(ME, PEER, 0);
-        let other = reply(&echo_request(ME, Ipv4Addr::new(100, 64, 0, 9), 0));
-        assert_eq!(echo_reply_seq(&reply(&ping), PEER), Some(0));
-        assert_eq!(echo_reply_seq(&other, PEER), None);
+    fn late_replies_to_a_previous_ping_are_not_counted() {
+        let tun = TunChannels::new();
+        let (mut rx, tx) = crate::lock(&tun.engine_side).take().unwrap();
+        // El primer ping no recibe nada; durante el segundo llegan tarde las respuestas del primero, con las mismas
+        // secuencias, y ninguna del segundo.
+        std::thread::spawn(move || {
+            let mut first = Vec::new();
+            while let Some(p) = rx.blocking_recv() {
+                if first.len() < usize::from(PACKETS) {
+                    first.push(p);
+                } else {
+                    let seq = usize::from(u16::from_be_bytes([p[26], p[27]]));
+                    if tx.blocking_send(reply(&first[seq])).is_err() {
+                        break;
+                    }
+                }
+            }
+        });
+        let reader = tun.clone();
+        std::thread::spawn(move || while reader.next_outbound().is_some() {});
+        let first = run(&tun, ME, PEER, Duration::from_millis(20)).unwrap();
         assert_eq!(
-            echo_reply_seq(&ping, PEER),
+            serde_json::from_str::<Value>(&first).unwrap()["received"],
+            0
+        );
+        let second = run(&tun, ME, PEER, Duration::from_millis(60)).unwrap();
+        let v: Value = serde_json::from_str(&second).unwrap();
+        assert_eq!(v["received"], 0, "{v}");
+        assert_eq!(v["loss_pct"], 100.0);
+    }
+
+    #[test]
+    fn replies_from_other_hosts_or_pings_are_not_taken() {
+        let ping = echo_request(ME, PEER, 7, 0);
+        let other = reply(&echo_request(ME, Ipv4Addr::new(100, 64, 0, 9), 7, 0));
+        assert_eq!(echo_reply_seq(&reply(&ping), PEER, 7), Some(0));
+        assert_eq!(echo_reply_seq(&reply(&ping), PEER, 8), None, "otro ping");
+        assert_eq!(echo_reply_seq(&other, PEER, 7), None);
+        assert_eq!(
+            echo_reply_seq(&ping, PEER, 7),
             None,
             "un eco de ida no es respuesta"
         );
-        assert_eq!(echo_reply_seq(&[0x45], PEER), None);
+        assert_eq!(echo_reply_seq(&[0x45], PEER, 7), None);
     }
 
     #[test]
@@ -241,6 +288,7 @@ mod tests {
         let (tx, _rx) = mpsc::channel();
         assert!(tun.set_tap_if_free(Tap {
             peer: PEER,
+            ident: 0,
             replies: tx
         }));
         let err = run(&tun, ME, PEER, Duration::from_millis(10)).unwrap_err();
