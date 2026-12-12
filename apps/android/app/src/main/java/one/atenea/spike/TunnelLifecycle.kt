@@ -9,8 +9,9 @@ package one.atenea.spike
  * Cada arranque es una [Run]: una parada solo marca la suya, y un arranque nuevo no hereda la parada del anterior.
  * Quien crea un recurso lo entrega con [adoptSession] o [adoptTunnel]; si devuelve `false` ya hubo una parada y el
  * recurso es suyo para cerrarlo (nadie más lo conoce).
- * Los hilos que usan el descriptor se registran con [addUsers] y lo sueltan con [releaseUser]: si la parada llega antes,
- * el último en soltarlo es quien lo cierra, así que nunca se cierra con un hilo aún leyendo o escribiendo.
+ * Cada lectura o escritura toma el descriptor vigente con [acquireTunnel] y lo suelta con [releaseTunnel]. Un cambio de
+ * red lo sustituye con [replaceTunnel]: los usos siguientes toman el nuevo, y el viejo se entrega para cerrarlo cuando
+ * nadie lo usa. Tras una parada, quien lo suelte en último lugar lo cierra; nunca se cierra con un hilo leyendo o escribiendo.
  * Quien pide un arranque deja su respuesta en el [Run] ([request]) y la recibe al terminar ([finish]), una sola vez.
  */
 class TunnelLifecycle<S : Any, T : Any> {
@@ -22,8 +23,8 @@ class TunnelLifecycle<S : Any, T : Any> {
             internal set
         @Volatile internal var session: S? = null
         @Volatile internal var tunnel: T? = null
-        /** Hilos que usan el descriptor y aún no lo han soltado; solo se toca con el lock del ciclo de vida. */
-        internal var users = 0
+        /** Usos en curso de cada descriptor, incluidos los sustituidos; solo se toca con el lock del ciclo de vida. */
+        internal val uses = java.util.IdentityHashMap<T, Int>()
         /** Quienes esperan el resultado de este arranque; solo se tocan con el lock del ciclo de vida. */
         internal val waiters = mutableListOf<(String?) -> Unit>()
 
@@ -33,6 +34,9 @@ class TunnelLifecycle<S : Any, T : Any> {
 
     /** Lo que hay que cerrar tras una parada; cada recurso se entrega una sola vez. */
     class Resources<S : Any, T : Any>(val session: S?, val tunnel: T?)
+
+    /** Resultado de [replaceTunnel]: [close] es un descriptor que ya nadie usa y hay que cerrar ahora. */
+    class Replacement<T : Any>(val accepted: Boolean, val close: T?)
 
     sealed interface Decision<S : Any, T : Any> {
         /** No había arranque: este es el nuevo y quien lo recibe debe ejecutarlo. */
@@ -72,15 +76,33 @@ class TunnelLifecycle<S : Any, T : Any> {
         if (run.stopped) false else { run.tunnel = tunnel; true }
     }
 
-    /** Registra los hilos que van a usar el descriptor antes de arrancarlos; `false` si ya hubo parada: no deben arrancar. */
-    fun addUsers(run: Run<S, T>, count: Int): Boolean = synchronized(lock) {
-        if (run.stopped) false else { run.users += count; true }
+    /** Toma el descriptor vigente para una lectura o escritura; `null` si ya hubo parada. */
+    fun acquireTunnel(run: Run<S, T>): T? = synchronized(lock) {
+        val tunnel = run.tunnel
+        if (run.stopped || tunnel == null) null else tunnel.also { run.uses[it] = (run.uses[it] ?: 0) + 1 }
     }
 
-    /** Un hilo del túnel suelta el descriptor. Devuelve el descriptor solo si era el último y la parada ya pasó. */
-    fun releaseUser(run: Run<S, T>): T? = synchronized(lock) {
-        run.users -= 1
-        if (run.users == 0 && run.stopped) run.tunnel.also { run.tunnel = null } else null
+    /** Suelta un uso. Devuelve el descriptor si ya no es el vigente (sustitución o parada) y era su último uso. */
+    fun releaseTunnel(run: Run<S, T>, tunnel: T): T? = synchronized(lock) {
+        val left = (run.uses[tunnel] ?: error("descriptor sin uso registrado")) - 1
+        if (left > 0) {
+            run.uses[tunnel] = left
+            return@synchronized null
+        }
+        run.uses.remove(tunnel)
+        when {
+            tunnel !== run.tunnel -> tunnel
+            run.stopped -> tunnel.also { run.tunnel = null }
+            else -> null
+        }
+    }
+
+    /** Pone [tunnel] como vigente tras un cambio de red. Si ya hubo parada no se adopta y [Replacement.close] es él. */
+    fun replaceTunnel(run: Run<S, T>, tunnel: T): Replacement<T> = synchronized(lock) {
+        if (run.stopped) return@synchronized Replacement(false, tunnel)
+        val old = run.tunnel
+        run.tunnel = tunnel
+        Replacement(true, old?.takeIf { run.uses[it] == null })
     }
 
     /** Para el arranque en curso, sea el que sea (parada del usuario, `onRevoke`, `onDestroy`). */
@@ -91,8 +113,8 @@ class TunnelLifecycle<S : Any, T : Any> {
         run.stopped = true
         val session = run.session
         run.session = null
-        // Con hilos aún usando el descriptor, lo entrega el último que lo suelte (`releaseUser`): nunca se cierra bajo ellos.
-        val tunnel = if (run.users == 0) run.tunnel.also { run.tunnel = null } else null
+        // Con hilos aún usando el descriptor, lo entrega el último que lo suelte (`releaseTunnel`): nunca se cierra bajo ellos.
+        val tunnel = run.tunnel?.takeIf { run.uses[it] == null }?.also { run.tunnel = null }
         if (current === run) current = null
         Resources(session, tunnel)
     }
