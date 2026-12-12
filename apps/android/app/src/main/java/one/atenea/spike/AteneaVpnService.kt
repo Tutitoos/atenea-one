@@ -183,6 +183,8 @@ class AteneaVpnService : VpnService() {
             return "Se desconectó antes de terminar de conectar."
         }
         live = s
+        // Antes de montar la VPN: una ruta aprobada que solape la LAN actual no debe llegar a instalarse.
+        runCatching { s.setLocalPrefixes(LocalNetworks.prefixes(this)) }.onFailure { Log.w(TAG, "redes locales", it) }
         if (BuildConfig.DEBUG) Log.d(TAG, "motor arrancado: ${s.status()}")
 
         // El motor aplica la configuración firmada y deja en `network_state` lo que hay que montar.
