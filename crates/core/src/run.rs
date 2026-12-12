@@ -7,6 +7,7 @@
 use crate::config::{Config, load_identity_key, load_noise_key};
 use crate::engine::{Engine, NatStatus, Out};
 use crate::net::{self, Stun, from_wire, to_wire};
+use crate::platform::private_files::PrivateFiles;
 use crate::platform::{HostNetwork, Lifecycle, Platform, TunDevice};
 use crate::relay::{RelayClient, RelayClientConfig, RelayEvent};
 use crate::state;
@@ -202,7 +203,13 @@ impl<H: HostNetwork> Runtime<H> {
             self.reject(key, "too_large");
             return;
         }
-        let bytes = match std::fs::read(&self.cfg.config_file) {
+        // En móvil config.bin está sellado; en escritorio se admiten configuraciones firmadas públicas.
+        let config = if atenea_crypto::vault::installed() {
+            PrivateFiles::read(&self.cfg.config_file)
+        } else {
+            std::fs::read(&self.cfg.config_file)
+        };
+        let bytes = match config {
             Ok(b) => b,
             Err(e) => {
                 tracing::warn!("configuración ilegible: {e}");
