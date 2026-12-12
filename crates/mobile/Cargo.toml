@@ -35,6 +35,10 @@ toml.workspace = true
 tokio.workspace = true
 uniffi = { version = "0.33", features = ["cli"] }
 
+[dev-dependencies]
+axum = "0.8"
+base64 = "0.23"
+
 [[bin]]
 name = "uniffi-bindgen"
 path = "src/bin/uniffi-bindgen.rs"
