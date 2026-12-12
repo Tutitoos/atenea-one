@@ -17,6 +17,7 @@ import android.system.OsConstants
 import android.system.StructPollfd
 import android.util.Log
 import uniffi.atenea_mobile.MobileException
+import uniffi.atenea_mobile.NetworkSnapshot
 import uniffi.atenea_mobile.Session
 import uniffi.atenea_mobile.StatusSnapshot
 import uniffi.atenea_mobile.TunChannels
@@ -97,15 +98,56 @@ class AteneaVpnService : VpnService() {
         super.onRevoke()
     }
 
-    /** Hilo que usa el descriptor del túnel: al terminar lo suelta, y el último que lo suelta lo cierra si ya hubo parada. */
-    private fun tunnelThread(run: TunnelLifecycle.Run<Session, ParcelFileDescriptor>, name: String, body: () -> Unit) {
-        thread(name = name) {
-            try {
-                body()
-            } finally {
-                runCatching { lifecycle.releaseUser(run)?.close() }
-            }
+    /** Ejecuta [body] con el descriptor vigente y lo suelta; `false` si ya hubo parada. Cierra el que ya nadie usa. */
+    private fun withTunnel(run: TunnelLifecycle.Run<Session, ParcelFileDescriptor>, body: (ParcelFileDescriptor) -> Unit): Boolean {
+        val pfd = lifecycle.acquireTunnel(run) ?: return false
+        try {
+            body(pfd)
+        } finally {
+            runCatching { lifecycle.releaseTunnel(run, pfd)?.close() }
         }
+        return true
+    }
+
+    /** Configuración de la VPN que pide el motor. Se monta al conectar y de nuevo cuando la red cambia. */
+    private fun vpnBuilder(net: NetworkSnapshot): Builder {
+        val builder = Builder().setSession("Atenea").setMtu(net.mtu.toInt())
+        for (a in net.addrs) {
+            val (ip, len) = a.split("/")
+            builder.addAddress(ip, len.toInt())
+        }
+        for (r in net.routes) {
+            val (ip, len) = r.split("/")
+            builder.addRoute(ip, len.toInt())
+        }
+        // Sin dominios de enrutamiento (la API no los ofrece): los servidores de la red resuelven todo mientras el
+        // túnel está activo (ADR-041).
+        for (d in net.dnsServers) builder.addDnsServer(d)
+        for (d in net.dnsDomains) builder.addSearchDomain(d)
+        // Opción A del spike: el propio proceso queda fuera de la VPN, así sus sockets (UDP al par,
+        // HTTPS al coordinador) no se meten en el túnel que ellos mismos sostienen.
+        builder.addDisallowedApplication(packageName)
+        return builder
+    }
+
+    /** Monta otra vez la VPN si el motor pide otra red; devuelve la red montada. Si Android la rechaza, sigue la vieja. */
+    private fun refreshNetwork(
+        run: TunnelLifecycle.Run<Session, ParcelFileDescriptor>,
+        applied: NetworkSnapshot,
+        wanted: NetworkSnapshot,
+    ): NetworkSnapshot {
+        if (wanted == applied || wanted.addrs.isEmpty()) return applied
+        val pfd = try {
+            vpnBuilder(wanted).establish()
+        } catch (e: Exception) {
+            Log.w(TAG, "reaplicar la red", e)
+            null
+        } ?: return applied
+        val replaced = lifecycle.replaceTunnel(run, pfd)
+        runCatching { replaced.close?.close() }
+        if (!replaced.accepted) return applied
+        Log.i(TAG, "red cambiada: ${wanted.addrs.size} direcciones, ${wanted.routes.size} rutas, ${wanted.dnsServers.size} DNS, MTU ${wanted.mtu}")
+        return wanted
     }
 
     // El túnel debe sobrevivir con la app en segundo plano: servicio en primer plano de tipo `specialUse` (el subtipo
@@ -162,24 +204,7 @@ class AteneaVpnService : VpnService() {
         }
         Log.i(TAG, "red pedida: ${net.addrs.size} direcciones, ${net.routes.size} rutas, ${net.dnsServers.size} DNS, MTU ${net.mtu}")
 
-        val builder = Builder().setSession("Atenea").setMtu(net.mtu.toInt())
-        for (a in net.addrs) {
-            val (ip, len) = a.split("/")
-            builder.addAddress(ip, len.toInt())
-        }
-        for (r in net.routes) {
-            val (ip, len) = r.split("/")
-            builder.addRoute(ip, len.toInt())
-        }
-        // Sin dominios de enrutamiento (la API no los ofrece): los servidores de la red resuelven todo mientras el
-        // túnel está activo (ADR-041).
-        for (d in net.dnsServers) builder.addDnsServer(d)
-        for (d in net.dnsDomains) builder.addSearchDomain(d)
-        // Opción A del spike: el propio proceso queda fuera de la VPN, así sus sockets (UDP al par,
-        // HTTPS al coordinador) no se meten en el túnel que ellos mismos sostienen.
-        builder.addDisallowedApplication(packageName)
-
-        val pfd = builder.establish() ?: kotlin.run {
+        val pfd = vpnBuilder(net).establish() ?: kotlin.run {
             Log.e(TAG, "establish() devolvió null: falta el permiso de VPN")
             return "Android no ha concedido el permiso de VPN."
         }
@@ -188,41 +213,51 @@ class AteneaVpnService : VpnService() {
             return "Se desconectó antes de terminar de conectar."
         }
         Log.i(TAG, "VPN establecida")
-        // Los dos hilos del túnel usan el descriptor: el último que termine lo cierra (`TunnelLifecycle.stop` y `releaseUser`).
-        if (!lifecycle.addUsers(run, 2)) return "Se desconectó antes de terminar de conectar."
 
         // `Os.read` y `Os.write` en vez de FileInputStream: el descriptor del TUN puede ser no
         // bloqueante, y `FileInputStream` lo tomó por fin de fichero (devolvió 0 al instante).
-        val fd = pfd.fileDescriptor
-        tunnelThread(run, "atenea-tun-in") {
+        thread(name = "atenea-tun-in") {
             val buf = ByteArray(65_535)
+            var ended = false
             try {
-                while (!run.stopped) {
-                    try {
-                        val n = Os.read(fd, buf, 0, buf.size)
-                        if (n <= 0) { Log.w(TAG, "lectura del túnel devolvió $n"); break }
-                        tun.pushPacket(buf.copyOf(n))
-                    } catch (e: ErrnoException) {
-                        if (e.errno != OsConstants.EAGAIN) throw e
-                        // Plazo finito: cerrar el descriptor no despierta un `poll` ya bloqueado, y así el bucle vuelve a mirar `stopping`.
-                        Os.poll(arrayOf(StructPollfd().apply { this.fd = fd; events = OsConstants.POLLIN.toShort() }), 500)
+                // Cada vuelta toma el descriptor vigente. Tras un cambio de red se lee el viejo hasta que no le llega nada
+                // durante una espera; después se suelta y se cierra.
+                while (!ended) {
+                    val used = withTunnel(run) { pfd ->
+                        val fd = pfd.fileDescriptor
+                        while (!run.stopped) {
+                            try {
+                                val n = Os.read(fd, buf, 0, buf.size)
+                                if (n <= 0) { Log.w(TAG, "lectura del túnel devolvió $n"); ended = true; break }
+                                tun.pushPacket(buf.copyOf(n))
+                            } catch (e: ErrnoException) {
+                                if (e.errno != OsConstants.EAGAIN) throw e
+                                // Plazo finito: así se ve pronto una parada o un descriptor nuevo.
+                                val ready = Os.poll(arrayOf(StructPollfd().apply { this.fd = fd; events = OsConstants.POLLIN.toShort() }), 500)
+                                if (ready == 0) break
+                            }
+                        }
                     }
+                    if (!used) break
                 }
             } catch (e: Exception) {
                 if (!run.stopped) Log.w(TAG, "lectura del túnel", e)
             }
             if (!run.stopped) tun.endInput() // el descriptor murió: el motor pasa a Failed
         }
-        tunnelThread(run, "atenea-tun-out") {
+        thread(name = "atenea-tun-out") {
             try {
                 while (true) {
                     val p = tun.nextOutbound() ?: break
-                    try {
-                        Os.write(fd, p, 0, p.size)
-                    } catch (e: ErrnoException) {
-                        // Cola del TUN llena: se descarta, como en el motor.
-                        if (e.errno != OsConstants.EAGAIN) throw e
+                    val written = withTunnel(run) { pfd ->
+                        try {
+                            Os.write(pfd.fileDescriptor, p, 0, p.size)
+                        } catch (e: ErrnoException) {
+                            // Cola del TUN llena: se descarta, como en el motor.
+                            if (e.errno != OsConstants.EAGAIN) throw e
+                        }
                     }
+                    if (!written) break
                 }
             } catch (e: Exception) {
                 if (!run.stopped) Log.w(TAG, "escritura del túnel", e)
@@ -231,6 +266,7 @@ class AteneaVpnService : VpnService() {
         thread(name = "atenea-status") {
             var last: Any? = null
             var tick = 0
+            var applied = net
             while (!run.stopped) {
                 val st = s.status()
                 if (st != last) { if (BuildConfig.DEBUG) Log.d(TAG, "estado: $st"); last = st }
@@ -241,6 +277,7 @@ class AteneaVpnService : VpnService() {
                     stopSelf()
                     break
                 }
+                applied = refreshNetwork(run, applied, s.networkState())
                 // Cada 5 s: las redes locales (el núcleo cede ante ellas) y `notices`, que siempre avanza su estado
                 // y solo se muestra si el usuario lo activó.
                 if (tick++ % 5 == 0) {

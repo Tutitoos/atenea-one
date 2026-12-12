@@ -122,24 +122,86 @@ class TunnelLifecycleTest {
     @Test fun `la parada no entrega el descriptor mientras un hilo del tunel lo usa, y lo entrega el ultimo en soltarlo`() {
         val run = start()
         assertTrue(lifecycle.adoptTunnel(run, "tun"))
-        assertTrue(lifecycle.addUsers(run, 2))
+        assertEquals("tun", lifecycle.acquireTunnel(run))
+        assertEquals("tun", lifecycle.acquireTunnel(run))
         assertNull(lifecycle.stop(run).tunnel)
-        assertNull(lifecycle.releaseUser(run))
-        assertEquals("tun", lifecycle.releaseUser(run))
+        assertNull(lifecycle.releaseTunnel(run, "tun"))
+        assertEquals("tun", lifecycle.releaseTunnel(run, "tun"))
     }
 
-    @Test fun `un hilo que termina antes de la parada no se lleva el descriptor`() {
+    @Test fun `un uso que termina antes de la parada no se lleva el descriptor`() {
         val run = start()
         assertTrue(lifecycle.adoptTunnel(run, "tun"))
-        assertTrue(lifecycle.addUsers(run, 1))
-        assertNull(lifecycle.releaseUser(run))
+        assertEquals("tun", lifecycle.acquireTunnel(run))
+        assertNull(lifecycle.releaseTunnel(run, "tun"))
         assertEquals("tun", lifecycle.stop(run).tunnel)
     }
 
-    @Test fun `un hilo que se registra despues de la parada no arranca`() {
+    @Test fun `tras la parada ningun hilo obtiene el descriptor`() {
         val run = start()
         assertTrue(lifecycle.adoptTunnel(run, "tun"))
         assertEquals("tun", lifecycle.stop(run).tunnel)
-        assertFalse(lifecycle.addUsers(run, 2))
+        assertNull(lifecycle.acquireTunnel(run))
+    }
+
+    @Test fun `un cambio de red pasa los usos nuevos al descriptor nuevo y deja cerrar el viejo al soltarlo`() {
+        val run = start()
+        assertTrue(lifecycle.adoptTunnel(run, "viejo"))
+        assertEquals("viejo", lifecycle.acquireTunnel(run))
+        val replaced = lifecycle.replaceTunnel(run, "nuevo")
+        assertTrue(replaced.accepted)
+        assertNull(replaced.close)
+        assertEquals("nuevo", lifecycle.acquireTunnel(run))
+        assertEquals("viejo", lifecycle.releaseTunnel(run, "viejo"))
+        assertNull(lifecycle.releaseTunnel(run, "nuevo"))
+        assertEquals("nuevo", lifecycle.stop(run).tunnel)
+    }
+
+    @Test fun `un descriptor viejo sin uso se cierra en el cambio y uno nuevo tras la parada es de quien lo creo`() {
+        val run = start()
+        assertTrue(lifecycle.adoptTunnel(run, "viejo"))
+        val replaced = lifecycle.replaceTunnel(run, "nuevo")
+        assertTrue(replaced.accepted)
+        assertEquals("viejo", replaced.close)
+        assertEquals("nuevo", lifecycle.stop(run).tunnel)
+        val late = lifecycle.replaceTunnel(run, "tarde")
+        assertFalse(late.accepted)
+        assertEquals("tarde", late.close)
+    }
+
+    @Test fun `cambios, usos y parada concurrentes cierran cada descriptor una vez y nunca en uso`() {
+        repeat(200) {
+            val l = TunnelLifecycle<String, String>()
+            val run = (l.request("casa") {} as TunnelLifecycle.Decision.Start).run
+            assertTrue(l.adoptTunnel(run, "t0"))
+            val inUse = java.util.concurrent.ConcurrentHashMap<String, Int>()
+            val closed = java.util.concurrent.ConcurrentLinkedQueue<String>()
+            val closedInUse = java.util.concurrent.ConcurrentLinkedQueue<String>()
+            fun close(t: String?) {
+                if (t == null) return
+                if ((inUse[t] ?: 0) != 0) closedInUse += t
+                closed += t
+            }
+            val users = List(2) {
+                Thread {
+                    while (true) {
+                        val t = l.acquireTunnel(run) ?: break
+                        inUse.merge(t, 1, Int::plus)
+                        Thread.yield()
+                        inUse.merge(t, -1, Int::plus)
+                        close(l.releaseTunnel(run, t))
+                    }
+                }
+            }
+            val switcher = Thread { for (i in 1..20) close(l.replaceTunnel(run, "t$i").close) }
+            users.forEach(Thread::start)
+            switcher.start()
+            switcher.join()
+            close(l.stop(run).tunnel)
+            users.forEach(Thread::join)
+            assertEquals((0..20).map { "t$it" }.toSet(), closed.toSet())
+            assertEquals(21, closed.size)
+            assertTrue(closedInUse.isEmpty())
+        }
     }
 }
