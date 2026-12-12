@@ -1089,9 +1089,10 @@ mod tests {
         });
         let peer: std::net::Ipv4Addr = env("ATENEA_E2E_PEER").parse().unwrap();
         let mut seq = 0u16;
+        let ident = crate::ping::next_ident();
         until("eco ICMP del par", 60, || {
             seq += 1;
-            tun.push_packet(crate::ping::echo_request(me, peer, seq));
+            tun.push_packet(crate::ping::echo_request(me, peer, ident, seq));
             let end = std::time::Instant::now() + std::time::Duration::from_secs(1);
             while let Some(left) = end.checked_duration_since(std::time::Instant::now()) {
                 let Ok(p) = rx.recv_timeout(left) else { break };
@@ -1244,13 +1245,14 @@ mod tests {
         let probe = |dst: std::net::Ipv4Addr, secs: u64| -> bool {
             let end = Instant::now() + Duration::from_secs(secs);
             let mut seq = 0u16;
+            let ident = crate::ping::next_ident();
             while Instant::now() < end {
                 seq += 1;
-                tun.push_packet(crate::ping::echo_request(me, dst, seq));
+                tun.push_packet(crate::ping::echo_request(me, dst, ident, seq));
                 let slot = Instant::now() + Duration::from_secs(1);
                 while let Some(left) = slot.checked_duration_since(Instant::now()) {
                     let Ok(p) = rx.recv_timeout(left) else { break };
-                    if crate::ping::echo_reply_seq(&p, dst).is_some() {
+                    if crate::ping::echo_reply_seq(&p, dst, ident).is_some() {
                         return true;
                     }
                 }
