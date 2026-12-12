@@ -175,6 +175,8 @@ class AteneaVpnService : VpnService() {
         // La configuración la deja el alta de la SPA (`network_join`).
         val config = networkStartConfig(root.absolutePath, run.network)
         val tun = TunChannels()
+        // Una parada anterior puede seguir liberando el motor, cuya plaza es única por proceso.
+        stops.drain()
         val s = start(config, tun)
         // Una parada que llegó durante el arranque no encontró sesión que parar: la paramos aquí.
         if (!lifecycle.adoptSession(run, s)) {
@@ -301,8 +303,11 @@ class AteneaVpnService : VpnService() {
     private fun close(resources: TunnelLifecycle.Resources<Session, ParcelFileDescriptor>, stopService: Boolean = true) {
         val s = resources.session
         if (s != null && live === s) live = null
-        runCatching { s?.stop() }.onFailure { Log.w(TAG, "stop", it) }
-        runCatching { resources.tunnel?.close() }
+        // Parar el motor espera hasta 5 s: no en el hilo que llama, que puede ser el principal.
+        stops.submit {
+            runCatching { s?.stop() }.onFailure { Log.w(TAG, "stop", it) }
+            runCatching { resources.tunnel?.close() }
+        }
         // Otro arranque ya está en marcha: su notificación y el servicio siguen siendo suyos.
         if (!resources.idle) return
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -313,6 +318,9 @@ class AteneaVpnService : VpnService() {
         const val TAG = "atenea"
         const val ACTION_STOP = "one.atenea.spike.STOP"
         private const val FOREGROUND_CHANNEL = "vpn"
+
+        /** Del proceso y no del servicio: una instancia nueva espera también a las paradas de la anterior. */
+        private val stops = StopQueue()
 
         // Los avisos de `Notices` van con etiqueta (su texto) y sin este id; el de primer plano no colisiona con ellos.
         private const val FOREGROUND_ID = 100_000
