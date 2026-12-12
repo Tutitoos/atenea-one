@@ -8,6 +8,7 @@
 use super::HostNetwork;
 use atenea_identity::{AdvertisedRoute, DnsConfig, Prefix};
 use std::net::{IpAddr, SocketAddr};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 /// Lo que el motor quiere que la app aplique.
@@ -29,6 +30,8 @@ pub struct Network {
     /// Prefijos de las redes locales del teléfono (Wi-Fi, datos), que solo conoce la capa nativa. Aparte de
     /// `state`: `cleanup` no los borra, son del entorno y no de la VPN.
     host_routes: Arc<Mutex<Vec<Prefix>>>,
+    /// Sube con cada cambio de `host_routes`: el motor vuelve a aplicar la configuración sin esperar a otra.
+    host_generation: Arc<AtomicU64>,
 }
 
 impl Network {
@@ -47,10 +50,16 @@ impl Network {
     }
 
     /// La app entrega los prefijos de las redes locales del teléfono; sirven para que una ruta aprobada que
-    /// solape una LAN local quede en `conflict` y no la tape (igual que en escritorio). Se lee en cada
-    /// aplicación de la configuración, así que un cambio de red se nota en el siguiente refresco.
-    pub fn set_host_routes(&self, routes: Vec<Prefix>) {
-        *self.host_routes.lock().unwrap_or_else(|e| e.into_inner()) = routes;
+    /// solape una LAN local quede en `conflict` y no la tape (igual que en escritorio). Un conjunto distinto del
+    /// anterior hace que el motor reaplique la configuración vigente; repetir el mismo no hace nada.
+    pub fn set_host_routes(&self, mut routes: Vec<Prefix>) {
+        routes.sort_by_key(|p| (p.addr, p.len));
+        routes.dedup();
+        let mut current = self.host_routes.lock().unwrap_or_else(|e| e.into_inner());
+        if *current != routes {
+            *current = routes;
+            self.host_generation.fetch_add(1, Ordering::Release);
+        }
     }
 
     fn lock(&self) -> MutexGuard<'_, NetworkState> {
@@ -75,6 +84,9 @@ impl HostNetwork for Network {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .clone())
+    }
+    fn existing_routes_generation(&self) -> u64 {
+        self.host_generation.load(Ordering::Acquire)
     }
     fn tunnel_routes(&self) -> Result<Vec<Prefix>, String> {
         Ok(Vec::new())
@@ -144,6 +156,26 @@ mod tests {
                 mtu: 1280,
             }
         );
+    }
+
+    #[test]
+    fn mobile_local_routes_change_generation_only_when_the_set_changes() {
+        let h = host();
+        let p = |text: &str| {
+            let (addr, len) = text.split_once('/').unwrap();
+            Prefix {
+                addr: addr.parse().unwrap(),
+                len: len.parse().unwrap(),
+            }
+        };
+        assert_eq!(h.existing_routes_generation(), 0);
+        h.set_host_routes(vec![p("10.0.0.0/24"), p("fd00::/64")]);
+        assert_eq!(h.existing_routes_generation(), 1);
+        h.set_host_routes(vec![p("fd00::/64"), p("10.0.0.0/24"), p("10.0.0.0/24")]);
+        assert_eq!(h.existing_routes_generation(), 1, "mismo conjunto");
+        h.set_host_routes(Vec::new());
+        assert_eq!(h.existing_routes_generation(), 2);
+        assert!(h.existing_routes().unwrap().is_empty());
     }
 
     #[test]

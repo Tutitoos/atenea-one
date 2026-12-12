@@ -1009,6 +1009,10 @@ async fn run_loop<H: HostNetwork>(
                         endpoint_started = Some(now);
                     }
                     let previous_config = rt.seen;
+                    // La LAN del teléfono cambió: los conflictos de rutas se recalculan con la configuración vigente.
+                    if rt.netconf.existing_routes_changed() {
+                        rt.seen = None;
+                    }
                     rt.poll_config(unix);
                     if rt.seen != previous_config { announce_now.notify_one(); }
                     let before = cand_tx.borrow().len();

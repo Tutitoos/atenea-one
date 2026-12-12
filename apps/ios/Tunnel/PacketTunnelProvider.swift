@@ -52,6 +52,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             try? s.stop()
             throw TunnelError.engine("Se desconectó antes de terminar de conectar.")
         }
+        // Antes de montar la VPN: una ruta aprobada que solape la LAN actual no debe llegar a instalarse.
+        try? s.setLocalPrefixes(prefixes: LocalNetworks.prefixes())
         metric("motor_arrancado")
         log.info("motor arrancado: \(Self.kind(s.status()), privacy: .public)")
 

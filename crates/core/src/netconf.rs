@@ -53,6 +53,7 @@ pub(crate) struct NetConf<H: HostNetwork = Platform> {
     endpoints_resolved: bool,
     forwarding_families: [bool; 2],
     status: Status,
+    existing_routes_generation: u64,
 }
 fn cidr(p: &Prefix) -> String {
     format!("{}/{}", p.addr, p.len)
@@ -105,7 +106,15 @@ impl<H: HostNetwork> NetConf<H> {
             endpoints_resolved: true,
             forwarding_families: [false; 2],
             status: Status::default(),
+            existing_routes_generation: 0,
         }
+    }
+    /// `true` una vez por cada cambio de las rutas de otros enlaces que avisó el backend.
+    pub fn existing_routes_changed(&mut self) -> bool {
+        let current = self.host.existing_routes_generation();
+        let changed = current != self.existing_routes_generation;
+        self.existing_routes_generation = current;
+        changed
     }
     pub fn supports_subnet_routing(&self) -> bool {
         self.host.supports_subnet_routing()
