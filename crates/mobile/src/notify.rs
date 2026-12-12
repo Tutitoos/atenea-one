@@ -77,7 +77,9 @@ impl State {
                     messages.push(format!("{name} lleva un minuto por relay"));
                 }
             } else {
-                *prev = Peer::default();
+                // Sin camino (o relay sin haber ido directo): el minuto por relay vuelve a empezar, pero se recuerda
+                // que fue directo y si ya se avisó; solo una vuelta a directo rearma el aviso.
+                prev.relay_since = None;
             }
         }
 
@@ -157,7 +159,38 @@ mod tests {
     fn a_peer_that_never_was_direct_does_not_warn() {
         let mut s = State::default();
         s.sample(Some(&up(peer("relay-1"))), 0);
+        s.sample(Some(&up(peer("none"))), 1);
         assert!(s.sample(Some(&up(peer("relay-1"))), 500).is_empty());
+    }
+
+    #[test]
+    fn a_gap_without_path_keeps_the_direct_history_and_warns_once() {
+        let mut s = State::default();
+        s.sample(Some(&up(peer("direct"))), 0);
+        // Cambio de red: el camino directo cae, hay un momento sin camino y el par sigue por relay.
+        s.sample(Some(&up(peer("none"))), 1);
+        assert!(s.sample(Some(&up(peer("relay-1"))), 10).is_empty());
+        assert!(s.sample(Some(&up(peer("relay-1"))), 69).is_empty());
+        assert_eq!(
+            s.sample(Some(&up(peer("relay-1"))), 70),
+            ["Portátil lleva un minuto por relay"]
+        );
+        // Otro corte sin volver a directo no repite el aviso.
+        s.sample(Some(&up(peer("none"))), 71);
+        s.sample(Some(&up(peer("relay-1"))), 72);
+        assert!(s.sample(Some(&up(peer("relay-1"))), 200).is_empty());
+    }
+
+    #[test]
+    fn a_gap_restarts_the_relay_minute() {
+        let mut s = State::default();
+        s.sample(Some(&up(peer("direct"))), 0);
+        s.sample(Some(&up(peer("relay-1"))), 1);
+        s.sample(Some(&up(peer("relay-1"))), 40);
+        s.sample(Some(&up(peer("none"))), 41);
+        s.sample(Some(&up(peer("relay-1"))), 50);
+        assert!(s.sample(Some(&up(peer("relay-1"))), 109).is_empty());
+        assert_eq!(s.sample(Some(&up(peer("relay-1"))), 110).len(), 1);
     }
 
     #[test]
