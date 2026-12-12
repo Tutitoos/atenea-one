@@ -181,7 +181,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     // `metrics.log` del App Group, que se lee desde el Mac con `devicectl device copy from`.
     private func monitorLoop(_ s: Session, applied: NetworkSnapshot) {
         var last = ""
-        var lastApplied = applied
+        var mounted = AppliedNetwork(applied)
         while !stopping.isRequested {
             let status = s.status()
             let st = String(describing: status)
@@ -195,17 +195,30 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                 return
             }
             // El servidor puede cambiar la ruta, el DNS o el MTU después de arrancar: se vuelve a montar. Sin direcciones
-            // no hay configuración que montar (el motor está parando): se espera al siguiente ciclo.
+            // no hay configuración que montar (el motor está parando): se espera al siguiente ciclo. Un fallo se reintenta.
             let current = s.networkState()
-            if current != lastApplied, !current.addrs.isEmpty {
-                lastApplied = current
-                log.info("red cambiada: se vuelve a montar")
-                setTunnelNetworkSettings(Self.tunnelSettings(current)) { [weak self] error in
-                    if let error { self?.log.error("reaplicar la red: \(error.localizedDescription, privacy: .private)") }
-                }
+            if mounted.sync(current, mountable: !current.addrs.isEmpty, apply: applyNetwork) {
+                log.info("red cambiada: montada de nuevo")
             }
             sleepUnlessStopping(10)
         }
+    }
+
+    /// Monta `net` y espera la respuesta del sistema, como mucho 30 s. Solo desde `monitorLoop`, que no es el hilo
+    /// en el que el sistema entrega la respuesta. `false` si falló o no respondió: el siguiente ciclo lo reintenta.
+    private func applyNetwork(_ net: NetworkSnapshot) -> Bool {
+        log.info("red cambiada: se vuelve a montar")
+        let done = DispatchSemaphore(value: 0)
+        let succeeded = OSAllocatedUnfairLock(initialState: false)
+        setTunnelNetworkSettings(Self.tunnelSettings(net)) { [weak self] error in
+            if let error {
+                self?.log.error("reaplicar la red: \(error.localizedDescription, privacy: .private)")
+            } else {
+                succeeded.withLock { $0 = true }
+            }
+            done.signal()
+        }
+        return done.wait(timeout: .now() + 30) == .success && succeeded.withLock { $0 }
     }
 
     // Cada 5 s: las redes locales (el núcleo cede ante ellas) y `notices`, que siempre avanza su estado y solo se
