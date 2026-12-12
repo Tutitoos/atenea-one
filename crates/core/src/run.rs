@@ -185,6 +185,15 @@ struct Runtime<H: HostNetwork = Platform> {
     tunnel_only: Vec<atenea_identity::Prefix>,
 }
 
+fn read_signed_config(path: &std::path::Path) -> std::io::Result<Vec<u8>> {
+    // En móvil config.bin está sellado; en escritorio se admiten configuraciones firmadas públicas.
+    if atenea_crypto::vault::installed() {
+        PrivateFiles::read(path)
+    } else {
+        std::fs::read(path)
+    }
+}
+
 impl<H: HostNetwork> Runtime<H> {
     /// Lee, verifica, persiste y aplica la configuración firmada si el fichero cambió.
     /// Un rechazo no revoca la vigente: sigue hasta que caduque su lease. Si el rechazo puede dejar de serlo con el
@@ -203,13 +212,7 @@ impl<H: HostNetwork> Runtime<H> {
             self.reject(key, "too_large");
             return;
         }
-        // En móvil config.bin está sellado; en escritorio se admiten configuraciones firmadas públicas.
-        let config = if atenea_crypto::vault::installed() {
-            PrivateFiles::read(&self.cfg.config_file)
-        } else {
-            std::fs::read(&self.cfg.config_file)
-        };
-        let bytes = match config {
+        let bytes = match read_signed_config(&self.cfg.config_file) {
             Ok(b) => b,
             Err(e) => {
                 tracing::warn!("configuración ilegible: {e}");
@@ -740,7 +743,7 @@ async fn run_loop<H: HostNetwork>(
                 if !agenda.due(now, *lease1.borrow()) {
                     continue;
                 }
-                let Ok(bytes) = std::fs::read(&path1) else {
+                let Ok(bytes) = read_signed_config(&path1) else {
                     agenda.finished(now, false, None);
                     continue;
                 };

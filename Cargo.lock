@@ -413,6 +413,8 @@ dependencies = [
  "atenea-crypto",
  "atenea-enroll",
  "atenea-identity",
+ "axum",
+ "base64 0.23.1",
  "serde",
  "serde_json",
  "tokio",
