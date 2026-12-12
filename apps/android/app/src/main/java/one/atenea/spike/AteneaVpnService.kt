@@ -80,7 +80,6 @@ class AteneaVpnService : VpnService() {
             }
             if (error != null) {
                 close(lifecycle.stop(run))
-                stopSelf()
             }
             lifecycle.finish(run).forEach { it(error) }
         }
@@ -278,7 +277,6 @@ class AteneaVpnService : VpnService() {
                     // El motor terminó (p. ej. el descriptor murió): sin esto el servicio seguía «conectado» y bloqueaba otro arranque.
                     Log.e(TAG, "motor fallido: ${st.reason}")
                     close(lifecycle.stop(run))
-                    stopSelf()
                     break
                 }
                 applied = refreshNetwork(run, applied, s.networkState())
@@ -297,14 +295,18 @@ class AteneaVpnService : VpnService() {
         return null
     }
 
-    private fun shutdown() = close(lifecycle.stopCurrent())
+    private fun shutdown() = close(lifecycle.stopCurrent(), stopService = false)
 
-    private fun close(resources: TunnelLifecycle.Resources<Session, ParcelFileDescriptor>) {
+    /** Cierra lo entregado por una parada. `stopService = false` cuando quien llama ya para o destruye el servicio. */
+    private fun close(resources: TunnelLifecycle.Resources<Session, ParcelFileDescriptor>, stopService: Boolean = true) {
         val s = resources.session
         if (s != null && live === s) live = null
         runCatching { s?.stop() }.onFailure { Log.w(TAG, "stop", it) }
         runCatching { resources.tunnel?.close() }
+        // Otro arranque ya está en marcha: su notificación y el servicio siguen siendo suyos.
+        if (!resources.idle) return
         stopForeground(STOP_FOREGROUND_REMOVE)
+        if (stopService) stopSelf()
     }
 
     companion object {
