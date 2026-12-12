@@ -248,10 +248,10 @@ class AteneaVpnService : VpnService() {
             if (!run.stopped) tun.endInput() // el descriptor murió: el motor pasa a Failed
         }
         thread(name = "atenea-tun-out") {
-            try {
-                while (true) {
-                    val p = tun.nextOutbound() ?: break
-                    val written = withTunnel(run) { pfd ->
+            pumpOutbound(
+                next = { tun.nextOutbound() },
+                write = { p ->
+                    withTunnel(run) { pfd ->
                         try {
                             Os.write(pfd.fileDescriptor, p, 0, p.size)
                         } catch (e: ErrnoException) {
@@ -259,11 +259,13 @@ class AteneaVpnService : VpnService() {
                             if (e.errno != OsConstants.EAGAIN) throw e
                         }
                     }
-                    if (!written) break
-                }
-            } catch (e: Exception) {
-                if (!run.stopped) Log.w(TAG, "escritura del túnel", e)
-            }
+                },
+                stopped = { run.stopped },
+                fail = { e ->
+                    Log.w(TAG, "escritura del túnel", e)
+                    tun.endInput() // el motor pasa a Failed y el hilo de estado cierra el servicio
+                },
+            )
         }
         thread(name = "atenea-status") {
             var last: Any? = null
