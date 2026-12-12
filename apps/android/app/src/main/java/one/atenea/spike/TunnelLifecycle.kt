@@ -32,8 +32,11 @@ class TunnelLifecycle<S : Any, T : Any> {
         val connected: Boolean get() = tunnel != null
     }
 
-    /** Lo que hay que cerrar tras una parada; cada recurso se entrega una sola vez. */
-    class Resources<S : Any, T : Any>(val session: S?, val tunnel: T?)
+    /**
+     * Lo que hay que cerrar tras una parada; cada recurso se entrega una sola vez. [idle] dice si ya no queda ningún
+     * arranque: solo entonces el servicio quita su notificación y se para (una parada tardía de otro no lo toca).
+     */
+    class Resources<S : Any, T : Any>(val session: S?, val tunnel: T?, val idle: Boolean)
 
     /** Resultado de [replaceTunnel]: [close] es un descriptor que ya nadie usa y hay que cerrar ahora. */
     class Replacement<T : Any>(val accepted: Boolean, val close: T?)
@@ -106,7 +109,7 @@ class TunnelLifecycle<S : Any, T : Any> {
     }
 
     /** Para el arranque en curso, sea el que sea (parada del usuario, `onRevoke`, `onDestroy`). */
-    fun stopCurrent(): Resources<S, T> = synchronized(lock) { current?.let { stop(it) } ?: Resources(null, null) }
+    fun stopCurrent(): Resources<S, T> = synchronized(lock) { current?.let { stop(it) } ?: Resources(null, null, true) }
 
     /** Para solo [run]: si ya hay otro arranque, ese no se toca. */
     fun stop(run: Run<S, T>): Resources<S, T> = synchronized(lock) {
@@ -116,6 +119,6 @@ class TunnelLifecycle<S : Any, T : Any> {
         // Con hilos aún usando el descriptor, lo entrega el último que lo suelte (`releaseTunnel`): nunca se cierra bajo ellos.
         val tunnel = run.tunnel?.takeIf { run.uses[it] == null }?.also { run.tunnel = null }
         if (current === run) current = null
-        Resources(session, tunnel)
+        Resources(session, tunnel, current == null)
     }
 }

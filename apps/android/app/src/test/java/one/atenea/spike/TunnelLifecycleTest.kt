@@ -70,6 +70,24 @@ class TunnelLifecycleTest {
         assertEquals("nueva", lifecycle.stop(fresh).session)
     }
 
+    @Test fun `la parada tardia de un arranque viejo no deja el servicio inactivo si hay otro en marcha`() {
+        val old = start("casa")
+        assertTrue(lifecycle.stopCurrent().idle)
+        val fresh = start("casa")
+        assertTrue(lifecycle.adoptTunnel(fresh, "tun"))
+        // El hilo del arranque viejo falla tarde: no debe quitar la notificación ni parar el servicio de `fresh`.
+        assertFalse(lifecycle.stop(old).idle)
+        assertTrue(lifecycle.request("casa") {} is TunnelLifecycle.Decision.Connected)
+        assertTrue(lifecycle.stop(fresh).idle)
+    }
+
+    @Test fun `parar el arranque en marcha o sin ninguno deja el servicio inactivo`() {
+        assertTrue(lifecycle.stopCurrent().idle)
+        val run = start()
+        assertTrue(lifecycle.stop(run).idle)
+        assertTrue(lifecycle.stop(run).idle)
+    }
+
     @Test fun `parar un arranque fallido libera la plaza para otra red`() {
         val run = start("casa")
         lifecycle.adoptSession(run, "sesion")
