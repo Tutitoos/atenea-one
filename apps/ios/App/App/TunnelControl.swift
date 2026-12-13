@@ -9,7 +9,23 @@ enum TunnelControl {
     static func up(root: String, network: String) async throws {
         // Falla con el texto del núcleo si la red no existe, antes de tocar los ajustes de VPN.
         _ = try networkStartConfig(root: root, network: network)
-        let manager = try await ownManager() ?? NETunnelProviderManager()
+        let existing = try await ownManager()
+        if let existing {
+            let active = (existing.protocolConfiguration as? NETunnelProviderProtocol)?.providerConfiguration?["network"] as? String
+            switch ConnectPlan.decide(state: VPNState(existing.connection.status), active: active, wanted: network) {
+            case .done:
+                return
+            case .waitCurrent:
+                return try await connect(existing.connection, start: false)
+            case .otherNetwork:
+                throw ConnectError(message: "Ya hay otra red conectada: desconéctala antes de conectar esta.")
+            case .waitStopped:
+                try await waitStopped(existing.connection)
+            case .start:
+                break
+            }
+        }
+        let manager = existing ?? NETunnelProviderManager()
         let proto = NETunnelProviderProtocol()
         proto.providerBundleIdentifier = tunnelBundleId
         proto.serverAddress = "atenea"
@@ -19,7 +35,7 @@ enum TunnelControl {
         manager.isEnabled = true
         try await manager.saveToPreferences()
         try await manager.loadFromPreferences()
-        try await connect(manager.connection)
+        try await connect(manager.connection, start: true)
     }
 
     static func down() async throws {
@@ -45,35 +61,52 @@ enum TunnelControl {
         throw PingError(message: object["error"] ?? "La operación falló.")
     }
 
-    /// Arranca el túnel y espera a que conecte. `startVPNTunnel` vuelve antes de que el proveedor arranque: sin esta
-    /// espera, un fallo del motor nunca llega a la app. Se suscribe antes de arrancar para no perder ningún cambio.
-    private static func connect(_ connection: NEVPNConnection) async throws {
+    /// Espera a que conecte la red: la que arranca aquí (`start`) o la que ya estaba conectando. `startVPNTunnel` vuelve
+    /// antes de que el proveedor arranque: sin esta espera, un fallo del motor nunca llega a la app.
+    private static func connect(_ connection: NEVPNConnection, start: Bool) async throws {
         // El iterador se crea antes de arrancar: así no se pierde ningún cambio de estado.
         let changes = NotificationCenter.default.notifications(named: .NEVPNStatusDidChange, object: connection).makeAsyncIterator()
-        try connection.startVPNTunnel()
-        try await withThrowingTaskGroup(of: Void.self) { group in
-            group.addTask { [changes] in
-                var changes = changes
-                // Un «desconectado» sin «conectando» antes es el estado anterior, que llega tarde: no cuenta.
-                var connecting = false
-                while await changes.next() != nil {
-                    switch connection.status {
-                    case .connected:
-                        return
-                    case .connecting, .reasserting:
-                        connecting = true
-                    case .disconnected where connecting, .invalid:
-                        throw ConnectError(message: await lastDisconnectMessage(connection))
-                    default:
-                        break
-                    }
+        if start { try connection.startVPNTunnel() }
+        try await within(60, "El túnel no ha conectado en 60 s.") { [changes] in
+            var changes = changes
+            // Se mira el estado actual en cada aviso, no el que trae: un fallo rápido puede llegar sin dejar ver
+            // «conectando». Sin arrancar aquí, la red ya estaba conectando y su estado actual cuenta.
+            var changed = !start
+            while true {
+                switch ConnectOutcome.of(VPNState(connection.status), changed: changed) {
+                case .some(.connected):
+                    return
+                case .some(.failed):
+                    throw ConnectError(message: await lastDisconnectMessage(connection))
+                case .none:
+                    break
                 }
-                throw ConnectError(message: "El túnel no ha conectado.")
+                guard await changes.next() != nil else { break }
+                changed = true
             }
+            throw ConnectError(message: "El túnel no ha conectado.")
+        }
+    }
+
+    /// Espera a que termine una desconexión en curso antes de arrancar otra vez.
+    private static func waitStopped(_ connection: NEVPNConnection) async throws {
+        let changes = NotificationCenter.default.notifications(named: .NEVPNStatusDidChange, object: connection).makeAsyncIterator()
+        try await within(30, "La red anterior no ha terminado de desconectarse.") { [changes] in
+            var changes = changes
+            repeat {
+                if connection.status == .disconnected || connection.status == .invalid { return }
+            } while await changes.next() != nil
+        }
+    }
+
+    /// Ejecuta `body` con un plazo de `seconds`; si vence, falla con `message`.
+    private static func within(_ seconds: UInt64, _ message: String, _ body: @escaping @Sendable () async throws -> Void) async throws {
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            group.addTask(operation: body)
             group.addTask {
-                // Cancelada cuando ya conectó o falló: no es un error.
-                do { try await Task.sleep(nanoseconds: 60_000_000_000) } catch { return }
-                throw ConnectError(message: "El túnel no ha conectado en 60 s.")
+                // Cancelada cuando `body` ya terminó: no es un error.
+                do { try await Task.sleep(nanoseconds: seconds * 1_000_000_000) } catch { return }
+                throw ConnectError(message: message)
             }
             _ = try await group.next()
             group.cancelAll()
@@ -96,6 +129,20 @@ enum TunnelControl {
     private static func ownManager() async throws -> NETunnelProviderManager? {
         try await NETunnelProviderManager.loadAllFromPreferences().first {
             ($0.protocolConfiguration as? NETunnelProviderProtocol)?.providerBundleIdentifier == tunnelBundleId
+        }
+    }
+}
+
+extension VPNState {
+    init(_ status: NEVPNStatus) {
+        switch status {
+        case .invalid: self = .invalid
+        case .disconnected: self = .disconnected
+        case .connecting: self = .connecting
+        case .connected: self = .connected
+        case .reasserting: self = .reasserting
+        case .disconnecting: self = .disconnecting
+        @unknown default: self = .invalid
         }
     }
 }
