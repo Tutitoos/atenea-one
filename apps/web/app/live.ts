@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import type { Model } from '@atenea/api-client';
+import type { Model } from '@atenea-one/api-client';
 export function reconnectDelay(attempt: number, random = Math.random()) { return Math.min(30_000, 1000 * 2 ** Math.min(attempt, 5)) * (0.75 + random * 0.5); }
 // Cada informe de un agente emite `devices` y cada minuto el muestreo emite `metrics`: se agrupan para no recargar la red
 // entera cada pocos segundos. Los cambios de quien edita (políticas, rutas, DNS, red, auditoría) se aplican casi al instante.

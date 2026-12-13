@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
-import { api, result, type Model } from '@atenea/api-client';
+import { api, result, type Model } from '@atenea-one/api-client';
 import { Devices } from './devices';
 import { Enrollment } from './enrollment';
 import { JoinNetwork } from './join-network';

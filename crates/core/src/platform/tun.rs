@@ -21,7 +21,7 @@ pub struct TunDevice {
 #[allow(dead_code)] // `Channels` solo lo construye el cliente móvil (ADR-035)
 enum Inner {
     #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
-    Native(atenea_tunnel::Tun),
+    Native(atenea_one_tunnel::Tun),
     Channels {
         name: String,
         rx: Mutex<Receiver<Vec<u8>>>,
@@ -34,14 +34,14 @@ impl TunDevice {
     pub fn open(name: &str, network: [u8; 16]) -> io::Result<Self> {
         #[cfg(target_os = "windows")]
         {
-            atenea_tunnel::Tun::create_with_guid(name, network).map(|t| Self {
+            atenea_one_tunnel::Tun::create_with_guid(name, network).map(|t| Self {
                 inner: Inner::Native(t),
             })
         }
         #[cfg(any(target_os = "linux", target_os = "macos"))]
         {
             let _ = network;
-            atenea_tunnel::Tun::create(name).map(|t| Self {
+            atenea_one_tunnel::Tun::create(name).map(|t| Self {
                 inner: Inner::Native(t),
             })
         }

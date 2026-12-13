@@ -46,7 +46,9 @@ pub async fn set(
     let (user, org) = crate::networks::access(&s, &h, net, true).await?;
     if b.servers.len() > 3
         || b.domains.len() > 8
-        || b.domains.iter().any(|d| !atenea_identity::valid_domain(d))
+        || b.domains
+            .iter()
+            .any(|d| !atenea_one_identity::valid_domain(d))
         || b.servers
             .iter()
             .enumerate()

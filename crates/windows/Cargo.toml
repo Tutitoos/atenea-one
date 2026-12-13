@@ -1,5 +1,5 @@
 [package]
-name = "atenea-windows"
+name = "atenea-one-windows"
 version = "0.1.0"
 publish = false
 edition.workspace = true

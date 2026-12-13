@@ -4,15 +4,15 @@
 # Comprueba que el ejecutable de la aplicación imprime su versión con la forma que lee el agente (ADR-025):
 # `atenea-desktop <versión> (<commit>)`, por la salida estándar (aquí una tubería, como la que le abre el agente) y sin
 # abrir ventana. En Windows el binario es del subsistema gráfico: esta prueba demuestra que aun así escribe en la tubería.
-# Uso: check-version.sh EJECUTABLE   (con las mismas ATENEA_VERSION y ATENEA_BUILD_COMMIT que build-binary.sh)
+# Uso: check-version.sh EJECUTABLE   (con las mismas ATENEA_ONE_VERSION y ATENEA_ONE_BUILD_COMMIT que build-binary.sh)
 set -euo pipefail
 if [ "$#" -ne 1 ]; then
     echo "Uso: $0 EJECUTABLE" >&2
     exit 2
 fi
 root=$(cd "$(dirname "$0")/../.." && pwd)
-version=${ATENEA_VERSION:-$(awk -F'"' '/^version = /{print $2; exit}' "$root/apps/cli/Cargo.toml")}
-commit=${ATENEA_BUILD_COMMIT:-unknown}
+version=${ATENEA_ONE_VERSION:-$(awk -F'"' '/^version = /{print $2; exit}' "$root/apps/cli/Cargo.toml")}
+commit=${ATENEA_ONE_BUILD_COMMIT:-unknown}
 want="atenea-desktop $version ($commit)"
 got=$("$1" --version | tr -d '\r')
 if [ "$got" != "$want" ]; then

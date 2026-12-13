@@ -46,7 +46,7 @@ impl ApiError {
 }
 impl From<sqlx::Error> for ApiError {
     fn from(e: sqlx::Error) -> Self {
-        atenea_observability::event(atenea_observability::Event::DatabaseError, 1);
+        atenea_one_observability::event(atenea_one_observability::Event::DatabaseError, 1);
         if e.as_database_error()
             .is_some_and(|e| e.is_unique_violation())
         {
@@ -287,7 +287,7 @@ pub fn router(s: AppState) -> Router {
         ))
         .layer(axum::middleware::from_fn_with_state(
             s.metrics.clone(),
-            atenea_observability::record,
+            atenea_one_observability::record,
         ))
         .with_state(s)
 }
@@ -317,7 +317,7 @@ async fn server(
         Json(serde_json::json!({
             "control_plane": {
                 "version": env!("CARGO_PKG_VERSION"),
-                "commit": option_env!("ATENEA_BUILD_COMMIT").unwrap_or("unknown"),
+                "commit": option_env!("ATENEA_ONE_BUILD_COMMIT").unwrap_or("unknown"),
             },
             "server_time": chrono::Utc::now().to_rfc3339(),
         })),

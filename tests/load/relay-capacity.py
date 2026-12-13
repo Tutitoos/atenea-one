@@ -26,7 +26,7 @@ def run():
         ATENEA_RELAY_TLS_KEY_FILE=str(LAB/'certs/relay.key'),ATENEA_RELAY_STATUS_SOCKET=str(LAB/'capacity.sock'),ATENEA_RELAY_METRICS_LISTEN='127.0.0.1:9104',ATENEA_RELAY_MAX_RATE_ENTRIES='65536')
     log=(LAB/'capacity.log').open('w')
     relay=subprocess.Popen(['atenea-relay'],env=env,stdout=log,stderr=subprocess.STDOUT)
-    signer=subprocess.Popen(['atenea-load-sign','raw-sign'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+    signer=subprocess.Popen(['atenea-one-load-sign','raw-sign'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
     def sign(key,message):
         signer.stdin.write(key+'\t'+message.hex()+'\n');signer.stdin.flush()
         return bytes.fromhex(signer.stdout.readline().strip())

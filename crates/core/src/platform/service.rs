@@ -1,7 +1,7 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
 //! Adaptador seguro entre SCM y el bucle compartido del agente.
-pub(crate) use atenea_windows::service_stop_receiver as stop_receiver;
+pub(crate) use atenea_one_windows::service_stop_receiver as stop_receiver;
 use std::path::{Path, PathBuf};
 
 /// Conserva el diagnóstico desde el arranque hasta la desconexión de SCM. El registro vive junto a la
@@ -13,7 +13,7 @@ pub(crate) fn init_logging(level: tracing::Level, config: &Path) -> Result<(), S
         .filter(|dir| config.is_absolute() && dir.is_absolute())
         .ok_or("el servicio exige una ruta de configuración absoluta")?;
     std::fs::create_dir_all(dir).map_err(|e| format!("directorio de diagnóstico: {e}"))?;
-    let file = atenea_windows::append_private(&dir.join("agent.log"))
+    let file = atenea_one_windows::append_private(&dir.join("agent.log"))
         .map_err(|e| format!("agent.log privado: {e}"))?;
     tracing_subscriber::fmt()
         .with_max_level(level)
@@ -29,7 +29,7 @@ pub(crate) fn init_logging(level: tracing::Level, config: &Path) -> Result<(), S
 }
 
 pub fn run_service(config: PathBuf) -> Result<(), String> {
-    atenea_windows::dispatch_service(config, |config| {
+    atenea_one_windows::dispatch_service(config, |config| {
         tracing::info!("iniciando runtime del servicio");
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .enable_all()

@@ -14,14 +14,9 @@
 //! asignación a la que se refiere; y la tabla respeta los topes total, por red y por origen.
 #![no_main]
 use arbitrary::Unstructured;
-use atenea_identity::SigningKey;
-use atenea_relay::{
-    Output, State,
-    alloc::Binding,
-    config::Config,
-    limits::ip_group,
-};
-use atenea_relay_core::{self as wire, CookieMaker, Message, RelayToken};
+use atenea_one_identity::SigningKey;
+use atenea_one_relay::{Output, State, alloc::Binding, config::Config, limits::ip_group};
+use atenea_one_relay_core::{self as wire, CookieMaker, Message, RelayToken};
 use libfuzzer_sys::fuzz_target;
 use std::{collections::HashMap, net::SocketAddr};
 
@@ -64,7 +59,11 @@ impl Harness {
 
     fn alloc_message(&self, b: Binding, u: &mut Unstructured) -> Vec<u8> {
         let flags = byte(u);
-        let (net, src, dst) = (NETWORKS[usize::from(byte(u) & 1)], 2 + byte(u) % 4, 2 + byte(u) % 4);
+        let (net, src, dst) = (
+            NETWORKS[usize::from(byte(u) & 1)],
+            2 + byte(u) % 4,
+            2 + byte(u) % 4,
+        );
         let sec = self.sec();
         let (not_before, mut not_after) = (sec.saturating_sub(10), sec + 100 + u64::from(byte(u)));
         if flags & 0x20 != 0 {
@@ -74,7 +73,18 @@ impl Harness {
             not_after = not_before + 700; // vida superior al máximo
         }
         let token_relay = if flags & 0x02 != 0 { [0x33; 16] } else { RELAY };
-        let mut token = RelayToken::issue(&key(1), token_relay, net, [src; 16], [dst; 16], key(src).verifying_key().to_bytes(), not_before, not_after, [byte(u); 8]).encode();
+        let mut token = RelayToken::issue(
+            &key(1),
+            token_relay,
+            net,
+            [src; 16],
+            [dst; 16],
+            key(src).verifying_key().to_bytes(),
+            not_before,
+            not_after,
+            [byte(u); 8],
+        )
+        .encode();
         if flags & 0x80 != 0 {
             let at = usize::from(byte(u)) % token.len();
             token[at] ^= 1 << (byte(u) % 8);
@@ -83,11 +93,21 @@ impl Harness {
             Binding::Udp(a) => self.cookies.cookie(a, sec),
             Binding::Tcp(..) => [0; 16],
         };
-        let cookie = if flags & 0x04 != 0 { [0xff; 16] } else { cookie };
+        let cookie = if flags & 0x04 != 0 {
+            [0xff; 16]
+        } else {
+            cookie
+        };
         let ts = if flags & 0x08 != 0 { sec + 40 } else { sec };
         let signer = if flags & 0x10 != 0 { key(9) } else { key(src) };
         let message_relay = if flags & 0x01 != 0 { [0x33; 16] } else { RELAY };
-        wire::encode_alloc(&message_relay, &cookie, ts, &token, &wire::sign_alloc(&signer, &message_relay, &cookie, ts, &token))
+        wire::encode_alloc(
+            &message_relay,
+            &cookie,
+            ts,
+            &token,
+            &wire::sign_alloc(&signer, &message_relay, &cookie, ts, &token),
+        )
     }
 
     fn pick(&self, u: &mut Unstructured) -> u64 {
@@ -100,23 +120,44 @@ impl Harness {
     fn process(&mut self, b: Binding, data: &[u8]) {
         let bound_before = self.state.table.entries.values().any(|a| a.binding == b);
         let source_key = match wire::parse(data) {
-            Ok(Message::Data { alloc_id, .. }) => self.state.table.entries.get(&alloc_id).filter(|a| a.binding == b).map(|a| a.key),
+            Ok(Message::Data { alloc_id, .. }) => self
+                .state
+                .table
+                .entries
+                .get(&alloc_id)
+                .filter(|a| a.binding == b)
+                .map(|a| a.key),
             _ => None,
         };
         let is_alloc = matches!(wire::parse(data), Ok(Message::Alloc { .. }));
         let out = self.state.process(b, data, self.now);
         if matches!(b, Binding::Udp(_)) {
-            let back: usize = out.iter().filter(|(to, _)| *to == b).map(|(_, body)| body.len()).sum();
-            assert!(back <= data.len(), "respuesta de {back} bytes a un origen UDP que envió {}", data.len());
+            let back: usize = out
+                .iter()
+                .filter(|(to, _)| *to == b)
+                .map(|(_, body)| body.len())
+                .sum();
+            assert!(
+                back <= data.len(),
+                "respuesta de {back} bytes a un origen UDP que envió {}",
+                data.len()
+            );
         }
         if !is_alloc && !bound_before {
-            assert!(out.iter().all(|(to, _)| *to == b), "un origen sin asignación provocó una salida hacia un tercero");
+            assert!(
+                out.iter().all(|(to, _)| *to == b),
+                "un origen sin asignación provocó una salida hacia un tercero"
+            );
         }
         self.check_outputs(&out, source_key);
         self.check_table();
     }
 
-    fn check_outputs(&mut self, out: &[Output], source_key: Option<([u8; 16], [u8; 16], [u8; 16])>) {
+    fn check_outputs(
+        &mut self,
+        out: &[Output],
+        source_key: Option<([u8; 16], [u8; 16], [u8; 16])>,
+    ) {
         for (to, body) in out {
             match wire::parse(body).expect("el relay emitió un mensaje que él mismo no parsea") {
                 Message::AllocOk { alloc_id, .. } => {
@@ -126,13 +167,27 @@ impl Harness {
                 }
                 Message::Data { alloc_id, datagram } => {
                     assert!(wire::valid_datagram(datagram));
-                    let target = self.state.table.entries.get(&alloc_id).expect("DATA hacia una asignación inexistente");
+                    let target = self
+                        .state
+                        .table
+                        .entries
+                        .get(&alloc_id)
+                        .expect("DATA hacia una asignación inexistente");
                     assert_eq!(target.binding, *to);
                     let key = source_key.expect("DATA reenviado sin una asignación de origen");
-                    assert_eq!(target.key, (key.0, key.2, key.1), "DATA reenviado fuera de su pareja o de su red");
+                    assert_eq!(
+                        target.key,
+                        (key.0, key.2, key.1),
+                        "DATA reenviado fuera de su pareja o de su red"
+                    );
                 }
                 Message::PeerState { alloc_id, .. } => {
-                    let target = self.state.table.entries.get(&alloc_id).expect("PEER_STATE sobre una asignación inexistente");
+                    let target = self
+                        .state
+                        .table
+                        .entries
+                        .get(&alloc_id)
+                        .expect("PEER_STATE sobre una asignación inexistente");
                     assert_eq!(target.binding, *to);
                 }
                 _ => {}
@@ -169,7 +224,12 @@ fuzz_target!(|data: &[u8]| {
         ..Config::default()
     };
     let mut h = Harness {
-        state: State::new(RELAY, config, vec![key(1).verifying_key().to_bytes()], SECRET),
+        state: State::new(
+            RELAY,
+            config,
+            vec![key(1).verifying_key().to_bytes()],
+            SECRET,
+        ),
         cookies: CookieMaker::new(SECRET, RELAY),
         now: START_SEC * 1000,
         known: Vec::new(),
@@ -186,7 +246,11 @@ fuzz_target!(|data: &[u8]| {
                 h.process(who, &bytes);
             }
             1 => {
-                let relay = if byte(&mut u) & 1 == 0 { RELAY } else { [0x33; 16] };
+                let relay = if byte(&mut u) & 1 == 0 {
+                    RELAY
+                } else {
+                    [0x33; 16]
+                };
                 h.process(who, &wire::encode_cookie_req(&relay));
             }
             2 | 3 => {
@@ -197,12 +261,18 @@ fuzz_target!(|data: &[u8]| {
                 let id = h.pick(&mut u);
                 let extra = usize::from(byte(&mut u)) % 64;
                 let mut datagram = vec![wire::WIRE_VERSION, 3];
-                datagram.extend(std::iter::repeat_n(0u8, wire::WIRE_DATA_MIN_LEN.saturating_sub(2) + extra));
+                datagram.extend(std::iter::repeat_n(
+                    0u8,
+                    wire::WIRE_DATA_MIN_LEN.saturating_sub(2) + extra,
+                ));
                 h.process(who, &wire::encode_data(id, &datagram));
             }
             5 => {
                 let id = h.pick(&mut u);
-                h.process(who, &wire::encode_ping(id, u.arbitrary().unwrap_or(0), false));
+                h.process(
+                    who,
+                    &wire::encode_ping(id, u.arbitrary().unwrap_or(0), false),
+                );
             }
             6 => h.now += u64::from(u.arbitrary::<u16>().unwrap_or(0)) * 4,
             _ => {

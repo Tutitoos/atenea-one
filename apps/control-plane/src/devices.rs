@@ -106,7 +106,7 @@ pub async fn issue_token(
     user: Option<Uuid>,
     device: Option<Uuid>,
 ) -> Result<(Uuid, Value), ApiError> {
-    let raw = URL_SAFE_NO_PAD.encode(atenea_identity::generate_seed());
+    let raw = URL_SAFE_NO_PAD.encode(atenea_one_identity::generate_seed());
     let id = Uuid::now_v7();
     let expires = chrono::Utc::now() + chrono::Duration::seconds(ttl_secs as i64);
     let r = sqlx::query("SELECT root_anchor,name FROM networks WHERE id=$1")
@@ -126,7 +126,7 @@ pub async fn issue_token(
         .as_slice()
         .try_into()
         .map_err(|_| ApiError::internal())?;
-    let fingerprint = atenea_identity::anchor_fingerprint(&anchor);
+    let fingerprint = atenea_one_identity::anchor_fingerprint(&anchor);
     sqlx::query("INSERT INTO enrollment_tokens(id,network_id,token_hash,created_by,created_by_device,expires_at,auto_approve,role) VALUES($1,$2,$3,$4,$5,$6,$7,$8)").bind(id).bind(net).bind(Sha256::digest(raw.as_bytes()).as_slice()).bind(user).bind(device).bind(expires).bind(auto_approve).bind(role).execute(&mut *tx).await?;
     Ok((
         id,
@@ -220,10 +220,10 @@ pub async fn enroll(
 fn validated<'a>(
     name_in: &'a str,
     bundle_hex: &str,
-) -> Result<(&'a str, Vec<u8>, atenea_identity::DeviceBundle), ApiError> {
+) -> Result<(&'a str, Vec<u8>, atenea_one_identity::DeviceBundle), ApiError> {
     let name = name(name_in)?;
     let bytes = hex::decode(bundle_hex).map_err(|_| ApiError::bad("invalid_bundle"))?;
-    let bundle = atenea_identity::DeviceBundle::parse(&bytes)
+    let bundle = atenea_one_identity::DeviceBundle::parse(&bytes)
         .map_err(|_| ApiError::bad("invalid_bundle"))?;
     bundle
         .verify()
@@ -238,7 +238,7 @@ async fn insert(
     name: &str,
     name_auto: bool,
     bytes: Vec<u8>,
-    bundle: &atenea_identity::DeviceBundle,
+    bundle: &atenea_one_identity::DeviceBundle,
     origin: &str,
     role: &str,
     config_v3: bool,
@@ -355,7 +355,8 @@ pub async fn list(
         let name_source: String = r.get("name_source");
         let hostname: Option<String> = r.get("hostname");
         let bytes: Vec<u8> = r.get("bundle");
-        let b = atenea_identity::DeviceBundle::parse(&bytes).map_err(|_| ApiError::internal())?;
+        let b =
+            atenea_one_identity::DeviceBundle::parse(&bytes).map_err(|_| ApiError::internal())?;
         let reported_at: Option<chrono::DateTime<chrono::Utc>> = r.get("reported_at");
         let age: i64 = r.get("age_secs");
         let connection = if reported_at.is_none() {
@@ -397,7 +398,7 @@ pub async fn approve(
                 .await?;
         let bundle = bundle.ok_or_else(ApiError::not_found)?;
         let bundle =
-            atenea_identity::DeviceBundle::parse(&bundle).map_err(|_| ApiError::internal())?;
+            atenea_one_identity::DeviceBundle::parse(&bundle).map_err(|_| ApiError::internal())?;
         if bundle.fingerprint() != approval.fingerprint {
             return Err(ApiError::conflict("fingerprint_mismatch"));
         }
@@ -690,7 +691,7 @@ pub async fn leave(
     body: axum::body::Bytes,
 ) -> Result<Json<Value>, ApiError> {
     let invalid = || ApiError::new(StatusCode::UNAUTHORIZED, "invalid_signature");
-    let signed = atenea_identity::api_auth::parse_authorization(
+    let signed = atenea_one_identity::api_auth::parse_authorization(
         h.get("authorization")
             .and_then(|v| v.to_str().ok())
             .ok_or_else(invalid)?,
@@ -710,7 +711,7 @@ pub async fn leave(
         .get::<Vec<u8>, _>("identity_pubkey")
         .try_into()
         .map_err(|_| invalid())?;
-    atenea_identity::api_auth::verify_request(
+    atenea_one_identity::api_auth::verify_request(
         &signed,
         &key,
         "POST",
@@ -756,7 +757,7 @@ pub async fn update(
     });
     if endpoints.as_ref().is_some_and(|e| {
         e.len() > 4
-            || atenea_nat_traversal::sanitize_candidates(e.iter().copied(), 4).len() != e.len()
+            || atenea_one_nat_traversal::sanitize_candidates(e.iter().copied(), 4).len() != e.len()
     }) {
         return Err(ApiError::bad("invalid_endpoints"));
     }

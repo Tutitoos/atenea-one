@@ -18,8 +18,8 @@ pub use crate::platform::unsupported::Binaries;
 #[cfg(target_os = "windows")]
 pub use crate::platform::windows::Binaries;
 use crate::platform::{HostNetwork, Platform};
-use atenea_identity::{AdvertisedRoute, DeviceConfig, DnsConfig, Prefix};
-use atenea_policies::prefix_contains;
+use atenea_one_identity::{AdvertisedRoute, DeviceConfig, DnsConfig, Prefix};
+use atenea_one_policies::prefix_contains;
 use serde::Serialize;
 use std::collections::BTreeSet;
 use std::net::IpAddr;

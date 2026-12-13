@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright 2026 Tutitoos
 # SPDX-License-Identifier: Apache-2.0
-"""Carga real aislada; biblioteca estándar, firmas mediante atenea-load-sign."""
+"""Carga real aislada; biblioteca estándar, firmas mediante atenea-one-load-sign."""
 import argparse
 import base64
 import concurrent.futures
@@ -409,7 +409,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("mode", choices=["seed", "cleanup", "coordinator", "control-plane", "websocket", "self-check"])
     p.add_argument("--fixtures", type=Path, default=Path("/results/fixtures"))
-    p.add_argument("--signer", default="atenea-load-sign")
+    p.add_argument("--signer", default="atenea-one-load-sign")
     p.add_argument("--url", default="http://coordinator:8081")
     p.add_argument("--ca")
     p.add_argument("--concurrency", type=int, choices=[1, 50, 200], default=50)

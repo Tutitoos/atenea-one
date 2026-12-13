@@ -5,8 +5,8 @@
 //! nunca se permite; y una política cuyas reglas tienen puertos no permite un fragmento no inicial.
 #![no_main]
 use arbitrary::Unstructured;
-use atenea_identity::{DeviceConfig, DeviceId, Peer, Prefix, Rule, Selector};
-use atenea_policies::{Flow, Policy, classify};
+use atenea_one_identity::{DeviceConfig, DeviceId, Peer, Prefix, Rule, Selector};
+use atenea_one_policies::{Flow, Policy, classify};
 use libfuzzer_sys::fuzz_target;
 use std::net::IpAddr;
 
@@ -25,18 +25,29 @@ fn owner(cfg: &DeviceConfig, ip: IpAddr) -> Option<DeviceId> {
     if cfg.tunnel_addrs.contains(&ip) {
         return Some(cfg.device_id);
     }
-    cfg.peers.iter().find(|p| p.addrs.contains(&ip)).map(|p| p.device_id)
+    cfg.peers
+        .iter()
+        .find(|p| p.addrs.contains(&ip))
+        .map(|p| p.device_id)
 }
 
 /// Los `len` primeros bits coinciden (la longitud se genera dentro de rango).
 fn in_prefix(p: &Prefix, ip: IpAddr) -> bool {
     match (p.addr, ip) {
         (IpAddr::V4(a), IpAddr::V4(b)) => {
-            let mask = if p.len == 0 { 0 } else { u32::MAX << (32 - p.len) };
+            let mask = if p.len == 0 {
+                0
+            } else {
+                u32::MAX << (32 - p.len)
+            };
             u32::from(a) & mask == u32::from(b) & mask
         }
         (IpAddr::V6(a), IpAddr::V6(b)) => {
-            let mask = if p.len == 0 { 0 } else { u128::MAX << (128 - p.len) };
+            let mask = if p.len == 0 {
+                0
+            } else {
+                u128::MAX << (128 - p.len)
+            };
             u128::from(a) & mask == u128::from(b) & mask
         }
         _ => false,
@@ -60,7 +71,8 @@ fn model(cfg: &DeviceConfig, f: &Flow) -> bool {
             && (r.proto == 0 || r.proto == f.proto)
             && ((r.port_min, r.port_max) == (0, 0)
                 || (!f.non_first_fragment
-                    && f.dport.is_some_and(|p| (r.port_min..=r.port_max).contains(&p))))
+                    && f.dport
+                        .is_some_and(|p| (r.port_min..=r.port_max).contains(&p))))
     })
 }
 
@@ -68,19 +80,31 @@ fn check(cfg: &DeviceConfig, policy: &Policy, f: &Flow) {
     let allowed = policy.allows(f);
     assert_eq!(allowed, model(cfg, f), "allows no coincide con el modelo");
     let (src, dst) = (owner(cfg, f.src), owner(cfg, f.dst));
-    if !cfg.rules.iter().any(|r| selects(&r.src, f.src, src) && selects(&r.dst, f.dst, dst)) {
+    if !cfg
+        .rules
+        .iter()
+        .any(|r| selects(&r.src, f.src, src) && selects(&r.dst, f.dst, dst))
+    {
         assert!(!allowed, "permitido sin regla que cubra origen y destino");
     }
     if f.non_first_fragment && cfg.rules.iter().all(|r| (r.port_min, r.port_max) != (0, 0)) {
-        assert!(!allowed, "fragmento no inicial permitido por una regla con puertos");
+        assert!(
+            !allowed,
+            "fragmento no inicial permitido por una regla con puertos"
+        );
     }
 }
 
 fn selector(u: &mut Unstructured<'_>) -> arbitrary::Result<Selector> {
     Ok(match u.arbitrary::<u8>()? % 4 {
         0 => Selector::Any,
-        1 => Selector::Device([OWN, PEERS[0], PEERS[1], UNKNOWN][usize::from(u.arbitrary::<u8>()? % 4)]),
-        2 => Selector::Prefix(Prefix { addr: pool(u.arbitrary::<u8>()?), len: u.arbitrary::<u8>()? % 33 }),
+        1 => Selector::Device(
+            [OWN, PEERS[0], PEERS[1], UNKNOWN][usize::from(u.arbitrary::<u8>()? % 4)],
+        ),
+        2 => Selector::Prefix(Prefix {
+            addr: pool(u.arbitrary::<u8>()?),
+            len: u.arbitrary::<u8>()? % 33,
+        }),
         _ => Selector::Device(UNKNOWN),
     })
 }
@@ -90,7 +114,13 @@ fn config(u: &mut Unstructured<'_>) -> arbitrary::Result<DeviceConfig> {
     let mut tunnel_addrs = Vec::new();
     let mut peers: Vec<Peer> = PEERS
         .iter()
-        .map(|&device_id| Peer { device_id, noise_pubkey: [0; 32], addrs: vec![], endpoints: vec![], routes: vec![] })
+        .map(|&device_id| Peer {
+            device_id,
+            noise_pubkey: [0; 32],
+            addrs: vec![],
+            endpoints: vec![],
+            routes: vec![],
+        })
         .collect();
     for i in 0..4 {
         match u.arbitrary::<u8>()? % 4 {
@@ -109,7 +139,13 @@ fn config(u: &mut Unstructured<'_>) -> arbitrary::Result<DeviceConfig> {
         } else {
             (u.arbitrary::<u16>()? % 1100, u.arbitrary::<u16>()? % 1100)
         };
-        rules.push(Rule { src, dst, proto, port_min, port_max });
+        rules.push(Rule {
+            src,
+            dst,
+            proto,
+            port_min,
+            port_max,
+        });
     }
     Ok(DeviceConfig {
         network_id: [0; 16],
@@ -122,7 +158,10 @@ fn config(u: &mut Unstructured<'_>) -> arbitrary::Result<DeviceConfig> {
         identity_pubkey: [0; 32],
         mtu: 1400,
         tunnel_addrs,
-        network_prefixes: vec![Prefix { addr: "10.0.0.0".parse().unwrap(), len: 24 }],
+        network_prefixes: vec![Prefix {
+            addr: "10.0.0.0".parse().unwrap(),
+            len: 24,
+        }],
         peers,
         rules,
         advertised: vec![],
@@ -133,7 +172,11 @@ fn config(u: &mut Unstructured<'_>) -> arbitrary::Result<DeviceConfig> {
 fn flow(u: &mut Unstructured<'_>) -> arbitrary::Result<Flow> {
     let proto = [6, 17, 1, 0][usize::from(u.arbitrary::<u8>()? % 4)];
     let port = u.arbitrary::<u16>()? % 1100;
-    let dport = if u.arbitrary::<bool>()? { Some(port) } else { None };
+    let dport = if u.arbitrary::<bool>()? {
+        Some(port)
+    } else {
+        None
+    };
     Ok(Flow {
         src: pool(u.arbitrary::<u8>()?),
         dst: pool(u.arbitrary::<u8>()?),
@@ -148,8 +191,14 @@ fuzz_target!(|data: &[u8]| {
     let Ok(cfg) = config(&mut u) else { return };
     let policy = Policy::new(&cfg);
     if let Some(packet) = classify(data) {
-        let bare = DeviceConfig { rules: vec![], ..cfg.clone() };
-        assert!(!Policy::new(&bare).allows(&packet), "una política sin reglas permite un paquete");
+        let bare = DeviceConfig {
+            rules: vec![],
+            ..cfg.clone()
+        };
+        assert!(
+            !Policy::new(&bare).allows(&packet),
+            "una política sin reglas permite un paquete"
+        );
         check(&cfg, &policy, &packet);
     }
     if let Ok(f) = flow(&mut u) {

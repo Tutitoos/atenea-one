@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright 2026 Tutitoos
 # SPDX-License-Identifier: Apache-2.0
-"""Prueba de humo de la aplicación de escritorio (ADR-019): arranca el binario real con ATENEA_SMOKE=1, que abre
+"""Prueba de humo de la aplicación de escritorio (ADR-019): arranca el binario real con ATENEA_ONE_SMOKE=1, que abre
 la ventana con la interfaz embebida y termina en cuanto la página llama a `NetworkList`. Si la CSP, el filtro del
 runtime o el puente de Wails fallasen, la página no llegaría a llamar y el plazo vence.
 
@@ -16,7 +16,7 @@ timeout = int(sys.argv[1])
 command = sys.argv[2:]
 with tempfile.TemporaryDirectory() as scratch:
     env = dict(os.environ)
-    env["ATENEA_SMOKE"] = "1"
+    env["ATENEA_ONE_SMOKE"] = "1"
     # Sin CLI instalado, `network list` es una lista vacía: no depende del equipo del runner.
     env["ATENEA_CLI"] = os.path.join(scratch, "no-existe")
     log = os.path.join(scratch, "salida.txt")

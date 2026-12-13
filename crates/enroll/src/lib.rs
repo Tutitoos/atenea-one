@@ -16,8 +16,8 @@ pub use info::{CodeInfo, ConnectivityInfo, State, code_info, server_of, state_fr
 pub use panel::{panel_url, service_url, valid_uuid};
 pub use publish::set_publish;
 
-use atenea_crypto::hex;
-use atenea_identity::DeviceBundle;
+use atenea_one_crypto::hex;
+use atenea_one_identity::DeviceBundle;
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -94,8 +94,8 @@ pub fn signed(
         .map_err(|e| e.to_string())?
         .as_secs();
     let mut nonce = [0; 16];
-    nonce.copy_from_slice(&atenea_identity::generate_seed()[..16]);
-    let auth = atenea_identity::api_auth::sign_request(
+    nonce.copy_from_slice(&atenea_one_identity::generate_seed()[..16]);
+    let auth = atenea_one_identity::api_auth::sign_request(
         &key,
         id,
         method,
@@ -264,7 +264,7 @@ impl Coordinator {
     /// `stun_host`: nombre o IPv4 sin puerto; el agente exige los dos puertos del mismo servidor (3478 y 3479).
     pub fn new(stun_host: &str, relay_ca: Option<PathBuf>) -> Result<Self, String> {
         // Misma regla que el bloque del código de unión: no pueden divergir.
-        if !atenea_identity::join_code::valid_stun_host(stun_host) {
+        if !atenea_one_identity::join_code::valid_stun_host(stun_host) {
             return Err("--stun-host: se espera un nombre o una IPv4 sin puerto".into());
         }
         if let Some(ca) = &relay_ca {
@@ -285,7 +285,7 @@ impl Coordinator {
     }
 
     /// Desde el bloque del código de unión (ADR-018). El host ya lo validó el formato del código.
-    pub fn from_code(c: &atenea_identity::join_code::Connectivity) -> Self {
+    pub fn from_code(c: &atenea_one_identity::join_code::Connectivity) -> Self {
         Self {
             stun: [
                 format!("{}:3478", c.stun_host),
@@ -604,7 +604,7 @@ mod tests {
 #[cfg(test)]
 mod relay_ca_tests {
     use super::*;
-    use atenea_identity::join_code::Connectivity;
+    use atenea_one_identity::join_code::Connectivity;
     use base64::{Engine, engine::general_purpose::STANDARD};
     use sha2::{Digest, Sha256};
 

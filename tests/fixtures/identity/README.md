@@ -1,7 +1,7 @@
 # Vectores sintéticos de identidad v1
 
-Generados por `vectores_sinteticos_regenerables` del crate atenea-identity.
-Regeneración explícita: `ATENEA_REGENERATE_IDENTITY=1 cargo test -p atenea-identity vectores_sinteticos_regenerables`; sin la variable solo compara bytes.
+Generados por `vectores_sinteticos_regenerables` del crate atenea-one-identity.
+Regeneración explícita: `ATENEA_ONE_REGENERATE_IDENTITY=1 cargo test -p atenea-one-identity vectores_sinteticos_regenerables`; sin la variable solo compara bytes.
 Nunca contienen claves de producción. Semillas Ed25519: raíz [1;32], emisor [2;32], identidad [3;32]. Noise público sintético [6;32] (no se usa para DH). Red [4;16], dispositivo [5;16], peer [7;16] con Noise [8;32].
 Certificado: serial 2, ventana [800,2000); configuración: versión 2, ventana [900,1200), MTU 1400, propias 10.0.0.1, red 10.0.0.0/24, peer 10.0.0.2, pista 192.0.2.1:443, regla TCP/443 entre ambos dispositivos.
 Estado inicial: ancla raíz [1;32] derivada, máximos versión=1, serial=1, tiempo=1000, hash cero. now=1000 salvo: cert_expired=2030, cert_not_yet_valid=769, expired=1230, not_yet_valid=869, clock_anomaly=969. Cada neg_<codigo>.bin devuelve ese código con este estado y reloj.

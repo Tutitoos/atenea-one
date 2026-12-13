@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { api, result, type Model } from '@atenea/api-client';
+import { api, result, type Model } from '@atenea-one/api-client';
 import { LineChart, Line, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { Button, Empty, Field, ShortId, Status, StatusBadge } from './ui';
 import { INACTIVE_AFTER_SECS, inactive, relays } from './domain';

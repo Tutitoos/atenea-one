@@ -1,4 +1,4 @@
-# @atenea/ui-tokens
+# @atenea-one/ui-tokens
 
 Identidad visual única de Atenea One. La consumen el sitio (`apps/site`), el panel (`apps/web`) y la app de escritorio (`apps/desktop`).
 

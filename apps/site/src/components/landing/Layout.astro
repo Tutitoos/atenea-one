@@ -43,7 +43,7 @@ const {
 } = Astro.props;
 
 // Absolute and derived from `site`, never a literal: the deployment sets
-// ATENEA_SITE_URL and a hardcoded host would publish the wrong canonical.
+// ATENEA_ONE_SITE_URL and a hardcoded host would publish the wrong canonical.
 const canonical =
   canonicalOverride ?? absoluteUrl(Astro.site, Astro.url.pathname);
 

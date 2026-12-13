@@ -20,7 +20,7 @@ fn classify(result: std::io::Result<()>, deny: bool) -> Result<&'static str, Str
 fn run() -> Result<(), String> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     if args.len() != 2 || !matches!(args[1].to_str(), Some("allow" | "deny")) {
-        return Err("uso: atenea-ipc-probe SOCKET allow|deny".into());
+        return Err("uso: atenea-one-ipc-probe SOCKET allow|deny".into());
     }
     let connected = std::os::unix::net::UnixStream::connect(&args[0]).map(|_| ());
     println!("{}", classify(connected, args[1] == "deny")?);
@@ -35,7 +35,7 @@ fn main() -> std::process::ExitCode {
     match result {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("atenea-ipc-probe: {error}");
+            eprintln!("atenea-one-ipc-probe: {error}");
             std::process::ExitCode::FAILURE
         }
     }
@@ -72,7 +72,7 @@ mod tests {
             .unwrap()
             .as_nanos();
         let path =
-            std::env::temp_dir().join(format!("atenea-probe-{}-{unique}", std::process::id()));
+            std::env::temp_dir().join(format!("atenea-one-probe-{}-{unique}", std::process::id()));
         let listener = UnixListener::bind(&path).unwrap();
         assert_eq!(
             classify(UnixStream::connect(&path).map(|_| ()), false).unwrap(),

@@ -3,7 +3,7 @@
 #![allow(clippy::unwrap_used, clippy::print_stdout, clippy::print_stderr)] // soporte de pruebas
 //! ADR-028 fase 2: cuentas propias (registro, inicio de sesión, recuperación) y organización personal.
 mod common;
-use atenea_control_plane::{accounts, config::Config};
+use atenea_one_control_plane::{accounts, config::Config};
 use axum::{
     body::Body,
     http::{Request, StatusCode},
@@ -116,7 +116,7 @@ async fn cada_usuario_tiene_un_tope_de_sesiones_y_las_mas_antiguas_se_cierran() 
     let first = register(&app, "ana@example.test").await;
     let oldest = cookie(&first);
     let mut last = String::new();
-    for _ in 0..atenea_control_plane::auth::MAX_SESSIONS_PER_USER + 3 {
+    for _ in 0..atenea_one_control_plane::auth::MAX_SESSIONS_PER_USER + 3 {
         let r = app
             .json(
                 "POST",
@@ -132,7 +132,7 @@ async fn cada_usuario_tiene_un_tope_de_sesiones_y_las_mas_antiguas_se_cierran() 
         .fetch_one(&app.pool)
         .await
         .unwrap();
-    assert_eq!(rows, atenea_control_plane::auth::MAX_SESSIONS_PER_USER);
+    assert_eq!(rows, atenea_one_control_plane::auth::MAX_SESSIONS_PER_USER);
     assert_eq!(
         get(&app, "/api/v1/session", &oldest).await.status,
         StatusCode::UNAUTHORIZED
@@ -153,7 +153,7 @@ async fn el_csrf_se_deriva_de_la_cookie_y_no_se_guarda_en_la_base_de_datos() {
         .unwrap()
         .to_owned();
     let token = cookie.strip_prefix("atenea_session=").unwrap();
-    assert_eq!(shown, atenea_control_plane::auth::csrf_for(token));
+    assert_eq!(shown, atenea_one_control_plane::auth::csrf_for(token));
     let stored: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM sessions WHERE csrf_token <> '' OR csrf_hash IS NOT NULL",
     )

@@ -184,7 +184,7 @@ pub async fn list_devices(
     for r in rows {
         let id: Uuid = r.get("id");
         let enrolled_by: Option<Uuid> = r.get("enrolled_by_device");
-        let bundle = atenea_identity::DeviceBundle::parse(&r.get::<Vec<u8>, _>("bundle"))
+        let bundle = atenea_one_identity::DeviceBundle::parse(&r.get::<Vec<u8>, _>("bundle"))
             .map_err(|_| ApiError::internal())?;
         let in_scope = match d.kind.as_str() {
             "network" => true,
@@ -367,7 +367,8 @@ pub async fn approve(
     let b: Approval =
         serde_json::from_slice(&body).map_err(|_| ApiError::bad("invalid_request"))?;
     let (_, bundle) = target(&mut tx, &d, dev).await?;
-    let bundle = atenea_identity::DeviceBundle::parse(&bundle).map_err(|_| ApiError::internal())?;
+    let bundle =
+        atenea_one_identity::DeviceBundle::parse(&bundle).map_err(|_| ApiError::internal())?;
     if bundle.fingerprint() != b.fingerprint {
         return Err(ApiError::conflict("fingerprint_mismatch"));
     }

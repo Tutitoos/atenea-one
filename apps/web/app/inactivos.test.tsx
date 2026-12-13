@@ -4,7 +4,7 @@
 import { render, screen, within } from '@testing-library/react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { afterEach, expect, it, vi } from 'vitest';
-import { api, type Model } from '@atenea/api-client';
+import { api, type Model } from '@atenea-one/api-client';
 import { device } from './device.fixture';
 import { INACTIVE_AFTER_SECS, inactive } from './domain';
 import { Inactive } from './observability';

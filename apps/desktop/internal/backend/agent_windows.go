@@ -16,7 +16,7 @@ import (
 
 // Acceso que concede la tubería de estado a Users (0x12008b): FILE_GENERIC_READ | FILE_WRITE_DATA. Pedir
 // GENERIC_WRITE (lo que haría os.OpenFile) incluye bits que la tubería no concede y daría «acceso denegado»;
-// es el mismo acceso que pide `atenea_windows::connect_pipe`.
+// es el mismo acceso que pide `atenea_one_windows::connect_pipe`.
 const pipeAccess = 0x120089 | 0x2
 
 // Banderas de CreateFile que el paquete syscall no exporta: el servidor solo puede identificar al cliente, no

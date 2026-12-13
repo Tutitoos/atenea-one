@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { axe } from 'vitest-axe';
 import { expect, it } from 'vitest';
-import type { Model } from '@atenea/api-client';
+import type { Model } from '@atenea-one/api-client';
 import { device } from './device.fixture';
 import { Devices } from './devices';
 

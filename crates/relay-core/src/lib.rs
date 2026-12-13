@@ -6,8 +6,8 @@
 //! claves ni texto en claro. Esta crate fija: mensajes UDP/TCP, el token de asignación que emite el
 //! coordinator, la prueba de posesión del dispositivo, las cookies anti-spoofing y el tramado TCP.
 
-use atenea_identity::{DeviceId, NetworkId, PublicKey};
-use atenea_protocol::fixed;
+use atenea_one_identity::{DeviceId, NetworkId, PublicKey};
+use atenea_one_protocol::fixed;
 use blake2::{Blake2s256, Digest};
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use std::net::{IpAddr, SocketAddr};
@@ -16,11 +16,11 @@ use zeroize::Zeroizing;
 pub type RelayId = [u8; 16];
 pub const MAGIC: u8 = 0xA1;
 pub const VERSION: u8 = 2;
-pub const WIRE_VERSION: u8 = atenea_protocol::VERSION;
-pub const WIRE_INIT_LEN: usize = atenea_protocol::INIT_LEN;
-pub const WIRE_RESP_LEN: usize = atenea_protocol::RESP_LEN;
-pub const WIRE_COOKIE_REPLY_LEN: usize = atenea_protocol::COOKIE_REPLY_LEN;
-pub const WIRE_DATA_MIN_LEN: usize = atenea_protocol::DATA_OVERHEAD;
+pub const WIRE_VERSION: u8 = atenea_one_protocol::VERSION;
+pub const WIRE_INIT_LEN: usize = atenea_one_protocol::INIT_LEN;
+pub const WIRE_RESP_LEN: usize = atenea_one_protocol::RESP_LEN;
+pub const WIRE_COOKIE_REPLY_LEN: usize = atenea_one_protocol::COOKIE_REPLY_LEN;
+pub const WIRE_DATA_MIN_LEN: usize = atenea_one_protocol::DATA_OVERHEAD;
 pub const COOKIE_LEN: usize = 16;
 /// Tamaño exacto de `COOKIE_REQ`: la petición no es menor que la respuesta (sin amplificación).
 pub const COOKIE_REQ_LEN: usize = 64;
@@ -618,7 +618,7 @@ impl FrameDecoder {
 }
 
 /// Un datagrama de Atenea cabe en un `DATA` y en una trama.
-pub const MAX_RELAYED_DATAGRAM: usize = atenea_protocol::MAX_DATAGRAM;
+pub const MAX_RELAYED_DATAGRAM: usize = atenea_one_protocol::MAX_DATAGRAM;
 
 fn constant_eq(a: &[u8; 16], b: &[u8; 16]) -> bool {
     use subtle::ConstantTimeEq;

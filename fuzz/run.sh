@@ -9,7 +9,7 @@ SECS="${1:-60}"
 ONLY="${2:-}"
 DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(dirname "$DIR")"
-IMAGE=atenea-fuzz
+IMAGE=atenea-one-fuzz
 
 docker build -q -t "$IMAGE" -f "$DIR/Dockerfile" "$DIR" >/dev/null
 

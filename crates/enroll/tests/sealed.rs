@@ -5,8 +5,8 @@
 //! es una por proceso y no debe afectar a los demás tests de la librería.
 #![cfg(unix)]
 
-use atenea_crypto::vault;
-use atenea_enroll::{device_create, read_seed, seal_existing, write_secret};
+use atenea_one_crypto::vault;
+use atenea_one_enroll::{device_create, read_seed, seal_existing, write_secret};
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 

@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { axe } from 'vitest-axe';
 import { afterEach, expect, it, vi } from 'vitest';
-import { api } from '@atenea/api-client';
+import { api } from '@atenea-one/api-client';
 import { Field } from './ui';
 import { Organizations } from './organizations';
 import Panel from './panel';

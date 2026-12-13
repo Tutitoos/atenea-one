@@ -4,7 +4,7 @@
 use super::HostNetwork;
 #[cfg(all(test, unix))]
 use crate::testutil::{output, spawn};
-use atenea_identity::{AdvertisedRoute, DnsConfig, Prefix};
+use atenea_one_identity::{AdvertisedRoute, DnsConfig, Prefix};
 use std::io::Write;
 use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};

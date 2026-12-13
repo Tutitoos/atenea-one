@@ -159,12 +159,12 @@ La CLI **no se autoeleva** (opción A de ADR-013 §3.4): se ejecuta como root o 
 ## Laboratorio `two-networks`
 
 ```sh
-tests/network-lab/run-two-networks.sh   # requiere Docker y la imagen atenea-lab ya construida
+tests/network-lab/run-two-networks.sh   # requiere Docker y la imagen atenea-one-lab ya construida
 ```
 
 Control plane real, PostgreSQL 17, Dex y un cliente unido con `atenea network join` a dos redes (A con código de token, B con código de solicitud aprobado comparando la huella) más un peer por red, y una tercera red de CIDR solapado. Comprueba: claves distintas, interfaz/puerto/sockets propios, ping en ambas, aislamiento (ni el cliente ni los pares cruzan A↔B, con captura), `leave` de A sin pérdida en B ni cambios en sus ficheros y recursos, revocación de B sin afectar a A, código manipulado rechazado sin tocar disco y red solapada en `conflicto`. Detalles y límites en `tests/network-lab/README.md`. Usa contenedores privilegiados; no ejecutarlo en una máquina con cargas de producción.
 
-El ensayo de servicios Linux se ejecuta con `ATENEA_PACKAGING_IMAGE=atenea-infra:local ATENEA_PACKAGING_NO_DNS=1 tests/packaging/run.sh`: systemd PID 1, instalación/actualización/retirada del `.deb`, legacy más dos redes, TCP real, habilitación y `daemon-reexec`, conservando claves tras remove/purge. Se reutiliza una imagen existente sin red ni descargas. **No se ejercita DNS dividido con systemd-resolved ni shellcheck en este modo**; el ensayo completo por defecto sigue requiriendo la imagen de `tests/packaging/Dockerfile`, reservada a CI o preaprovisionamiento autorizado.
+El ensayo de servicios Linux se ejecuta con `ATENEA_ONE_PACKAGING_IMAGE=atenea-one-infra:local ATENEA_ONE_PACKAGING_NO_DNS=1 tests/packaging/run.sh`: systemd PID 1, instalación/actualización/retirada del `.deb`, legacy más dos redes, TCP real, habilitación y `daemon-reexec`, conservando claves tras remove/purge. Se reutiliza una imagen existente sin red ni descargas. **No se ejercita DNS dividido con systemd-resolved ni shellcheck en este modo**; el ensayo completo por defecto sigue requiriendo la imagen de `tests/packaging/Dockerfile`, reservada a CI o preaprovisionamiento autorizado.
 
 El mismo ensayo termina migrando la heredada (`tests/packaging/migrate-legacy.sh`, con systemd y dpkg reales): comprueba la negativa sin `--yes`, la validación previa sin parar nada, que la red queda conectada por `atenea-network@<UUID>` (tráfico firmado, mismo puerto e interfaz), que la unidad heredada queda inactiva, deshabilitada y sin `agent.toml`, que no vuelve con `systemctl start`, `daemon-reexec` ni una actualización del `.deb`, la idempotencia y que remove/purge conservan las claves migradas. No ejerce el camino de restauración con systemd (solo las pruebas unitarias, en modo proceso) ni macOS.
 

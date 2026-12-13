@@ -1,11 +1,11 @@
 # Par de usuario de pruebas
 
-`atenea-testpeer` responde a eco ICMPv4 e ICMPv6 dentro de una sesión Noise IK de Atenea, sin crear interfaces, rutas ni DNS y sin privilegios. No es un agente ni un router. Usa las bibliotecas de protocolo, sesión y antirreplay del agente; no añade dependencias externas al workspace.
+`atenea-one-testpeer` responde a eco ICMPv4 e ICMPv6 dentro de una sesión Noise IK de Atenea, sin crear interfaces, rutas ni DNS y sin privilegios. No es un agente ni un router. Usa las bibliotecas de protocolo, sesión y antirreplay del agente; no añade dependencias externas al workspace.
 
 Crear ambos directorios con `atenea device-init --dir DIR`. El agente debe tener una configuración firmada que autorice la clave pública del par, sus direcciones de túnel y el tráfico ICMP, con `127.0.0.1:51821` como endpoint del par. El bundle indicado debe obtenerse por un canal de confianza: se verifica su prueba de posesión, no una cadena de confianza externa.
 
 ```sh
-cargo run -p atenea-testpeer -- \
+cargo run -p atenea-one-testpeer -- \
   --device-dir /tmp/atenea-peer \
   --agent-bundle /tmp/atenea-agent/bundle.bin \
   --listen 127.0.0.1:51821 \
@@ -19,7 +19,7 @@ Lee `DIR/noise.key` (32 bytes hexadecimales; en Unix exige permisos privados), y
 
 Al abrir el socket imprime y vacía `ready` en stdout. Al terminar la escucha imprime `echo_replies=N`; el contador incluye respuestas cifradas entregadas al bucle UDP (un fallo de envío termina con error). Los descartes (`discarded=N`) y errores van a stderr. Sale con 0 al alcanzar el mínimo y con error si vence el plazo o falla E/S. Errores de configuración previos a abrir la escucha no imprimen `ready` ni el contador.
 
-La dirección UDP se fija al primer handshake fresco de la clave autorizada y solo otro handshake fresco y autenticado (clave, red y marca de tiempo válidas) puede moverla, para que el agente que cambia de red renegocie desde su nueva dirección; los datos de otra dirección se descartan siempre. No admite candidatos externos ni relays. El agente inicia el handshake al ver tráfico para el par y también inicia el rekey; este par responde, conserva la sesión anterior durante la transición y no transmite hasta confirmar la nueva mediante un paquete autenticado. Envía keepalives cada 15 segundos sin otro envío; las sesiones respetan la caducidad dura de `atenea-crypto`.
+La dirección UDP se fija al primer handshake fresco de la clave autorizada y solo otro handshake fresco y autenticado (clave, red y marca de tiempo válidas) puede moverla, para que el agente que cambia de red renegocie desde su nueva dirección; los datos de otra dirección se descartan siempre. No admite candidatos externos ni relays. El agente inicia el handshake al ver tráfico para el par y también inicia el rekey; este par responde, conserva la sesión anterior durante la transición y no transmite hasta confirmar la nueva mediante un paquete autenticado. Envía keepalives cada 15 segundos sin otro envío; las sesiones respetan la caducidad dura de `atenea-one-crypto`.
 
 El cable es exclusivamente [wire-v2](../../docs/protocol/wire-v2.md), con prólogo Noise `atenea-one/v2`: INIT mide 146 bytes y se valida MAC1 con la pública local antes de llamar a `read_init`, también al retransmitir. Descarta v1, versiones desconocidas y respuestas COOKIE_REPLY no solicitadas. Este par de laboratorio no implementa umbral de carga, no exige cookie/MAC2 y no emite desafíos de cookie; no sustituye la protección bajo carga del agente.
 
@@ -28,9 +28,9 @@ Solo responde a peticiones de eco completas, con checksums válidos, destino pro
 Pruebas sin red real ni privilegios:
 
 ```sh
-cargo fmt -p atenea-testpeer --check
-cargo clippy -p atenea-testpeer --all-targets -- -D warnings
-cargo test -p atenea-testpeer
+cargo fmt -p atenea-one-testpeer --check
+cargo clippy -p atenea-one-testpeer --all-targets -- -D warnings
+cargo test -p atenea-one-testpeer
 ```
 
 Cubren handshake wire-v2 con MAC1, rechazo de versiones/longitudes/MAC1 inválidos y COOKIE_REPLY no solicitadas, aceptación sin cookie, confirmación, rekey, keepalives, eco cifrado IPv4/IPv6 (verificación independiente de checksums), antirreplay, autenticación y orígenes no autorizados. El ping por `utun` y la integración privilegiada pertenecen al runner macOS de CI, no a estas pruebas.

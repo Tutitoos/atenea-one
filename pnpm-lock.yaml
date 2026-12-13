@@ -18,7 +18,7 @@ importers:
 
   apps/desktop:
     dependencies:
-      '@atenea/ui-tokens':
+      '@atenea-one/ui-tokens':
         specifier: workspace:*
         version: link:../../packages/ui-tokens
       '@tanstack/react-query':
@@ -130,7 +130,7 @@ importers:
       '@astrojs/starlight-tailwind':
         specifier: 5.0.0
         version: 5.0.0(@astrojs/starlight@0.43.2(@astrojs/markdown-remark@7.3.10(supports-color@10.2.2))(astro@7.4.13(@astrojs/markdown-remark@7.3.10(supports-color@10.2.2))(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@5.9.3))(tailwindcss@4.3.5)
-      '@atenea/ui-tokens':
+      '@atenea-one/ui-tokens':
         specifier: workspace:*
         version: link:../../packages/ui-tokens
       '@biomejs/biome':
@@ -163,10 +163,10 @@ importers:
 
   apps/web:
     dependencies:
-      '@atenea/api-client':
+      '@atenea-one/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
-      '@atenea/ui-tokens':
+      '@atenea-one/ui-tokens':
         specifier: workspace:*
         version: link:../../packages/ui-tokens
       '@react-router/node':

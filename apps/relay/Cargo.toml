@@ -1,5 +1,5 @@
 [package]
-name = "atenea-relay"
+name = "atenea-one-relay"
 version = "0.1.45"
 publish = false
 edition.workspace = true
@@ -11,10 +11,15 @@ description = "Relay de Atenea One: reenvío UDP y TLS/TCP de datagramas cifrado
 [lints]
 workspace = true
 
+# El binario instalado conserva su nombre hasta la fase 4 del cambio renombrar-a-atenea-one.
+[[bin]]
+name = "atenea-relay"
+path = "src/main.rs"
+
 [dependencies]
-atenea-observability.workspace = true
-atenea-identity.workspace = true
-atenea-relay-core.workspace = true
+atenea-one-observability.workspace = true
+atenea-one-identity.workspace = true
+atenea-one-relay-core.workspace = true
 figment = { version = "0.10", features = ["env", "toml"] }
 hex = "0.4"
 rand = "0.10"

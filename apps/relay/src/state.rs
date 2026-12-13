@@ -5,7 +5,7 @@ use crate::{
     config::Config,
     limits::IpRates,
 };
-use atenea_relay_core::{self as wire, CookieMaker, ErrCode, Message, RelayToken, TokenError};
+use atenea_one_relay_core::{self as wire, CookieMaker, ErrCode, Message, RelayToken, TokenError};
 use serde::Serialize;
 use std::collections::BTreeMap;
 
@@ -234,7 +234,7 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use atenea_identity::SigningKey;
+    use atenea_one_identity::SigningKey;
     fn key(n: u8) -> SigningKey {
         SigningKey::from_bytes(&[n; 32])
     }

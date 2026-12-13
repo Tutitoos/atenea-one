@@ -4,7 +4,7 @@ use crate::{
     config::Config,
     limits::{Bucket, ip_group},
 };
-use atenea_relay_core::{ErrCode, RelayToken};
+use atenea_one_relay_core::{ErrCode, RelayToken};
 use std::{
     collections::HashMap,
     net::{IpAddr, SocketAddr},
@@ -83,7 +83,7 @@ impl Table {
         }
         let id = old.unwrap_or_else(|| {
             loop {
-                let [a, b, c, d, e, f, g, h, ..] = atenea_identity::generate_seed();
+                let [a, b, c, d, e, f, g, h, ..] = atenea_one_identity::generate_seed();
                 let id = u64::from_le_bytes([a, b, c, d, e, f, g, h]);
                 if id != 0 && !self.entries.contains_key(&id) {
                     break id;
@@ -135,7 +135,7 @@ mod tests {
     use super::*;
     #[test]
     fn refresh_rebind_pair_and_expire() {
-        let signer = atenea_identity::SigningKey::from_bytes(&[1; 32]);
+        let signer = atenea_one_identity::SigningKey::from_bytes(&[1; 32]);
         let mut t = RelayToken::issue(
             &signer, [0x11; 16], [1; 16], [2; 16], [3; 16], [4; 32], 100, 400, [5; 8],
         );

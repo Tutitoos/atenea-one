@@ -1,8 +1,8 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
 //! Ficheros privados del dispositivo: claves y bundle.
-use atenea_crypto::{StaticKeypair, hex};
-use atenea_identity::{DeviceBundle, SigningKey, generate_seed, signing_key};
+use atenea_one_crypto::{StaticKeypair, hex};
+use atenea_one_identity::{DeviceBundle, SigningKey, generate_seed, signing_key};
 use std::fs;
 use std::io::Write;
 #[cfg(unix)]
@@ -15,7 +15,7 @@ pub fn write_secret(path: &Path, content: &str) -> Result<(), String> {
     write_private(path, format!("{content}\n").as_bytes())
 }
 
-/// Como `write_secret`, pero con clave de almacenamiento instalada (móviles, `atenea_crypto::vault`) el
+/// Como `write_secret`, pero con clave de almacenamiento instalada (móviles, `atenea_one_crypto::vault`) el
 /// contenido queda cifrado. Solo para lo que lee `read_seed` o el motor (`noise.key`, `identity.key`): el
 /// resto (`config.toml`, la CA del relay) lo leen otros como texto plano.
 #[cfg(unix)]
@@ -23,7 +23,7 @@ pub fn write_sealed(path: &Path, content: &str) -> Result<(), String> {
     let name = path
         .file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-    let body = atenea_crypto::vault::seal(
+    let body = atenea_one_crypto::vault::seal(
         &name,
         zeroize::Zeroizing::new(format!("{content}\n")).as_bytes(),
     );
@@ -56,7 +56,7 @@ pub fn write_sealed(path: &Path, content: &str) -> Result<(), String> {
 )]
 pub fn seal_existing(path: &Path) -> Result<(), String> {
     let fail = |e: std::io::Error| format!("{}: {e}", path.display());
-    if !atenea_crypto::vault::installed() {
+    if !atenea_one_crypto::vault::installed() {
         return Ok(());
     }
     let bytes = match fs::read(path) {
@@ -64,7 +64,7 @@ pub fn seal_existing(path: &Path) -> Result<(), String> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
         Err(e) => return Err(fail(e)),
     };
-    if atenea_crypto::vault::is_sealed(&bytes) {
+    if atenea_one_crypto::vault::is_sealed(&bytes) {
         return Ok(());
     }
     let name = path
@@ -79,7 +79,7 @@ pub fn seal_existing(path: &Path) -> Result<(), String> {
         .open(&tmp)
         .map_err(fail)?;
     let result = f
-        .write_all(&atenea_crypto::vault::seal(&name, &bytes))
+        .write_all(&atenea_one_crypto::vault::seal(&name, &bytes))
         .and_then(|()| f.sync_all())
         .and_then(|()| fs::rename(&tmp, path));
     if result.is_err() {
@@ -96,7 +96,7 @@ pub fn seal_existing(_path: &Path) -> Result<(), String> {
 #[cfg(windows)]
 pub fn write_secret(path: &Path, content: &str) -> Result<(), String> {
     let mut file =
-        atenea_windows::create_private(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        atenea_one_windows::create_private(path).map_err(|e| format!("{}: {e}", path.display()))?;
     writeln!(file, "{content}")
         .and_then(|()| file.sync_all())
         .map_err(|e| e.to_string())
@@ -140,8 +140,8 @@ pub fn read_seed(path: &Path) -> Result<SigningKey, String> {
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes)
         .map_err(|e| format!("{}: {e}", path.display()))?;
-    let bytes =
-        atenea_crypto::vault::open(&name, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+    let bytes = atenea_one_crypto::vault::open(&name, bytes)
+        .map_err(|e| format!("{}: {e}", path.display()))?;
     let text = zeroize::Zeroizing::new(
         String::from_utf8(bytes).map_err(|e| format!("{}: {e}", path.display()))?,
     );
@@ -153,7 +153,7 @@ pub fn read_seed(path: &Path) -> Result<SigningKey, String> {
 #[cfg(windows)]
 pub fn read_seed(path: &Path) -> Result<SigningKey, String> {
     let text =
-        atenea_windows::read_private(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        atenea_one_windows::read_private(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let text = std::str::from_utf8(&text).map_err(|e| e.to_string())?;
     Ok(signing_key(hex::decode::<32>(text).ok_or_else(|| {
         format!("{}: se esperan 64 dígitos hex", path.display())

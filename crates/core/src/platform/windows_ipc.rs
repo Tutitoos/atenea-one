@@ -23,12 +23,14 @@ impl Listener {
     pub async fn accept(&self) -> std::io::Result<(Stream, ())> {
         let mut pending = self.pending.lock().await;
         if pending.is_none() {
-            *pending = Some(atenea_windows::create_pipe(&self.path, self.group, false)?);
+            *pending = Some(atenea_one_windows::create_pipe(
+                &self.path, self.group, false,
+            )?);
         }
         let server = pending.as_ref().expect("instancia creada arriba");
         server.connect().await?;
         // Con las instancias agotadas se entrega igualmente al cliente ya conectado.
-        let next = atenea_windows::create_pipe(&self.path, self.group, false).ok();
+        let next = atenea_one_windows::create_pipe(&self.path, self.group, false).ok();
         Ok((
             std::mem::replace(&mut *pending, next).expect("conectada"),
             (),
@@ -40,7 +42,7 @@ impl LocalIpc {
         let group = if read_only { status_gid } else { None };
         let mut attempt = 1;
         let pending = loop {
-            match atenea_windows::create_pipe(path, group, true) {
+            match atenea_one_windows::create_pipe(path, group, true) {
                 Ok(pipe) => break pipe,
                 Err(e) if attempt < BIND_ATTEMPTS => {
                     tracing::warn!(
@@ -65,7 +67,7 @@ impl LocalIpc {
         })
     }
     pub fn authorized(stream: &Stream) -> bool {
-        atenea_windows::authorize_pipe_client(stream).unwrap_or(false)
+        atenea_one_windows::authorize_pipe_client(stream).unwrap_or(false)
     }
 }
 
@@ -75,14 +77,14 @@ mod tests {
     #[tokio::test]
     async fn bind_retries_while_the_name_is_busy_and_then_gives_up() {
         let path = PathBuf::from(format!(r"\\.\pipe\atenea-test-{}", std::process::id()));
-        let busy = atenea_windows::create_pipe(&path, None, true).unwrap();
+        let busy = atenea_one_windows::create_pipe(&path, None, true).unwrap();
         let freed = std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(500));
             drop(busy);
         });
         assert!(LocalIpc::bind(&path, None, false).is_ok());
         freed.join().unwrap();
-        let _held = atenea_windows::create_pipe(&path, None, true);
+        let _held = atenea_one_windows::create_pipe(&path, None, true);
         assert!(LocalIpc::bind(&path, None, false).is_err());
     }
 }

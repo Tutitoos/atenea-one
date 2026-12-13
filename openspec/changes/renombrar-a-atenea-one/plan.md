@@ -80,11 +80,15 @@ atenea-one-control-plane, atenea-one-coordinator, atenea-one-relay
 
 - Ninguna nueva: el cambio es mecánico y lo cubre `scripts/check.sh` completo (compila, clippy, tests y filtros pnpm).
 
-- [ ] Renombrar los paquetes Cargo y sus `[workspace.dependencies]`, y reescribir `use atenea_*` → `use atenea_one_*`. Mantener `[[bin]] name` actuales. Actualizar `scripts/check-pure-crates.py`, `scripts/check.sh` (clippy de `atenea-one-windows`), `deny.toml` si nombra crates y `.github/workflows/*.yml`.
-- [ ] Renombrar los paquetes npm `@atenea/*` (salvo `@atenea/mobile`) y sus filtros: `scripts/check.sh`, `.github/workflows/pages.yml`, `.github/workflows/release.yml`, `deploy/images/control-plane/Dockerfile`, los `@import` de `@atenea/ui-tokens` en `apps/desktop/app/styles.css` y `apps/site/src/styles/global.css`, `scripts/mobile/*.sh`.
-- [ ] Renombrar variables de build y pruebas (`ATENEA_BUILD_COMMIT`, `ATENEA_VERSION`, `ATENEA_BIN_DIR`, `ATENEA_WINTUN_DLL` en CI, `ATENEA_TEST_DATABASE_URL`, `ATENEA_REGENERATE_IDENTITY`, `ATENEA_LOAD_*`, `ATENEA_SEALED_TEST_CHILD`), etiquetas locales (`scripts/release/build-local.sh`, `scripts/release/bootstrap.sh`), cachés de build de `deploy/images/*/Dockerfile` y los binarios de `crates/testpeer`.
-- [ ] Actualizar READMEs y documentos vivos que citen esos nombres; encoger la lista base de la guardia.
-- [ ] Verificar con `scripts/check.sh` y, para la integración del control plane, `ATENEA_ONE_TEST_DATABASE_URL=… apps/control-plane/tests/run.sh`.
+- [x] Renombrar los paquetes Cargo y sus `[workspace.dependencies]`, y reescribir `use atenea_*` → `use atenea_one_*`. Mantener `[[bin]] name` actuales. Actualizar `scripts/check-pure-crates.py`, `scripts/check.sh` (clippy de `atenea-one-windows`), `deny.toml` si nombra crates y `.github/workflows/*.yml`.
+- [x] Renombrar los paquetes npm `@atenea/*` (salvo `@atenea/mobile`) y sus filtros: `scripts/check.sh`, `.github/workflows/pages.yml`, `.github/workflows/release.yml`, `deploy/images/control-plane/Dockerfile`, los `@import` de `@atenea/ui-tokens` en `apps/desktop/app/styles.css` y `apps/site/src/styles/global.css`, `scripts/mobile/*.sh`.
+- [x] Renombrar variables de build y pruebas (`ATENEA_BUILD_COMMIT`, `ATENEA_VERSION`, `ATENEA_BIN_DIR`, `ATENEA_WINTUN_DLL` en CI, `ATENEA_TEST_DATABASE_URL`, `ATENEA_REGENERATE_IDENTITY`, `ATENEA_LOAD_*`, `ATENEA_SEALED_TEST_CHILD`), etiquetas locales (`scripts/release/build-local.sh`, `scripts/release/bootstrap.sh`), cachés de build de `deploy/images/*/Dockerfile` y los binarios de `crates/testpeer`.
+  - `ATENEA_WINTUN_DLL` la lee el túnel en ejecución: pasa a la fase 3 con las demás de operador. `ATENEA_VERSION` y `ATENEA_BUILD` de `apps/ios` y `scripts/mobile/ios-build.sh` se quedan para el cambio móvil. El secreto `ATENEA_RELEASE_ED25519_PEM` del environment de GitHub queda en la lista de permitidos (cambiarlo es un ajuste del repositorio).
+  - Las pruebas de `tests/stack` que compilan una revisión anterior (`rollback-0045.sh`, `upgrade.sh`) eligen el nombre del paquete según la revisión; las `rollback-00xx` más antiguas solo valen para su época y no se adaptan (solo cambian sus variables y etiquetas).
+- [x] Actualizar READMEs y documentos vivos que citen esos nombres; encoger la lista base de la guardia.
+  - Los informes de ejecuciones pasadas (`caidas-y-leases.md`, `rendimiento-y-presupuestos.md`, `diagnostico-control-plane-escala.md`, `movil-spike-resultados.md` y la evidencia de `stack-produccion.md`) conservan los nombres de su época.
+- [x] Verificar con `scripts/check.sh` y, para la integración del control plane, `ATENEA_ONE_TEST_DATABASE_URL=… apps/control-plane/tests/run.sh`.
+  - `scripts/check.sh` en verde (831 pruebas Rust, panel, sitio y escritorio); `apps/control-plane/tests/run.sh` con PostgreSQL local, 200 pruebas en verde. Guardia: de 5111 a 3552 nombres pendientes. No comprobado aquí: los jobs `macos`, `windows`, `android`, `desktop` e `infra` (solo CI) ni los laboratorios Docker, que necesitan reconstruir sus imágenes y volúmenes con los nombres nuevos (`atenea-one-lab`, `atenea-one-lab-target`, …).
 
 ### Phase 3: variables `ATENEA_ONE_*`
 

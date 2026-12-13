@@ -3,7 +3,7 @@
 #![allow(clippy::unwrap_used, clippy::print_stdout, clippy::print_stderr)] // soporte de pruebas
 mod common;
 
-use atenea_identity::{AgentState, LocalKeys, generate_seed, signing_key, verify_config};
+use atenea_one_identity::{AgentState, LocalKeys, generate_seed, signing_key, verify_config};
 use common::{Device, TestApp, id, now};
 use futures_util::{StreamExt, stream};
 use serde_json::json;
@@ -15,7 +15,7 @@ use uuid::Uuid;
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "requiere PostgreSQL; mide 500 renovaciones firmadas en una sola red"]
 async fn quinientos_dispositivos_renuevan_sin_politicas_por_pareja() {
-    let t = TestApp::new().await.expect("ATENEA_TEST_DATABASE_URL");
+    let t = TestApp::new().await.expect("ATENEA_ONE_TEST_DATABASE_URL");
     let s = t.user().await;
     let org = t.org(&s).await;
     let root = signing_key(generate_seed());

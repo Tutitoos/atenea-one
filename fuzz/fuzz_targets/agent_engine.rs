@@ -43,7 +43,7 @@ mod net {
 }
 /// `sync.rs` arrastra HTTP/ficheros; el motor solo necesita el tipo de metadatos (misma forma).
 mod sync {
-    use atenea_identity::DeviceId;
+    use atenea_one_identity::DeviceId;
     use std::collections::HashMap;
     #[derive(Clone, Default)]
     pub struct PeerMetadata {
@@ -55,8 +55,8 @@ mod sync {
 }
 
 use arbitrary::Unstructured;
-use atenea_crypto::{StaticKeypair, cookie};
-use atenea_identity::{DeviceConfig, DnsConfig, Peer, Prefix, Rule, Selector};
+use atenea_one_crypto::{StaticKeypair, cookie};
+use atenea_one_identity::{DeviceConfig, DnsConfig, Peer, Prefix, Rule, Selector};
 use engine::{Engine, Out};
 use libfuzzer_sys::fuzz_target;
 use relay::RelayKind;
@@ -92,7 +92,10 @@ fn config(own: usize, peer_pub: [u8; 32]) -> DeviceConfig {
         identity_pubkey: [0; 32],
         mtu: 1400,
         tunnel_addrs: vec![IpAddr::V4(tunnel_ip(own))],
-        network_prefixes: vec![Prefix { addr: "10.77.0.0".parse().unwrap(), len: 24 }],
+        network_prefixes: vec![Prefix {
+            addr: "10.77.0.0".parse().unwrap(),
+            len: 24,
+        }],
         peers: vec![Peer {
             device_id: [peer as u8 + 1; 16],
             noise_pubkey: peer_pub,
@@ -100,9 +103,18 @@ fn config(own: usize, peer_pub: [u8; 32]) -> DeviceConfig {
             endpoints: vec![ep(peer)],
             routes: vec![],
         }],
-        rules: vec![Rule { src: Selector::Any, dst: Selector::Any, proto: 0, port_min: 0, port_max: 0 }],
+        rules: vec![Rule {
+            src: Selector::Any,
+            dst: Selector::Any,
+            proto: 0,
+            port_min: 0,
+            port_max: 0,
+        }],
         advertised: vec![],
-        dns: DnsConfig { servers: vec![], domains: vec![] },
+        dns: DnsConfig {
+            servers: vec![],
+            domains: vec![],
+        },
     }
 }
 
@@ -143,7 +155,10 @@ struct World {
 
 impl World {
     fn new() -> World {
-        let keys = [StaticKeypair::from_private(&[0x11; 32]), StaticKeypair::from_private(&[0x22; 32])];
+        let keys = [
+            StaticKeypair::from_private(&[0x11; 32]),
+            StaticKeypair::from_private(&[0x22; 32]),
+        ];
         let cfgs = [config(0, keys[1].public), config(1, keys[0].public)];
         let public = [keys[0].public, keys[1].public];
         let now = Instant::now();
@@ -153,7 +168,15 @@ impl World {
             e.set_cookie_threshold(NonZeroU32::new(1).unwrap());
             e.apply_config(c);
         }
-        World { engines, public, now, unix: [1_000_000; 2], queue: vec![], pending: [vec![], vec![]], counter: 0 }
+        World {
+            engines,
+            public,
+            now,
+            unix: [1_000_000; 2],
+            queue: vec![],
+            pending: [vec![], vec![]],
+            counter: 0,
+        }
     }
 
     fn lease(&self, i: usize) -> bool {
@@ -168,27 +191,49 @@ impl World {
         for out in outs {
             match out {
                 Out::Udp(addr, dg) => {
-                    assert!(atenea_protocol::parse(&dg).is_ok(), "datagrama emitido inválido");
+                    assert!(
+                        atenea_one_protocol::parse(&dg).is_ok(),
+                        "datagrama emitido inválido"
+                    );
                     match (0..2).find(|&j| j != from && ep(j) == addr) {
-                        Some(to) => self.queue.push(InFlight { to, via: Via::Direct, bytes: dg }),
+                        Some(to) => self.queue.push(InFlight {
+                            to,
+                            via: Via::Direct,
+                            bytes: dg,
+                        }),
                         None => to_others += dg.len(),
                     }
                 }
-                Out::Relay { relay_id, kind, dg, .. } => {
-                    assert!(atenea_protocol::parse(&dg).is_ok(), "datagrama relay emitido inválido");
-                    self.queue.push(InFlight { to: 1 - from, via: Via::Relay(relay_id, kind), bytes: dg });
+                Out::Relay {
+                    relay_id, kind, dg, ..
+                } => {
+                    assert!(
+                        atenea_one_protocol::parse(&dg).is_ok(),
+                        "datagrama relay emitido inválido"
+                    );
+                    self.queue.push(InFlight {
+                        to: 1 - from,
+                        via: Via::Relay(relay_id, kind),
+                        bytes: dg,
+                    });
                 }
                 Out::Tun(pkt) => {
                     assert!(had_lease, "entrega a la TUN sin lease vigente");
                     let sent = &mut self.pending[1 - from];
                     let at = sent.iter().position(|p| *p == pkt);
-                    assert!(at.is_some(), "TUN recibió un paquete que el par no envió (o repetido)");
+                    assert!(
+                        at.is_some(),
+                        "TUN recibió un paquete que el par no envió (o repetido)"
+                    );
                     sent.swap_remove(at.unwrap());
                 }
             }
         }
         if let Some(n) = input {
-            assert!(to_others <= n, "respuesta de {to_others} bytes a un origen que no es el par ante una entrada de {n}");
+            assert!(
+                to_others <= n,
+                "respuesta de {to_others} bytes a un origen que no es el par ante una entrada de {n}"
+            );
         }
     }
 
@@ -197,7 +242,14 @@ impl World {
         let (lease, input) = (self.lease(to), item.bytes.len());
         let outs = match item.via {
             Via::Direct => self.engines[to].on_udp(ep(1 - to), &item.bytes, now, unix),
-            Via::Relay(relay_id, kind) => self.engines[to].on_relay_rx(&[(1 - to) as u8 + 1; 16], relay_id, kind, &item.bytes, now, unix),
+            Via::Relay(relay_id, kind) => self.engines[to].on_relay_rx(
+                &[(1 - to) as u8 + 1; 16],
+                relay_id,
+                kind,
+                &item.bytes,
+                now,
+                unix,
+            ),
         };
         self.absorb(to, outs, lease, Some(input));
     }
@@ -206,7 +258,10 @@ impl World {
         let lease = self.lease(i);
         let outs = self.engines[i].on_tick(self.now, self.unix[i]);
         if !lease {
-            assert!(outs.iter().all(|o| !matches!(o, Out::Tun(_))), "tick sin lease entregó a la TUN");
+            assert!(
+                outs.iter().all(|o| !matches!(o, Out::Tun(_))),
+                "tick sin lease entregó a la TUN"
+            );
         }
         self.absorb(i, outs, lease, None);
         let _ = self.engines[i].status(self.now, self.unix[i]);
@@ -223,7 +278,8 @@ fuzz_target!(|data: &[u8]| {
         match u.int_in_range(0..=11u8).unwrap_or(0) {
             // Avance del reloj monotónico y de pared (el lease puede caducar y recuperarse).
             0 | 1 => {
-                let secs = [0, 1, 1, 5, 20, 100, 200, 130_000][u.int_in_range(0..=7usize).unwrap_or(0)];
+                let secs =
+                    [0, 1, 1, 5, 20, 100, 200, 130_000][u.int_in_range(0..=7usize).unwrap_or(0)];
                 let millis = u.int_in_range(0..=999u64).unwrap_or(0);
                 w.now += Duration::from_millis(secs * 1000 + millis);
                 let side = u.int_in_range(0..=2usize).unwrap_or(0);
@@ -247,7 +303,11 @@ fuzz_target!(|data: &[u8]| {
                 let lease = w.lease(from);
                 let outs = w.engines[from].on_tun(&pkt, w.now, w.unix[from]);
                 if !lease {
-                    assert!(outs.iter().all(|o| !matches!(o, Out::Udp(..) | Out::Relay { .. })), "TUN sin lease emitió tráfico");
+                    assert!(
+                        outs.iter()
+                            .all(|o| !matches!(o, Out::Udp(..) | Out::Relay { .. })),
+                        "TUN sin lease emitió tráfico"
+                    );
                 } else {
                     w.pending[from].push(pkt);
                 }
@@ -269,7 +329,11 @@ fuzz_target!(|data: &[u8]| {
                     (Via::Direct, false) => Via::Direct,
                     (Via::Relay(id, k), false) => Via::Relay(*id, *k),
                 };
-                let copy = InFlight { to: src.to, via, bytes: src.bytes.clone() };
+                let copy = InFlight {
+                    to: src.to,
+                    via,
+                    bytes: src.bytes.clone(),
+                };
                 w.deliver(copy);
             }
             // Corrupción de un byte y entrega.
@@ -292,7 +356,11 @@ fuzz_target!(|data: &[u8]| {
                 if invalid_mac1 {
                     bytes[114] ^= 1;
                 }
-                let from = if u.arbitrary::<bool>().unwrap_or(false) { ep(1 - to) } else { "203.0.113.9:4000".parse().unwrap() };
+                let from = if u.arbitrary::<bool>().unwrap_or(false) {
+                    ep(1 - to)
+                } else {
+                    "203.0.113.9:4000".parse().unwrap()
+                };
                 for _ in 0..2 {
                     let outs = w.engines[to].on_udp(from, &bytes, w.now, w.unix[to]);
                     if invalid_mac1 {
@@ -302,10 +370,36 @@ fuzz_target!(|data: &[u8]| {
                 }
             }
             // Respuesta de cookie cifrada para un INIT pendiente, válida o con tag corrupto.
-            10 if w.queue.iter().any(|item| matches!(atenea_protocol::parse(&item.bytes), Ok(atenea_protocol::Packet::Init { .. }))) => {
-                let item = w.queue.iter().find(|item| matches!(atenea_protocol::parse(&item.bytes), Ok(atenea_protocol::Packet::Init { .. }))).unwrap();
-                let atenea_protocol::Packet::Init { sender_index, .. } = atenea_protocol::parse(&item.bytes).unwrap() else { unreachable!() };
-                let mut bytes = cookie::seal_reply(sender_index, &w.public[item.to], item.bytes[114..130].try_into().unwrap(), &[0x55; 16]).unwrap().to_vec();
+            10 if w.queue.iter().any(|item| {
+                matches!(
+                    atenea_one_protocol::parse(&item.bytes),
+                    Ok(atenea_one_protocol::Packet::Init { .. })
+                )
+            }) =>
+            {
+                let item = w
+                    .queue
+                    .iter()
+                    .find(|item| {
+                        matches!(
+                            atenea_one_protocol::parse(&item.bytes),
+                            Ok(atenea_one_protocol::Packet::Init { .. })
+                        )
+                    })
+                    .unwrap();
+                let atenea_one_protocol::Packet::Init { sender_index, .. } =
+                    atenea_one_protocol::parse(&item.bytes).unwrap()
+                else {
+                    unreachable!()
+                };
+                let mut bytes = cookie::seal_reply(
+                    sender_index,
+                    &w.public[item.to],
+                    item.bytes[114..130].try_into().unwrap(),
+                    &[0x55; 16],
+                )
+                .unwrap()
+                .to_vec();
                 if u.arbitrary::<bool>().unwrap_or(false) {
                     bytes[61] ^= 1;
                 }
@@ -313,22 +407,44 @@ fuzz_target!(|data: &[u8]| {
                     Via::Direct => Via::Direct,
                     Via::Relay(id, kind) => Via::Relay(id, kind),
                 };
-                w.deliver(InFlight { to: 1 - item.to, via, bytes });
+                w.deliver(InFlight {
+                    to: 1 - item.to,
+                    via,
+                    bytes,
+                });
             }
             // Mismo relay para UDP/TLS; otro ID prueba el aislamiento de cookies.
             11 => {
                 let side = u.int_in_range(0..=1usize).unwrap_or(0);
-                let relay_id = if u.arbitrary::<bool>().unwrap_or(false) { [0x32; 16] } else { RELAY };
-                let kind = if u.arbitrary::<bool>().unwrap_or(false) { RelayKind::Tls } else { RelayKind::Udp };
+                let relay_id = if u.arbitrary::<bool>().unwrap_or(false) {
+                    [0x32; 16]
+                } else {
+                    RELAY
+                };
+                let kind = if u.arbitrary::<bool>().unwrap_or(false) {
+                    RelayKind::Tls
+                } else {
+                    RelayKind::Udp
+                };
                 let ready = u.arbitrary::<bool>().unwrap_or(false);
-                let outs = w.engines[side].set_relay_ready(&[(1 - side) as u8 + 1; 16], relay_id, kind, ready, w.now);
+                let outs = w.engines[side].set_relay_ready(
+                    &[(1 - side) as u8 + 1; 16],
+                    relay_id,
+                    kind,
+                    ready,
+                    w.now,
+                );
                 w.absorb(side, outs, w.lease(side), None);
             }
             // Basura de un origen cualquiera (incluida la dirección real del par).
             _ => {
                 let to = u.int_in_range(0..=1usize).unwrap_or(0);
                 let from = u.int_in_range(0..=2usize).unwrap_or(0);
-                let from: SocketAddr = if from < 2 { ep(from) } else { "203.0.113.9:4000".parse().unwrap() };
+                let from: SocketAddr = if from < 2 {
+                    ep(from)
+                } else {
+                    "203.0.113.9:4000".parse().unwrap()
+                };
                 let n = u.int_in_range(0..=200usize).unwrap_or(0);
                 let bytes: Vec<u8> = (0..n).map(|_| u.arbitrary::<u8>().unwrap_or(0)).collect();
                 let lease = w.lease(to);

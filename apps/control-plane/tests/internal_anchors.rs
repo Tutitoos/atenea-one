@@ -5,8 +5,8 @@
 //! distintos del público, con secreto Bearer; el router público no la sirve nunca.
 mod common;
 
-use atenea_control_plane::{AppState, config::Config, internal};
-use atenea_identity::{generate_seed, signing_key};
+use atenea_one_control_plane::{AppState, config::Config, internal};
+use atenea_one_identity::{generate_seed, signing_key};
 use axum::{
     body::{Body, to_bytes},
     http::{Request, StatusCode},

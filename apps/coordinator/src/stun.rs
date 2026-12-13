@@ -1,7 +1,7 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
 use crate::{config::Config, rate::Rates};
-use atenea_nat_traversal::{Message, encode_binding_success, looks_like_stun, parse};
+use atenea_one_nat_traversal::{Message, encode_binding_success, looks_like_stun, parse};
 use std::{
     io,
     net::IpAddr,
@@ -79,7 +79,7 @@ pub async fn bind(config: &Config) -> io::Result<[UdpSocket; 2]> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use atenea_nat_traversal::encode_binding_request;
+    use atenea_one_nat_traversal::encode_binding_request;
     use std::time::Duration;
     #[tokio::test]
     async fn udp_binding_garbage_and_shared_rate_limit() {

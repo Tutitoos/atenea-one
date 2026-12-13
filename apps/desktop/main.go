@@ -60,7 +60,7 @@ func main() {
 		Mac: application.MacOptions{ActivationPolicy: application.ActivationPolicyAccessory},
 	})
 
-	smoke := os.Getenv("ATENEA_SMOKE") == "1"
+	smoke := os.Getenv("ATENEA_ONE_SMOKE") == "1"
 	// Primera ejecución del usuario (ADR-021): se abre la ventana una vez; en macOS, sin Dock, sería lo único que
 	// delata que la aplicación arrancó. El humo no toca la carpeta de configuración real.
 	first := !smoke && core.ClaimFirstRun()

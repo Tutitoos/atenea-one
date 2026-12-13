@@ -47,7 +47,7 @@ pub async fn create_invitation(
     valid_role(&b.role)?;
     let token = format!(
         "atinv_{}",
-        URL_SAFE_NO_PAD.encode(atenea_identity::generate_seed())
+        URL_SAFE_NO_PAD.encode(atenea_one_identity::generate_seed())
     );
     let (id, expires) = (
         Uuid::now_v7(),

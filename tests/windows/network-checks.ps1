@@ -284,12 +284,12 @@ trust_anchor = "$anchor"
     Invoke-Cli network join $accCode --yes --insecure-http --name equipo-prueba | Out-Null
     Push-Location (Join-Path $repo 'apps\desktop')
     try {
-        $env:ATENEA_ACCEPTANCE_NETWORK = $acc.Id
+        $env:ATENEA_ONE_ACCEPTANCE_NETWORK = $acc.Id
         $previous = $ErrorActionPreference
         $ErrorActionPreference = 'Continue'
         try { $goOut = & go test ./internal/backend -run TestWindowsElevationAcceptance -count=1 -v 2>&1 | Out-String; $goCode = $LASTEXITCODE } finally { $ErrorActionPreference = $previous }
     } finally {
-        Remove-Item Env:ATENEA_ACCEPTANCE_NETWORK -ErrorAction SilentlyContinue
+        Remove-Item Env:ATENEA_ONE_ACCEPTANCE_NETWORK -ErrorAction SilentlyContinue
         Pop-Location
     }
     Assert-True ($goCode -eq 0 -and $goOut -match 'PASS: TestWindowsElevationAcceptance') "go test: $goOut"

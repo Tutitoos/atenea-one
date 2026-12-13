@@ -1,8 +1,8 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
-//! Órdenes de alta de la CLI. La lógica está en `atenea-enroll`.
-use atenea_crypto::hex;
-use atenea_enroll::{
+//! Órdenes de alta de la CLI. La lógica está en `atenea-one-enroll`.
+use atenea_one_crypto::hex;
+use atenea_one_enroll::{
     ConfigParams, Coordinator, bundle, fetch_relay_ca, insert_coordinator, parse_join, register,
     render,
 };
@@ -116,13 +116,13 @@ pub fn agent_config(mut args: AgentConfigArgs) -> Result<(), String> {
     if let (Some(c), Some(pem)) = (coordinator.as_mut(), ca) {
         // La CA verificada queda junto a las claves del dispositivo, con permisos privados.
         let path = args.dir.join("relay-ca.pem");
-        atenea_enroll::write_secret(&path, pem.trim_end())?;
+        atenea_one_enroll::write_secret(&path, pem.trim_end())?;
         c.relay_ca = Some(path);
     }
     if let Some(c) = &coordinator {
         insert_coordinator(&mut table, &join.url, c, args.insecure_http)?;
     }
-    atenea_enroll::write_secret(
+    atenea_one_enroll::write_secret(
         &args.out,
         &toml::to_string(&table).map_err(|e| e.to_string())?,
     )
@@ -254,7 +254,7 @@ mod agent_config_coordinator_tests {
     fn setup(tag: &str, url: &str) -> (PathBuf, String) {
         let root = std::env::temp_dir().join(format!("atenea-cfg-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
-        atenea_enroll::device_create(&root.join("device")).unwrap();
+        atenea_one_enroll::device_create(&root.join("device")).unwrap();
         let join = format!(
             r#"{{"url":"{url}","network_id":"00112233-4455-6677-8899-aabbccddeeff","root_anchor":"{}"}}"#,
             "01".repeat(32)

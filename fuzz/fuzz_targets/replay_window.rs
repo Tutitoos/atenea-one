@@ -3,7 +3,7 @@
 //! Secuencia arbitraria de contadores contra un modelo exacto (aceptado ⇔ no visto y dentro de ventana).
 #![no_main]
 use arbitrary::Unstructured;
-use atenea_crypto::replay::{ReplayWindow, WINDOW};
+use atenea_one_crypto::replay::{ReplayWindow, WINDOW};
 use libfuzzer_sys::fuzz_target;
 use std::collections::BTreeSet;
 
@@ -15,7 +15,9 @@ fuzz_target!(|data: &[u8]| {
     // Cada operación: modo + desplazamiento; cubre borde de ventana, saltos grandes y u64::MAX.
     // `arbitrary` devuelve ceros al agotarse la entrada: hay que parar explícitamente.
     while !u.is_empty() {
-        let Ok((mode, off)) = u.arbitrary::<(u8, u16)>() else { break };
+        let Ok((mode, off)) = u.arbitrary::<(u8, u16)>() else {
+            break;
+        };
         let off = u64::from(off);
         let m = max.unwrap_or(0);
         let c = match mode % 6 {

@@ -1,7 +1,7 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, ApiError, result, type Model } from '@atenea/api-client';
+import { api, ApiError, result, type Model } from '@atenea-one/api-client';
 import { ActionForm, ConfirmDialog, CopyButton, Dialog, RunButton, ShortId, Status } from './ui';
 import { endpointsSchema, nameSchema, noteSchema } from './domain';
 import { Author, Delegation } from './device-grants';

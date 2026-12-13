@@ -1,7 +1,7 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
 use crate::{AppState, api::ApiError};
-use atenea_identity::{
+use atenea_one_identity::{
     AdvertisedRoute, DeviceConfig, DnsConfig, IssuerCert, MAX_PEERS, MAX_RULES, MAX_V3_PEERS,
     MAX_V3_RULES, Peer, Prefix, Rule, Selector, api_auth,
 };
@@ -82,7 +82,7 @@ pub async fn load_devices(c: &mut PgConnection, net: Uuid) -> Result<Vec<Device>
                 .try_into()
                 .map_err(|_| ApiError::internal())?,
             addrs: addrs.remove(&id).unwrap_or_default(),
-            endpoints: atenea_nat_traversal::sanitize_candidates(
+            endpoints: atenea_one_nat_traversal::sanitize_candidates(
                 serde_json::from_value::<Vec<SocketAddr>>(r.get("endpoints"))
                     .map_err(|_| ApiError::internal())?,
                 4,
@@ -637,7 +637,7 @@ async fn respond(
         let info = serde_json::json!({
             "control_plane": {
                 "version": env!("CARGO_PKG_VERSION"),
-                "commit": option_env!("ATENEA_BUILD_COMMIT").unwrap_or("unknown"),
+                "commit": option_env!("ATENEA_ONE_BUILD_COMMIT").unwrap_or("unknown"),
             },
             "server_time_unix": crate::api::now(),
             "issuer_cert_not_after_unix": expires,
@@ -730,8 +730,8 @@ async fn respond(
     if cfg.wire_version() == 3 && !own.config_v3 {
         return Err(ApiError::conflict("config_v3_required").with_device(dev));
     }
-    let file =
-        atenea_identity::issue_config(&s.issuer, &cert, &cfg).map_err(|_| ApiError::internal())?;
+    let file = atenea_one_identity::issue_config(&s.issuer, &cert, &cfg)
+        .map_err(|_| ApiError::internal())?;
     let hash = Sha256::digest(&file);
     sqlx::query("INSERT INTO configuration_versions(device_id,version,config_hash,not_before,not_after,issuer_serial) VALUES($1,$2,$3,to_timestamp($4),to_timestamp($5),$6)").bind(dev).bind(version).bind(hash.as_slice()).bind(now as f64).bind(end as f64).bind(cert.issuer_serial as i64).execute(&mut *tx).await?;
     sqlx::query("UPDATE devices SET last_config_at=now() WHERE id=$1")
@@ -755,11 +755,11 @@ async fn respond(
         .await?;
     }
     tx.commit().await?;
-    atenea_observability::event(
+    atenea_one_observability::event(
         if last.is_some() {
-            atenea_observability::Event::LeaseRenewed
+            atenea_one_observability::Event::LeaseRenewed
         } else {
-            atenea_observability::Event::LeaseIssued
+            atenea_one_observability::Event::LeaseIssued
         },
         1,
     );

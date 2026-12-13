@@ -7,7 +7,7 @@
 # `auto_connect_on_approval`, que la 0.1.42 ya lee por ADR-031), no conoce el endpoint nuevo, aprueba dispositivos con su
 # regla, y que al volver a subir la acción sigue funcionando.
 #
-# N es el tag v0.1.42 y N+1 una revisión con ADR-034 (`ATENEA_NEXT_REF`, por defecto HEAD). Compila los dos control plane en
+# N es el tag v0.1.42 y N+1 una revisión con ADR-034 (`ATENEA_ONE_NEXT_REF`, por defecto HEAD). Compila los dos control plane en
 # el anfitrión y usa solo PostgreSQL 17 en Docker, con datos sintéticos y los binarios reales.
 # Requiere docker, cargo, python3 y un openssl con Ed25519.
 set -euo pipefail
@@ -16,13 +16,13 @@ cd "$ROOT"
 umask 077
 START=$SECONDS
 RUN="atenea-rollback-0043-$$"
-PREVIOUS_TAG=${ATENEA_PREVIOUS_TAG:-v0.1.42}
-NEXT_REF=${ATENEA_NEXT_REF:-HEAD}
+PREVIOUS_TAG=${ATENEA_ONE_PREVIOUS_TAG:-v0.1.42}
+NEXT_REF=${ATENEA_ONE_NEXT_REF:-HEAD}
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/atenea-rollback-0043.XXXXXX")
 TMP=$(cd "$TMP" && pwd -P)
 PG=$RUN-pg
-PORT=${ATENEA_ROLLBACK_PG_PORT:-54180}
-CP_PORT=${ATENEA_ROLLBACK_CP_PORT:-54181}
+PORT=${ATENEA_ONE_ROLLBACK_PG_PORT:-54180}
+CP_PORT=${ATENEA_ONE_ROLLBACK_CP_PORT:-54181}
 TARGET=${CARGO_TARGET_DIR:-$ROOT/target}
 POSTGRES_IMAGE=postgres:17@sha256:b8faeff7712663c2773a190181e1246e37e364b887611c04658c28b44e2408fe
 CP_PID=
@@ -85,7 +85,7 @@ sql() { docker exec -i "$PG" psql -X -U postgres -d atenea -v ON_ERROR_STOP=1 -A
 cp_vars=(ATENEA_CP_ISSUER_KEY_FILE="$TMP/issuer.key" ATENEA_CP_LISTEN="127.0.0.1:$CP_PORT"
   ATENEA_CP_PUBLIC_URL=https://control.example.invalid ATENEA_CP_APPLICATION_ROLE=atenea_app
   ATENEA_CP_ROOT_WRAP_KEY_FILE="$TMP/wrap.key" ATENEA_CP_REGISTRATION_OPEN=true
-  RUST_LOG=atenea_control_plane=info)
+  RUST_LOG=atenea_one_control_plane=info)
 migrate() { env "${cp_vars[@]}" ATENEA_CP_DATABASE_URL="postgres://postgres:$PG_PASSWORD@127.0.0.1:$PORT/atenea" "$1" --migrate; }
 start() {
   env "${cp_vars[@]}" ATENEA_CP_DATABASE_URL="postgres://atenea_app:$APP_PASSWORD@127.0.0.1:$PORT/atenea" "$1" > "$TMP/cp.log" 2>&1 &

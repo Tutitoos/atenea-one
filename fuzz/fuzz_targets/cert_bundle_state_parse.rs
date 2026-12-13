@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Parsers de `IssuerCert`, `DeviceBundle` y `AgentState`: nunca pánico; lo aceptado se re-codifica idéntico.
 #![no_main]
-use atenea_identity::{AgentState, DeviceBundle, IssuerCert};
+use atenea_one_identity::{AgentState, DeviceBundle, IssuerCert};
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {

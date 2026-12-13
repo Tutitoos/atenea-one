@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { api, ApiError, result, type Model } from '@atenea/api-client';
+import { api, ApiError, result, type Model } from '@atenea-one/api-client';
 import { Field, PageHeader, QueryAnnouncements, RunButton, Select, Status, StatusBadge, UpdatedIndicator } from './ui';
 import { CreateOrganization, Organizations } from './organizations';
 import { Breadcrumbs } from './breadcrumbs';

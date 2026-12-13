@@ -32,13 +32,13 @@ export default [
   { files: ['**/*.{ts,tsx}'], languageOptions: { globals: browserGlobals } },
   { files: ['**/*.tsx'], plugins: { 'jsx-a11y': a11y }, rules: a11y.flatConfigs.recommended.rules },
   { files: ['scripts/*.mjs'], languageOptions: { globals: { process: 'readonly' } } },
-  // Convenciones del panel. Las llamadas a la API pasan por `@atenea/api-client` (CSRF, errores y 401 en un solo sitio).
+  // Convenciones del panel. Las llamadas a la API pasan por `@atenea-one/api-client` (CSRF, errores y 401 en un solo sitio).
   {
     files: ['app/**/*.{ts,tsx}'],
     // accounts.tsx: sin sesión no hay CSRF y esas rutas no pasan por el cliente (ver su comentario).
     ignores: ['app/**/*.test.{ts,tsx}', 'app/accounts.tsx'],
     rules: {
-      'no-restricted-globals': ['error', { name: 'fetch', message: 'Usa el cliente de @atenea/api-client en lugar de fetch directo.' }],
+      'no-restricted-globals': ['error', { name: 'fetch', message: 'Usa el cliente de @atenea-one/api-client en lugar de fetch directo.' }],
     },
   },
   // Ya se cumplen en todo el panel (0 infracciones al activarlas): se fijan para que no se pierdan.

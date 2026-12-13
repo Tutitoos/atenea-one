@@ -7,22 +7,22 @@ Este documento describe un **arnés ejecutable**, no resultados medidos. No se h
 - `tests/load/stack.sh control` reutiliza el stack de producción, el override de `tests/stack`, bootstrap/migraciones y el runner local. Los contenedores tienen prefijo `atenea-load-`, las redes son internas y no se publican puertos del host. Se comprueban imágenes locales; no se permite descargar imágenes ni dependencias durante la carga.
 - `tests/load/control.sh` es el entrypoint **dentro** del runner. No llama Docker. Ejecuta perfiles secuencialmente y conserva JSONL y stderr separados incluso si una fase falla. Un error de una fase hace que el resultado global sea no cero, pero no evita intentar las siguientes fases alcanzables.
 - `tests/load/control.py` usa Python estándar, HTTP real, PostgreSQL real mediante `psql`, long-polls reales y WebSocket RFC 6455 real. No simula respuestas de los servicios.
-- `atenea-load-sign`, binario de `atenea-testpeer`, reutiliza `atenea-identity` para bundles, certificados, configuración y cabeceras AtDevice. La generación verifica sus propios bundles/configuraciones con la biblioteca del producto. Las firmas de carga se sirven por procesos persistentes, uno por worker Python, no mediante un proceso OpenSSL por petición.
+- `atenea-one-load-sign`, binario de `atenea-one-testpeer`, reutiliza `atenea-one-identity` para bundles, certificados, configuración y cabeceras AtDevice. La generación verifica sus propios bundles/configuraciones con la biblioteca del producto. Las firmas de carga se sirven por procesos persistentes, uno por worker Python, no mediante un proceso OpenSSL por petición.
 
 ## Prerrequisitos reales
 
 1. Imágenes locales del stack enumeradas por `tests/load/stack.sh`, incluidas PostgreSQL 17, control-plane, coordinator y runner. Las imágenes del producto deben corresponder al código que se quiere medir.
-2. Volumen local `atenea-lab-target` con los ejecutables Linux release actualizados del producto y helper `tests/load/results/bin/atenea-load-sign`, montado en `/load-bin` y disponible por `PATH` en el runner. También puede señalarse otra ruta con `ATENEA_LOAD_SIGNER`. Compilarlo es un paso **previo y autorizado por el operador**, no parte del ensayo; no se escribe en el caché protegido durante la carga:
+2. Volumen local `atenea-one-lab-target` con los ejecutables Linux release actualizados del producto y helper `tests/load/results/bin/atenea-load-sign`, montado en `/load-bin` y disponible por `PATH` en el runner. También puede señalarse otra ruta con `ATENEA_ONE_LOAD_SIGNER`. Compilarlo es un paso **previo y autorizado por el operador**, no parte del ensayo; no se escribe en el caché protegido durante la carga:
 
    ```sh
    # En el entorno Linux de compilación ya preparado, sin descargas:
-   cargo build --offline --release -p atenea-testpeer --bin atenea-load-sign
+   cargo build --offline --release -p atenea-one-testpeer --bin atenea-one-load-sign
    ```
 
-   El helper usa `ed25519-dalek` ya existente en el workspace, declarado directamente en `atenea-testpeer` y en su entrada del lockfile.
+   El helper usa `ed25519-dalek` ya existente en el workspace, declarado directamente en `atenea-one-testpeer` y en su entrada del lockfile.
 3. El runner necesita Python 3, `psql` y la libc/bibliotecas del binario compilado. La imagen del laboratorio de red instala Python y PostgreSQL client; no se instalan paquetes desde el arnés.
 4. Base de datos **desechable y ya migrada**, y conexión administrativa `DATABASE_URL` solo de laboratorio. El servicio sigue usando su rol restringido habitual. Sembrar/borrar fixtures no debe ejecutarse contra producción.
-5. Raíz y emisor exclusivos del laboratorio, montados en lectura: `ATENEA_LOAD_ROOT_KEY=/runtime/offline/root.key` y `ATENEA_LOAD_ISSUER_KEY=/runtime/secrets/issuer.key`. El coordinator debe confiar en esa raíz y el control-plane debe usar ese emisor. No se cambia el ancla ni se desactiva la verificación TLS. Sin estas variables, el helper también puede generar claves nuevas para un ensayo manual, pero los servicios deberán configurarse expresamente con ellas.
+5. Raíz y emisor exclusivos del laboratorio, montados en lectura: `ATENEA_ONE_LOAD_ROOT_KEY=/runtime/offline/root.key` y `ATENEA_ONE_LOAD_ISSUER_KEY=/runtime/secrets/issuer.key`. El coordinator debe confiar en esa raíz y el control-plane debe usar ese emisor. No se cambia el ancla ni se desactiva la verificación TLS. Sin estas variables, el helper también puede generar claves nuevas para un ensayo manual, pero los servicios deberán configurarse expresamente con ellas.
 
 ## Ejecución secuencial
 
@@ -57,24 +57,24 @@ export LOAD_CONTROL_WS=64
 bash /src/tests/load/control.sh
 ```
 
-`control.sh` acepta además `LOAD_CONTROL_OUT`, `LOAD_CONTROL_PER_NETWORK` (128), `LOAD_CONTROL_EVENTS` (10080/red), `LOAD_CONTROL_RATE` (solo tráfico coordinator, por defecto aproximadamente 2 solicitudes/s/red), `LOAD_CONTROL_POLL_CAPACITY` (256, debe coincidir con el servidor) y `ATENEA_LOAD_SIGNER` (ruta del helper). `LOAD_CONTROL_OUT` debe ser nuevo. Si se ejecuta vía host, las variables deben reenviarse al runner por `stack.sh`; no basta con definirlas en el host cuando no estén en su lista de reenvío.
+`control.sh` acepta además `LOAD_CONTROL_OUT`, `LOAD_CONTROL_PER_NETWORK` (128), `LOAD_CONTROL_EVENTS` (10080/red), `LOAD_CONTROL_RATE` (solo tráfico coordinator, por defecto aproximadamente 2 solicitudes/s/red), `LOAD_CONTROL_POLL_CAPACITY` (256, debe coincidir con el servidor) y `ATENEA_ONE_LOAD_SIGNER` (ruta del helper). `LOAD_CONTROL_OUT` debe ser nuevo. Si se ejecuta vía host, las variables deben reenviarse al runner por `stack.sh`; no basta con definirlas en el host cuando no estén en su lista de reenvío.
 
 Ejemplos de fases individuales sobre fixtures existentes, **una tras otra**:
 
 ```sh
 python3 /src/tests/load/control.py self-check
 python3 /src/tests/load/control.py coordinator --fixtures /results/control/fixtures-1000 \
-  --signer atenea-load-sign --url "$COORD_URL" \
+  --signer atenea-one-load-sign --url "$COORD_URL" \
   --concurrency 200 --duration 60 --rate 16
 python3 /src/tests/load/control.py control-plane --fixtures /results/control/fixtures-1000 \
-  --signer atenea-load-sign --url "$CP_URL" \
+  --signer atenea-one-load-sign --url "$CP_URL" \
   --workload read --concurrency 50 --duration 60
 # Esperar 65 s antes de otra fase firmada.
 python3 /src/tests/load/control.py control-plane --fixtures /results/control/fixtures-1000 \
-  --signer atenea-load-sign --url "$CP_URL" \
+  --signer atenea-one-load-sign --url "$CP_URL" \
   --workload issuance --concurrency 200 --duration 60
 python3 /src/tests/load/control.py websocket --fixtures /results/control/fixtures-1000 \
-  --signer atenea-load-sign --url "$CP_URL" \
+  --signer atenea-one-load-sign --url "$CP_URL" \
   --origin https://panel.stack.test --connections 64 --duration 60
 ```
 

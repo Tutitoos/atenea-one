@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // ADR-026, fase 5: permisos de administración delegada de un dispositivo.
 import { useState } from 'react';
-import { api, type Model } from '@atenea/api-client';
+import { api, type Model } from '@atenea-one/api-client';
 import { Button, ConfirmDialog, Dialog, ShortId } from './ui';
 import { errorText } from './domain';
 

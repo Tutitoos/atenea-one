@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Hasta implementar el backend real, ninguna operación del host aparenta éxito.
 use super::HostNetwork;
-use atenea_identity::{AdvertisedRoute, DnsConfig, Prefix};
+use atenea_one_identity::{AdvertisedRoute, DnsConfig, Prefix};
 use std::net::{IpAddr, SocketAddr};
 
 #[derive(Default)]

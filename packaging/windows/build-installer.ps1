@@ -25,7 +25,7 @@ $work = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
 New-Item -ItemType Directory -Path $work | Out-Null
 try {
     & (Join-Path $PSScriptRoot 'get-wintun.ps1') -Destination $work
-    $commit = if ($env:ATENEA_BUILD_COMMIT) { $env:ATENEA_BUILD_COMMIT } else { 'unknown' }
+    $commit = if ($env:ATENEA_ONE_BUILD_COMMIT) { $env:ATENEA_ONE_BUILD_COMMIT } else { 'unknown' }
     $info = Join-Path $work 'BUILD-INFO.json'
     @{ commit = $commit; version = $Version } | ConvertTo-Json | Set-Content -Encoding utf8 $info
     # Sin «setup», «install» ni «update» en el nombre: Windows aplica a esos ejecutables heurísticas de compatibilidad.

@@ -6,7 +6,7 @@
 //! 36 (sin TLV, LOCAL ni UNSPEC); la IP devuelta es la del cuerpo y se consumen exactamente 16 + longitud bytes.
 //! Un rechazo por origen no loopback no lee nada.
 #![no_main]
-use atenea_relay::proxy_v2;
+use atenea_one_relay::proxy_v2;
 use libfuzzer_sys::fuzz_target;
 use std::{
     future::Future,
@@ -31,7 +31,13 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     let loopback = flag & 1 == 0;
-    let source: SocketAddr = if loopback { "127.0.0.1:50000" } else { "192.0.2.7:50000" }.parse().unwrap();
+    let source: SocketAddr = if loopback {
+        "127.0.0.1:50000"
+    } else {
+        "192.0.2.7:50000"
+    }
+    .parse()
+    .unwrap();
     let mut reader = stream;
     let result = run(proxy_v2(&mut reader, source));
     let consumed = stream.len() - reader.len();
@@ -43,17 +49,25 @@ fuzz_target!(|data: &[u8]| {
             match (stream[13], ip) {
                 (0x11, IpAddr::V4(v4)) => {
                     assert_eq!(length, 12);
-                    assert_eq!(v4, Ipv4Addr::new(stream[16], stream[17], stream[18], stream[19]));
+                    assert_eq!(
+                        v4,
+                        Ipv4Addr::new(stream[16], stream[17], stream[18], stream[19])
+                    );
                 }
                 (0x21, IpAddr::V6(v6)) => {
                     assert_eq!(length, 36);
-                    assert_eq!(v6, Ipv6Addr::from(<[u8; 16]>::try_from(&stream[16..32]).unwrap()));
+                    assert_eq!(
+                        v6,
+                        Ipv6Addr::from(<[u8; 16]>::try_from(&stream[16..32]).unwrap())
+                    );
                 }
                 other => panic!("familia y dirección incoherentes: {other:?}"),
             }
             assert_eq!(consumed, 16 + length);
         }
-        Err(_) if !loopback => assert_eq!(consumed, 0, "un origen no loopback no debe leer el flujo"),
+        Err(_) if !loopback => {
+            assert_eq!(consumed, 0, "un origen no loopback no debe leer el flujo")
+        }
         Err(_) => {}
     }
 });

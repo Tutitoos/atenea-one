@@ -274,8 +274,8 @@ fn ask(socket: &Path, request: &str) -> Result<String, String> {
 fn ask(socket: &Path, request: &str) -> Result<String, String> {
     let mut stream = ipc::LocalIpc::connect(socket)?;
     writeln!(stream, "{request}").map_err(|e| e.to_string())?;
-    let line =
-        atenea_windows::pipe_reply(stream, Duration::from_secs(5)).map_err(|e| e.to_string())?;
+    let line = atenea_one_windows::pipe_reply(stream, Duration::from_secs(5))
+        .map_err(|e| e.to_string())?;
     let reply: serde_json::Value =
         serde_json::from_str(&line).map_err(|_| "respuesta IPC vacía o JSON inválido")?;
     if let Some(error) = reply.get("error") {

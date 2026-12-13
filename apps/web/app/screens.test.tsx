@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router';
 import { axe } from 'vitest-axe';
 import { expect, it, vi } from 'vitest';
-import { api } from '@atenea/api-client';
+import { api } from '@atenea-one/api-client';
 import { device } from './device.fixture';
 import { Devices } from './devices';
 import { Enrollment } from './enrollment';

@@ -5,13 +5,13 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 OUT=${LOAD_CONTROL_OUT:-/results/control}
-SIGNER=${ATENEA_LOAD_SIGNER:-$(command -v atenea-load-sign || true)}
+SIGNER=${ATENEA_ONE_LOAD_SIGNER:-$(command -v atenea-one-load-sign || true)}
 : "${DATABASE_URL:?se requiere PostgreSQL desechable migrado (rol administrador)}"
 : "${CP_URL:?URL privada del control-plane}"
 : "${COORD_URL:?URL privada del coordinator}"
-: "${ATENEA_LOAD_ROOT_KEY:?raíz offline exclusiva del laboratorio}"
-: "${ATENEA_LOAD_ISSUER_KEY:?emisor del control-plane de laboratorio}"
-[[ -n "$SIGNER" && -x "$SIGNER" ]] || { echo 'Falta atenea-load-sign compilado offline' >&2; exit 2; }
+: "${ATENEA_ONE_LOAD_ROOT_KEY:?raíz offline exclusiva del laboratorio}"
+: "${ATENEA_ONE_LOAD_ISSUER_KEY:?emisor del control-plane de laboratorio}"
+[[ -n "$SIGNER" && -x "$SIGNER" ]] || { echo 'Falta atenea-one-load-sign compilado offline' >&2; exit 2; }
 command -v psql >/dev/null
 mkdir -p "$OUT"
 umask 077

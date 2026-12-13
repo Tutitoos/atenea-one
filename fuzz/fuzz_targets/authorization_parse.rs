@@ -5,7 +5,7 @@
 //! `ts` sin ceros a la izquierda ni signo, hex de longitud exacta) y, salvo las mayúsculas del hex, el texto de
 //! entrada ES esa representación. Lo canónico vuelve a parsearse al mismo valor.
 #![no_main]
-use atenea_identity::api_auth::parse_authorization;
+use atenea_one_identity::api_auth::parse_authorization;
 use libfuzzer_sys::fuzz_target;
 
 fn hex(b: &[u8]) -> String {
@@ -26,6 +26,10 @@ fuzz_target!(|data: &[u8]| {
         hex(&request.nonce),
         hex(&request.sig)
     );
-    assert_eq!(text.to_ascii_lowercase(), canonical.to_ascii_lowercase(), "dos textos distintos para la misma petición");
+    assert_eq!(
+        text.to_ascii_lowercase(),
+        canonical.to_ascii_lowercase(),
+        "dos textos distintos para la misma petición"
+    );
     assert_eq!(parse_authorization(&canonical).expect("canónico"), request);
 });

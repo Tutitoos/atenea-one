@@ -13,12 +13,12 @@ use serde_json::{Value, json};
 use sqlx::Row;
 use uuid::Uuid;
 
-pub fn prefix(value: &str) -> Result<atenea_identity::Prefix, ApiError> {
+pub fn prefix(value: &str) -> Result<atenea_one_identity::Prefix, ApiError> {
     let n: ipnet::IpNet = value.parse().map_err(|_| ApiError::bad("invalid_route"))?;
     if n.addr() != n.network() {
         return Err(ApiError::bad("invalid_route"));
     }
-    let p = atenea_identity::Prefix {
+    let p = atenea_one_identity::Prefix {
         addr: n.addr(),
         len: n.prefix_len(),
     };
@@ -45,7 +45,7 @@ pub async fn authenticate_as(
     method: &str,
 ) -> Result<(Uuid, Uuid), ApiError> {
     let invalid = || ApiError::new(StatusCode::UNAUTHORIZED, "invalid_signature");
-    let signed = atenea_identity::api_auth::parse_authorization(
+    let signed = atenea_one_identity::api_auth::parse_authorization(
         h.get("authorization")
             .and_then(|v| v.to_str().ok())
             .ok_or_else(invalid)?,
@@ -65,7 +65,7 @@ pub async fn authenticate_as(
         .get::<Vec<u8>, _>("identity_pubkey")
         .try_into()
         .map_err(|_| invalid())?;
-    atenea_identity::api_auth::verify_request(
+    atenea_one_identity::api_auth::verify_request(
         &signed,
         &key,
         method,

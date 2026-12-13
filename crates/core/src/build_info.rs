@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #![allow(clippy::print_stdout, clippy::print_stderr)] // salida de CLI/arranque intencionada
 //! Identidad embebida; una compilación de desarrollo no pretende ser un release.
-pub(crate) const COMMIT: &str = match option_env!("ATENEA_BUILD_COMMIT") {
+pub(crate) const COMMIT: &str = match option_env!("ATENEA_ONE_BUILD_COMMIT") {
     Some(commit) => commit,
     None => "unknown",
 };
@@ -25,7 +25,7 @@ mod tests {
     fn commit_is_embedded() {
         assert_eq!(
             super::COMMIT,
-            option_env!("ATENEA_BUILD_COMMIT").unwrap_or("unknown")
+            option_env!("ATENEA_ONE_BUILD_COMMIT").unwrap_or("unknown")
         );
         assert!(!super::COMMIT.is_empty());
     }

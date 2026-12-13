@@ -281,10 +281,10 @@ mod imp {
         Meta, confirm, is_uuid_name, now, offline_warning, resolve, short, write_code_info,
     };
     use crate::network_service::{self, Backend, Service};
-    use atenea_crypto::hex;
-    use atenea_enroll::{State, code_info, server_of, state_from_status, uuid};
-    use atenea_identity::anchor_fingerprint;
-    use atenea_identity::join_code::JoinCode;
+    use atenea_one_crypto::hex;
+    use atenea_one_enroll::{State, code_info, server_of, state_from_status, uuid};
+    use atenea_one_identity::anchor_fingerprint;
+    use atenea_one_identity::join_code::JoinCode;
     use std::io::{BufRead, Write};
     use std::os::unix::fs::DirBuilderExt;
     use std::os::unix::fs::OpenOptionsExt;
@@ -469,7 +469,7 @@ mod imp {
     /// Lo que `join` escribirá en `[coordinator]`: el bloque (del código o de las opciones) y, si el código llevaba
     /// el hash de la CA, el PEM ya descargado y verificado contra ese hash.
     struct ConnectivityPlan {
-        coordinator: atenea_enroll::Coordinator,
+        coordinator: atenea_one_enroll::Coordinator,
         relay_ca_pem: Option<String>,
     }
 
@@ -483,8 +483,8 @@ mod imp {
         opts: &JoinOpts,
         (interface, port): (String, u16),
         plan: Option<ConnectivityPlan>,
-    ) -> Result<Meta, atenea_enroll::RegisterError> {
-        let fail = |message: String| atenea_enroll::RegisterError {
+    ) -> Result<Meta, atenea_one_enroll::RegisterError> {
+        let fail = |message: String| atenea_one_enroll::RegisterError {
             message,
             accepted: false,
         };
@@ -503,9 +503,9 @@ mod imp {
             Some(ConnectivityPlan { coordinator, .. }) => Some(coordinator),
             None => None,
         };
-        let (_, _, fingerprint) = atenea_enroll::device_create(&device).map_err(fail)?;
+        let (_, _, fingerprint) = atenea_one_enroll::device_create(&device).map_err(fail)?;
         let run = ctx.run_dir(id);
-        atenea_enroll::pinned_config(
+        atenea_one_enroll::pinned_config(
             url,
             &hex::encode(&code.network_id),
             &hex::encode(&code.root_anchor),
@@ -524,7 +524,7 @@ mod imp {
             Some(t) => ("/api/v1/enroll".to_string(), Some(t.as_str())),
             None => (format!("/api/v1/networks/{id}/join-requests"), None),
         };
-        let registered = atenea_enroll::register(
+        let registered = atenea_one_enroll::register(
             url,
             &path,
             token,
@@ -532,7 +532,7 @@ mod imp {
             opts.name.as_deref(),
             opts.insecure_http,
         )?;
-        let accepted = |message: String| atenea_enroll::RegisterError {
+        let accepted = |message: String| atenea_one_enroll::RegisterError {
             message,
             accepted: true,
         };
@@ -629,7 +629,10 @@ mod imp {
         }
         table.insert("resolver_owner".into(), short(id).into());
         let tmp = path.with_file_name(format!(".agent-{}.toml", std::process::id()));
-        atenea_enroll::write_secret(&tmp, &toml::to_string(&table).map_err(|e| e.to_string())?)?;
+        atenea_one_enroll::write_secret(
+            &tmp,
+            &toml::to_string(&table).map_err(|e| e.to_string())?,
+        )?;
         let result = std::fs::rename(&tmp, &path).map_err(|e| io_err(&path, &e));
         if result.is_err() {
             let _ = std::fs::remove_file(tmp);
@@ -654,14 +657,14 @@ mod imp {
         // (`--stun-host`, `--relay-ca`) mandan sobre el bloque de conectividad del código (ADR-018).
         let (coordinator, ca_hash) = match (&opts.stun_host, &code.connectivity) {
             (Some(host), _) => (
-                Some(atenea_enroll::Coordinator::new(
+                Some(atenea_one_enroll::Coordinator::new(
                     host,
                     opts.relay_ca.clone(),
                 )?),
                 None,
             ),
             (None, Some(c)) => (
-                Some(atenea_enroll::Coordinator::from_code(c)),
+                Some(atenea_one_enroll::Coordinator::from_code(c)),
                 c.relay_ca_sha256,
             ),
             (None, None) => (None, None),
@@ -688,7 +691,7 @@ mod imp {
         // La CA se pide DESPUÉS de confirmar y ANTES de tocar el disco o registrar nada: si su hash no coincide con
         // el del código, la unión se aborta sin dejar rastro ni en el servidor ni aquí.
         let relay_ca_pem = ca_hash
-            .map(|hash| atenea_enroll::fetch_relay_ca(&url, &hash, opts.insecure_http))
+            .map(|hash| atenea_one_enroll::fetch_relay_ca(&url, &hash, opts.insecure_http))
             .transpose()?;
         let has_coordinator = coordinator.is_some();
         let plan = coordinator.map(|coordinator| ConnectivityPlan {
@@ -1053,7 +1056,7 @@ mod imp {
         };
         let path = ctx.device_dir(&m.network_id).join("agent.toml");
         let text = std::fs::read_to_string(&path).map_err(|e| io_err(&path, &e))?;
-        let edited = atenea_enroll::set_publish(&text, on)?;
+        let edited = atenea_one_enroll::set_publish(&text, on)?;
         if let Some(new) = &edited {
             replace_file(&path, new)?;
         }
@@ -1147,7 +1150,7 @@ mod imp {
         if offline {
             eprintln!("{}", offline_warning(m));
         } else {
-            atenea_enroll::leave(&m.url, &m.device_id, &ctx.device_dir(&m.network_id))
+            atenea_one_enroll::leave(&m.url, &m.device_id, &ctx.device_dir(&m.network_id))
                 .map_err(|e| format!("{e}. No se ha parado ni borrado nada. Reintenta con el servidor disponible; --offline solo borra lo local y requiere revocación administrativa por huella."))?;
         }
         let cleanup = || -> Result<(), String> {
@@ -1279,7 +1282,7 @@ mod imp {
         let fingerprint = bundle
             .as_ref()
             .and_then(|b| std::fs::read(b).ok())
-            .and_then(|b| atenea_identity::DeviceBundle::parse(&b).ok())
+            .and_then(|b| atenea_one_identity::DeviceBundle::parse(&b).ok())
             .map_or_else(|| "desconocida".to_string(), |b| b.fingerprint());
         let mut moves = vec![(noise, "noise.key"), (identity, "identity.key")];
         moves.extend(bundle.filter(|b| b.is_file()).map(|b| (b, "bundle.bin")));
@@ -1538,7 +1541,7 @@ mod imp {
             table.insert(key.into(), path.to_str().ok_or("ruta no UTF-8")?.into());
         }
         table.insert("resolver_owner".into(), short(&l.id).into());
-        atenea_enroll::write_secret(
+        atenea_one_enroll::write_secret(
             &device.join("agent.toml"),
             &toml::to_string(&table).map_err(|e| e.to_string())?,
         )?;
@@ -1808,8 +1811,8 @@ mod imp {
             Sha256::digest(bytes).into()
         }
 
-        fn conn(stun: &str, ca: Option<&[u8]>) -> atenea_identity::join_code::Connectivity {
-            atenea_identity::join_code::Connectivity {
+        fn conn(stun: &str, ca: Option<&[u8]>) -> atenea_one_identity::join_code::Connectivity {
+            atenea_one_identity::join_code::Connectivity {
                 stun_host: stun.into(),
                 relay_ca_sha256: ca.map(sha),
             }
@@ -1819,7 +1822,7 @@ mod imp {
             port: u16,
             token: Option<&str>,
             net: u8,
-            connectivity: Option<atenea_identity::join_code::Connectivity>,
+            connectivity: Option<atenea_one_identity::join_code::Connectivity>,
         ) -> String {
             JoinCode {
                 url: format!("https://127.0.0.1:{port}"),
@@ -3032,8 +3035,8 @@ mod imp {
                 m.device_id = A.into();
                 m.join_status = "pendiente_de_aprobacion".into();
                 put_meta(&c, &m);
-                let key = atenea_identity::signing_key([42; 32]);
-                atenea_enroll::write_secret(
+                let key = atenea_one_identity::signing_key([42; 32]);
+                atenea_one_enroll::write_secret(
                     &c.device_dir(A).join("identity.key"),
                     &hex::encode(&[42; 32]),
                 )
@@ -3049,8 +3052,9 @@ mod imp {
                             .map(|(_, v)| v.trim())
                     })
                     .unwrap();
-                let signed = atenea_identity::api_auth::parse_authorization(authorization).unwrap();
-                atenea_identity::api_auth::verify_request(
+                let signed =
+                    atenea_one_identity::api_auth::parse_authorization(authorization).unwrap();
+                atenea_one_identity::api_auth::verify_request(
                     &signed,
                     &key.verifying_key().to_bytes(),
                     "POST",
@@ -3077,7 +3081,7 @@ mod imp {
             m.device_id = A.into();
             drop(listener);
             put_meta(&c, &m);
-            atenea_enroll::write_secret(
+            atenea_one_enroll::write_secret(
                 &c.device_dir(A).join("identity.key"),
                 &hex::encode(&[42; 32]),
             )
@@ -3099,7 +3103,7 @@ mod imp {
             m.url = format!("http://127.0.0.1:{port}");
             m.device_id = A.into();
             put_meta(&c, &m);
-            atenea_enroll::write_secret(
+            atenea_one_enroll::write_secret(
                 &c.device_dir(A).join("identity.key"),
                 &hex::encode(&[42; 32]),
             )

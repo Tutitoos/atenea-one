@@ -124,7 +124,7 @@ pub(crate) fn value(r: &PgRow) -> Result<Value, ApiError> {
     let certificate = r.get::<Option<&[u8]>, _>("issuer_cert");
     // Un certificado almacenado ilegible no debe tumbar el listado entero: se avisa y se omite la caducidad.
     let expires = certificate.and_then(|bytes| {
-        let date = atenea_identity::IssuerCert::parse(bytes)
+        let date = atenea_one_identity::IssuerCert::parse(bytes)
             .ok()
             .and_then(|cert| i64::try_from(cert.not_after).ok())
             .and_then(|t| chrono::DateTime::from_timestamp(t, 0))
@@ -143,13 +143,13 @@ pub(crate) fn value(r: &PgRow) -> Result<Value, ApiError> {
     )
 }
 /// Bloques de la red (IPv4 y, si tiene, IPv6) de una fila con columnas `v4` y `v6`.
-pub(crate) fn prefixes(r: &PgRow) -> Result<Vec<atenea_identity::Prefix>, ApiError> {
+pub(crate) fn prefixes(r: &PgRow) -> Result<Vec<atenea_one_identity::Prefix>, ApiError> {
     ["v4", "v6"]
         .iter()
         .filter_map(|k| r.get::<Option<String>, _>(*k))
         .map(|text| {
             let n: IpNet = text.parse().map_err(|_| ApiError::internal())?;
-            Ok(atenea_identity::Prefix {
+            Ok(atenea_one_identity::Prefix {
                 addr: n.network(),
                 len: n.prefix_len(),
             })
@@ -168,7 +168,7 @@ pub fn join_code(
     token: Option<&str>,
     with_connectivity: bool,
 ) -> Result<String, ApiError> {
-    use atenea_identity::join_code::{Connectivity, JoinCode, JoinCodeError};
+    use atenea_one_identity::join_code::{Connectivity, JoinCode, JoinCodeError};
     let connectivity = s
         .connectivity
         .as_ref()
@@ -273,7 +273,7 @@ pub async fn join_code_get(
     Ok((
         [("cache-control", "no-store")],
         Json(
-            json!({"code":code,"root_anchor_fingerprint":atenea_identity::anchor_fingerprint(&anchor),"join_policy":r.get::<String,_>("join_policy"),"name":name,"url":s.config.public_url,"connectivity":connectivity_json(&s, with_connectivity)}),
+            json!({"code":code,"root_anchor_fingerprint":atenea_one_identity::anchor_fingerprint(&anchor),"join_policy":r.get::<String,_>("join_policy"),"name":name,"url":s.config.public_url,"connectivity":connectivity_json(&s, with_connectivity)}),
         ),
     ))
 }
@@ -307,7 +307,7 @@ pub async fn create(
                 .and_then(|x| x.try_into().ok())
                 .filter(|root: &[u8; 32]| {
                     *root != [0; 32]
-                        && atenea_identity::VerifyingKey::from_bytes(root)
+                        && atenea_one_identity::VerifyingKey::from_bytes(root)
                             .is_ok_and(|k| !k.is_weak())
                 })
                 .ok_or_else(|| ApiError::bad("invalid_root"))
@@ -368,7 +368,7 @@ pub async fn create(
             None => auto_v6(id)?,
         }),
     };
-    let prefix = |n: &IpNet| atenea_identity::Prefix {
+    let prefix = |n: &IpNet| atenea_one_identity::Prefix {
         addr: n.addr(),
         len: n.prefix_len(),
     };
@@ -644,8 +644,8 @@ pub async fn certificate(
         .try_into()
         .map_err(|_| ApiError::internal())?;
     let installed: Option<Vec<u8>> = row.get("issuer_cert");
-    let cert =
-        atenea_identity::IssuerCert::parse(&b).map_err(|_| ApiError::bad("invalid_certificate"))?;
+    let cert = atenea_one_identity::IssuerCert::parse(&b)
+        .map_err(|_| ApiError::bad("invalid_certificate"))?;
     cert.verify(&root, *net.as_bytes(), crate::api::now() as u64)
         .map_err(|_| ApiError::bad("invalid_certificate"))?;
     if cert.issuer_pubkey != s.issuer.verifying_key().to_bytes() {
@@ -656,7 +656,7 @@ pub async fn certificate(
     // almacenado ilegible no impide repararlo con uno válido; el mismo serial es una renovación idempotente.
     if let Some(current) = installed
         .as_deref()
-        .and_then(|bytes| atenea_identity::IssuerCert::parse(bytes).ok())
+        .and_then(|bytes| atenea_one_identity::IssuerCert::parse(bytes).ok())
         && cert.issuer_serial < current.issuer_serial
     {
         return Err(ApiError::conflict("serial_rollback"));

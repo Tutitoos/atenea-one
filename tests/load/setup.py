@@ -34,7 +34,7 @@ if mode == 'handshake':
 if mode == 'relay':
     os.environ['ATENEA_RELAY_MAX_RATE_ENTRIES'] = '128'
 prefix += '\nset -e\ntopo_setup home\nstart_services\nwait_path direct 90\n'
-if os.environ.get('ATENEA_LOAD_RELAY_CAPACITY_ONLY') != '1':
+if os.environ.get('ATENEA_ONE_LOAD_RELAY_CAPACITY_ONLY') != '1':
     prefix += 'python3 /src/tests/load/traffic.py ' + mode + ' ' + str(hours) + '\n'
 if mode == 'relay':
     prefix += 'ip netns exec inet python3 /src/tests/load/relay-capacity.py 1\n'

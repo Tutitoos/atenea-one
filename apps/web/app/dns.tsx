@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, result, type Model } from '@atenea/api-client';
+import { api, result, type Model } from '@atenea-one/api-client';
 import { dnsSchema, errorText } from './domain';
 import { Button, Card, Field, RunButton, Status, StatusBadge } from './ui';
 

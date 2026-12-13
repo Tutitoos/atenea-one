@@ -73,7 +73,7 @@ def worker(mode):
                 if reply[:2]==b'\x02\x04':break
             except BlockingIOError:time.sleep(.005)
         else:raise RuntimeError('No COOKIE_REPLY')
-        cookie=bytes.fromhex(command('atenea-load-sign','wire-cookie',public.hex(),packet.hex(),reply.hex()).strip())
+        cookie=bytes.fromhex(command('atenea-one-load-sign','wire-cookie',public.hex(),packet.hex(),reply.hex()).strip())
         packet=packet[:130]+mac(cookie,packet[:130])
     sockets=[sock]
     if mode=='valid-mac1-no-cookie':
@@ -119,9 +119,9 @@ def handshake():
     time.sleep(1)
     experiments=[('control',0,n) for n in (1,2,3)]
     experiments += [(mode,rate,n) for mode in ('invalid-mac1','valid-mac1-no-cookie','valid-cookie') for rate in (1000,10000,50000) for n in (1,2)]
-    retry_audit=os.environ.get('ATENEA_LOAD_RETRY_AUDIT')=='1'
+    retry_audit=os.environ.get('ATENEA_ONE_LOAD_RETRY_AUDIT')=='1'
     if retry_audit:
-        rates=[int(value) for value in os.environ.get('ATENEA_LOAD_RETRY_RATES','50000').split()]
+        rates=[int(value) for value in os.environ.get('ATENEA_ONE_LOAD_RETRY_RATES','50000').split()]
         experiments=[('control',0,n) for n in (1,2,3)]+[('valid-mac1-no-cookie',rate,n) for rate in rates for n in range(6)]
     for mode,rate,repetition in experiments:
         shutdown_wait_s=stop('a')

@@ -8,7 +8,7 @@
 #   macOS:   atenea-desktop-<versión>-macos-<arq>.dmg con «Atenea One.app» (firma ad hoc)
 #   Windows: ningún paquete propio (el ejecutable va dentro del instalador único de packaging/windows); solo inventario e identidad
 #
-# Entorno: ATENEA_VERSION y ATENEA_BUILD_COMMIT (obligatorios). ATENEA_DESKTOP_BINARY usa un binario ya compilado
+# Entorno: ATENEA_ONE_VERSION y ATENEA_ONE_BUILD_COMMIT (obligatorios). ATENEA_ONE_DESKTOP_BINARY usa un binario ya compilado
 # (y probado) en vez de compilar. La interfaz (`apps/desktop/build/client`) debe estar compilada antes.
 # Los paquetes salen SIN firma de desarrollador ni notarización.
 set -euo pipefail
@@ -16,7 +16,7 @@ if [ "$#" -ne 1 ]; then
     echo "Uso: $0 DIRECTORIO_SALIDA" >&2
     exit 2
 fi
-: "${ATENEA_VERSION:?Falta ATENEA_VERSION}" "${ATENEA_BUILD_COMMIT:?Falta ATENEA_BUILD_COMMIT}"
+: "${ATENEA_ONE_VERSION:?Falta ATENEA_ONE_VERSION}" "${ATENEA_ONE_BUILD_COMMIT:?Falta ATENEA_ONE_BUILD_COMMIT}"
 root=$(cd "$(dirname "$0")/../.." && pwd)
 mkdir -p "$1"
 out=$(cd "$1" && pwd)
@@ -28,7 +28,7 @@ case "$(uname -s)" in
 esac
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-binary=${ATENEA_DESKTOP_BINARY:-}
+binary=${ATENEA_ONE_DESKTOP_BINARY:-}
 if [ -z "$binary" ]; then
     binary="$work/atenea-desktop"
     [ "$system" = Windows ] && binary="$binary.exe"
@@ -36,12 +36,12 @@ if [ -z "$binary" ]; then
 fi
 [ -f "$binary" ] || { echo "Falta el binario $binary" >&2; exit 1; }
 case "$system" in
-    Linux) "$root/packaging/desktop/linux/build.sh" "$binary" "$ATENEA_VERSION" "$(dpkg --print-architecture)" "$out" ;;
-    macOS) "$root/packaging/desktop/macos/build-dmg.sh" "$binary" "$ATENEA_VERSION" "$out" ;;
+    Linux) "$root/packaging/desktop/linux/build.sh" "$binary" "$ATENEA_ONE_VERSION" "$(dpkg --print-architecture)" "$out" ;;
+    macOS) "$root/packaging/desktop/macos/build-dmg.sh" "$binary" "$ATENEA_ONE_VERSION" "$out" ;;
     Windows) ;; # La aplicación solo viaja dentro del instalador único (packaging/windows, ADR-023); aquí solo el inventario.
 esac
 # Inventario: los módulos que se enlazan en este binario para este sistema (`go list` no descarga nada si hay caché).
 (cd "$root/apps/desktop" && go list -deps -tags production -f '{{with .Module}}{{if not .Main}}{{.Path}}	{{.Version}}{{end}}{{end}}' .) | awk 'NF' | sort -u > "$work/golist.txt"
-python3 "$root/scripts/release/sbom.py" go "$work/golist.txt" "$out/go-desktop-$system.cdx.json" --version "$ATENEA_VERSION" \
-    --commit "$ATENEA_BUILD_COMMIT" --target "$(cd "$root/apps/desktop" && go env GOOS GOARCH | paste -sd/ -)" --gosum "$root/apps/desktop/go.sum"
+python3 "$root/scripts/release/sbom.py" go "$work/golist.txt" "$out/go-desktop-$system.cdx.json" --version "$ATENEA_ONE_VERSION" \
+    --commit "$ATENEA_ONE_BUILD_COMMIT" --target "$(cd "$root/apps/desktop" && go env GOOS GOARCH | paste -sd/ -)" --gosum "$root/apps/desktop/go.sum"
 python3 "$root/scripts/release/build-info.py" > "$out/desktop-$system.build-info.json"

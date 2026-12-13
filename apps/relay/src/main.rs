@@ -3,7 +3,7 @@
 #![allow(clippy::print_stdout, clippy::print_stderr)] // salida de CLI/arranque intencionada
 #[path = "../../../crates/core/src/build_info.rs"]
 mod build_info;
-use atenea_relay::{Relay, config::Config};
+use atenea_one_relay::{Relay, config::Config};
 
 #[tokio::main]
 async fn main() {

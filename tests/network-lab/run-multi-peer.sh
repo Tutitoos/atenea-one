@@ -13,8 +13,8 @@ for n; do
     container="atenea-multi-$$-$n-$mode"
     docker run --pull=never --rm --name "$container" --network none --privileged \
       -e ATENEA_RELAY_MAX_PER_IP="${ATENEA_RELAY_MAX_PER_IP:-32}" \
-      -v "$PWD:/src:ro" -v atenea-lab-target:/cache:ro -w /src \
-      atenea-lab python3 tests/network-lab/multi-peer.py "$n" "$mode"
+      -v "$PWD:/src:ro" -v atenea-one-lab-target:/cache:ro -w /src \
+      atenea-one-lab python3 tests/network-lab/multi-peer.py "$n" "$mode"
   done
 done
 docker ps -a

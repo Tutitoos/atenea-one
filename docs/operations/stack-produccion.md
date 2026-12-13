@@ -39,9 +39,9 @@ Requisitos: Docker/Compose y las imágenes de laboratorio ya disponibles. No se 
 
 ```sh
 for service in control-plane coordinator relay; do
-  docker build -t atenea/$service:local -f deploy/images/$service/Dockerfile .
+  docker build -t atenea-one/$service:local -f deploy/images/$service/Dockerfile .
 done
-docker build --target tools -t atenea/tools:local -f deploy/images/control-plane/Dockerfile .
+docker build --target tools -t atenea-one/tools:local -f deploy/images/control-plane/Dockerfile .
 bash deploy/compose/prod/bootstrap.sh
 ENV_FILE="$PWD/deploy/compose/prod/.runtime/stack.env"
 docker compose --env-file "$ENV_FILE" -f deploy/compose/prod/compose.yaml up -d --wait postgres

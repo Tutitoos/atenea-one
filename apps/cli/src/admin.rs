@@ -3,8 +3,8 @@
 //! Administración delegada desde la CLI (ADR-026, fase 4): órdenes bajo `atenea network` que ejercen, con la
 //! identidad de este dispositivo, los permisos que un administrador le concedió en una red. Solo hablan con
 //! `/api/v1/device/admin/`; el servidor decide permisos y alcance, aquí solo se traducen sus respuestas.
-pub use atenea_enroll::admin::Target;
-use atenea_enroll::admin::{
+pub use atenea_one_enroll::admin::Target;
+use atenea_one_enroll::admin::{
     call, device_id, devices, looks_like_uuid, permissions, scope_text, text, valid_fingerprint,
 };
 use clap::{Args, Subcommand, ValueEnum};
@@ -180,7 +180,7 @@ impl AdminCmd {
 }
 
 fn ports(proto: Proto, text: Option<&str>) -> Result<(u16, u16), String> {
-    atenea_enroll::admin::ports(matches!(proto, Proto::Tcp | Proto::Udp), text)
+    atenea_one_enroll::admin::ports(matches!(proto, Proto::Tcp | Proto::Udp), text)
 }
 
 fn name_of(list: &[Value], id: &str) -> String {
@@ -513,7 +513,7 @@ fn policy(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use atenea_enroll::admin::{message, pick};
+    use atenea_one_enroll::admin::{message, pick};
     use clap::Parser;
 
     #[derive(Parser)]
@@ -715,9 +715,9 @@ mod tests {
             let dir =
                 std::env::temp_dir().join(format!("atenea-admin-{tag}-{}", std::process::id()));
             std::fs::create_dir_all(&dir).unwrap();
-            atenea_enroll::write_secret(
+            atenea_one_enroll::write_secret(
                 &dir.join("identity.key"),
-                &atenea_crypto::hex::encode(&[42; 32]),
+                &atenea_one_crypto::hex::encode(&[42; 32]),
             )
             .unwrap();
             std::fs::write(dir.join("agent.toml"), "[sync]\ninsecure_http = true\n").unwrap();
@@ -753,9 +753,9 @@ mod tests {
                         .map(|(_, v)| v.trim())
                 })
                 .unwrap();
-            let signed = atenea_identity::api_auth::parse_authorization(auth).unwrap();
-            let key = atenea_identity::signing_key([42; 32]);
-            atenea_identity::api_auth::verify_request(
+            let signed = atenea_one_identity::api_auth::parse_authorization(auth).unwrap();
+            let key = atenea_one_identity::signing_key([42; 32]);
+            atenea_one_identity::api_auth::verify_request(
                 &signed,
                 &key.verifying_key().to_bytes(),
                 method,

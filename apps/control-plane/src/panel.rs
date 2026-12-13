@@ -234,7 +234,7 @@ pub async fn status(
         return Err(ApiError::bad("invalid_report"));
     }
     let invalid = || ApiError::new(StatusCode::UNAUTHORIZED, "invalid_signature");
-    let signed = atenea_identity::api_auth::parse_authorization(
+    let signed = atenea_one_identity::api_auth::parse_authorization(
         h.get("authorization")
             .and_then(|v| v.to_str().ok())
             .ok_or_else(invalid)?,
@@ -254,7 +254,7 @@ pub async fn status(
         .get::<Vec<u8>, _>("identity_pubkey")
         .try_into()
         .map_err(|_| invalid())?;
-    atenea_identity::api_auth::verify_request(
+    atenea_one_identity::api_auth::verify_request(
         &signed,
         &key,
         "POST",
@@ -288,7 +288,7 @@ pub async fn status(
     }) {
         return Err(ApiError::bad("invalid_report"));
     }
-    if report.paths.len() > atenea_identity::MAX_V3_PEERS
+    if report.paths.len() > atenea_one_identity::MAX_V3_PEERS
         || report.paths.iter().any(|p| {
             p.relay
                 .as_ref()
@@ -459,10 +459,10 @@ pub async fn sampler(s: AppState, mut stop: tokio::sync::watch::Receiver<bool>) 
                     .bind(previous).bind(current).fetch_one(&s.pool).await;
                 match expired {
                     Ok(count) => {
-                        atenea_observability::event(atenea_observability::Event::LeaseExpired, count as u64);
+                        atenea_one_observability::event(atenea_one_observability::Event::LeaseExpired, count as u64);
                         previous = current;
                     }
-                    Err(_) => { atenea_observability::event(atenea_observability::Event::DatabaseError, 1); tracing::warn!("No se pudieron contar leases expirados"); }
+                    Err(_) => { atenea_one_observability::event(atenea_one_observability::Event::DatabaseError, 1); tracing::warn!("No se pudieron contar leases expirados"); }
                 }
             }
         }

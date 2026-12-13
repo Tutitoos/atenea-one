@@ -21,8 +21,8 @@ jobs:
           persist-credentials: false
       - name: Identidad y toolchain
         run: |
-          echo "ATENEA_BUILD_COMMIT=$GITHUB_SHA" >> "$GITHUB_ENV"
-          echo "ATENEA_VERSION=$(python3 -c 'import tomllib; print(tomllib.load(open("apps/cli/Cargo.toml","rb"))["package"]["version"])')" >> "$GITHUB_ENV"
+          echo "ATENEA_ONE_BUILD_COMMIT=$GITHUB_SHA" >> "$GITHUB_ENV"
+          echo "ATENEA_ONE_VERSION=$(python3 -c 'import tomllib; print(tomllib.load(open("apps/cli/Cargo.toml","rb"))["package"]["version"])')" >> "$GITHUB_ENV"
           echo "SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)" >> "$GITHUB_ENV"
           toolchain=$(python3 -c 'import tomllib; print(tomllib.load(open("rust-toolchain.toml","rb"))["toolchain"]["channel"])')
           echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
@@ -32,12 +32,12 @@ jobs:
           CARGO_BUILD_JOBS: 2
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_REF" == refs/tags/* ]]; then test "${GITHUB_REF#refs/tags/v}" = "$ATENEA_VERSION"; fi
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then test "${GITHUB_REF#refs/tags/v}" = "$ATENEA_ONE_VERSION"; fi
           cargo fetch --locked
-          cargo build --offline --locked --release -p atenea-cli -p atenea-agent -p atenea-control-plane -p atenea-coordinator -p atenea-relay
+          cargo build --offline --locked --release -p atenea-one-cli -p atenea-one-agent -p atenea-one-control-plane -p atenea-one-coordinator -p atenea-one-relay
           mkdir dist
           for name in atenea atenea-agent atenea-control-plane atenea-coordinator atenea-relay; do
-            test "$(target/release/$name --version)" = "$name $ATENEA_VERSION ($ATENEA_BUILD_COMMIT)"
+            test "$(target/release/$name --version)" = "$name $ATENEA_ONE_VERSION ($ATENEA_ONE_BUILD_COMMIT)"
             cp "target/release/$name" "dist/$name-linux"
           done
           host=$(rustc -vV | sed -n 's/^host: //p')
@@ -45,13 +45,13 @@ jobs:
           python3 scripts/release/build-info.py > dist/BUILD-INFO.json
           python3 -c 'import json, subprocess; p="dist/BUILD-INFO.json"; d=json.load(open(p)); d["toolchain"]=subprocess.check_output(["rustc","--version"],text=True).strip(); open(p,"w").write(json.dumps(d,sort_keys=True)+"\n")'
           arch=$(dpkg --print-architecture)
-          packaging/deb/build.sh target/release "$ATENEA_VERSION" "$arch" "dist/atenea-cli-$ATENEA_VERSION-linux-$arch.deb"
+          packaging/deb/build.sh target/release "$ATENEA_ONE_VERSION" "$arch" "dist/atenea-cli-$ATENEA_ONE_VERSION-linux-$arch.deb"
           # Alias: quien descargaba `atenea.deb` sigue recibiendo el mismo paquete (entra en manifiesto y atestación).
-          cp "dist/atenea-cli-$ATENEA_VERSION-linux-$arch.deb" dist/atenea.deb
-          python3 scripts/release/sbom.py rust dist/cargo-metadata.json dist/rust.cdx.json --version "$ATENEA_VERSION" --commit "$ATENEA_BUILD_COMMIT" \
+          cp "dist/atenea-cli-$ATENEA_ONE_VERSION-linux-$arch.deb" dist/atenea.deb
+          python3 scripts/release/sbom.py rust dist/cargo-metadata.json dist/rust.cdx.json --version "$ATENEA_ONE_VERSION" --commit "$ATENEA_ONE_BUILD_COMMIT" \
             --target "$host" --deb-depends packaging/deb/build.sh \
             --root atenea-cli --root atenea-agent --root atenea-control-plane --root atenea-coordinator --root atenea-relay
-          python3 scripts/release/sbom.py panel pnpm-lock.yaml dist/panel.cdx.json --version "$ATENEA_VERSION" --commit "$ATENEA_BUILD_COMMIT"
+          python3 scripts/release/sbom.py panel pnpm-lock.yaml dist/panel.cdx.json --version "$ATENEA_ONE_VERSION" --commit "$ATENEA_ONE_BUILD_COMMIT"
       - name: Activar exportación OCI en el runner desechable
         run: |
           sudo python3 - <<'PY'
@@ -67,14 +67,14 @@ jobs:
         run: |
           set -euo pipefail
           for service in control-plane coordinator relay; do
-            docker build --provenance=false --sbom=false --build-arg "ATENEA_BUILD_COMMIT=$GITHUB_SHA" -t "atenea-release/$service:build" -f "deploy/images/$service/Dockerfile" .
-            test "$(docker run --rm --network none "atenea-release/$service:build" --version)" = "atenea-$service $ATENEA_VERSION ($GITHUB_SHA)"
+            docker build --provenance=false --sbom=false --build-arg "ATENEA_ONE_BUILD_COMMIT=$GITHUB_SHA" -t "atenea-one-release/$service:build" -f "deploy/images/$service/Dockerfile" .
+            test "$(docker run --rm --network none "atenea-one-release/$service:build" --version)" = "atenea-$service $ATENEA_ONE_VERSION ($GITHUB_SHA)"
           done
           # El entrypoint de postgres-backup exige un secreto montado: se comprueba pgBackRest con otro entrypoint.
-          docker build --provenance=false --sbom=false --build-arg "ATENEA_BUILD_COMMIT=$GITHUB_SHA" -t atenea-release/postgres-backup:build -f deploy/backup/Dockerfile .
-          version_line=$(docker run --rm --network none --entrypoint pgbackrest atenea-release/postgres-backup:build version)
+          docker build --provenance=false --sbom=false --build-arg "ATENEA_ONE_BUILD_COMMIT=$GITHUB_SHA" -t atenea-one-release/postgres-backup:build -f deploy/backup/Dockerfile .
+          version_line=$(docker run --rm --network none --entrypoint pgbackrest atenea-one-release/postgres-backup:build version)
           [[ "$version_line" =~ ^pgBackRest\ [0-9]+\.[0-9]+ ]]
-          python3 scripts/release/images.py dist "$GITHUB_SHA" "$ATENEA_VERSION" control-plane=atenea-release/control-plane:build coordinator=atenea-release/coordinator:build relay=atenea-release/relay:build postgres-backup=atenea-release/postgres-backup:build
+          python3 scripts/release/images.py dist "$GITHUB_SHA" "$ATENEA_ONE_VERSION" control-plane=atenea-one-release/control-plane:build coordinator=atenea-one-release/coordinator:build relay=atenea-one-release/relay:build postgres-backup=atenea-one-release/postgres-backup:build
       - name: Atestar procedencia de los artefactos
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
@@ -103,8 +103,8 @@ jobs:
           persist-credentials: false
       - name: Preparar identidad y toolchain
         run: |
-          echo "ATENEA_BUILD_COMMIT=$GITHUB_SHA" >> "$GITHUB_ENV"
-          echo "ATENEA_VERSION=$(python3 -c 'import tomllib; print(tomllib.load(open("apps/cli/Cargo.toml","rb"))["package"]["version"])')" >> "$GITHUB_ENV"
+          echo "ATENEA_ONE_BUILD_COMMIT=$GITHUB_SHA" >> "$GITHUB_ENV"
+          echo "ATENEA_ONE_VERSION=$(python3 -c 'import tomllib; print(tomllib.load(open("apps/cli/Cargo.toml","rb"))["package"]["version"])')" >> "$GITHUB_ENV"
           toolchain=$(python3 -c 'import tomllib; print(tomllib.load(open("rust-toolchain.toml","rb"))["toolchain"]["channel"])')
           echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
           rustup toolchain install "$toolchain" --profile minimal
@@ -114,13 +114,13 @@ jobs:
         run: |
           set -euo pipefail
           cargo fetch --locked
-          cargo build --offline --locked --release -p atenea-cli -p atenea-agent
+          cargo build --offline --locked --release -p atenea-one-cli -p atenea-one-agent
           mkdir dist
           suffix=''
           if [ "$RUNNER_OS" = Windows ]; then suffix=.exe; fi
           case "$(uname -m)" in arm64 | aarch64 | x86_64 | AMD64) ;; *) echo 'Arquitectura no admitida' >&2; exit 2 ;; esac
           for name in atenea atenea-agent; do
-            test "$(target/release/$name$suffix --version | tr -d '\r')" = "$name $ATENEA_VERSION ($GITHUB_SHA)"
+            test "$(target/release/$name$suffix --version | tr -d '\r')" = "$name $ATENEA_ONE_VERSION ($GITHUB_SHA)"
             # Los binarios de macOS y Windows solo viajan dentro de su instalador (.pkg, .exe de NSIS).
             if [ "$RUNNER_OS" = macOS ]; then cp "target/release/$name" "dist/$name-$RUNNER_OS"; fi
           done
@@ -128,7 +128,7 @@ jobs:
           cargo metadata --offline --locked --format-version 1 --filter-platform "$host" > "$RUNNER_TEMP/native-metadata.json"
           extra=()
           if [ "$RUNNER_OS" = Windows ]; then extra=(--wintun packaging/windows/get-wintun.ps1); fi
-          python3 scripts/release/sbom.py rust "$RUNNER_TEMP/native-metadata.json" "dist/rust-$RUNNER_OS.cdx.json" --version "$ATENEA_VERSION" --commit "$GITHUB_SHA" \
+          python3 scripts/release/sbom.py rust "$RUNNER_TEMP/native-metadata.json" "dist/rust-$RUNNER_OS.cdx.json" --version "$ATENEA_ONE_VERSION" --commit "$GITHUB_SHA" \
             --target "$host" --root atenea-cli --root atenea-agent ${extra[@]+"${extra[@]}"}
           python3 scripts/release/build-info.py > "dist/$RUNNER_OS.build-info.json"
       - name: Construir PKG sin firmar
@@ -174,7 +174,7 @@ jobs:
       - name: Instalar pnpm fijado
         run: scripts/install-pnpm.sh
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @atenea/desktop run build
+      - run: pnpm --filter @atenea-one/desktop run build
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: desktop-ui
@@ -211,8 +211,8 @@ jobs:
           path: apps/desktop/build/client
       - name: Identidad
         run: |
-          echo "ATENEA_BUILD_COMMIT=$GITHUB_SHA" >> "$GITHUB_ENV"
-          echo "ATENEA_VERSION=$(python3 -c 'import tomllib; print(tomllib.load(open("apps/cli/Cargo.toml","rb"))["package"]["version"])')" >> "$GITHUB_ENV"
+          echo "ATENEA_ONE_BUILD_COMMIT=$GITHUB_SHA" >> "$GITHUB_ENV"
+          echo "ATENEA_ONE_VERSION=$(python3 -c 'import tomllib; print(tomllib.load(open("apps/cli/Cargo.toml","rb"))["package"]["version"])')" >> "$GITHUB_ENV"
           echo "SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)" >> "$GITHUB_ENV"
       - name: Dependencias de WebKitGTK, xvfb y dbus (Linux)
         if: runner.os == 'Linux'
@@ -226,12 +226,12 @@ jobs:
       - name: Compilar y probar el binario de producción
         run: |
           set -euo pipefail
-          if [ "$GITHUB_REF" != "${GITHUB_REF#refs/tags/}" ]; then test "${GITHUB_REF#refs/tags/v}" = "$ATENEA_VERSION"; fi
+          if [ "$GITHUB_REF" != "${GITHUB_REF#refs/tags/}" ]; then test "${GITHUB_REF#refs/tags/v}" = "$ATENEA_ONE_VERSION"; fi
           binary="$RUNNER_TEMP/atenea-desktop"
           if [ "$RUNNER_OS" = Windows ]; then binary="$binary.exe"; fi
           packaging/desktop/build-binary.sh "$binary"
           packaging/desktop/check-version.sh "$binary"
-          echo "ATENEA_DESKTOP_BINARY=$binary" >> "$GITHUB_ENV"
+          echo "ATENEA_ONE_DESKTOP_BINARY=$binary" >> "$GITHUB_ENV"
           if [ "$RUNNER_OS" = Linux ]; then
             # El sandbox de WebKitGTK no arranca en el runner (ver ci.yml); se desactiva solo en esta prueba.
             WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 GDK_BACKEND=x11 WEBKIT_DISABLE_DMABUF_RENDERER=1 LIBGL_ALWAYS_SOFTWARE=1 \
@@ -258,7 +258,7 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           mkdir parts
-          cp "$ATENEA_DESKTOP_BINARY" parts/atenea-desktop.exe
+          cp "$ATENEA_ONE_DESKTOP_BINARY" parts/atenea-desktop.exe
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: runner.os == 'Windows'
         with:
@@ -333,7 +333,7 @@ jobs:
         run: choco install nsis --version=3.11 --yes --no-progress
       - name: Construir el instalador único (y uno anterior para la prueba de retroceso)
         env:
-          ATENEA_BUILD_COMMIT: ${{ github.sha }}
+          ATENEA_ONE_BUILD_COMMIT: ${{ github.sha }}
         run: |
           $version = (Select-String -Path apps/cli/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
           if ($env:GITHUB_REF.StartsWith('refs/tags/')) { if ($env:GITHUB_REF -ne "refs/tags/v$version") { throw 'El tag no coincide con la versión' } }
@@ -462,7 +462,7 @@ jobs:
           python3 scripts/release/publish-images.py dist "ghcr.io/${GITHUB_REPOSITORY,,}" "$RUNNER_TEMP/registry-digests.json"
       - name: Firmar manifiesto y publicar release
         env:
-          ATENEA_RELEASE_KEY: ${{ secrets.ATENEA_RELEASE_ED25519_PEM }}
+          ATENEA_ONE_RELEASE_KEY: ${{ secrets.ATENEA_RELEASE_ED25519_PEM }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
@@ -470,7 +470,7 @@ jobs:
           key=$(mktemp)
           pub=$(mktemp)
           trap 'rm -f "$key" "$pub"; docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
-          printf '%s\n' "$ATENEA_RELEASE_KEY" > "$key"
+          printf '%s\n' "$ATENEA_ONE_RELEASE_KEY" > "$key"
           openssl pkey -in "$key" -pubout -out "$pub"
           export SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)
           version=$(python3 -c 'import json; print(json.load(open("dist/BUILD-INFO.json"))["version"])')

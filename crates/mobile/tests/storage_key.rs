@@ -5,8 +5,8 @@
 #![cfg(unix)]
 #![allow(clippy::unwrap_used)] // prueba de integración: un fallo de preparación debe abortar la prueba
 
-use atenea_crypto::vault;
 use atenea_mobile::{MobileError, install_storage_key};
+use atenea_one_crypto::vault;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 

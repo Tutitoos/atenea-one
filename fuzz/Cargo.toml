@@ -1,5 +1,5 @@
 [package]
-name = "atenea-fuzz"
+name = "atenea-one-fuzz"
 version = "0.0.0"
 edition = "2024"
 publish = false
@@ -13,14 +13,14 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 arbitrary = "1"
-atenea-protocol = { path = "../crates/protocol" }
-atenea-crypto = { path = "../crates/crypto" }
-atenea-identity = { path = "../crates/identity" }
-atenea-policies = { path = "../crates/policies" }
-atenea-nat-traversal = { path = "../crates/nat-traversal" }
-atenea-relay-core = { path = "../crates/relay-core" }
+atenea-one-protocol = { path = "../crates/protocol" }
+atenea-one-crypto = { path = "../crates/crypto" }
+atenea-one-identity = { path = "../crates/identity" }
+atenea-one-policies = { path = "../crates/policies" }
+atenea-one-nat-traversal = { path = "../crates/nat-traversal" }
+atenea-one-relay-core = { path = "../crates/relay-core" }
 # La máquina de estados y el parser PROXY v2 reales del relay (`relay_state`, `proxy_v2_parse`).
-atenea-relay = { path = "../apps/relay" }
+atenea-one-relay = { path = "../apps/relay" }
 # Solo para firmar con claves fijas de fuzz (signed_config_verify) y compilar el motor del agente.
 ed25519-dalek = "3.0.0"
 serde = { version = "1", features = ["derive"] }

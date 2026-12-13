@@ -3,7 +3,7 @@
 //! `JoinCode::decode` (join-code-v1): nunca pánico con texto UTF-8 arbitrario; lo aceptado cumple las
 //! reglas de longitud, se re-codifica y vuelve a decodificar al mismo valor (codificación canónica).
 #![no_main]
-use atenea_identity::join_code::JoinCode;
+use atenea_one_identity::join_code::JoinCode;
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {

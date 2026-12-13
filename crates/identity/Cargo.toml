@@ -1,5 +1,5 @@
 [package]
-name = "atenea-identity"
+name = "atenea-one-identity"
 version = "0.1.0"
 publish = false
 edition.workspace = true

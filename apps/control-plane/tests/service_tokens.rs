@@ -3,8 +3,8 @@
 #![allow(clippy::unwrap_used, clippy::print_stdout, clippy::print_stderr)] // soporte de pruebas
 mod common;
 
-use atenea_control_plane::config::Config;
-use atenea_identity::{generate_seed, signing_key};
+use atenea_one_control_plane::config::Config;
+use atenea_one_identity::{generate_seed, signing_key};
 use axum::{
     body::Body,
     http::{Request, StatusCode},
@@ -108,7 +108,7 @@ async fn token_cannot_write() {
         .fetch_one(&t.pool)
         .await
         .unwrap();
-    let document = serde_json::to_value(atenea_control_plane::openapi()).unwrap();
+    let document = serde_json::to_value(atenea_one_control_plane::openapi()).unwrap();
     let mut checked = 0;
     for (path, item) in document["paths"].as_object().unwrap() {
         for method in ["post", "put", "patch", "delete"] {

@@ -7,7 +7,7 @@ pub mod config;
 mod presence;
 mod rate;
 pub mod stun;
-use atenea_identity::{DeviceId, NetworkId, PublicKey};
+use atenea_one_identity::{DeviceId, NetworkId, PublicKey};
 use axum::{
     Json, Router,
     body::{Bytes, to_bytes},
@@ -55,7 +55,7 @@ impl IntoResponse for ApiError {
             .into_response();
         response
             .extensions_mut()
-            .insert(atenea_observability::ErrorCode(self.1));
+            .insert(atenea_one_observability::ErrorCode(self.1));
         response
     }
 }
@@ -81,8 +81,8 @@ pub struct Coordinator {
     clock: Arc<dyn Fn() -> u64 + Send + Sync>,
     memory: Mutex<Memory>,
     polls: Semaphore,
-    relay_signer: Option<atenea_identity::SigningKey>,
-    pub metrics: atenea_observability::Metrics,
+    relay_signer: Option<atenea_one_identity::SigningKey>,
+    pub metrics: atenea_one_observability::Metrics,
 }
 struct PollGuard {
     state: Arc<Coordinator>,
@@ -255,7 +255,7 @@ pub fn router(state: Arc<Coordinator>) -> Router {
         ))
         .layer(axum::middleware::from_fn_with_state(
             state.metrics.clone(),
-            atenea_observability::record,
+            atenea_one_observability::record,
         ))
         .with_state(state)
 }
@@ -342,13 +342,13 @@ async fn announce(
         .decode(data.config)
         .map_err(|_| ApiError::invalid())?;
     // La red declarada elige las anclas; `inspect_config` comprueba después que es la del certificado firmado.
-    let network = atenea_identity::claimed_network(&file).ok_or_else(ApiError::invalid)?;
-    let (_, config) = atenea_identity::inspect_config(&file, &s.anchors_for(&network), now)
+    let network = atenea_one_identity::claimed_network(&file).ok_or_else(ApiError::invalid)?;
+    let (_, config) = atenea_one_identity::inspect_config(&file, &s.anchors_for(&network), now)
         .map_err(|_| ApiError::invalid())?;
     if config.device_id != req.device_id {
         return Err(ApiError::auth());
     }
-    let candidates = atenea_nat_traversal::sanitize_candidates(data.candidates, 8);
+    let candidates = atenea_one_nat_traversal::sanitize_candidates(data.candidates, 8);
     let mut m = s.memory.lock().unwrap_or_else(PoisonError::into_inner);
     presence::sweep(&mut m.presences, now);
     // La presencia va por `device_id`: otra red no puede quedarse con la de un dispositivo conectado.
@@ -549,9 +549,9 @@ async fn relay(
         return Err(ApiError::rate());
     }
     let issue = |relay: &config::Relay, src, dst, key| {
-        let random = atenea_identity::generate_seed();
+        let random = atenea_one_identity::generate_seed();
         STANDARD.encode(
-            atenea_relay_core::RelayToken::issue(
+            atenea_one_relay_core::RelayToken::issue(
                 signer,
                 relay.relay_id.0,
                 network,
@@ -577,8 +577,8 @@ async fn relay(
             token: issue(relay, peer, id, target_key),
         });
     }
-    atenea_observability::event(
-        atenea_observability::Event::RelayTokensIssued,
+    atenea_one_observability::event(
+        atenea_one_observability::Event::RelayTokensIssued,
         (2 * s.config.relays.len()) as u64,
     );
     m.seq = m.seq.wrapping_add(1);

@@ -10,7 +10,7 @@ El volumen `pgbackrest-repo` **sigue en el mismo nodo**: protege frente a pérdi
 
 ## Preparación
 
-1. Obtener la imagen del release: `postgres-backup` se publica en GHCR por digest junto a las demás (campo `registry_digest` de su entrada en `images.json`, cotejable con el manifiesto firmado). Para laboratorio sin release: `docker build -t atenea/postgres-backup:local -f deploy/backup/Dockerfile .`.
+1. Obtener la imagen del release: `postgres-backup` se publica en GHCR por digest junto a las demás (campo `registry_digest` de su entrada en `images.json`, cotejable con el manifiesto firmado). Para laboratorio sin release: `docker build -t atenea-one/postgres-backup:local -f deploy/backup/Dockerfile .`.
 2. En la estación del operador generar un secreto aleatorio para `pgbackrest-cipher` y custodiar una copia offline independiente del volumen y del nodo. Montarlo mediante `ATENEA_SECRETS_DIR`; debe ser legible por el usuario `postgres` del contenedor, no por usuarios ajenos. No escribirlo en Compose, Git, argumentos o capturas. Compose local no garantiza que `uid/mode` cambien los permisos de un bind mount: ajustar propietario/permisos reales.
 3. Definir `ATENEA_BACKUP_IMAGE` con el `registry_digest` de `postgres-backup` del release (`repositorio@sha256:...`), no una etiqueta mutable (en el laboratorio se permite la etiqueta local explícita). Aplicar ambos ficheros: `docker compose -f deploy/compose/prod/compose.yaml -f deploy/compose/prod/backup.yaml config --quiet`, luego `up -d`. El overlay conserva `pgdata`, añade `pgbackrest-repo` y socket Unix compartido. PostgreSQL archiva WAL y el servicio `backup` usa el socket local con usuario postgres.
 4. `docker compose -f deploy/compose/prod/compose.yaml -f deploy/compose/prod/backup.yaml exec -u postgres postgres backup-entrypoint pgbackrest --stanza=atenea check`. Revisar `info --output=json`, fecha de la última completa/incremental y errores del archivador (`pg_stat_archiver`). Verificación completa: `exec -u postgres postgres backup-entrypoint backup-verify`. **pgBackRest 2.59.3 puede devolver 0 con checksum inválido**: el wrapper examina también `status: error/invalid` y falla; se ensayó este caso. Se ejecuta tras cada completa diaria.
@@ -25,7 +25,7 @@ Ejecutar los scripts dentro de la imagen (age no se instala en el Mac):
 ```sh
 docker run --rm --entrypoint sh \
   -v "$PWD":/src:ro -v "$DIRECTORIO_PRIVADO":/keys \
-  atenea/postgres-backup:local \
+  atenea-one/postgres-backup:local \
   /src/deploy/backup/keys-backup.sh /keys /keys/copias.age \
   "$DESTINATARIO_AGE_1" "$DESTINATARIO_AGE_2"
 ```
@@ -62,7 +62,7 @@ El script tiene una lista cerrada de nombres; no archiva recursivamente ni incor
 
 ## Simulacro reproducible
 
-`tests/backup/run.sh` usa Docker y Python estándar del anfitrión exclusivamente como orquestador, sin instalar herramientas. Construye `deploy/backup/Dockerfile`; reutiliza binarios compilados del laboratorio en `atenea-lab-target` **sin modificarlo** y la imagen `atenea-lab`. Requiere haber preparado el laboratorio E2E existente. Cada ciclo usa red y volúmenes con prefijo aleatorio propio; la limpieza solo elimina esos recursos. Las claves, contraseñas y destinatarios se generan en runtime; la raíz efímera se elimina inmediatamente después de certificar al emisor y nunca se archiva.
+`tests/backup/run.sh` usa Docker y Python estándar del anfitrión exclusivamente como orquestador, sin instalar herramientas. Construye `deploy/backup/Dockerfile`; reutiliza binarios compilados del laboratorio en `atenea-one-lab-target` **sin modificarlo** y la imagen `atenea-one-lab`. Requiere haber preparado el laboratorio E2E existente. Cada ciclo usa red y volúmenes con prefijo aleatorio propio; la limpieza solo elimina esos recursos. Las claves, contraseñas y destinatarios se generan en runtime; la raíz efímera se elimina inmediatamente después de certificar al emisor y nunca se archiva.
 
 El esquema es el real, aplicado por `atenea-control-plane --migrate` (arnés actual: **0001–0005**; mediciones históricas siguientes: 0001–0003); login Dex real, creación de organización/red, enrolamiento y aprobación por CLI/API. SQL añade ruta aprobada y marcadores de COMMIT para poder medir pérdidas. La prueba destruye el volumen físico, no restaura sobre una BD viva. El RTO incluye contenedores, recuperación PostgreSQL, arranque control plane, `/healthz` y lector de agente con una configuración servida al dispositivo ya enrolado; excluye aprovisionar un VPS o descargar copias remotas. El PITR excluye deliberadamente dos transacciones (DELETE y marcador posterior), no pérdida accidental de WAL. Sin archivo WAL se pierden tres transacciones de prueba posteriores a la incremental (dos marcadores y DELETE); el intervalo se mide entre timestamps SQL de los últimos marcadores confirmado/restaurado, no estima la latencia de COMMIT.
 
@@ -104,10 +104,10 @@ Validación real del overlay (código de salida 0, sin salida):
 
 ```sh
 env PANEL_HOST=panel.example.test RELAY_HOST=relay.example.test CADDY_TLS=internal \
-  CONTROL_PLANE_IMAGE=atenea/control-plane:local COORDINATOR_IMAGE=atenea/coordinator:local \
-  RELAY_IMAGE=atenea/relay:local ATENEA_RUNTIME_DIR=/tmp/atenea-backup-synthetic \
+  CONTROL_PLANE_IMAGE=atenea-one/control-plane:local COORDINATOR_IMAGE=atenea-one/coordinator:local \
+  RELAY_IMAGE=atenea-one/relay:local ATENEA_RUNTIME_DIR=/tmp/atenea-backup-synthetic \
   ATENEA_SECRETS_DIR=/tmp/atenea-backup-synthetic/secrets \
-  ATENEA_BACKUP_IMAGE=atenea-backup-lab:latest \
+  ATENEA_BACKUP_IMAGE=atenea-one-backup-lab:latest \
   docker compose -f deploy/compose/prod/compose.yaml -f deploy/compose/prod/backup.yaml config --quiet
 ```
 

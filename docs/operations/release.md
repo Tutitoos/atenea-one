@@ -18,9 +18,9 @@ No hay umbrales numéricos ni plazos mínimos: el responsable decide caso por ca
 ## Ensayo local sin red
 
 Requisitos ya instalados: Python 3.11+, OpenSSL 3 con Ed25519, Docker Linux con
-cgroup v2, imágenes `atenea-lab`, `atenea-infra:local`,
-`atenea/{control-plane,coordinator,relay}:local`, volúmenes `atenea-lab-target`
-y `atenea-cargo-registry`. No se instala ninguna herramienta externa de SBOM o
+cgroup v2, imágenes `atenea-one-lab`, `atenea-one-infra:local`,
+`atenea-one/{control-plane,coordinator,relay}:local`, volúmenes `atenea-one-lab-target`
+y `atenea-one-cargo-registry`. No se instala ninguna herramienta externa de SBOM o
 firma. El ensayo no usa syft, cosign, minisign ni cargo-cyclonedx.
 
 ```sh
@@ -31,7 +31,7 @@ bash tests/release/run.sh
 El runner compila los cinco binarios Linux con Rust 1.99.1 ya instalado,
 `CARGO_BUILD_JOBS=2`, `--offline --locked` y Docker `--network none`. Los binarios
 imprimen `nombre versión (commit)` con `--version`/`-V`; sin
-`ATENEA_BUILD_COMMIT` una compilación de desarrollo informa `unknown`.
+`ATENEA_ONE_BUILD_COMMIT` una compilación de desarrollo informa `unknown`.
 La versión del release se toma de `apps/cli/Cargo.toml`; la comprobación de los
 cinco ejecutables impide mezclar versiones de los paquetes. El commit se toma
 de HEAD. **El ensayo admite el árbol de trabajo sin commit**: demuestra el
@@ -42,7 +42,7 @@ idéntico a HEAD. Los runners construyen el checkout del commit del evento.
 recién compilados y añade `org.opencontainers.image.revision`. Conserva el panel
 y las capas de las bases locales: **no demuestra una recompilación del panel**.
 Las imágenes originales no se retaggean ni borran. Los tres Dockerfile de
-`deploy/images/` también reciben `ARG ATENEA_BUILD_COMMIT`, lo propagan al
+`deploy/images/` también reciben `ARG ATENEA_ONE_BUILD_COMMIT`, lo propagan al
 compilador y etiquetan la revisión para las compilaciones completas del runner.
 En local se ensaya el corte offline mediante Dockerfiles efímeros; no se ejecutan
 las etapas npm/pnpm de los Dockerfile completos, que podrían necesitar red.
@@ -167,11 +167,11 @@ estables para los mismos ficheros de entrada; **no se afirma reproducibilidad
 bit a bit de compiladores, instaladores o archivos Docker**.
 
 ```sh
-export ATENEA_BUILD_COMMIT=$(git rev-parse HEAD)
+export ATENEA_ONE_BUILD_COMMIT=$(git rev-parse HEAD)
 export SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)
 # Con dist/ ensamblado y, si procede, los paquetes de los runners ya presentes:
-python3 scripts/release/manifest.py create dist /ruta/privada/release.key "$ATENEA_BUILD_COMMIT" 0.1.0
-bash scripts/release/verify.sh dist /ruta/confiable/release.pub "$ATENEA_BUILD_COMMIT" 0.1.0
+python3 scripts/release/manifest.py create dist /ruta/privada/release.key "$ATENEA_ONE_BUILD_COMMIT" 0.1.0
+bash scripts/release/verify.sh dist /ruta/confiable/release.pub "$ATENEA_ONE_BUILD_COMMIT" 0.1.0
 ```
 
 La firma binaria es `release-manifest.json.sig`, Ed25519 con
@@ -298,7 +298,7 @@ Ejecución final local: salida 0, **37,12 s**, versión `0.1.0`, commit de ensay
 de manifiesto/firma correctas; cada imagen inventarió **14 paquetes Debian** más
 sus ejecutables. Los cinco casos negativos fueron rechazados y se instaló el
 `.deb` recién construido. No se detectaron descargas; el inventario Docker al
-terminar no mostró contenedores ni etiquetas `atenea-release-*`.
+terminar no mostró contenedores ni etiquetas `atenea-one-release-*`.
 En macOS: `cargo fmt --all`, clippy de los cinco paquetes con
 `--offline --locked --all-targets -- -D warnings` y **155 pruebas correctas**,
 con `CARGO_BUILD_JOBS=2`. No se repitió clippy/test Linux del workspace.

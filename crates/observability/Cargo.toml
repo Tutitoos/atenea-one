@@ -1,5 +1,5 @@
 [package]
-name = "atenea-observability"
+name = "atenea-one-observability"
 version = "0.1.0"
 publish = false
 edition.workspace = true

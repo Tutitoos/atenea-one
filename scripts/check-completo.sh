@@ -4,7 +4,7 @@
 # Lo que CI comprueba en Linux y `scripts/check.sh` no: la integración del control plane con PostgreSQL real, `cargo deny`
 # y `pnpm audit` (job `supply-chain`) y `govulncheck` sobre apps/desktop (job `desktop`). Se lanza con
 # `scripts/check.sh --completo` (que antes hace todo lo de `check.sh`) o suelto. Necesita red, Docker (o
-# ATENEA_TEST_DATABASE_URL) y las herramientas instaladas: si falta una, falla en vez de omitirla. Las versiones y
+# ATENEA_ONE_TEST_DATABASE_URL) y las herramientas instaladas: si falta una, falla en vez de omitirla. Las versiones y
 # banderas repiten las de .github/workflows/ci.yml.
 # No cubre los jobs de macOS, Windows ni `infra`, ni el resto del de escritorio: solo corren en CI (docs/operations/ci.md).
 set -euo pipefail

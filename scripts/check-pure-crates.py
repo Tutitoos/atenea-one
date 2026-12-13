@@ -11,7 +11,7 @@ import json
 import subprocess
 import sys
 
-PURE = ["atenea-protocol", "atenea-crypto", "atenea-identity", "atenea-policies", "atenea-relay-core"]
+PURE = ["atenea-one-protocol", "atenea-one-crypto", "atenea-one-identity", "atenea-one-policies", "atenea-one-relay-core"]
 IO_RUNTIMES = {"tokio", "mio", "socket2", "async-std", "smol"}
 
 

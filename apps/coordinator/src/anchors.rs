@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Lectura de las raíces de las redes desde el control plane (ADR-018 § 3.4).
 use crate::config::{AnchorsSource, parse_anchor};
-use atenea_identity::{NetworkId, PublicKey};
+use atenea_one_identity::{NetworkId, PublicKey};
 use serde::Deserialize;
 use std::{collections::HashMap, time::Duration};
 

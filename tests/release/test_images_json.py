@@ -36,7 +36,7 @@ class ImagesJson(unittest.TestCase):
             (self.dist / name).write_text(json.dumps(data))
         (self.dist / "postgres-backup.docker.tar").write_bytes(b"tar sintetico")
         image = {"archive": "postgres-backup.docker.tar", "commit": COMMIT, "config_digest": "sha256:" + "c" * 64,
-                 "id": "sha256:" + "d" * 64, "local_reference": "atenea-release/postgres-backup:build",
+                 "id": "sha256:" + "d" * 64, "local_reference": "atenea-one-release/postgres-backup:build",
                  "manifest": "postgres-backup.oci-manifest.json", "manifest_digest": "sha256:" + manifest.digest(self.dist / "postgres-backup.oci-manifest.json"),
                  "name": "postgres-backup", "registry_digest": None, "sbom": "postgres-backup.cdx.json", "version": VERSION}
         (self.dist / "images.json").write_text(json.dumps([image], sort_keys=True, indent=2) + "\n")

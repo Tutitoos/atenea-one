@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `hex::decode` contra un modelo: acepta ⇔ (tras `trim`) longitud 2N y solo dígitos hex; y ida y vuelta.
 #![no_main]
-use atenea_crypto::hex::{decode, encode};
+use atenea_one_crypto::hex::{decode, encode};
 use libfuzzer_sys::fuzz_target;
 
 fn check<const N: usize>(s: &str) {
@@ -18,7 +18,9 @@ fn check<const N: usize>(s: &str) {
 }
 
 fuzz_target!(|data: &[u8]| {
-    let Ok(s) = std::str::from_utf8(data) else { return };
+    let Ok(s) = std::str::from_utf8(data) else {
+        return;
+    };
     check::<0>(s);
     check::<1>(s);
     check::<4>(s);

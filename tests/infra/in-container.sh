@@ -119,9 +119,9 @@ print(f'PASS cabecera lenta cerrada por Caddy a los {closed:.1f} s')
 PY
 # Nuevo digest real de la misma aplicación: solo metadatos de imagen, sin compilación/red.
 docker create --pull never --network none --name infra-next-build "$(image coordinator)" >/dev/null
-docker commit --change 'LABEL atenea.infra.upgrade=next' infra-next-build atenea-infra-next >/dev/null
+docker commit --change 'LABEL atenea.infra.upgrade=next' infra-next-build atenea-one-infra-next >/dev/null
 docker rm infra-next-build >/dev/null
-next=$(docker image inspect atenea-infra-next --format '{{.Id}}')
+next=$(docker image inspect atenea-one-infra-next --format '{{.Id}}')
 test "$next" != "$(image coordinator)"
 # La distribución llega con modo 0600 (árbol del controlador creado con umask 077): el rol debe dejarla legible.
 cp -r /src/deploy/compose/prod /lab/dist-next

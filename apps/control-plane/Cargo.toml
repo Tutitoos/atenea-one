@@ -1,5 +1,5 @@
 [package]
-name = "atenea-control-plane"
+name = "atenea-one-control-plane"
 version = "0.1.45"
 publish = false
 edition.workspace = true
@@ -11,11 +11,16 @@ description = "Control plane de Atenea One"
 [lints]
 workspace = true
 
+# El binario instalado conserva su nombre hasta la fase 4 del cambio renombrar-a-atenea-one.
+[[bin]]
+name = "atenea-control-plane"
+path = "src/main.rs"
+
 [dependencies]
 argon2 = "0.6"
-atenea-observability.workspace = true
-atenea-identity.workspace = true
-atenea-nat-traversal.workspace = true
+atenea-one-observability.workspace = true
+atenea-one-identity.workspace = true
+atenea-one-nat-traversal.workspace = true
 axum = { version = "=0.8.9", features = ["ws"] }
 chacha20poly1305 = "0.10"
 base64 = "0.23"

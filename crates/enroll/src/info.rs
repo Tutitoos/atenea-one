@@ -1,9 +1,9 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
 //! Lo que se puede saber de un código de unión y del estado de una red sin disco ni red.
-use atenea_crypto::hex;
-use atenea_identity::anchor_fingerprint;
-use atenea_identity::join_code::JoinCode;
+use atenea_one_crypto::hex;
+use atenea_one_identity::anchor_fingerprint;
+use atenea_one_identity::join_code::JoinCode;
 use serde::Serialize;
 
 pub fn uuid(b: &[u8; 16]) -> String {

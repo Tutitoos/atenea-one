@@ -5,9 +5,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 
-if [[ -z "${ATENEA_TEST_DATABASE_URL:-}" ]]; then
-  command -v docker >/dev/null || { echo 'Falta ATENEA_TEST_DATABASE_URL y Docker no está instalado.' >&2; exit 1; }
-  name=atenea-control-plane-tests-pg17
+if [[ -z "${ATENEA_ONE_TEST_DATABASE_URL:-}" ]]; then
+  command -v docker >/dev/null || { echo 'Falta ATENEA_ONE_TEST_DATABASE_URL y Docker no está instalado.' >&2; exit 1; }
+  name=atenea-one-control-plane-tests-pg17
   if docker container inspect "$name" >/dev/null 2>&1; then
     image="$(docker inspect --format '{{.Config.Image}}' "$name")"
     [[ "$image" == postgres:17 ]] || { echo "El contenedor $name no usa postgres:17; no se modifica." >&2; exit 1; }
@@ -24,7 +24,7 @@ if [[ -z "${ATENEA_TEST_DATABASE_URL:-}" ]]; then
   done
   [[ "$ready" == true ]] || { echo 'PostgreSQL 17 no está listo tras 60 segundos.' >&2; exit 1; }
   port="$(docker inspect --format '{{(index (index .NetworkSettings.Ports "5432/tcp") 0).HostPort}}' "$name")"
-  export ATENEA_TEST_DATABASE_URL="postgres://atenea_test:atenea_test@127.0.0.1:${port}/postgres"
+  export ATENEA_ONE_TEST_DATABASE_URL="postgres://atenea_test:atenea_test@127.0.0.1:${port}/postgres"
 fi
-: "${ATENEA_TEST_DATABASE_URL:?Se exige PostgreSQL real para ejecutar la integración}"
-exec cargo test -p atenea-control-plane --tests -- "$@" --nocapture
+: "${ATENEA_ONE_TEST_DATABASE_URL:?Se exige PostgreSQL real para ejecutar la integración}"
+exec cargo test -p atenea-one-control-plane --tests -- "$@" --nocapture

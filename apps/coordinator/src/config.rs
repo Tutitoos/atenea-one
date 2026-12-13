@@ -1,6 +1,6 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
-use atenea_identity::PublicKey;
+use atenea_one_identity::PublicKey;
 use figment::{
     Figment,
     providers::{Env, Format, Serialized, Toml},
@@ -129,7 +129,7 @@ pub fn parse_anchor(s: &str) -> Result<PublicKey, &'static str> {
         .try_into()
         .map_err(|_| "ancla de longitud inválida")?;
     if key == [0; 32]
-        || atenea_identity::VerifyingKey::from_bytes(&key).map_or(true, |k| k.is_weak())
+        || atenea_one_identity::VerifyingKey::from_bytes(&key).map_or(true, |k| k.is_weak())
     {
         return Err("ancla inválida");
     }
@@ -276,7 +276,9 @@ impl Config {
         }
         self.anchors.iter().map(|s| parse_anchor(s)).collect()
     }
-    pub fn relay_signing_key(&self) -> Result<Option<atenea_identity::SigningKey>, &'static str> {
+    pub fn relay_signing_key(
+        &self,
+    ) -> Result<Option<atenea_one_identity::SigningKey>, &'static str> {
         let Some(path) = &self.relay_signing_key_file else {
             return Ok(None);
         };
@@ -299,6 +301,6 @@ impl Config {
             .map_err(|_| "semilla de relay hexadecimal inválida")?
             .try_into()
             .map_err(|_| "semilla de relay debe tener 32 bytes")?;
-        Ok(Some(atenea_identity::signing_key(seed)))
+        Ok(Some(atenea_one_identity::signing_key(seed)))
     }
 }

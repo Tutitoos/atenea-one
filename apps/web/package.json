@@ -1,5 +1,5 @@
 {
-  "name": "@atenea/web",
+  "name": "@atenea-one/web",
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
@@ -8,11 +8,11 @@
     "lint": "eslint .",
     "typecheck": "react-router typegen && tsc --noEmit",
     "test": "vitest run",
-    "build": "pnpm --filter @atenea/api-client generate && react-router build && node scripts/csp.mjs"
+    "build": "pnpm --filter @atenea-one/api-client generate && react-router build && node scripts/csp.mjs"
   },
   "dependencies": {
-    "@atenea/api-client": "workspace:*",
-    "@atenea/ui-tokens": "workspace:*",
+    "@atenea-one/api-client": "workspace:*",
+    "@atenea-one/ui-tokens": "workspace:*",
     "@react-router/node": "8.5.3",
     "@tanstack/react-form": "1.33.6",
     "@tanstack/react-query": "5.108.4",

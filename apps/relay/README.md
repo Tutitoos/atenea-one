@@ -5,7 +5,7 @@ No termina Noise, no recibe claves de sesión y no elige destinos suministrados 
 
 ## Arranque
 
-Construir con `cargo build -p atenea-relay --release`. Preparar una clave de firma
+Construir con `cargo build -p atenea-one-relay --release`. Preparar una clave de firma
 exclusiva para relay en el coordinator (no reutilizar claves de identidad/anclas):
 `atenea-coordinator --print-relay-key` imprime su clave pública, que se configura
 como `COORDINATOR_KEYS` en este proceso. La semilla privada permanece en el coordinator.
@@ -200,8 +200,8 @@ una audiencia; no hay compatibilidad v1 ni token compartido entre relays.
 
 ## Pruebas y cobertura de §8
 
-`cargo test -p atenea-relay`; `cargo clippy -p atenea-relay --all-targets -- -D warnings`;
-`cargo fmt -p atenea-relay`. Todo funciona en loopback, sin privilegios ni Linux.
+`cargo test -p atenea-one-relay`; `cargo clippy -p atenea-one-relay --all-targets -- -D warnings`;
+`cargo fmt -p atenea-one-relay`. Todo funciona en loopback, sin privilegios ni Linux.
 
 | Prueba | Cobertura |
 | --- | --- |

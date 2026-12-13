@@ -39,9 +39,9 @@ jobs:
       - name: Instalar pnpm fijado
         run: scripts/install-pnpm.sh
       - name: Instalar solo lo que necesita el sitio
-        run: pnpm install --frozen-lockfile --filter "@atenea/site..."
+        run: pnpm install --frozen-lockfile --filter "@atenea-one/site..."
       - name: Construir el sitio
-        run: pnpm --filter @atenea/site run build
+        run: pnpm --filter @atenea-one/site run build
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: apps/site/dist

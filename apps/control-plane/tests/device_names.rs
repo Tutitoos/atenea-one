@@ -3,7 +3,7 @@
 #![allow(clippy::unwrap_used, clippy::print_stdout, clippy::print_stderr)] // soporte de pruebas
 mod common;
 
-use atenea_identity::{
+use atenea_one_identity::{
     AgentState, LocalKeys, SigningKey, generate_seed, signing_key, verify_config,
 };
 use axum::{
@@ -50,7 +50,7 @@ async fn signed(
     let body = value
         .map(|v| serde_json::to_vec(&v).unwrap())
         .unwrap_or_default();
-    let auth = atenea_identity::api_auth::sign_request(
+    let auth = atenea_one_identity::api_auth::sign_request(
         &device.key,
         *device.id.as_bytes(),
         method,
@@ -297,7 +297,7 @@ async fn patch_nombre_fija_admin_y_restaurar_sistema_requiere_hostname_sin_combi
 
 #[tokio::test]
 async fn nombres_invalidos_no_mutan_datos_y_limite_cuenta_caracteres_unicode() {
-    let Some(t) = TestApp::configured(atenea_control_plane::config::Config {
+    let Some(t) = TestApp::configured(atenea_one_control_plane::config::Config {
         enroll_per_minute: 10000,
         device_per_minute: 10000,
         ..Default::default()
@@ -526,7 +526,7 @@ async fn peers_exige_firma_y_aprobacion_igual_que_config() {
             .await
             .error(StatusCode::UNAUTHORIZED, "invalid_signature");
         for timestamp in [now() - 65, now() + 65] {
-            let auth = atenea_identity::api_auth::sign_request(
+            let auth = atenea_one_identity::api_auth::sign_request(
                 &active.key,
                 *active.id.as_bytes(),
                 "GET",
@@ -545,7 +545,7 @@ async fn peers_exige_firma_y_aprobacion_igual_que_config() {
             .await
             .error(StatusCode::UNAUTHORIZED, "invalid_signature");
         }
-        let auth = atenea_identity::api_auth::sign_request(
+        let auth = atenea_one_identity::api_auth::sign_request(
             &active.key,
             *active.id.as_bytes(),
             "GET",
@@ -574,7 +574,7 @@ async fn peers_exige_firma_y_aprobacion_igual_que_config() {
         .await
         .error(StatusCode::UNAUTHORIZED, "invalid_signature");
     }
-    let config_auth = atenea_identity::api_auth::sign_request(
+    let config_auth = atenea_one_identity::api_auth::sign_request(
         &active.key,
         *active.id.as_bytes(),
         "GET",
@@ -597,7 +597,7 @@ async fn peers_exige_firma_y_aprobacion_igual_que_config() {
 
 #[test]
 fn openapi_describe_nombres_y_peers_firmados() {
-    let doc = serde_json::to_value(atenea_control_plane::openapi()).unwrap();
+    let doc = serde_json::to_value(atenea_one_control_plane::openapi()).unwrap();
     let schemas = &doc["components"]["schemas"];
     assert_eq!(schemas["DeviceName"]["minLength"], 1);
     assert_eq!(schemas["DeviceName"]["maxLength"], 64);

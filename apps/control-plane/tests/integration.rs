@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #![allow(clippy::unwrap_used, clippy::print_stdout, clippy::print_stderr)] // soporte de pruebas
 mod common;
-use atenea_identity::{
+use atenea_one_identity::{
     AgentState, DeviceBundle, LocalKeys, Selector, generate_seed, signing_key, verify_config,
 };
 use axum::{
@@ -678,7 +678,7 @@ async fn auditoria_escrituras_y_rol_sin_update_delete() {
         .execute(format!("CREATE ROLE {role} NOLOGIN").as_str())
         .await
         .unwrap();
-    atenea_control_plane::db::migrate(&t.pool, Some(&role))
+    atenea_one_control_plane::db::migrate(&t.pool, Some(&role))
         .await
         .unwrap();
     let mut conn = connection(&t.pool).await;
@@ -714,7 +714,7 @@ fn openapi_publicado_coincide_con_codigo() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/api/openapi.json");
     let checked: serde_json::Value =
         serde_json::from_slice(&std::fs::read(path).expect("contrato OpenAPI publicado")).unwrap();
-    let generated = serde_json::to_value(atenea_control_plane::openapi()).unwrap();
+    let generated = serde_json::to_value(atenea_one_control_plane::openapi()).unwrap();
     assert_eq!(
         checked, generated,
         "regenere docs/api/openapi.json desde el código"
@@ -848,7 +848,7 @@ async fn cidr_solapados_y_certificados_fuera_de_confianza() {
     }
     let foreign = signing_key(generate_seed());
     let certs = [
-        atenea_identity::IssuerCert::issue(
+        atenea_one_identity::IssuerCert::issue(
             &root,
             *Uuid::new_v4().as_bytes(),
             1,
@@ -858,7 +858,7 @@ async fn cidr_solapados_y_certificados_fuera_de_confianza() {
             None,
         )
         .unwrap(),
-        atenea_identity::IssuerCert::issue(
+        atenea_one_identity::IssuerCert::issue(
             &foreign,
             *net.as_bytes(),
             1,
@@ -868,7 +868,7 @@ async fn cidr_solapados_y_certificados_fuera_de_confianza() {
             None,
         )
         .unwrap(),
-        atenea_identity::IssuerCert::issue(
+        atenea_one_identity::IssuerCert::issue(
             &root,
             *net.as_bytes(),
             1,
@@ -878,7 +878,7 @@ async fn cidr_solapados_y_certificados_fuera_de_confianza() {
             None,
         )
         .unwrap(),
-        atenea_identity::IssuerCert::issue(
+        atenea_one_identity::IssuerCert::issue(
             &root,
             *net.as_bytes(),
             1,
@@ -891,7 +891,7 @@ async fn cidr_solapados_y_certificados_fuera_de_confianza() {
     ];
     let mut bodies: Vec<Vec<u8>> = certs.iter().map(|c| c.encode().to_vec()).collect();
     bodies.push(vec![0; 177]);
-    let mut damaged = atenea_identity::IssuerCert::issue(
+    let mut damaged = atenea_one_identity::IssuerCert::issue(
         &root,
         *net.as_bytes(),
         1,
@@ -941,7 +941,7 @@ async fn renovar_el_certificado_no_admite_un_serial_menor() {
     // con lo almacenado fallan de forma intermitente.
     let base = now();
     let cert = |serial: u64| {
-        atenea_identity::IssuerCert::issue(
+        atenea_one_identity::IssuerCert::issue(
             &root,
             *net.as_bytes(),
             serial,
@@ -1016,7 +1016,7 @@ async fn renovar_el_certificado_no_admite_un_serial_menor() {
 
 #[tokio::test]
 async fn limite_enrolamiento_separa_ips_de_origen() {
-    let config = atenea_control_plane::config::Config {
+    let config = atenea_one_control_plane::config::Config {
         enroll_per_minute: 2,
         ..Default::default()
     };

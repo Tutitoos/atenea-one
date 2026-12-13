@@ -22,8 +22,8 @@ docker network rm $NETNAME >/dev/null 2>&1 || true
 pnpm install --frozen-lockfile >/dev/null
 pnpm --filter ./apps/web run build
 
-docker build -q -t atenea-lab tests/network-lab >/dev/null
-docker build -q -t atenea-panel-lab -f tests/e2e-panel/Dockerfile tests/e2e-panel >/dev/null
+docker build -q -t atenea-one-lab tests/network-lab >/dev/null
+docker build -q -t atenea-one-panel-lab -f tests/e2e-panel/Dockerfile tests/e2e-panel >/dev/null
 docker network create $NETNAME >/dev/null
 docker run -d --name atenea-panel-routes-pg --network $NETNAME --network-alias postgres \
   -e POSTGRES_PASSWORD=pg -e POSTGRES_DB=atenea postgres:17 >/dev/null
@@ -34,6 +34,6 @@ docker run -d --name atenea-panel-routes-dex --network $NETNAME --network-alias 
 mkdir -p apps/web/test-results
 docker run --rm --name atenea-panel-routes-run --privileged --network $NETNAME \
   -v "$PWD":/src:ro -v "$PWD/apps/web/test-results":/src/apps/web/test-results \
-  -v atenea-lab-target:/cache -v atenea-cargo-registry:/usr/local/cargo/registry -e CARGO_TARGET_DIR=/cache/target \
-  -v atenea-panel-pnpm:/pnpm-store -v atenea-panel-modules:/work \
-  -w /src atenea-panel-lab bash tests/e2e-panel/in-container.sh
+  -v atenea-one-lab-target:/cache -v atenea-one-cargo-registry:/usr/local/cargo/registry -e CARGO_TARGET_DIR=/cache/target \
+  -v atenea-one-panel-pnpm:/pnpm-store -v atenea-one-panel-modules:/work \
+  -w /src atenea-one-panel-lab bash tests/e2e-panel/in-container.sh

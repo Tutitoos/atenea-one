@@ -1,5 +1,5 @@
 [package]
-name = "atenea-policies"
+name = "atenea-one-policies"
 version = "0.1.0"
 publish = false
 edition.workspace = true
@@ -12,7 +12,7 @@ description = "Evaluación de ACL sobre paquetes IP (denegación por defecto)"
 workspace = true
 
 [dependencies]
-atenea-identity.workspace = true
+atenea-one-identity.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

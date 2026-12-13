@@ -1,5 +1,5 @@
 [package]
-name = "atenea-protocol"
+name = "atenea-one-protocol"
 version = "0.1.0"
 publish = false
 edition.workspace = true

@@ -5,7 +5,7 @@
 //! Los puertos de una regla se comparan con el puerto de **destino**. Solo se leen puertos del
 //! primer fragmento y de TCP/UDP; en cualquier otro caso no hay puerto y una regla con puertos no coincide.
 
-use atenea_identity::{DeviceConfig, DeviceId, Prefix, Rule, Selector};
+use atenea_one_identity::{DeviceConfig, DeviceId, Prefix, Rule, Selector};
 use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
 
@@ -89,7 +89,7 @@ pub fn prefix_contains(p: &Prefix, ip: &IpAddr) -> bool {
 }
 
 /// Pertenencia a las subredes firmadas de un par, sin incluir sus direcciones exactas.
-pub fn peer_route_contains(peer: &atenea_identity::Peer, ip: IpAddr) -> bool {
+pub fn peer_route_contains(peer: &atenea_one_identity::Peer, ip: IpAddr) -> bool {
     peer.routes.iter().any(|p| p.contains(ip))
 }
 
@@ -99,7 +99,7 @@ pub fn advertised_contains(cfg: &DeviceConfig, ip: IpAddr) -> bool {
 }
 
 /// Dirección exacta primero; en su defecto, ruta de prefijo más largo.
-pub fn peer_for_destination(cfg: &DeviceConfig, ip: IpAddr) -> Option<&atenea_identity::Peer> {
+pub fn peer_for_destination(cfg: &DeviceConfig, ip: IpAddr) -> Option<&atenea_one_identity::Peer> {
     cfg.peers
         .iter()
         .find(|p| p.addrs.contains(&ip))
@@ -177,7 +177,7 @@ impl Policy {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use atenea_identity::Peer;
+    use atenea_one_identity::Peer;
     use proptest::prelude::*;
 
     const OWN: DeviceId = [1; 16];
@@ -260,7 +260,7 @@ mod tests {
             0,
         )]);
         c.peers[0].routes = vec![route];
-        c.advertised = vec![atenea_identity::AdvertisedRoute {
+        c.advertised = vec![atenea_one_identity::AdvertisedRoute {
             prefix: own,
             snat: false,
         }];

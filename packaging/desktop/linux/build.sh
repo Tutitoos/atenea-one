@@ -12,7 +12,7 @@ binary=$1
 version=$2
 arch=$3
 out=$4
-commit=${ATENEA_BUILD_COMMIT:-unknown}
+commit=${ATENEA_ONE_BUILD_COMMIT:-unknown}
 [ -x "$binary" ] || { echo "Falta el ejecutable $binary" >&2; exit 1; }
 [[ "$commit" =~ ^([0-9a-f]{40}|unknown)$ ]] || { echo 'Commit inválido' >&2; exit 2; }
 case "$arch" in amd64 | arm64) ;; *) echo 'Arquitectura no admitida' >&2; exit 2 ;; esac
@@ -28,7 +28,7 @@ trap 'rm -rf "$stage"' EXIT
 install -m 0755 "$binary" "$stage/atenea-desktop"
 install -m 0644 "$root/packaging/desktop/linux/atenea-desktop.desktop" "$stage/atenea-desktop.desktop"
 install -m 0644 "$root/apps/desktop/icons/icon.png" "$stage/atenea-desktop.png"
-export ATENEA_ARCH=$arch ATENEA_VERSION=$version ATENEA_BUILD_COMMIT=$commit
+export ATENEA_ONE_ARCH=$arch ATENEA_ONE_VERSION=$version ATENEA_ONE_BUILD_COMMIT=$commit
 for format in deb rpm; do
     (cd "$stage" && wails3 tool package -format "$format" -config "$root/packaging/desktop/linux/nfpm.yaml" -name atenea-desktop -out "$stage")
 done

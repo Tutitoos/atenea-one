@@ -5,11 +5,11 @@
 //! `GET /api/v1/relay-ca`. Sin configuración el servidor se comporta como la v0.1.8.
 mod common;
 
-use atenea_control_plane::{
+use atenea_one_control_plane::{
     config::Config,
     connectivity::{Connectivity, RelayCa},
 };
-use atenea_identity::{generate_seed, join_code::JoinCode, signing_key};
+use atenea_one_identity::{generate_seed, join_code::JoinCode, signing_key};
 use axum::{
     body::Body,
     http::{Request, StatusCode},

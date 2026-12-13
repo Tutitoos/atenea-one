@@ -3,8 +3,8 @@
 #![allow(clippy::print_stdout, clippy::print_stderr)] // salida de CLI/arranque intencionada
 mod peer;
 
-use atenea_crypto::{StaticKeypair, hex};
-use atenea_identity::DeviceBundle;
+use atenea_one_crypto::{StaticKeypair, hex};
+use atenea_one_identity::DeviceBundle;
 use clap::Parser;
 use peer::{Addresses, Peer};
 use std::io::Write;
@@ -79,7 +79,7 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
     println!("ready");
     std::io::stdout().flush()?;
     // Un byte extra permite rechazar datagramas truncados que superen el máximo del protocolo.
-    let mut buffer = [0u8; atenea_protocol::MAX_DATAGRAM + 1];
+    let mut buffer = [0u8; atenea_one_protocol::MAX_DATAGRAM + 1];
     let result = (|| -> Result<(), Box<dyn std::error::Error>> {
         while peer.echo_replies < args.count {
             let remaining = timeout.saturating_sub(start.elapsed());
@@ -119,7 +119,7 @@ fn main() -> std::process::ExitCode {
     match run(Args::parse()) {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("atenea-testpeer: {error}");
+            eprintln!("atenea-one-testpeer: {error}");
             std::process::ExitCode::FAILURE
         }
     }

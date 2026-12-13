@@ -240,7 +240,7 @@ async fn email_lookup_rate_is_per_session_and_ambiguous_email_is_not_selected() 
     let session = Session {
         user: owner.user,
         token: second.clone(),
-        csrf: atenea_control_plane::auth::csrf_for(&second),
+        csrf: atenea_one_control_plane::auth::csrf_for(&second),
     };
     t.json(
         "POST",
@@ -256,7 +256,7 @@ use sha2::Digest;
 
 #[tokio::test]
 async fn rename_organization_and_network_permissions_constraints_and_audit() {
-    let Some(t) = TestApp::configured(atenea_control_plane::config::Config {
+    let Some(t) = TestApp::configured(atenea_one_control_plane::config::Config {
         public_url: "https://panel.example.test".into(),
         ..Default::default()
     })
@@ -272,7 +272,7 @@ async fn rename_organization_and_network_permissions_constraints_and_audit() {
     let other_org = t.org(&foreign).await;
     membership(&t, &owner, org, &admin, "admin").await;
     membership(&t, &owner, org, &member, "member").await;
-    let root = atenea_identity::signing_key(atenea_identity::generate_seed());
+    let root = atenea_one_identity::signing_key(atenea_one_identity::generate_seed());
     let net = t
         .network(&owner, org, &root, "10.42.0.0/24", "fd42::/64")
         .await;
@@ -339,7 +339,7 @@ async fn rename_organization_and_network_permissions_constraints_and_audit() {
         .as_str()
         .unwrap()
         .to_owned();
-    let old_name = atenea_identity::join_code::JoinCode::decode(&code)
+    let old_name = atenea_one_identity::join_code::JoinCode::decode(&code)
         .unwrap()
         .name;
     for actor in [&owner, &admin] {
@@ -350,14 +350,14 @@ async fn rename_organization_and_network_permissions_constraints_and_audit() {
         assert_eq!(r.json["name"], "Red nueva");
     }
     assert_eq!(
-        atenea_identity::join_code::JoinCode::decode(&code)
+        atenea_one_identity::join_code::JoinCode::decode(&code)
             .unwrap()
             .name,
         old_name
     );
     let current = t.json("GET", &code_path, Some(&owner), Value::Null).await;
     assert_eq!(
-        atenea_identity::join_code::JoinCode::decode(current.json["code"].as_str().unwrap())
+        atenea_one_identity::join_code::JoinCode::decode(current.json["code"].as_str().unwrap())
             .unwrap()
             .name,
         "Red nueva"
@@ -412,7 +412,7 @@ async fn network_certificate_expiry_uses_stored_certificate_without_exposing_it(
     let owner = t.user().await;
     let foreign = t.user().await;
     let org = t.org(&owner).await;
-    let root = atenea_identity::signing_key(atenea_identity::generate_seed());
+    let root = atenea_one_identity::signing_key(atenea_one_identity::generate_seed());
     let net = t
         .network(&owner, org, &root, "10.44.0.0/24", "fd44::/64")
         .await;
@@ -428,7 +428,7 @@ async fn network_certificate_expiry_uses_stored_certificate_without_exposing_it(
         assert_eq!(network.get("issuer_cert_not_after"), Some(&Value::Null));
     }
     let expires = now() + 2400;
-    let cert = atenea_identity::IssuerCert::issue(
+    let cert = atenea_one_identity::IssuerCert::issue(
         &root,
         *net.as_bytes(),
         7,
@@ -508,7 +508,7 @@ async fn session_server_information_requires_membership_and_limits_rate() {
         );
         assert_eq!(
             r.json["control_plane"]["commit"],
-            option_env!("ATENEA_BUILD_COMMIT").unwrap_or("unknown")
+            option_env!("ATENEA_ONE_BUILD_COMMIT").unwrap_or("unknown")
         );
         assert_eq!(r.json.as_object().unwrap().len(), 2);
         assert!(
@@ -544,7 +544,7 @@ async fn session_server_information_requires_membership_and_limits_rate() {
 
 #[tokio::test]
 async fn rename_network_rejects_incompatible_server_url_without_mutation() {
-    let Some(t) = TestApp::configured(atenea_control_plane::config::Config {
+    let Some(t) = TestApp::configured(atenea_one_control_plane::config::Config {
         public_url: "http://panel.example.test".into(),
         ..Default::default()
     })
@@ -554,7 +554,7 @@ async fn rename_network_rejects_incompatible_server_url_without_mutation() {
     };
     let owner = t.user().await;
     let org = t.org(&owner).await;
-    let root = atenea_identity::signing_key(atenea_identity::generate_seed());
+    let root = atenea_one_identity::signing_key(atenea_one_identity::generate_seed());
     let net = t
         .network(&owner, org, &root, "10.45.0.0/24", "fd45::/64")
         .await;

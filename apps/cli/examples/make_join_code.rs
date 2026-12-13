@@ -3,8 +3,8 @@
 #![allow(clippy::print_stdout, clippy::print_stderr)] // soporte de pruebas
 //! Solo para las pruebas de aceptación (`tests/windows/network-checks.ps1`): emite un código de unión sintético
 //! para un control plane falso. Uso: `make_join_code <url> <network_id_hex32> <nombre> <token>`.
-use atenea_crypto::hex;
-use atenea_identity::join_code::JoinCode;
+use atenea_one_crypto::hex;
+use atenea_one_identity::join_code::JoinCode;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();

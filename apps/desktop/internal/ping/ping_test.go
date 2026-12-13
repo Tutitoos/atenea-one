@@ -144,7 +144,7 @@ func TestRunUsesInjectedLauncher(t *testing.T) {
 
 // El proceso de prueba se reejecuta como «ping» falso (patrón de os/exec).
 func TestHelperProcess(t *testing.T) {
-	switch os.Getenv("ATENEA_PING_HELPER") {
+	switch os.Getenv("ATENEA_ONE_PING_HELPER") {
 	case "":
 		return
 	case "ok":
@@ -157,12 +157,12 @@ func TestHelperProcess(t *testing.T) {
 }
 
 func TestExecuteCapturesOutputWithCLocaleAndKillsAtDeadline(t *testing.T) {
-	t.Setenv("ATENEA_PING_HELPER", "ok")
+	t.Setenv("ATENEA_ONE_PING_HELPER", "ok")
 	out, err := execute(os.Args[0], []string{"-test.run=TestHelperProcess"}, 5*time.Second)
 	if err != nil || !strings.Contains(out, "lc=C") {
 		t.Fatalf("out=%q err=%v", out, err)
 	}
-	t.Setenv("ATENEA_PING_HELPER", "sleep")
+	t.Setenv("ATENEA_ONE_PING_HELPER", "sleep")
 	start := time.Now()
 	_, err = execute(os.Args[0], []string{"-test.run=TestHelperProcess"}, 300*time.Millisecond)
 	if err == nil || err.Error() != "ping agotó el plazo de 9 s" || time.Since(start) > 5*time.Second {

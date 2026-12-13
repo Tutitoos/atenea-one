@@ -6,7 +6,7 @@
 //! y lo hace con direcciones, rutas, DNS y MTU que ya conoce el motor. Este módulo los acumula y la
 //! app los lee con [`Network::snapshot`]. No ejecuta procesos ni lee el estado del host.
 use super::HostNetwork;
-use atenea_identity::{AdvertisedRoute, DnsConfig, Prefix};
+use atenea_one_identity::{AdvertisedRoute, DnsConfig, Prefix};
 use std::net::{IpAddr, SocketAddr};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};

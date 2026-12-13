@@ -1,5 +1,5 @@
 [package]
-name = "atenea-core"
+name = "atenea-one-core"
 version = "0.1.45"
 publish = false
 edition.workspace = true
@@ -15,12 +15,12 @@ workspace = true
 path = "src/lib.rs"
 
 [dependencies]
-atenea-protocol.workspace = true
-atenea-crypto.workspace = true
-atenea-identity.workspace = true
-atenea-policies.workspace = true
-atenea-nat-traversal.workspace = true
-atenea-relay-core.workspace = true
+atenea-one-protocol.workspace = true
+atenea-one-crypto.workspace = true
+atenea-one-identity.workspace = true
+atenea-one-policies.workspace = true
+atenea-one-nat-traversal.workspace = true
+atenea-one-relay-core.workspace = true
 base64 = "0.23"
 serde.workspace = true
 serde_json.workspace = true
@@ -37,15 +37,15 @@ clap.workspace = true
 zeroize.workspace = true
 
 [target.'cfg(unix)'.dev-dependencies]
-atenea-coordinator = { path = "../../apps/coordinator" }
-atenea-relay = { path = "../../apps/relay" }
+atenea-one-coordinator = { path = "../../apps/coordinator" }
+atenea-one-relay = { path = "../../apps/relay" }
 axum = "0.8"
 
 [dev-dependencies]
 rcgen = "0.14"
 
 [target.'cfg(any(unix, windows))'.dependencies]
-atenea-tunnel.workspace = true
+atenea-one-tunnel.workspace = true
 
 [target.'cfg(target_os = "windows")'.dependencies]
-atenea-windows.workspace = true
+atenea-one-windows.workspace = true

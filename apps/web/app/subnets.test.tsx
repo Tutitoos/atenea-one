@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
-import { api, ApiError, type Model } from '@atenea/api-client';
+import { api, ApiError, type Model } from '@atenea-one/api-client';
 import { Subnets } from './subnets';
 import { Dns } from './dns';
 import { Devices } from './devices';

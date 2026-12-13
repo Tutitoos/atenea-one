@@ -3,7 +3,7 @@
 //! Descubrimiento de candidatos: interfaces locales y STUN sobre el MISMO socket de datos
 //! (el mapeo del NAT depende del puerto local; un socket distinto daría un endpoint inservible).
 
-use atenea_nat_traversal::{
+use atenea_one_nat_traversal::{
     Message, NatMapping, TxId, classify_mapping, encode_binding_request, parse,
 };
 use std::collections::HashMap;
@@ -57,7 +57,7 @@ pub fn parse_ip_addr(text: &str, skip_iface: &str, port: u16) -> Vec<SocketAddr>
             .and_then(|a| a.parse::<IpAddr>().ok())
         {
             let sa = SocketAddr::new(ip, port);
-            if atenea_nat_traversal::candidate_ok(&sa) && !out.contains(&sa) {
+            if atenea_one_nat_traversal::candidate_ok(&sa) && !out.contains(&sa) {
                 out.push(sa);
             }
         }
@@ -67,12 +67,12 @@ pub fn parse_ip_addr(text: &str, skip_iface: &str, port: u16) -> Vec<SocketAddr>
 
 pub fn exclude_tunnel_candidates(
     candidates: &mut Vec<SocketAddr>,
-    excluded: &[atenea_identity::Prefix],
+    excluded: &[atenea_one_identity::Prefix],
 ) {
     candidates.retain(|address| {
         !excluded
             .iter()
-            .any(|prefix| atenea_policies::prefix_contains(prefix, &address.ip()))
+            .any(|prefix| atenea_one_policies::prefix_contains(prefix, &address.ip()))
     });
 }
 
@@ -94,7 +94,7 @@ pub fn announce_order(
 pub async fn local_addrs(
     skip_iface: &str,
     port: u16,
-    excluded: &[atenea_identity::Prefix],
+    excluded: &[atenea_one_identity::Prefix],
 ) -> Vec<SocketAddr> {
     use crate::platform::HostNetwork;
     let host = crate::platform::Platform::new(skip_iface.into(), Default::default());
@@ -112,7 +112,7 @@ pub async fn listening_tcp(skip_iface: &str) -> Result<Vec<SocketAddr>, String> 
 }
 
 /// Rutas del host que salen por otro túnel; bloqueante (ejecuta el comando de red del sistema).
-pub fn tunnel_routes(skip_iface: &str) -> Result<Vec<atenea_identity::Prefix>, String> {
+pub fn tunnel_routes(skip_iface: &str) -> Result<Vec<atenea_one_identity::Prefix>, String> {
     use crate::platform::HostNetwork;
     crate::platform::Platform::new(skip_iface.into(), Default::default()).tunnel_routes()
 }
@@ -181,7 +181,7 @@ impl Stun {
                 continue;
             };
             let mut tx: TxId = [0; 12];
-            tx.copy_from_slice(&atenea_identity::generate_seed()[..12]);
+            tx.copy_from_slice(&atenea_one_identity::generate_seed()[..12]);
             if socket
                 .send_to(&encode_binding_request(&tx), wire)
                 .await
@@ -233,7 +233,7 @@ impl Stun {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use atenea_nat_traversal::{encode_binding_success, looks_like_stun};
+    use atenea_one_nat_traversal::{encode_binding_success, looks_like_stun};
 
     fn sa(s: &str) -> SocketAddr {
         s.parse().unwrap()

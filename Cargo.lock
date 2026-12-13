@@ -249,20 +249,38 @@ dependencies = [
 ]
 
 [[package]]
-name = "atenea-agent"
+name = "atenea-mobile"
 version = "0.1.45"
 dependencies = [
- "atenea-core",
+ "atenea-one-core",
+ "atenea-one-crypto",
+ "atenea-one-enroll",
+ "atenea-one-identity",
+ "axum",
+ "base64 0.23.1",
+ "chacha20poly1305 0.11.0",
+ "serde",
+ "serde_json",
+ "tokio",
+ "toml 1.2.3+spec-1.1.0",
+ "uniffi",
 ]
 
 [[package]]
-name = "atenea-cli"
+name = "atenea-one-agent"
 version = "0.1.45"
 dependencies = [
- "atenea-crypto",
- "atenea-enroll",
- "atenea-identity",
- "atenea-windows",
+ "atenea-one-core",
+]
+
+[[package]]
+name = "atenea-one-cli"
+version = "0.1.45"
+dependencies = [
+ "atenea-one-crypto",
+ "atenea-one-enroll",
+ "atenea-one-identity",
+ "atenea-one-windows",
  "base64 0.23.1",
  "clap",
  "serde",
@@ -274,13 +292,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "atenea-control-plane"
+name = "atenea-one-control-plane"
 version = "0.1.45"
 dependencies = [
  "argon2",
- "atenea-identity",
- "atenea-nat-traversal",
- "atenea-observability",
+ "atenea-one-identity",
+ "atenea-one-nat-traversal",
+ "atenea-one-observability",
  "axum",
  "base64 0.23.1",
  "chacha20poly1305 0.10.1",
@@ -310,13 +328,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "atenea-coordinator"
+name = "atenea-one-coordinator"
 version = "0.1.45"
 dependencies = [
- "atenea-identity",
- "atenea-nat-traversal",
- "atenea-observability",
- "atenea-relay-core",
+ "atenea-one-identity",
+ "atenea-one-nat-traversal",
+ "atenea-one-observability",
+ "atenea-one-relay-core",
  "axum",
  "base64 0.23.1",
  "figment",
@@ -333,19 +351,19 @@ dependencies = [
 ]
 
 [[package]]
-name = "atenea-core"
+name = "atenea-one-core"
 version = "0.1.45"
 dependencies = [
- "atenea-coordinator",
- "atenea-crypto",
- "atenea-identity",
- "atenea-nat-traversal",
- "atenea-policies",
- "atenea-protocol",
- "atenea-relay",
- "atenea-relay-core",
- "atenea-tunnel",
- "atenea-windows",
+ "atenea-one-coordinator",
+ "atenea-one-crypto",
+ "atenea-one-identity",
+ "atenea-one-nat-traversal",
+ "atenea-one-policies",
+ "atenea-one-protocol",
+ "atenea-one-relay",
+ "atenea-one-relay-core",
+ "atenea-one-tunnel",
+ "atenea-one-windows",
  "axum",
  "base64 0.23.1",
  "clap",
@@ -365,10 +383,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "atenea-crypto"
+name = "atenea-one-crypto"
 version = "0.1.0"
 dependencies = [
- "atenea-protocol",
+ "atenea-one-protocol",
  "blake2",
  "chacha20poly1305 0.11.0",
  "getrandom 0.4.3",
@@ -379,12 +397,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "atenea-enroll"
+name = "atenea-one-enroll"
 version = "0.1.45"
 dependencies = [
- "atenea-crypto",
- "atenea-identity",
- "atenea-windows",
+ "atenea-one-crypto",
+ "atenea-one-identity",
+ "atenea-one-windows",
  "base64 0.23.1",
  "serde",
  "serde_json",
@@ -396,7 +414,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "atenea-identity"
+name = "atenea-one-identity"
 version = "0.1.0"
 dependencies = [
  "blake2",
@@ -406,32 +424,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "atenea-mobile"
-version = "0.1.45"
-dependencies = [
- "atenea-core",
- "atenea-crypto",
- "atenea-enroll",
- "atenea-identity",
- "axum",
- "base64 0.23.1",
- "chacha20poly1305 0.11.0",
- "serde",
- "serde_json",
- "tokio",
- "toml 1.2.3+spec-1.1.0",
- "uniffi",
-]
-
-[[package]]
-name = "atenea-nat-traversal"
+name = "atenea-one-nat-traversal"
 version = "0.1.0"
 dependencies = [
  "proptest",
 ]
 
 [[package]]
-name = "atenea-observability"
+name = "atenea-one-observability"
 version = "0.1.0"
 dependencies = [
  "axum",
@@ -440,27 +440,27 @@ dependencies = [
 ]
 
 [[package]]
-name = "atenea-policies"
+name = "atenea-one-policies"
 version = "0.1.0"
 dependencies = [
- "atenea-identity",
+ "atenea-one-identity",
  "proptest",
 ]
 
 [[package]]
-name = "atenea-protocol"
+name = "atenea-one-protocol"
 version = "0.1.0"
 dependencies = [
  "proptest",
 ]
 
 [[package]]
-name = "atenea-relay"
+name = "atenea-one-relay"
 version = "0.1.45"
 dependencies = [
- "atenea-identity",
- "atenea-observability",
- "atenea-relay-core",
+ "atenea-one-identity",
+ "atenea-one-observability",
+ "atenea-one-relay-core",
  "figment",
  "hex",
  "rand 0.10.3",
@@ -475,11 +475,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "atenea-relay-core"
+name = "atenea-one-relay-core"
 version = "0.1.0"
 dependencies = [
- "atenea-identity",
- "atenea-protocol",
+ "atenea-one-identity",
+ "atenea-one-protocol",
  "blake2",
  "ed25519-dalek 3.0.0",
  "proptest",
@@ -488,19 +488,19 @@ dependencies = [
 ]
 
 [[package]]
-name = "atenea-testpeer"
+name = "atenea-one-testpeer"
 version = "0.1.0"
 dependencies = [
- "atenea-crypto",
- "atenea-identity",
- "atenea-protocol",
+ "atenea-one-crypto",
+ "atenea-one-identity",
+ "atenea-one-protocol",
  "clap",
  "ed25519-dalek 3.0.0",
  "zeroize",
 ]
 
 [[package]]
-name = "atenea-tunnel"
+name = "atenea-one-tunnel"
 version = "0.1.0"
 dependencies = [
  "libc",
@@ -511,7 +511,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "atenea-windows"
+name = "atenea-one-windows"
 version = "0.1.0"
 dependencies = [
  "tokio",

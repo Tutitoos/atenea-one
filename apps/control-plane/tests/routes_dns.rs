@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #![allow(clippy::unwrap_used, clippy::print_stdout, clippy::print_stderr)] // soporte de pruebas
 mod common;
-use atenea_identity::{AgentState, LocalKeys, generate_seed, signing_key, verify_config};
+use atenea_one_identity::{AgentState, LocalKeys, generate_seed, signing_key, verify_config};
 use axum::{
     body::Body,
     http::{Request, StatusCode},
@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 async fn signed(t: &TestApp, d: &Device, path: &str, value: Value) -> Reply {
     let bytes = serde_json::to_vec(&value).unwrap();
-    let authorization = atenea_identity::api_auth::sign_request(
+    let authorization = atenea_one_identity::api_auth::sign_request(
         &d.key,
         *d.id.as_bytes(),
         "POST",
@@ -46,8 +46,8 @@ fn verify(
     bytes: &[u8],
     net: Uuid,
     d: &Device,
-    root: &atenea_identity::SigningKey,
-) -> atenea_identity::DeviceConfig {
+    root: &atenea_one_identity::SigningKey,
+) -> atenea_one_identity::DeviceConfig {
     verify_config(
         bytes,
         &LocalKeys {
