@@ -1,0 +1,323 @@
+---
+name: "renombrar-a-atenea-one"
+description: "El nombre técnico pasa de atenea a atenea-one: versión de transición con nombres nuevos que entiende los anteriores y migra el estado, y versión de retirada"
+created_at: "2026-12-13T18:36:39Z"
+
+created_by:
+  tool: "omp"
+  model:
+    name: "Claude Opus"
+    version: "5.5"
+    reasoning_effort: "low"
+---
+
+# Renombrar el nombre técnico a `atenea-one`
+
+## Goal
+
+El producto se llama Atenea One, pero crates, paquetes, comandos, rutas, servicios y variables se llaman `atenea`. Este cambio los pasa a `atenea-one` en dos versiones: la de transición (N) usa los nombres nuevos, entiende los anteriores y migra el estado de cada instalación sin reinscribir; la de retirada (N+1) quita la compatibilidad. El piloto se actualiza sin perder identidades, redes ni datos del servidor.
+
+## Decisions
+
+- ADR: escribir ADR-042 «Nombre técnico `atenea-one` y migración en dos versiones» antes del código (fase 1). Toca dónde viven las claves del dispositivo y cómo se trasladan; ADR-013 §10 (migración de la instancia heredada) y ADR-017 (servicio por red en Windows) siguen aplicando.
+- Dos versiones, no una: con una sola, un equipo a medio actualizar o un script del operador rompe sin aviso. Descartado también renombrar solo las instalaciones nuevas: dejaría dos nombres para siempre.
+- Nombres nuevos: comando `atenea-one` (crate `atenea-one-cli`), `atenea-one-agent`, `atenea-one-desktop`, `atenea-one-control-plane`, `atenea-one-coordinator`, `atenea-one-relay`; crates `atenea-one-*`; paquetes npm `@atenea-one/*`; variables `ATENEA_ONE_*`; Linux `/etc/atenea-one`, `/var/lib/atenea-one`, `/run/atenea-one`, `/usr/lib/atenea-one`, grupo `atenea-one`, unidades `atenea-one-agent.service` y `atenea-one-network@.service`, interfaces nuevas `atenea-one<N>` (13 caracteres como máximo, cabe en IFNAMSIZ); macOS `/Library/Atenea One/bin` y `/Library/Application Support/Atenea One`; Windows `%ProgramFiles%\Atenea One`, `%ProgramData%\Atenea One`, servicios `AteneaOneNetwork-<id8>` y tuberías `atenea-one-*`. En macOS y Windows las carpetas llevan el nombre visible, como manda cada plataforma.
+- Alias `atenea` en N: enlace simbólico en Linux y macOS, copia `atenea.exe` en Windows (un enlace exige privilegios). La CLI detecta que la invocaron como `atenea` y avisa por la salida de error sin cambiar la salida estándar.
+- Variables: N lee `ATENEA_ONE_X` y, si falta, `ATENEA_X` con aviso. En los servidores son dos capas `Env::prefixed` de figment, la nueva encima. En CLI, agente, túnel, escritorio y plugin, una función local de pocas líneas por componente (`shortcut:` se borra en N+1, no merece un crate común). Las variables de build y de pruebas (`ATENEA_BUILD_COMMIT`, `ATENEA_TEST_DATABASE_URL`, `ATENEA_E2E_*`…) se renombran sin compatibilidad: no las escribe ningún operador.
+- Estado: se mueve con `rename` en el mismo sistema de ficheros (atómico) y la ruta antigua queda como enlace simbólico (unión de directorio en Windows) hasta N+1. Con estado real en las dos rutas la instalación se detiene sin tocar nada. Las rutas absolutas de los `agent.toml` generados y del `agent.toml` principal se reescriben al mover, para que N+1 pueda borrar los enlaces.
+- Retroceso de N a 0.1.45: funciona porque las rutas antiguas siguen siendo enlaces a las nuevas y las rutas reescritas apuntan a ficheros que existen.
+- Paquete Debian: N sigue llamándose `atenea` (y el del escritorio `atenea-desktop`); el cambio de nombre a `atenea-one` y `atenea-one-desktop` va en N+1. Motivo: con `Conflicts`, dpkg desinstala el paquete viejo con `prerm remove`, que no recuerda qué redes estaban en marcha y deshabilita todas; con el mismo nombre es una actualización (`prerm upgrade`) que sí lo recuerda (`packaging/deb/prerm`). Los artefactos sí pasan en N a `atenea-one-cli-<v>-linux-<arch>.deb`, con el alias `atenea.deb`.
+- Grupo Linux: `groupmod -n atenea-one atenea` conserva GID y miembros, así que `status_gid` numérico y los usuarios del grupo siguen valiendo.
+- N+1 se niega a instalarse sin pasar por N (en Linux el paquete viejo ya quedó desinstalado por `Conflicts`, pero el estado sigue intacto): migrar dos veces de forma distinta no compensa.
+- Se quedan como están, y la guardia de nombres los permite: identificadores de dominio inverso (`one.atenea.*`: launchd, recibo `pkgutil`, carpeta y autoarranque del escritorio, móviles), formatos y firmas (`AOCF`, `ATV1`, dominios `atenea-one/…`, ALPN `atenea-relay/2`, marca `ATENEA-DESKTOP-VERSION-FLAG-1`), prefijos de token `atsvc_` y `atinv_`, propiedades SBOM `atenea:commit` y `atenea:target`, formato `atenea-audit-snapshot/1`, adaptador Windows `atn_<id8>`, clave de desinstalación `AteneaOne`, uid del panel de Grafana, y en el servidor la base `atenea`, el rol `atenea_app` y la stanza `atenea` de pgBackRest (renombrarlos exige ventana, `ALTER` y una copia completa nueva para un nombre que nadie ve).
+- Cookie del panel: N emite `atenea_one_session` y acepta `atenea_session`; N+1 solo la nueva (cierra la sesión de quien no haya entrado desde N).
+- Fuera de alcance: identificadores móviles (`one.atenea.spike`, App Group, Keychain, crate `atenea-mobile` y su biblioteca), que van en un cambio aparte después de este (opción C); `docs/superpowers/` y las notas de versiones publicadas, que son históricas; el nombre del repositorio y de las imágenes GHCR, que ya es `atenea-one`. Publicar N y N+1, desplegarlas en el piloto e instalarlas en los equipos son entregas aparte con orden expresa; N+1 no se publica hasta que el piloto entero esté en N.
+
+## Phases
+
+### Phase 1: ADR y guardia de nombres
+
+ADR-042 aceptado y una comprobación en `scripts/check.sh` que impide que aparezcan nombres `atenea` nuevos fuera de la lista de permitidos. No cambia ningún comportamiento.
+
+**Contracts**
+
+```text
+# CLI
+scripts/check-nombre.py            # falla si un fichero supera su recuento de la lista base o aparece uno nuevo
+scripts/nombre-baseline.txt        # <recuento> <ruta>; solo se encoge (patrón de scripts/check-allows.py)
+scripts/nombre-permitidos.txt      # tokens permitidos para siempre (sección Decisions) y rutas excluidas
+```
+
+**Tests**
+
+- `scripts/check-nombre.py --self-test`: cuenta `atenea` y `ATENEA_` que no sigan de `-one`, `_one`, `_ONE` ni `.one`; ignora los tokens permitidos y las rutas excluidas (`docs/superpowers/`, `openspec/changes/archive/`, notas de versión publicadas, código móvil); falla si un recuento sube y si baja sin actualizar la lista base.
+
+- [ ] Escribir `docs/architecture/ADR-042-nombre-tecnico-atenea-one.md` con los nombres, la estrategia en dos versiones, la migración de estado, el retroceso y lo que no cambia; enlazarlo en `docs/architecture/README.md`.
+- [ ] Escribir `scripts/check-nombre.py` siguiendo `scripts/check-allows.py` (lista base que solo se encoge), generar la lista base y engancharlo en `scripts/check.sh`. Añadir la fila en la tabla de convenciones de `AGENTS.md`.
+- [ ] Verificar con `scripts/check.sh`, más una mutación de control: añadir un `atenea` nuevo en un fichero y comprobar que la guardia falla.
+
+### Phase 2: nombres internos
+
+Crates, paquetes npm, scripts, CI y etiquetas locales pasan a `atenea-one`. Nada instalado cambia: los `[[bin]] name` y los textos de `--version` se mantienen hasta la fase 4.
+
+**Contracts**
+
+```toml
+# Cargo: crates del workspace (salvo crates/mobile, fuera de alcance)
+atenea-one-core, atenea-one-protocol, atenea-one-crypto, atenea-one-identity, atenea-one-policies,
+atenea-one-relay-core, atenea-one-nat-traversal, atenea-one-observability, atenea-one-tunnel,
+atenea-one-enroll, atenea-one-windows, atenea-one-testpeer, atenea-one-agent, atenea-one-cli,
+atenea-one-control-plane, atenea-one-coordinator, atenea-one-relay
+```
+
+```json
+// npm
+"@atenea-one/web", "@atenea-one/site", "@atenea-one/desktop", "@atenea-one/api-client", "@atenea-one/ui-tokens"
+```
+
+**Tests**
+
+- Ninguna nueva: el cambio es mecánico y lo cubre `scripts/check.sh` completo (compila, clippy, tests y filtros pnpm).
+
+- [ ] Renombrar los paquetes Cargo y sus `[workspace.dependencies]`, y reescribir `use atenea_*` → `use atenea_one_*`. Mantener `[[bin]] name` actuales. Actualizar `scripts/check-pure-crates.py`, `scripts/check.sh` (clippy de `atenea-one-windows`), `deny.toml` si nombra crates y `.github/workflows/*.yml`.
+- [ ] Renombrar los paquetes npm `@atenea/*` (salvo `@atenea/mobile`) y sus filtros: `scripts/check.sh`, `.github/workflows/pages.yml`, `.github/workflows/release.yml`, `deploy/images/control-plane/Dockerfile`, los `@import` de `@atenea/ui-tokens` en `apps/desktop/app/styles.css` y `apps/site/src/styles/global.css`, `scripts/mobile/*.sh`.
+- [ ] Renombrar variables de build y pruebas (`ATENEA_BUILD_COMMIT`, `ATENEA_VERSION`, `ATENEA_BIN_DIR`, `ATENEA_WINTUN_DLL` en CI, `ATENEA_TEST_DATABASE_URL`, `ATENEA_REGENERATE_IDENTITY`, `ATENEA_LOAD_*`, `ATENEA_SEALED_TEST_CHILD`), etiquetas locales (`scripts/release/build-local.sh`, `scripts/release/bootstrap.sh`), cachés de build de `deploy/images/*/Dockerfile` y los binarios de `crates/testpeer`.
+- [ ] Actualizar READMEs y documentos vivos que citen esos nombres; encoger la lista base de la guardia.
+- [ ] Verificar con `scripts/check.sh` y, para la integración del control plane, `ATENEA_ONE_TEST_DATABASE_URL=… apps/control-plane/tests/run.sh`.
+
+### Phase 3: variables `ATENEA_ONE_*`
+
+Todas las variables que escribe un operador aceptan el prefijo nuevo; las antiguas siguen valiendo con aviso.
+
+**Contracts**
+
+```rust
+// apps/control-plane/src/config.rs, apps/coordinator/src/config.rs, apps/relay/src/config.rs
+// Env::prefixed("ATENEA_CP_") y encima Env::prefixed("ATENEA_ONE_CP_"); lo mismo para *_CONFIG y *_FILE.
+// apps/cli/src/network.rs, crates/core/src/platform/linux.rs, crates/core/src/run.rs, crates/tunnel/src/windows.rs
+fn env_var_os(name_after_prefix: &str) -> Option<std::ffi::OsString>; // ATENEA_ONE_<x>, si no ATENEA_<x> con aviso
+```
+
+```go
+// apps/desktop/internal/backend/networks.go
+func envVar(suffix string) string // ATENEA_ONE_CLI / ATENEA_CLI, ATENEA_ONE_RUN_DIR / ATENEA_RUN_DIR
+```
+
+```yaml
+# deploy/compose/prod/compose.yaml, infra/ansible/relay-compose/compose.yaml
+ATENEA_ONE_BIND_IP: ${ATENEA_ONE_BIND_IP:-${ATENEA_BIND_IP:-0.0.0.0}}
+```
+
+**Tests**
+
+- `apps/control-plane/src/config.rs` (pruebas del módulo): solo la antigua, solo la nueva, ambas distintas gana la nueva, y `_FILE` con los dos prefijos. Una sola suite de servidor: coordinador y relay usan la misma construcción.
+- `apps/cli` (pruebas de `network.rs`): `ATENEA_ONE_NETWORKS_DIR` gana a `ATENEA_NETWORKS_DIR`.
+- `apps/desktop/internal/backend/networks_test.go`: lo mismo para `CLIPath` y `RunDir`.
+- `packages/ai-atenea-one/mcp/config.test.ts`: `ATENEA_ONE_AI_URL` y el respaldo `ATENEA_AI_URL`.
+- `tests/infra`: `docker compose config` con solo las variables antiguas y con solo las nuevas da el mismo resultado.
+
+- [ ] Servidores: segunda capa figment con prefijo `ATENEA_ONE_` y aviso por cada variable antigua usada (con `tracing`, como el resto de avisos de arranque).
+- [ ] CLI, agente, túnel, escritorio y plugin: función local de respaldo con comentario `shortcut: se borra en N+1`.
+- [ ] Compose, `.env.example`, `infra/ansible` (`env.j2`, `relay-compose`, `apply.yml`) y documentación de operación con los nombres nuevos y el respaldo anidado.
+- [ ] Verificar con `scripts/check.sh` y `tests/infra/run.sh`.
+
+### Phase 4: binarios y comando `atenea-one`
+
+Los binarios instalados se llaman `atenea-one*`, `--version` imprime el nombre nuevo y el comando `atenea` queda como alias con aviso. Las carpetas de instalación todavía no cambian.
+
+**Contracts**
+
+```rust
+// crates/core/src/versions.rs
+impl Component { pub fn binary(self) -> &'static str } // "atenea-one-agent" | "atenea-one" | "atenea-one-desktop"
+// rutas fijas: /usr/bin/atenea-one, /usr/bin/atenea-one-desktop, /Library/Atenea/bin/atenea-one, %ProgramFiles%\Atenea\atenea-one.exe (las carpetas cambian en las fases 5-7)
+```
+
+```text
+# apps/cli: invocada como `atenea` (nombre del ejecutable sin extensión) → aviso en la salida de error, misma salida estándar y código
+```
+
+**Tests**
+
+- `crates/core/src/versions.rs`: `the_version_line_has_one_strict_shape` con los prefijos nuevos; una línea con el prefijo antiguo se descarta.
+- `apps/cli/tests` (prueba de proceso): ejecutar el binario copiado como `atenea` y como `atenea-one` con `--version` y `status` da la misma salida estándar y código; solo el primero escribe el aviso.
+- `tests/packaging/in-container.sh`: tras instalar el `.deb`, `atenea-one --version`, `atenea --version` y el agente arrancan; las unidades apuntan a `/usr/bin/atenea-one-agent`.
+
+- [ ] Cambiar `[[bin]] name` y `print_version` de agente, CLI, control plane, coordinador y relay; el escritorio en `apps/desktop` y `.github/workflows/ci.yml`; los asertos de `.github/workflows/release.yml` y `scripts/release/build-local.sh`; `deploy/images/*/Dockerfile` (`/usr/local/bin/atenea-one-*`).
+- [ ] `crates/core/src/versions.rs`: binarios y rutas fijas nuevos. `apps/desktop/internal/backend/networks.go` y `paths_windows.go`: ruta por defecto de la CLI; `trust_windows.go`: ruta de confianza.
+- [ ] Alias: `packaging/deb/build.sh` (enlace `/usr/bin/atenea`), `packaging/macos/build-pkg.sh` (enlace), `packaging/windows/installer.nsi` (copia `atenea.exe`); aviso en `apps/cli/src/main.rs` sin `eprintln!` (el mecanismo de mensajes que ya usa la CLI).
+- [ ] Unidades systemd, `packaging/systemd/network-agent`, scripts launchd y `installer.nsi`/`installer-ops.ps1` apuntan a los binarios nuevos; `packaging/desktop` (`.desktop`, `nfpm.yaml`, `check-version.sh`); `apps/desktop/app/lib/wizard.ts` acepta `atenea-one-cli-*.deb` y `atenea-cli-*.deb`. Artefactos de release `atenea-one-cli-*` y `atenea-one-desktop-*` con el alias `atenea.deb`; `scripts/release/manifest.py` y `sbom.py`.
+- [ ] `tests/network-lab/*.sh`, `tests/packaging`, `tests/macos`, `tests/windows` con los nombres nuevos; documentación de instalación.
+- [ ] Verificar con `scripts/check.sh`, `tests/packaging/run.sh` y el job `desktop`/`windows`/`macos` de CI en la PR. Anotar lo que solo cubre CI.
+
+### Phase 5: Linux con rutas, unidades e interfaces nuevas
+
+Un Linux con 0.1.45 se actualiza a N y queda con `/etc/atenea-one`, `/var/lib/atenea-one`, `/run/atenea-one`, grupo `atenea-one`, `atenea-one-agent.service` y `atenea-one-network@<id>`, las mismas redes en marcha y las rutas antiguas como enlaces.
+
+**Contracts**
+
+```sh
+# packaging/deb/migrate-names (instalado en /usr/lib/atenea-one/, llamado desde postinst; ROOT para pruebas)
+migrate-names [--root DIR]   # 0: migrado o ya migrado; 1: estado real en las dos rutas, nada cambiado
+# mueve /etc/atenea y /var/lib/atenea, deja enlaces, reescribe prefijos de ruta en agent.toml,
+# groupmod -n atenea-one atenea, traduce atenea-network@X → atenea-one-network@X (habilitada si lo estaba)
+```
+
+```text
+# tmpfiles.d: L /run/atenea - - - - /run/atenea-one
+# apps/cli/src/network.rs: interfaz libre atenea-one<N>, N mínimo que no use atenea-one<N> ni atenea<N>
+```
+
+**Tests**
+
+- `tests/packaging/migrate-names.sh` (nuevo, sin systemd, en un `ROOT` temporal): estado 0.1.45 sintético → migrado con enlaces y rutas reescritas; segunda ejecución sin cambios; corte tras el `rename` → completa; estado real en las dos rutas → código 1 sin cambios.
+- `tests/packaging/upgrade-rename.sh` (nuevo, con systemd y dpkg reales; patrón de `tests/packaging/migrate-legacy.sh`): instalar el `.deb` 0.1.45 publicado, unirse a dos redes y parar una, instalar N → una activa y otra parada con los nombres nuevos y el mismo id de dispositivo; `atenea-one status --socket /run/atenea/<id8>/status.sock` responde; reinstalar 0.1.45 → sigue en marcha.
+- `apps/cli` (pruebas de asignación de interfaz, predicado inyectado como en las actuales): con `atenea0` ocupada elige `atenea-one0`; con `atenea-one0` y `atenea1` ocupadas elige `atenea-one1`.
+
+- [ ] `packaging/deb/migrate-names` y su llamada en `postinst` antes de `daemon-reload`; `postinst` lee los ficheros de traspaso con los nombres antiguos (los escribe el `prerm` de 0.1.45) y los nuevos.
+- [ ] Unidades `atenea-one-agent.service` y `atenea-one-network@.service` (rutas, `Group=atenea-one`, `RuntimeDirectory=atenea-one`), `tmpfiles.d`, `prerm`/`postrm` con nombres nuevos; `packaging/deb/build.sh` (rutas de instalación, doc, ejemplo `agent.toml` con `interface = "atenea-one0"`).
+- [ ] CLI y agente con las rutas por defecto nuevas (`apps/cli/src/network.rs`, `network_service.rs`, `crates/core`), validación de interfaz en `crates/core/src/config.rs` que admite `atenea<N>` y `atenea-one<N>`, y asignación de interfaz nueva.
+- [ ] `docs/operations/instalacion-linux.md`: rutas nuevas, enlaces temporales y retroceso.
+- [ ] Verificar con `scripts/check.sh`, `tests/packaging/run.sh` (incluye los dos ensayos nuevos) y anotar qué no se probó en un equipo real.
+
+### Phase 6: macOS con rutas nuevas
+
+Un Mac con 0.1.45 se actualiza con la suite N: binarios en `/Library/Atenea One/bin`, estado en `/Library/Application Support/Atenea One`, mismas etiquetas launchd y recibo, redes en marcha.
+
+**Contracts**
+
+```sh
+# packaging/macos/postinstall: misma lógica que migrate-names (mover, enlazar, reescribir rutas), con launchctl bootout/bootstrap
+# /etc/paths.d/atenea-one; /var/run/atenea-one; /var/log/atenea-one-agent.log
+```
+
+**Tests**
+
+- `tests/macos/test_migrate_names.py` (nuevo, `ROOT` temporal, patrón de `tests/macos/test_run_dir.py`): migración, repetición, corte y conflicto.
+- Job `macos` de CI: `tests/macos/run.sh` con la suite N instalada sobre un estado 0.1.45 sintético.
+
+- [ ] `packaging/macos/build-pkg.sh`, `build-suite-pkg.sh`, `postinstall`, `atenea-launchd.sh`, `atenea-network.sh`, `atenea-uninstall.sh` (desinstala ambas rutas), `one.atenea.agent.plist`; `apps/cli/src/network.rs` y `network_service.rs` (rutas macOS); `crates/core/src/versions.rs` (ruta fija macOS).
+- [ ] `docs/operations/instalacion-macos.md`.
+- [ ] Verificar con `scripts/check.sh`, `tests/macos` en local con Python y el job `macos` de CI. La prueba en el Mac del piloto es instalación: entrega aparte.
+
+### Phase 7: Windows con rutas y servicios nuevos
+
+El instalador N sobre 0.1.45 mueve `%ProgramData%\Atenea` y `%ProgramFiles%\Atenea` a `Atenea One` (uniones en las antiguas), sustituye cada `AteneaNetwork-<id8>` por `AteneaOneNetwork-<id8>` en el mismo estado, y las tuberías pasan a `atenea-one-*`.
+
+**Contracts**
+
+```powershell
+# packaging/windows/installer-ops.ps1
+function Move-AteneaState { }       # 0 migrado o ya migrado; error con las dos rutas si ambas tienen estado real
+function Rename-NetworkServices { } # recuerda Running/Stopped e inicio, recrea con la CLI nueva, borra el antiguo
+```
+
+```text
+# tuberías: \\.\pipe\atenea-one-control, \\.\pipe\atenea-one-status, \\.\pipe\atenea-one-<ShortID>-status
+```
+
+**Tests**
+
+- `tests/windows/installer-checks.ps1`: estado 0.1.45 sintético registrado con el patrón de `tests/windows/register-legacy.ps1` → tras instalar N, servicios nuevos en el mismo estado, antiguos borrados, uniones presentes; segunda instalación sin cambios; desinstalar limpia ambos nombres.
+
+- [ ] `installer.nsi` (`InstallDir`, `APP_NAME` técnico, clave `AteneaOne` sin cambio), `installer-ops.ps1` (regex de servicios con ambos prefijos, migración), `apps/cli/src/network_windows.rs` (rutas y prefijo de servicio), `crates/enroll/src/lib.rs`, `crates/windows/src/security.rs` y `apps/desktop/internal/backend/networks.go` (tuberías), `apps/desktop/internal/backend/result.go`.
+- [ ] `docs/operations` de Windows y `apps/agent/README.md`.
+- [ ] Verificar con `scripts/check.sh` (target msvc si está instalado) y el job `windows` de CI.
+
+### Phase 8: escritorio
+
+El escritorio actualizado conserva historial, nombres locales, última sección y arranque al iniciar sesión apuntando al binario nuevo.
+
+**Contracts**
+
+```typescript
+// apps/desktop/app/lib/history-store.ts, names.ts, section.ts
+// claves atenea-one.history.v1, atenea-one-names, atenea-one.section; si falta la nueva, se copia la antigua y se borra
+```
+
+```go
+// apps/desktop/internal/autostart: al arrancar con autoarranque activo, reescribe la entrada (misma ruta one.atenea.desktop) al ejecutable actual
+```
+
+**Tests**
+
+- `apps/desktop/app/lib/*.test.ts`: clave antigua presente → valor en la nueva y antigua borrada; ambas → gana la nueva.
+- `apps/desktop/internal/autostart/autostart_test.go`: entrada que apunta a `atenea-desktop` → reescrita a `atenea-one-desktop`, una sola entrada.
+
+- [ ] Migración de claves de `localStorage` y `sessionStorage` (`apps/web/app/sharing.tsx`, `panel.tsx`: clave nueva, la antigua es efímera y no se migra).
+- [ ] Reescritura de la entrada de autoarranque; `.desktop` e icono `atenea-one-desktop` en `packaging/desktop/linux`.
+- [ ] Verificar con `scripts/check.sh` y el job `desktop` de CI; abrir el escritorio en Linux con un perfil que tenga las claves antiguas.
+
+### Phase 9: servidor
+
+Desplegar N sobre la pila existente conserva base de datos, certificados, estado de dex y copias. Proyecto Compose, directorio, unidad, variables Ansible, cliente OIDC y cookie pasan a `atenea-one`.
+
+**Contracts**
+
+```yaml
+# deploy/compose/prod/compose.yaml
+name: atenea-one
+volumes:
+  pgdata: { name: atenea_pgdata }        # nombres fijos de los volúmenes existentes
+  caddy-data: { name: atenea_caddy-data }
+  atenea-one-state: { name: atenea_atenea-state }
+```
+
+```yaml
+# infra/ansible: atenea_one_* con valor por defecto tomado de atenea_* (p. ej. atenea_one_stack_dir: "{{ atenea_stack_dir | default('/opt/atenea-one') }}")
+# rol atenea_one_stack; unidad atenea-one-stack.service (retira atenea-stack.service); nftables inet atenea_one_host con destroy de atenea_host
+```
+
+```rust
+// apps/control-plane/src/auth.rs: emite atenea_one_session; acepta atenea_session y la sustituye en la siguiente respuesta
+```
+
+**Tests**
+
+- `apps/control-plane/tests` (integración con PostgreSQL, junto a las de sesión existentes): petición con `atenea_session` válida → 200 y `Set-Cookie: atenea_one_session`; cierre de sesión borra las dos.
+- `tests/infra`: `docker compose config` de N resuelve los mismos nombres de volumen que 0.1.45; `ansible-playbook --check` del inventario de ejemplo con variables antiguas y nuevas.
+- `tests/backup` y `tests/stack`: copia y restauración sobre la pila N con la stanza `atenea`.
+
+- [ ] Compose prod y relay con `name: atenea-one` y volúmenes con nombre fijo; `ATENEA_RUNTIME_DIR`/`atenea_one_stack_dir` por defecto `/opt/atenea-one` y tarea de `upgrade.yml` que mueve `/opt/atenea` si existe (conservando permisos de `secrets/`).
+- [ ] Rol y variables Ansible, unidad del host, `sudoers.d`, drop-in de sshd y tabla nftables con retirada de los antiguos.
+- [ ] Cliente OIDC `atenea-one-control-plane` en `deploy/compose/dev/dex.yaml`, `deploy/compose/prod/bootstrap.py` y compose; cookie de sesión.
+- [ ] `docs/operations/infraestructura.md`, `copias-y-recuperacion.md` y READMEs del servidor.
+- [ ] Verificar con `scripts/check.sh --completo` y `tests/infra/run.sh`, `tests/stack`, `tests/backup` sobre una pila 0.1.45 de laboratorio actualizada a N.
+
+### Phase 10: ensayo completo y guía del piloto
+
+Guía de actualización del piloto y ensayo de punta a punta en laboratorio: servidor 0.1.45 → N, relay, Linux con dos redes, retroceso y vuelta a N.
+
+**Tests**
+
+- `tests/network-lab/upgrade-rename.sh` (nuevo, patrón de `tests/network-lab/lab.sh`): pila y dos pares 0.1.45 con tráfico; actualizar servidor, relay y pares a N; el tráfico vuelve sin reinscribir; un par retrocede a 0.1.45 y sigue conectado.
+
+- [ ] Escribir `docs/operations/migracion-atenea-one.md`: orden (servidor con copia verificada, relay, Linux, Mac, Windows; el iPhone no cambia), comprobaciones de cada paso, retroceso y requisito de N antes de N+1. Sin nombres ni direcciones reales.
+- [ ] Ensayo en laboratorio y resultados en la guía.
+- [ ] Verificar con `scripts/check.sh` y el ensayo. Publicar N, desplegarla e instalarla son entregas aparte.
+
+### Phase 11: retirada (N+1)
+
+Solo cuando el piloto entero esté en N. Quita alias, lecturas de variables antiguas, enlaces, uniones, cookie antigua y ficheros de traspaso antiguos, y renombra los paquetes Linux.
+
+**Contracts**
+
+```text
+# Debian: paquetes atenea-one (Conflicts/Replaces/Provides: atenea) y atenea-one-desktop (Depends: atenea-one (= v); Conflicts/Replaces: atenea-desktop)
+# preinst de N+1 (Linux), instalador macOS y Windows: estado real en la ruta antigua → se detiene y pide instalar antes N
+```
+
+**Tests**
+
+- `tests/packaging/upgrade-rename.sh`: N → N+1 borra `/etc/atenea`, `/var/lib/atenea`, `/run/atenea` y `/usr/bin/atenea`, redes en marcha; 0.1.45 → N+1 se detiene con el mensaje y el estado intacto.
+- Las suites de variables de la fase 3 pasan a comprobar que la variable antigua se ignora con aviso.
+- `tests/macos` y `tests/windows`: N → N+1 sin uniones ni enlaces; salto directo rechazado.
+
+- [ ] Borrar las funciones de respaldo de variables, la segunda capa figment (cambiar el aviso a «ignorada»), el alias, los enlaces y uniones (los borra el instalador), la cookie antigua y los ficheros de traspaso antiguos.
+- [ ] Renombrar los paquetes Debian; quitar el artefacto `atenea.deb` y la aceptación de `atenea-cli-*.deb` en `wizard.ts`.
+- [ ] Vaciar la lista base de la guardia; dejar solo `scripts/nombre-permitidos.txt`. Actualizar ADR-042 (estado) y la documentación de operación.
+- [ ] Verificar con `scripts/check.sh`, `tests/packaging/run.sh` y los jobs `macos`, `windows` y `desktop` de CI.
+
+## Next step
+
+Ejecuta `/openspec-apply-change` para implementar la primera fase.
