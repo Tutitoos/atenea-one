@@ -10,7 +10,7 @@ import (
 )
 
 // El agente lee esta línea con una expresión estricta (ADR-025): la forma no puede cambiar sin cambiar también al lector.
-var strictLine = regexp.MustCompile(`^atenea-desktop [0-9A-Za-z.+-]{1,32} \((?:[0-9a-f]{7,40}|unknown)\)\n$`)
+var strictLine = regexp.MustCompile(`^atenea-one-desktop [0-9A-Za-z.+-]{1,32} \((?:[0-9a-f]{7,40}|unknown)\)\n$`)
 
 func TestVersionFlagPrintsOneStrictLineAndAsksToExit(t *testing.T) {
 	for _, flag := range []string{"--version", "-V"} {
@@ -39,7 +39,7 @@ func TestInjectedValuesAppearInTheLine(t *testing.T) {
 	oldVersion, oldCommit := Version, Commit
 	t.Cleanup(func() { Version, Commit = oldVersion, oldCommit })
 	Version, Commit = "0.1.31", "dfe72aefc123edc288d1daead1c812825e0a2a00"
-	if got, want := Line(), "atenea-desktop 0.1.31 (dfe72aefc123edc288d1daead1c812825e0a2a00)"; got != want {
+	if got, want := Line(), "atenea-one-desktop 0.1.31 (dfe72aefc123edc288d1daead1c812825e0a2a00)"; got != want {
 		t.Fatalf("%q != %q", got, want)
 	}
 }

@@ -7,7 +7,7 @@
 ; `AteneaNetwork-<id8>`) la acción Migrate lo traslada todo a «Atenea One» y deja uniones en las rutas antiguas.
 ;
 ; Variables de compilación (/D): VERSION, VIVERSION (a.b.c.d), BINDIR (atenea-one.exe y atenea-one-agent.exe), APPBIN
-; (atenea-desktop.exe), WINTUNDIR (wintun.dll y WINTUN-LICENSE.txt de get-wintun.ps1), BUILDINFO, OUTFILE.
+; (atenea-one-desktop.exe), WINTUNDIR (wintun.dll y WINTUN-LICENSE.txt de get-wintun.ps1), BUILDINFO, OUTFILE.
 Unicode true
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
@@ -162,6 +162,9 @@ Section "Instalar"
     File "/oname=atenea-one-agent.exe" "${BINDIR}\atenea-one-agent.exe"
     ; ADR-042, versión de transición: `atenea.exe` es el alias de la CLI (un enlace exige privilegios).
     File "/oname=atenea.exe" "${BINDIR}\atenea-one.exe"
+    File "/oname=atenea-one-desktop.exe" "${APPBIN}"
+    ; Alias de la transición: el inicio con la sesión de la versión anterior cita atenea-desktop.exe; la aplicación
+    ; lo pasa al nombre nuevo la primera vez que arranca.
     File "/oname=atenea-desktop.exe" "${APPBIN}"
     File "/oname=wintun.dll" "${WINTUNDIR}\wintun.dll"
     File "/oname=WINTUN-LICENSE.txt" "${WINTUNDIR}\WINTUN-LICENSE.txt"
@@ -170,11 +173,11 @@ Section "Instalar"
 
     !insertmacro Ops Protect ""
     ; Acceso directo para todos los usuarios; la aplicación no tiene privilegios (ADR-019) y se abre sin elevar.
-    CreateShortCut "$SMPROGRAMS\${APP_SHORTCUT}.lnk" "$INSTDIR\atenea-desktop.exe" "--open" "$INSTDIR\atenea-desktop.exe" 0
+    CreateShortCut "$SMPROGRAMS\${APP_SHORTCUT}.lnk" "$INSTDIR\atenea-one-desktop.exe" "--open" "$INSTDIR\atenea-one-desktop.exe" 0
     Call CheckWebView2
     WriteRegStr HKLM "${UNINST_KEY}" "DisplayName" "${APP_NAME}"
     WriteRegStr HKLM "${UNINST_KEY}" "DisplayVersion" "${VERSION}"
-    WriteRegStr HKLM "${UNINST_KEY}" "DisplayIcon" "$INSTDIR\atenea-desktop.exe"
+    WriteRegStr HKLM "${UNINST_KEY}" "DisplayIcon" "$INSTDIR\atenea-one-desktop.exe"
     WriteRegStr HKLM "${UNINST_KEY}" "Publisher" "Tutitoos"
     WriteRegStr HKLM "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
     WriteRegStr HKLM "${UNINST_KEY}" "UninstallString" '"$INSTDIR\uninstall.exe"'
@@ -225,6 +228,7 @@ Section "Uninstall"
     Delete "$INSTDIR\atenea-one-agent.exe"
     Delete "$INSTDIR\atenea.exe"
     Delete "$INSTDIR\atenea-agent.exe"
+    Delete "$INSTDIR\atenea-one-desktop.exe"
     Delete "$INSTDIR\atenea-desktop.exe"
     Delete "$SMPROGRAMS\${APP_SHORTCUT}.lnk"
     Delete "$INSTDIR\wintun.dll"

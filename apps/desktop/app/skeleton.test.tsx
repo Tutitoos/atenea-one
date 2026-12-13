@@ -85,19 +85,19 @@ it('sin datos obsoletos esas mismas acciones están activas', async () => {
   expect(screen.getByRole('button', { name: 'Probar conexión' })).toBeEnabled();
 });
 
-it('el evento atenea:buscar enfoca y selecciona el buscador, y se deja de escuchar al desmontar', async () => {
+it('el evento atenea-one:buscar enfoca y selecciona el buscador, y se deja de escuchar al desmontar', async () => {
   const { unmount } = app(ctx());
   const search = screen.getByRole('searchbox', { name: 'Buscar dispositivos' });
   await userEvent.type(search, 'equipo');
   await userEvent.click(document.body);
   expect(search).not.toHaveFocus();
-  act(() => { window.dispatchEvent(new CustomEvent('atenea:buscar')); });
+  act(() => { window.dispatchEvent(new CustomEvent('atenea-one:buscar')); });
   expect(search).toHaveFocus();
   expect((search as HTMLInputElement).selectionStart).toBe(0);
   expect((search as HTMLInputElement).selectionEnd).toBe('equipo'.length);
   unmount();
   const spy = vi.spyOn(HTMLElement.prototype, 'focus');
-  act(() => { window.dispatchEvent(new CustomEvent('atenea:buscar')); });
+  act(() => { window.dispatchEvent(new CustomEvent('atenea-one:buscar')); });
   expect(spy).not.toHaveBeenCalled();
   spy.mockRestore();
 });

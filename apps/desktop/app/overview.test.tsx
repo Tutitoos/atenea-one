@@ -78,7 +78,7 @@ it('un clic selecciona la red y navega a Dispositivos', async () => {
   app();
   await userEvent.click(await screen.findByRole('button', { name: /oficina/ }));
   expect(await screen.findByText('Pantalla de dispositivos')).toBeInTheDocument();
-  expect(localStorage.getItem('atenea.network')).toBe(B);
+  expect(localStorage.getItem('atenea-one.network')).toBe(B);
 });
 
 it('sin redes muestra el estado vacío', async () => {

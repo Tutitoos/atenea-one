@@ -13,17 +13,22 @@ maintainer: Equipo Atenea One <maintainers@example.invalid>
 description: Aplicación de escritorio de Atenea One (bandeja y ventana de estado; sin privilegios).
 homepage: https://github.com/Tutitoos/atenea-one
 license: Apache-2.0
+# El paquete sigue llamándose atenea-desktop hasta la versión de retirada (ADR-042); el ejecutable ya es el nuevo.
 contents:
-  - src: ./atenea-desktop
-    dst: /usr/bin/atenea-desktop
+  - src: ./atenea-one-desktop
+    dst: /usr/bin/atenea-one-desktop
     file_info:
       mode: 0755
-  - src: ./atenea-desktop.desktop
-    dst: /usr/share/applications/atenea-desktop.desktop
+  # Alias de la versión de transición: la entrada de inicio de sesión de la versión anterior lo cita.
+  - src: atenea-one-desktop
+    dst: /usr/bin/atenea-desktop
+    type: symlink
+  - src: ./atenea-one-desktop.desktop
+    dst: /usr/share/applications/atenea-one-desktop.desktop
     file_info:
       mode: 0644
-  - src: ./atenea-desktop.png
-    dst: /usr/share/icons/hicolor/256x256/apps/atenea-desktop.png
+  - src: ./atenea-one-desktop.png
+    dst: /usr/share/icons/hicolor/256x256/apps/atenea-one-desktop.png
     file_info:
       mode: 0644
 # GTK 4 y WebKitGTK 6.0: Debian 13 y Ubuntu 24.04 o posterior (ADR-019). `atenea` es el cliente (ADR-022): misma versión

@@ -6,6 +6,7 @@ import { ContextMenu, type MenuItem } from '../context-menu';
 import { bytes, levelTone, networkSummary, pathLabel, peerName, selfName, type Tone } from '../lib/format';
 import { useAgent } from '../lib/live';
 import { useNames } from '../lib/names';
+import { storageKey } from '../lib/storage-key';
 import { Sparkline } from '../sparkline';
 import { useCopy } from '../toast';
 import { button, Dot, Empty, Loading, NoNetworks, Skeleton } from '../ui';
@@ -15,7 +16,7 @@ type Point = { at: number; down: number; up: number };
 type Entry = { id: string; name: string; addr: string; address: string; tone: Tone; haystack: string; path?: string; points?: Point[]; services?: number };
 type OpenMenu = (id: string, x: number, y: number, opener: HTMLElement) => void;
 
-const FILTER_KEY = 'atenea.devices.filter';
+const FILTER_KEY = storageKey('atenea-one.devices.filter', 'atenea.devices.filter');
 const FILTERS = [
   { id: 'all', label: 'Todos' },
   { id: 'connected', label: 'Conectados' },
@@ -99,8 +100,8 @@ export default function Devices() {
   // Atajo de teclado (lo emite otro bloque): enfoca y selecciona el buscador.
   useEffect(() => {
     const focus = () => { search.current?.focus(); search.current?.select(); };
-    window.addEventListener('atenea:buscar', focus);
-    return () => window.removeEventListener('atenea:buscar', focus);
+    window.addEventListener('atenea-one:buscar', focus);
+    return () => window.removeEventListener('atenea-one:buscar', focus);
   }, []);
   const sample = agent.sample;
   const status = sample?.reply.status;

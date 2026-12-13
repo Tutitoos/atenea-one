@@ -423,3 +423,36 @@ func TestPollDropsTheNotificationHistoryOfNetworksNoLongerJoined(t *testing.T) {
 		t.Errorf("la red ya no está unida, pero conserva su historial: %d", len(state.notify))
 	}
 }
+
+// ADR-042: el alias `atenea-desktop` (enlace o copia) se resuelve al ejecutable nuevo de la misma carpeta, pasando
+// también por una carpeta enlazada.
+func TestCanonicalExeResolvesTheOldNameToTheNewBinary(t *testing.T) {
+	real := t.TempDir()
+	for _, name := range []string{"atenea-one-desktop", "atenea-desktop"} {
+		if err := os.WriteFile(filepath.Join(real, name), []byte("x"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	linked := filepath.Join(t.TempDir(), "Atenea")
+	if err := os.Symlink(real, linked); err != nil {
+		t.Skip("sin enlaces simbólicos:", err)
+	}
+	resolved, err := filepath.EvalSymlinks(real)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(resolved, "atenea-one-desktop")
+	for _, exe := range []string{filepath.Join(linked, "atenea-desktop"), filepath.Join(real, "atenea-one-desktop")} {
+		if got := CanonicalExe(exe); got != want {
+			t.Errorf("CanonicalExe(%s) = %s; esperado %s", exe, got, want)
+		}
+	}
+	// Sin el binario nuevo junto a él, el nombre anterior se queda (una instalación sin actualizar).
+	alone := filepath.Join(t.TempDir(), "atenea-desktop")
+	if err := os.WriteFile(alone, []byte("x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := filepath.EvalSymlinks(alone); CanonicalExe(alone) != got {
+		t.Errorf("CanonicalExe sin binario nuevo = %s", CanonicalExe(alone))
+	}
+}

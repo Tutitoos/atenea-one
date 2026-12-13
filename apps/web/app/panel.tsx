@@ -25,7 +25,7 @@ export function Login({ expired = false }: { expired?: boolean }) {
       'Identifícate con el proveedor de tu organización para operar la red privada.'}</p>
     <a className="button primary" href="/auth/login">Iniciar sesión con OIDC</a>
     <hr/><LocalAccess/>
-    {typeof sessionStorage !== 'undefined' && sessionStorage.getItem('atenea-invitacion') && <p className="muted" role="note">
+    {typeof sessionStorage !== 'undefined' && sessionStorage.getItem('atenea-one-invitacion') && <p className="muted" role="note">
       Tienes una invitación pendiente: inicia sesión o crea una cuenta y podrás aceptarla.</p>}
     <p className="muted">Las claves privadas permanecen fuera del panel.</p></div></main>;
 }

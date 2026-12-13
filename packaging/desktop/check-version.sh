@@ -2,7 +2,7 @@
 # Copyright 2026 Tutitoos
 # SPDX-License-Identifier: Apache-2.0
 # Comprueba que el ejecutable de la aplicación imprime su versión con la forma que lee el agente (ADR-025):
-# `atenea-desktop <versión> (<commit>)`, por la salida estándar (aquí una tubería, como la que le abre el agente) y sin
+# `atenea-one-desktop <versión> (<commit>)`, por la salida estándar (aquí una tubería, como la que le abre el agente) y sin
 # abrir ventana. En Windows el binario es del subsistema gráfico: esta prueba demuestra que aun así escribe en la tubería.
 # Uso: check-version.sh EJECUTABLE   (con las mismas ATENEA_ONE_VERSION y ATENEA_ONE_BUILD_COMMIT que build-binary.sh)
 set -euo pipefail
@@ -13,7 +13,7 @@ fi
 root=$(cd "$(dirname "$0")/../.." && pwd)
 version=${ATENEA_ONE_VERSION:-$(awk -F'"' '/^version = /{print $2; exit}' "$root/apps/cli/Cargo.toml")}
 commit=${ATENEA_ONE_BUILD_COMMIT:-unknown}
-want="atenea-desktop $version ($commit)"
+want="atenea-one-desktop $version ($commit)"
 got=$("$1" --version | tr -d '\r')
 if [ "$got" != "$want" ]; then
     echo "La aplicación imprimió «$got» y se esperaba «$want»" >&2

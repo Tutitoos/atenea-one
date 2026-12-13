@@ -138,7 +138,7 @@ function Probe() {
 it('el token del enlace se guarda en la sesión del navegador y sale de la URL', async () => {
   wrap(<Probe/>, '/?invitacion=atinv_enlace&net=x');
   expect(await screen.findByText('token=atinv_enlace;param=ninguno')).toBeVisible();
-  expect(sessionStorage.getItem('atenea-invitacion')).toBe('atinv_enlace');
+  expect(sessionStorage.getItem('atenea-one-invitacion')).toBe('atinv_enlace');
 });
 
 it('abandonar una red compartida pide confirmación y llama a la ruta propia', async () => {

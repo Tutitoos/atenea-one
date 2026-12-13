@@ -103,7 +103,7 @@ it('los filtros cuentan sobre la búsqueda, se combinan con ella, no tocan al lo
   expect(screen.queryByRole('link', { name: /equipo-a/ })).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: /equipo-local/ })).toBeInTheDocument();
   expect(group.getByRole('button', { name: 'Por relay 1' })).toHaveAttribute('aria-pressed', 'true');
-  expect(localStorage.getItem('atenea.devices.filter')).toBe('relay');
+  expect(localStorage.getItem('atenea-one.devices.filter')).toBe('relay');
   expect((await axe(container, axeOpts)).violations).toEqual([]);
   unmount();
 
@@ -119,12 +119,12 @@ it('los filtros cuentan sobre la búsqueda, se combinan con ella, no tocan al lo
   expect(screen.getByText(/la búsqueda «equipo-a» y el filtro «Por relay»/)).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Quitar filtros' }));
   expect(screen.getByRole('searchbox')).toHaveValue('');
-  expect(localStorage.getItem('atenea.devices.filter')).toBe('all');
+  expect(localStorage.getItem('atenea-one.devices.filter')).toBe('all');
   expect(screen.getByRole('link', { name: /equipo-a/ })).toBeInTheDocument();
 });
 
 it('«Sin conexión» reúne inactivos y conectando; un valor guardado desconocido vale «Todos»', async () => {
-  localStorage.setItem('atenea.devices.filter', 'basura');
+  localStorage.setItem('atenea-one.devices.filter', 'basura');
   serve();
   app();
   await row(/equipo-a/);
@@ -230,7 +230,7 @@ it('los avisos de copiar: éxito, fallo, desaparecen solos y se apilan como much
 
 it('la sección recordada solo admite las conocidas y Inicio abre la última', async () => {
   expect(readSection()).toBe('/devices');
-  localStorage.setItem('atenea.section', '/secreto');
+  localStorage.setItem('atenea-one.section', '/secreto');
   expect(readSection()).toBe('/devices');
   saveSection('/welcome');
   saveSection('/devices/abc');
@@ -250,7 +250,7 @@ it('la sección recordada solo admite las conocidas y Inicio abre la última', a
 });
 
 it('Inicio cae en Dispositivos si lo guardado no es válido, y navegar por el shell guarda la sección', async () => {
-  localStorage.setItem('atenea.section', '/secreto');
+  localStorage.setItem('atenea-one.section', '/secreto');
   serve();
   const { unmount } = render(
     <QueryClientProvider client={new QueryClient()}>
@@ -263,5 +263,5 @@ it('Inicio cae en Dispositivos si lo guardado no es válido, y navegar por el sh
   unmount();
   app('/networks');
   await screen.findByRole('navigation', { name: 'Secciones' });
-  expect(localStorage.getItem('atenea.section')).toBe('/networks');
+  expect(localStorage.getItem('atenea-one.section')).toBe('/networks');
 });

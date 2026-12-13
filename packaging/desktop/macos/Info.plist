@@ -10,7 +10,7 @@
     <key>CFBundleIdentifier</key>
     <string>one.atenea.desktop</string>
     <key>CFBundleExecutable</key>
-    <string>atenea-desktop</string>
+    <string>atenea-one-desktop</string>
     <key>CFBundleIconFile</key>
     <string>AteneaOne</string>
     <key>CFBundlePackageType</key>
