@@ -29,6 +29,8 @@ targets:
         optional: true
       - path: Generated
       - path: Shared
+      # Solo la decisión de conectar; el resto de TunnelLogic es de la extensión.
+      - path: Lifecycle/Sources/TunnelLogic/ConnectPlan.swift
     dependencies:
       - package: Capacitor
         product: Capacitor
