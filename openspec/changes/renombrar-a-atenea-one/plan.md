@@ -52,9 +52,10 @@ scripts/nombre-permitidos.txt      # tokens permitidos para siempre (sección De
 
 - `scripts/check-nombre.py --self-test`: cuenta `atenea` y `ATENEA_` que no sigan de `-one`, `_one`, `_ONE` ni `.one`; ignora los tokens permitidos y las rutas excluidas (`docs/superpowers/`, `openspec/changes/archive/`, notas de versión publicadas, código móvil); falla si un recuento sube y si baja sin actualizar la lista base.
 
-- [ ] Escribir `docs/architecture/ADR-042-nombre-tecnico-atenea-one.md` con los nombres, la estrategia en dos versiones, la migración de estado, el retroceso y lo que no cambia; enlazarlo en `docs/architecture/README.md`.
-- [ ] Escribir `scripts/check-nombre.py` siguiendo `scripts/check-allows.py` (lista base que solo se encoge), generar la lista base y engancharlo en `scripts/check.sh`. Añadir la fila en la tabla de convenciones de `AGENTS.md`.
-- [ ] Verificar con `scripts/check.sh`, más una mutación de control: añadir un `atenea` nuevo en un fichero y comprobar que la guardia falla.
+- [x] Escribir `docs/architecture/ADR-042-nombre-tecnico-atenea-one.md` con los nombres, la estrategia en dos versiones, la migración de estado, el retroceso y lo que no cambia; enlazarlo en `docs/architecture/README.md`.
+- [x] Escribir `scripts/check-nombre.py` siguiendo `scripts/check-allows.py` (lista base que solo se encoge), generar la lista base y engancharlo en `scripts/check.sh`. Añadir la fila en la tabla de convenciones de `AGENTS.md`.
+- [x] Verificar con `scripts/check.sh`, más una mutación de control: añadir un `atenea` nuevo en un fichero y comprobar que la guardia falla.
+  - `scripts/check.sh` pasa con la guardia enganchada (5111 nombres pendientes en 564 ficheros). Mutación: una línea más con `/usr/bin/atenea` en `docs/operations/release.md` hace fallar la guardia con el fichero, las líneas y el recuento; al quitarla vuelve a pasar. `tests/ci/nombre.sh` prueba además nombre nuevo, ruta excluida, token permitido, recuento que baja y `--shrink`.
 
 ### Phase 2: nombres internos
 

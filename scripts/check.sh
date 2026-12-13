@@ -28,6 +28,8 @@ sh tests/ci/css-units.sh
 sh tests/ci/error-types.sh
 # Los ids de entidad del control plane son UUID v7; la lista previa solo se encoge.
 sh tests/ci/uuid-v7.sh
+# El nombre técnico es atenea-one (ADR-042): sin nombres antiguos nuevos; la lista previa solo se encoge.
+sh tests/ci/nombre.sh
 # `expect(` de producción: permitidos, pero su número no puede crecer (scripts/expect-used.limit).
 sh tests/ci/expect-ratchet.sh
 # Enlaces e higiene de docs/audit (y la prueba del propio comprobador).
