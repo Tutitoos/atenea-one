@@ -21,6 +21,16 @@ final class SessionSlotTests: XCTestCase {
         XCTAssertNil(slot.channels)
     }
 
+    func testAStopAfterAFailedStartThatAlreadyStoppedFindsNothing() {
+        var slot = SessionSlot<String, Int>()
+        _ = slot.adopt("motor", 1)
+        // El arranque falla después de adoptar y para el motor él mismo.
+        XCTAssertEqual(slot.requestStop(), "motor")
+        slot.release()
+        // Si iOS llama después a `stopTunnel`, no hay nada que parar dos veces.
+        XCTAssertNil(slot.requestStop())
+    }
+
     func testSessionStaysUntilReleasedSoAFailedStopCanBeRetried() {
         var slot = SessionSlot<String, Int>()
         _ = slot.adopt("motor", 1)

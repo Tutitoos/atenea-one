@@ -52,6 +52,19 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             try? s.stop()
             throw TunnelError.engine("Se desconectó antes de terminar de conectar.")
         }
+        do {
+            try await bringUp(s, tun, root: base.path)
+        } catch {
+            // iOS no garantiza `stopTunnel` tras un arranque fallido: sin esto el motor seguía vivo y, si el proceso
+            // sobrevivía, el siguiente arranque recibía `AlreadyRunning`. Un `stopTunnel` posterior ya no encuentra sesión.
+            stopping.request()
+            stopEngine()
+            throw error
+        }
+    }
+
+    /// Lo que sigue a adoptar el motor: esperar su red, montarla y arrancar los hilos. Un fallo aquí lo deshace quien llama.
+    private func bringUp(_ s: Session, _ tun: TunChannels, root: String) async throws {
         // Antes de montar la VPN: una ruta aprobada que solape la LAN actual no debe llegar a instalarse.
         try? s.setLocalPrefixes(prefixes: LocalNetworks.prefixes())
         metric("motor_arrancado")
@@ -86,28 +99,30 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         let monitor = Thread { [weak self] in self?.monitorLoop(s, applied: applied) }
         monitor.name = "atenea-monitor"
         monitor.start()
-        let notices = Thread { [weak self] in self?.noticesLoop(s, root: base.path) }
+        let notices = Thread { [weak self] in self?.noticesLoop(s, root: root) }
         notices.name = "atenea-notices"
         notices.start()
     }
 
     override func stopTunnel(with reason: NEProviderStopReason) async {
         stopping.request()
-        // Primero la parada del motor: así `nextOutbound` devuelve nil y el escritor termina. `stop` espera hasta cinco
-        // segundos; si no termina, se reintenta sin soltar la sesión, que sigue en marcha.
-        let running = slot.withLock { $0.requestStop() }
-        if let s = running {
-            for attempt in 1...3 {
-                do {
-                    try s.stop()
-                    slot.withLock { $0.release() }
-                    break
-                } catch {
-                    log.error("el motor no paró (intento \(attempt)): \(String(describing: error), privacy: .private)")
-                }
+        stopEngine()
+        log.info("túnel parado (\(reason.rawValue))")
+    }
+
+    /// Para el motor adoptado, si lo hay. Primero el motor: así `nextOutbound` devuelve nil y el escritor termina. `stop`
+    /// espera hasta cinco segundos; si no termina, se reintenta sin soltar la sesión, que sigue en marcha.
+    private func stopEngine() {
+        guard let s = slot.withLock({ $0.requestStop() }) else { return }
+        for attempt in 1...3 {
+            do {
+                try s.stop()
+                slot.withLock { $0.release() }
+                return
+            } catch {
+                log.error("el motor no paró (intento \(attempt)): \(String(describing: error), privacy: .private)")
             }
         }
-        log.info("túnel parado (\(reason.rawValue))")
     }
 
     /// `device_ping` de la app: la extensión es la dueña del túnel, así que el ping corre aquí. El mensaje es la
