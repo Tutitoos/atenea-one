@@ -47,8 +47,9 @@ pub(crate) fn vault_ready() -> Res<()> {
 /// fichero en claro es una sustitución y es un error, no algo que cifrar.
 #[uniffi::export]
 pub fn install_storage_key(root: String, key: Vec<u8>) -> Res<()> {
-    atenea_crypto::vault::install(&key).or_else(|e| fail(e.to_string()))?;
     let root = Path::new(&root);
+    refuse_other_key(root, &key)?;
+    atenea_crypto::vault::install(&key).or_else(|e| fail(e.to_string()))?;
     for meta in read_metas(root) {
         let dir = net_dir(root, &meta.network_id);
         let mark = dir.join(SEALED_MARK);
@@ -66,6 +67,40 @@ pub fn install_storage_key(root: String, key: Vec<u8>) -> Res<()> {
         }
     }
     Ok(())
+}
+
+/// Falla si hay redes ya cifradas y `key` no abre ninguno de sus ficheros: el elemento del Keychain o el envoltorio del
+/// Keystore se perdió y la capa nativa trae otra clave. Instalarla haría fallar después cada red con errores de lectura,
+/// y ya no se podría instalar la buena en este proceso. Un solo fichero dañado no la descarta si abre los demás.
+fn refuse_other_key(root: &Path, key: &[u8]) -> Res<()> {
+    let mut sealed = 0;
+    for meta in read_metas(root) {
+        let dir = net_dir(root, &meta.network_id);
+        if !dir.join(SEALED_MARK).exists() {
+            continue;
+        }
+        for name in SEALED_FILES {
+            let Ok(blob) = std::fs::read(dir.join(name)) else {
+                continue;
+            };
+            if !atenea_crypto::vault::is_sealed(&blob) {
+                continue;
+            }
+            sealed += 1;
+            if atenea_crypto::vault::opens_with(key, name, &blob)
+                .or_else(|e| fail(e.to_string()))?
+            {
+                return Ok(());
+            }
+        }
+    }
+    if sealed == 0 {
+        return Ok(());
+    }
+    fail(
+        "la clave de almacenamiento del sistema no abre los datos de las redes guardadas (ADR-037): \
+         no es la que los cifró; borra los datos de la app y únete de nuevo",
+    )
 }
 
 /// Falla si `path` existe y no lleva la marca de cifrado (solo mira sus primeros bytes).
