@@ -63,7 +63,7 @@ sudo atenea-one network ungrant DISPOSITIVO --network RED [--yes]
 
 ## Disposición en disco
 
-Raíz por defecto: `/var/lib/atenea/networks` (Linux) y `/Library/Application Support/Atenea/networks` (macOS).
+Raíz por defecto: `/var/lib/atenea-one/networks` (Linux) y `/Library/Application Support/Atenea/networks` (macOS).
 
 ```
 <raíz>/<uuid>/                 # UUID en minúsculas, modo 0711 (ver nota)
@@ -81,19 +81,19 @@ Nota (decisión fuera del contrato): el directorio de la red es 0711 en vez de 0
 
 | Recurso | Regla |
 | --- | --- |
-| Interfaz | `atenea<N>` con la N libre más baja (según los `network.json` y, en Linux, `/sys/class/net`) |
+| Interfaz | `atenea-one<N>` con la N libre más baja (según los `network.json` y, en Linux, `/sys/class/net`); las redes migradas desde 0.1.45 conservan su `atenea<N>` |
 | Puerto UDP | el primero libre ≥ 51820 que no usen otras redes y que se pueda abrir (bind de prueba) |
-| Sockets | `/run/atenea/<id8>/control.sock` y `status.sock` (Linux) o `/var/run/atenea/<id8>/…` (macOS); `ATENEA_ONE_RUN_DIR` lo sustituye (laboratorio). Los crea `up` (0755 root; el agente exige directorio de root y no escribible por grupo/otros) |
+| Sockets | `/run/atenea-one/<id8>/control.sock` y `status.sock` (Linux) o `/var/run/atenea/<id8>/…` (macOS); `ATENEA_ONE_RUN_DIR` lo sustituye (laboratorio). Los crea `up` (0755 root; el agente exige directorio de root y no escribible por grupo/otros) |
 
 `<id8>` son los **últimos** 8 dígitos hex del UUID: los UUIDv7 del servidor comparten el prefijo temporal, de modo que los 8 primeros colisionan. `join` rechaza una colisión.
 
 ## Servicios por red y compatibilidad
 
-La instancia heredada continúa con `atenea-agent.service` y `/etc/atenea/agent.toml` (Linux), o `one.atenea.agent` y `/Library/Application Support/Atenea/agent.toml` (macOS). No se convierte ni se reutiliza como servicio de una red. Puede coexistir con varias redes; se reservan su interfaz y puerto, y los sockets por red quedan separados.
+La instancia heredada continúa con `atenea-one-agent.service` y `/etc/atenea-one/agent.toml` (Linux), o `one.atenea.agent` y `/Library/Application Support/Atenea/agent.toml` (macOS). No se convierte ni se reutiliza como servicio de una red. Puede coexistir con varias redes; se reservan su interfaz y puerto, y los sockets por red quedan separados.
 
 ### Linux (systemd)
 
-El `.deb` instala `atenea-network@.service` con el mismo endurecimiento que la unidad heredada. `network up` escribe un drop-in root para la configuración `<root>/<UUID>/device/agent.toml`, limita la escritura al dispositivo de esa red y configura `RuntimeDirectory=atenea/<id8>`; después ejecuta `systemctl enable --now atenea-network@<UUID>.service`. Así vuelve tras arrancar el sistema. El lanzador `/usr/lib/atenea/network-agent` valida el UUID y prepara el directorio de ejecución propio como root:atenea 0750. El padre compartido se conserva para que parar la instancia heredada no retire los sockets de otras redes.
+El `.deb` instala `atenea-one-network@.service` con el mismo endurecimiento que la unidad heredada. `network up` escribe un drop-in root para la configuración `<root>/<UUID>/device/agent.toml`, limita la escritura al dispositivo de esa red y configura `RuntimeDirectory=atenea-one/<id8>`; después ejecuta `systemctl enable --now atenea-one-network@<UUID>.service`. Así vuelve tras arrancar el sistema. El lanzador `/usr/lib/atenea-one/network-agent` valida el UUID y prepara el directorio de ejecución propio como root:atenea-one 0750. El padre compartido se conserva para que parar la instancia heredada no retire los sockets de otras redes.
 
 `network down` ejecuta `systemctl disable --now` (no vuelve tras reiniciar); `leave` además elimina el drop-in y las claves locales. Una actualización con `dpkg -i` reinicia únicamente las instancias que estaban activas (incluida la heredada); una instalación nueva no activa nada. Remove/purge paran y deshabilitan todas las instancias, limpian sus interfaces y **conservan claves, configuraciones y directorios de red**. No es lo mismo que `network leave`.
 
@@ -114,19 +114,19 @@ atenea-one network legacy [--json]                      # sin root: {"present": 
 sudo atenea-one network migrate-legacy [--name EQUIPO] [--yes]
 ```
 
-- **`legacy`** solo comprueba con `Path::exists` si existe el `agent.toml` heredado (`/etc/atenea/agent.toml` o `/Library/Application Support/Atenea/agent.toml`) y que su red no esté ya importada. Texto: «Hay una instalación heredada pendiente de importar» / «No hay instalación heredada».
+- **`legacy`** solo comprueba con `Path::exists` si existe el `agent.toml` heredado (`/etc/atenea-one/agent.toml` o `/Library/Application Support/Atenea/agent.toml`) y que su red no esté ya importada. Texto: «Hay una instalación heredada pendiente de importar» / «No hay instalación heredada».
 - **`migrate-legacy`** (root; Windows: «no soportado») valida todo antes de tocar nada (UUID bien formado, sin colisión de id corto con otras redes, claves presentes, nombre válido y no repetido; sin `--name` se usa el servidor), **muestra red, servidor y huella de la raíz y avisa de que se parará la instancia heredada y el túnel se cortará unos segundos**. Sin terminal y sin `--yes` se niega. Después: para y deshabilita la heredada (systemd `disable --now` / launchd `disable`+`bootout`) y ejecuta `cleanup`; **mueve** (no copia) claves, `bundle.bin`, `config.bin` y `state/` a `<raíz>/<uuid>/device/`; reescribe `agent.toml` con rutas nuevas, sockets en `<run>/<id8>/`, `resolver_owner = <id8>`, mismo puerto UDP, interfaz y `status_gid`; escribe `network.json` (`join_status = aprobada`); deja el respaldo `<raíz>/<uuid>/legacy-agent.toml.bak` (0600); borra el `agent.toml` heredado y arranca la red como cualquier otra (`network up`).
 - **Si algo falla después de parar la heredada**, se devuelven los ficheros, se borra el directorio de red a medias y se reinicia la heredada; el error lo cuenta. Si la restauración misma falla, se conserva el directorio nuevo (con el respaldo) y el error lo dice. Repetirlo con la red ya importada da un error claro sin cambios.
-- **La heredada no vuelve sola:** sin `agent.toml` heredado, `atenea-agent.service` no arranca (`ConditionPathExists=/etc/atenea/agent.toml`) y `one.atenea.agent` tampoco (`KeepAlive/PathState` sobre su `agent.toml`; además queda deshabilitada). El `.deb` solo reinicia en una actualización las unidades que estaban activas (`prerm` registra las activas; `postinst` arranca únicamente esas), y el `.pkg` solo recarga `one.atenea.agent` si `agent.toml` existe (`postinstall`); ninguno la resucita.
+- **La heredada no vuelve sola:** sin `agent.toml` heredado, `atenea-one-agent.service` no arranca (`ConditionPathExists=/etc/atenea-one/agent.toml`) y `one.atenea.agent` tampoco (`KeepAlive/PathState` sobre su `agent.toml`; además queda deshabilitada). El `.deb` solo reinicia en una actualización las unidades que estaban activas (`prerm` registra las activas; `postinst` arranca únicamente esas), y el `.pkg` solo recarga `one.atenea.agent` si `agent.toml` existe (`postinstall`); ninguno la resucita.
 - **Un host que nunca migra** sigue funcionando igual.
 
 ### Reversión manual
 
-Con la red ya importada (`<id>` = su UUID): `sudo atenea-one network down <id>`; `sudo atenea-one network leave` **no** (borraría las claves). En su lugar: mover `<raíz>/<id>/device/{noise.key,identity.key,bundle.bin,config.bin,state}` a las rutas de `legacy-agent.toml.bak`, copiar ese fichero a la ruta heredada con el modo original (0640 root:atenea en Linux), quitar el drop-in/plist de la red (`/etc/systemd/system/atenea-network@<id>.service.d` o `/Library/LaunchDaemons/one.atenea.network.<id8>.plist`), borrar `<raíz>/<id>` y arrancar la heredada (`systemctl enable --now atenea-agent` / `launchctl enable system/one.atenea.agent` + `bootstrap`). Hazlo con el equipo sin tráfico crítico.
+Con la red ya importada (`<id>` = su UUID): `sudo atenea-one network down <id>`; `sudo atenea-one network leave` **no** (borraría las claves). En su lugar: mover `<raíz>/<id>/device/{noise.key,identity.key,bundle.bin,config.bin,state}` a las rutas de `legacy-agent.toml.bak`, copiar ese fichero a la ruta heredada con el modo original (0640 root:atenea-one en Linux), quitar el drop-in/plist de la red (`/etc/systemd/system/atenea-one-network@<id>.service.d` o `/Library/LaunchDaemons/one.atenea.network.<id8>.plist`), borrar `<raíz>/<id>` y arrancar la heredada (`systemctl enable --now atenea-one-agent` / `launchctl enable system/one.atenea.agent` + `bootstrap`). Hazlo con el equipo sin tráfico crítico.
 
 ### Herramientas que cambian de ruta
 
-El socket de estado heredado `/var/run/atenea/status.sock` (macOS) o `/run/atenea/status.sock` (Linux) **deja de existir**; el nuevo es `<run>/<id8>/status.sock` (el `<id8>` son los 8 últimos hex del UUID). Hay que actualizar: los scripts de soak del propietario, `atenea-one status --socket …` y `ATENEA_STATUS_SOCKET` de la aplicación (que lee el estado de las redes por `network list --json`). Los sockets de control pasan igual a `<run>/<id8>/control.sock`; `journalctl -u atenea-agent` pasa a `journalctl -u atenea-network@<UUID>`; en macOS el registro pasa de `/var/log/atenea-agent.log` a `<raíz>/<uuid>/device/agent.log`.
+El socket de estado heredado `/var/run/atenea/status.sock` (macOS) o `/run/atenea-one/status.sock` (Linux) **deja de existir**; el nuevo es `<run>/<id8>/status.sock` (el `<id8>` son los 8 últimos hex del UUID). Hay que actualizar: los scripts de soak del propietario, `atenea-one status --socket …` y `ATENEA_STATUS_SOCKET` de la aplicación (que lee el estado de las redes por `network list --json`). Los sockets de control pasan igual a `<run>/<id8>/control.sock`; `journalctl -u atenea-one-agent` pasa a `journalctl -u atenea-one-network@<UUID>`; en macOS el registro pasa de `/var/log/atenea-one-agent.log` a `<raíz>/<uuid>/device/agent.log`.
 
 ## Aplicación de escritorio
 
@@ -144,7 +144,7 @@ La CLI **no se autoeleva** (opción A de ADR-013 §3.4): se ejecuta como root o 
 
 ## Límites y seguridad
 
-- **Socket de estado.** El de una red unida sin `--status-gid` es solo de root, y su directorio de ejecución (`<run>/<id8>`) queda en 0700 (macOS) o 0750 de grupo `atenea` (Linux): `list` sin root muestra `desconocida` cuando no puede atravesar ese directorio o leer el socket, porque no sabe si el agente está en marcha. Un socket ausente, o que existe pero al que no se conecta nadie, se muestra como `detenida`. Un agente que acepta la conexión y no responde en 5 s, o la cierra sin responder (por ejemplo, con el equipo saturado), es `desconocida` con `detail` «el agente no respondió»: está en marcha, aunque no se sepa su estado.
+- **Socket de estado.** El de una red unida sin `--status-gid` es solo de root, y su directorio de ejecución (`<run>/<id8>`) queda en 0700 (macOS) o 0750 de grupo `atenea-one` (Linux): `list` sin root muestra `desconocida` cuando no puede atravesar ese directorio o leer el socket, porque no sabe si el agente está en marcha. Un socket ausente, o que existe pero al que no se conecta nadie, se muestra como `detenida`. Un agente que acepta la conexión y no responde en 5 s, o la cierra sin responder (por ejemplo, con el equipo saturado), es `desconocida` con `detail` «el agente no respondió»: está en marcha, aunque no se sepa su estado.
 - **Modo proceso:** solo en contenedores sin systemd o con `--backend process`; no vuelve tras reiniciar. Linux/systemd y macOS/launchd sí tienen servicio persistente por red.
 - **Solapamiento.** El CIDR no viaja en el código: se detecta al llegar la primera configuración verificada, no en `join`. `NetConf::overlap_with_host`, antes de `configure_link`, rechaza con `network_overlap` y detalle si otra interfaz tiene una ruta **igual o más específica** que un prefijo de `network_prefixes` (mismo CIDR o `10.77.0.128/25` ajeno dentro de `10.77.0.0/24`). Una ruta más ancha (`10.0.0.0/8` de VPN/Docker/LAN) no es conflicto: gana la más específica. Ignora siempre las rutas host (/32 o /128) de las propias `tunnel_addrs`, aunque macOS las liste en `lo0`; otra Atenea con el mismo CIDR se detecta por su ruta de red. El dispositivo TUN creado al arrancar queda vacío si se rechaza. No se comprueban solapes entre rutas de pares ni subredes anunciadas. La colisión de dominios DNS se comprueba por separado en macOS (apartado anterior). Hay pruebas de parseo con fixtures sintéticos de formato real `netstat`/`ip -j route` y pruebas de extremo a extremo Linux; **no con dos redes reales en un Mac**.
 - **Salida offline.** Solo `leave --offline` deja el registro remoto activo; requiere revocación administrativa posterior por huella. La salida normal revoca antes de destruir las claves (ADR-013 §11).
@@ -166,7 +166,7 @@ Control plane real, PostgreSQL 17, Dex y un cliente unido con `atenea-one networ
 
 El ensayo de servicios Linux se ejecuta con `ATENEA_ONE_PACKAGING_IMAGE=atenea-one-infra:local ATENEA_ONE_PACKAGING_NO_DNS=1 tests/packaging/run.sh`: systemd PID 1, instalación/actualización/retirada del `.deb`, legacy más dos redes, TCP real, habilitación y `daemon-reexec`, conservando claves tras remove/purge. Se reutiliza una imagen existente sin red ni descargas. **No se ejercita DNS dividido con systemd-resolved ni shellcheck en este modo**; el ensayo completo por defecto sigue requiriendo la imagen de `tests/packaging/Dockerfile`, reservada a CI o preaprovisionamiento autorizado.
 
-El mismo ensayo termina migrando la heredada (`tests/packaging/migrate-legacy.sh`, con systemd y dpkg reales): comprueba la negativa sin `--yes`, la validación previa sin parar nada, que la red queda conectada por `atenea-network@<UUID>` (tráfico firmado, mismo puerto e interfaz), que la unidad heredada queda inactiva, deshabilitada y sin `agent.toml`, que no vuelve con `systemctl start`, `daemon-reexec` ni una actualización del `.deb`, la idempotencia y que remove/purge conservan las claves migradas. No ejerce el camino de restauración con systemd (solo las pruebas unitarias, en modo proceso) ni macOS.
+El mismo ensayo termina migrando la heredada (`tests/packaging/migrate-legacy.sh`, con systemd y dpkg reales): comprueba la negativa sin `--yes`, la validación previa sin parar nada, que la red queda conectada por `atenea-one-network@<UUID>` (tráfico firmado, mismo puerto e interfaz), que la unidad heredada queda inactiva, deshabilitada y sin `agent.toml`, que no vuelve con `systemctl start`, `daemon-reexec` ni una actualización del `.deb`, la idempotencia y que remove/purge conservan las claves migradas. No ejerce el camino de restauración con systemd (solo las pruebas unitarias, en modo proceso) ni macOS.
 
 ## Fuzzing del código
 

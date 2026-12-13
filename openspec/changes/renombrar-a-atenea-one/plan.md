@@ -179,7 +179,7 @@ migrate-names [--root DIR]   # 0: migrado o ya migrado; 1: estado real en las do
 
 ```text
 # tmpfiles.d: L /run/atenea - - - - /run/atenea-one
-# apps/cli/src/network.rs: interfaz libre atenea-one<N>, N mínimo que no use atenea-one<N> ni atenea<N>
+# apps/cli/src/network.rs: interfaz libre atenea-one<N>, N mínimo con atenea-one<N> libre (las atenea<N> migradas no cuentan)
 ```
 
 **Tests**
@@ -188,11 +188,11 @@ migrate-names [--root DIR]   # 0: migrado o ya migrado; 1: estado real en las do
 - `tests/packaging/upgrade-rename.sh` (nuevo, con systemd y dpkg reales; patrón de `tests/packaging/migrate-legacy.sh`): instalar el `.deb` 0.1.45 publicado, unirse a dos redes y parar una, instalar N → una activa y otra parada con los nombres nuevos y el mismo id de dispositivo; `atenea-one status --socket /run/atenea/<id8>/status.sock` responde; reinstalar 0.1.45 → sigue en marcha.
 - `apps/cli` (pruebas de asignación de interfaz, predicado inyectado como en las actuales): con `atenea0` ocupada elige `atenea-one0`; con `atenea-one0` y `atenea1` ocupadas elige `atenea-one1`.
 
-- [ ] `packaging/deb/migrate-names` y su llamada en `postinst` antes de `daemon-reload`; `postinst` lee los ficheros de traspaso con los nombres antiguos (los escribe el `prerm` de 0.1.45) y los nuevos.
-- [ ] Unidades `atenea-one-agent.service` y `atenea-one-network@.service` (rutas, `Group=atenea-one`, `RuntimeDirectory=atenea-one`), `tmpfiles.d`, `prerm`/`postrm` con nombres nuevos; `packaging/deb/build.sh` (rutas de instalación, doc, ejemplo `agent.toml` con `interface = "atenea-one0"`).
-- [ ] CLI y agente con las rutas por defecto nuevas (`apps/cli/src/network.rs`, `network_service.rs`, `crates/core`), validación de interfaz en `crates/core/src/config.rs` que admite `atenea<N>` y `atenea-one<N>`, y asignación de interfaz nueva.
-- [ ] `docs/operations/instalacion-linux.md`: rutas nuevas, enlaces temporales y retroceso.
-- [ ] Verificar con `scripts/check.sh`, `tests/packaging/run.sh` (incluye los dos ensayos nuevos) y anotar qué no se probó en un equipo real.
+- [x] `packaging/deb/migrate-names` y su llamada en `postinst` antes de `daemon-reload`; `postinst` lee los ficheros de traspaso con los nombres antiguos (los escribe el `prerm` de 0.1.45) y los nuevos. Nota: los ficheros de traspaso conservan su nombre (`/run/atenea-network.restart-after-upgrade`, `/run/atenea-agent.restart-after-upgrade`) y el `prerm` de N escribe en ellos los nombres de unidad de 0.1.45, que `postinst` traduce: así el retroceso a 0.1.45 arranca las mismas redes y no quedan listas viejas con otro nombre. Las rutas `/run/atenea/…` de los `agent.toml` no se reescriben (0.1.45 no puede escribir en `/run/atenea-one` con `ProtectSystem=strict`); `/run/atenea` es un enlace (`L+` en tmpfiles.d) que el `prerm` de N quita, porque el lanzador de 0.1.45 rechaza un padre enlazado. Los dropins antiguos se conservan para el retroceso. Fase 11: leer esos traspasos, reescribir `/run/atenea/` y borrar dropins antiguos.
+- [x] Unidades `atenea-one-agent.service` y `atenea-one-network@.service` (rutas, `Group=atenea-one`, `RuntimeDirectory=atenea-one`), `tmpfiles.d`, `prerm`/`postrm` con nombres nuevos; `packaging/deb/build.sh` (rutas de instalación, doc, ejemplo `agent.toml` con `interface = "atenea-one0"`). Nota: la documentación sigue en `/usr/share/doc/atenea` porque el paquete se llama `atenea` hasta N+1.
+- [x] CLI y agente con las rutas por defecto nuevas (`apps/cli/src/network.rs`, `network_service.rs`, `crates/core`), validación de interfaz en `crates/core/src/config.rs` que admite `atenea<N>` y `atenea-one<N>`, y asignación de interfaz nueva. Nota: la validación admite `-` salvo al principio; `crates/core` no tenía rutas por defecto; el escritorio (Go) sigue leyendo `/run/atenea`, que resuelve, hasta la fase 8.
+- [x] `docs/operations/instalacion-linux.md`: rutas nuevas, enlaces temporales y retroceso (también `redes-multiples-cli.md`, `router-de-subred.md`, `soporte-limites-y-recuperacion.md`, auditoría y `apps/agent/README.md`). El sitio público se actualiza con la guía del piloto (fase 10): las rutas antiguas siguen valiendo en N.
+- [x] Verificar con `scripts/check.sh`, `tests/packaging/run.sh` (incluye los dos ensayos nuevos) y anotar qué no se probó en un equipo real. Nota: el laboratorio corrió en Docker con systemd como PID 1 (imagen local de Rust 1.100.1 y ShellCheck limitado a errores por avisos previos en `network-agent`, `multi-network.sh` y `migrate-legacy.sh`). La vuelta a 0.1.45 sacó a la luz que su `StateDirectory=atenea` rechaza un enlace; el `prerm` de N devuelve el estado a `/var/lib/atenea` y las habilitaciones a sus nombres al volver atrás. Sin probar en un equipo real ni con un reinicio del sistema (el enlace de `/run/atenea` lo repone tmpfiles.d al arrancar).
 
 ### Phase 6: macOS con rutas nuevas
 

@@ -4,25 +4,25 @@
 Description=Agente de red Atenea One
 Wants=network-online.target
 After=network-online.target
-ConditionPathExists=/etc/atenea/agent.toml
+ConditionPathExists=/etc/atenea-one/agent.toml
 
 [Service]
 Type=simple
 User=root
-Group=atenea
+Group=atenea-one
 UMask=0077
-ExecStart=/usr/bin/atenea-one-agent run --config /etc/atenea/agent.toml
-ExecStopPost=/usr/bin/atenea-one-agent cleanup --config /etc/atenea/agent.toml
+ExecStart=/usr/bin/atenea-one-agent run --config /etc/atenea-one/agent.toml
+ExecStopPost=/usr/bin/atenea-one-agent cleanup --config /etc/atenea-one/agent.toml
 Restart=on-failure
 RestartSec=3s
-RuntimeDirectory=atenea
+RuntimeDirectory=atenea-one
 RuntimeDirectoryMode=0750
 # No retirar el padre compartido: otras redes pueden seguir activas.
 RuntimeDirectoryPreserve=yes
-StateDirectory=atenea
+StateDirectory=atenea-one
 # 0711 como en el postinst: systemd reaplica este modo en cada arranque.
 StateDirectoryMode=0711
-ReadWritePaths=/var/lib/atenea /run/atenea
+ReadWritePaths=/var/lib/atenea-one /run/atenea-one
 CapabilityBoundingSet=CAP_NET_ADMIN
 AmbientCapabilities=CAP_NET_ADMIN
 NoNewPrivileges=yes

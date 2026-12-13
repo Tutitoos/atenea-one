@@ -324,7 +324,7 @@ mod imp {
                     PathBuf::from(if cfg!(target_os = "macos") {
                         "/Library/Application Support/Atenea/networks"
                     } else {
-                        "/var/lib/atenea/networks"
+                        "/var/lib/atenea-one/networks"
                     })
                 });
             let run = env_var_os("RUN_DIR").map_or_else(
@@ -332,7 +332,7 @@ mod imp {
                     PathBuf::from(if cfg!(target_os = "macos") {
                         "/var/run/atenea"
                     } else {
-                        "/run/atenea"
+                        "/run/atenea-one"
                     })
                 },
                 PathBuf::from,
@@ -345,7 +345,7 @@ mod imp {
                 legacy: PathBuf::from(if cfg!(target_os = "macos") {
                     "/Library/Application Support/Atenea/agent.toml"
                 } else {
-                    "/etc/atenea/agent.toml"
+                    "/etc/atenea-one/agent.toml"
                 }),
                 net_class: PathBuf::from("/sys/class/net"),
             })
@@ -445,18 +445,18 @@ mod imp {
             .and_then(|s| s.parse::<std::net::SocketAddr>().ok())
             .map(|a| a.port());
         // macOS solo admite `utun`/`utunN` en el agente: el kernel elige el índice libre, así que no hay nombre
-        // `atenea<N>` que reservar ni colisión que comprobar (cada instancia abre su propio utun).
+        // `atenea-one<N>` que reservar ni colisión que comprobar (cada instancia abre su propio utun).
         let interface = if cfg!(target_os = "macos") {
             "utun".to_string()
         } else {
             (0..1000)
-                .map(|n| format!("atenea{n}"))
+                .map(|n| format!("atenea-one{n}"))
                 .find(|name| {
                     !metas.iter().any(|m| &m.interface == name)
                         && legacy_interface != Some(name.as_str())
                         && !taken(name)
                 })
-                .ok_or("no queda ninguna interfaz atenea<N> libre")?
+                .ok_or("no queda ninguna interfaz atenea-one<N> libre")?
         };
         let port = (51820..=u16::MAX)
             .find(|p| {
@@ -1205,7 +1205,7 @@ mod imp {
 
     // ---- Migración de la instalación heredada (ADR-013 §10) ----
 
-    const LEGACY_UNIT: &str = "atenea-agent.service";
+    const LEGACY_UNIT: &str = "atenea-one-agent.service";
     const LEGACY_LABEL: &str = "one.atenea.agent";
     const LEGACY_PLIST: &str = "/Library/LaunchDaemons/one.atenea.agent.plist";
 
@@ -1361,7 +1361,7 @@ mod imp {
     }
 
     pub fn legacy(ctx: &Ctx, json: bool, output: &mut dyn Write) -> Result<(), String> {
-        // Sin root: solo `exists` (en Linux, /etc/atenea es 0750 root:atenea y un usuario ajeno al grupo no la ve).
+        // Sin root: solo `exists` (en Linux, /etc/atenea-one es 0750 root:atenea-one y un usuario ajeno al grupo no la ve).
         let present = ctx.legacy.exists()
             && match read_legacy(ctx) {
                 Ok(Some(l)) => !read_metas(ctx)
@@ -1694,12 +1694,12 @@ mod imp {
 
         const SERVER_ANCHOR: [u8; 32] = [9; 32];
 
-        /// En macOS la interfaz es siempre `utun` (la elige el kernel); en Linux, la `atenea<N>` libre más baja.
+        /// En macOS la interfaz es siempre `utun` (la elige el kernel); en Linux, la `atenea-one<N>` libre más baja.
         fn expected_interface(n: u32) -> String {
             if cfg!(target_os = "macos") {
                 "utun".into()
             } else {
-                format!("atenea{n}")
+                format!("atenea-one{n}")
             }
         }
 
@@ -2476,7 +2476,7 @@ mod imp {
         #[test]
         fn legacy_resources_are_reserved_even_when_it_is_stopped() {
             let legacy: toml::Table =
-                toml::from_str("interface = 'atenea0'\nlisten = '0.0.0.0:51820'\n").unwrap();
+                toml::from_str("interface = 'atenea-one0'\nlisten = '0.0.0.0:51820'\n").unwrap();
             let (interface, port) = allocate(&[], &legacy, |_| false).unwrap();
             assert_eq!(interface, expected_interface(1));
             assert!(port > 51820);
@@ -2629,7 +2629,7 @@ mod imp {
 
         #[test]
         fn allocation_avoids_metadata_and_busy_ports() {
-            let a = fake_meta(A, "a", "atenea0", 51820, 1);
+            let a = fake_meta(A, "a", "atenea-one0", 51820, 1);
             let (iface, port) =
                 allocate(std::slice::from_ref(&a), &toml::Table::new(), |_| false).unwrap();
             assert_eq!(iface, expected_interface(1));
@@ -2637,6 +2637,19 @@ mod imp {
             let _busy = std::net::UdpSocket::bind(("0.0.0.0", port)).unwrap();
             let (_, next) = allocate(&[a], &toml::Table::new(), |_| false).unwrap();
             assert_ne!(next, port);
+        }
+
+        /// ADR-042: las `atenea<N>` de redes migradas no bloquean su `atenea-one<N>`; solo cuenta el nombre exacto.
+        #[test]
+        fn allocation_ignores_old_names_and_skips_taken_new_ones() {
+            let none = toml::Table::new();
+            let (iface, _) = allocate(&[], &none, |name| name == "atenea0").unwrap();
+            assert_eq!(iface, expected_interface(0));
+            let (iface, _) = allocate(&[], &none, |name| {
+                ["atenea-one0", "atenea1"].contains(&name)
+            })
+            .unwrap();
+            assert_eq!(iface, expected_interface(1));
         }
 
         #[test]

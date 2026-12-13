@@ -21,12 +21,14 @@ done
 root=$(cd "$(dirname "$0")/../.." && pwd)
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-install -d "$stage/DEBIAN" "$stage/usr/bin" "$stage/usr/lib/atenea" "$stage/usr/lib/systemd/system" "$stage/usr/share/doc/atenea"
+# El paquete sigue llamándose `atenea` hasta la versión de retirada (ADR-042), y su documentación con él.
+install -d "$stage/DEBIAN" "$stage/usr/bin" "$stage/usr/lib/atenea-one" "$stage/usr/lib/systemd/system" "$stage/usr/lib/tmpfiles.d" "$stage/usr/share/doc/atenea"
 install -m 0755 "$bin/atenea-one" "$bin/atenea-one-agent" "$stage/usr/bin/"
 # Alias de la versión de transición (ADR-042): el mismo binario, que avisa de que el nombre se retirará.
 ln -s atenea-one "$stage/usr/bin/atenea"
-install -m 0644 "$root/packaging/systemd/atenea-agent.service" "$root/packaging/systemd/atenea-network@.service" "$stage/usr/lib/systemd/system/"
-install -m 0755 "$root/packaging/systemd/network-agent" "$stage/usr/lib/atenea/"
+install -m 0644 "$root/packaging/systemd/atenea-one-agent.service" "$root/packaging/systemd/atenea-one-network@.service" "$stage/usr/lib/systemd/system/"
+install -m 0644 "$root/packaging/systemd/atenea-one-tmpfiles.conf" "$stage/usr/lib/tmpfiles.d/atenea-one.conf"
+install -m 0755 "$root/packaging/systemd/network-agent" "$root/packaging/deb/migrate-names" "$stage/usr/lib/atenea-one/"
 install -m 0644 "$root/packaging/deb/agent.toml.example" "$root/packaging/deb/99-atenea-router.conf.example" "$stage/usr/share/doc/atenea/"
 chmod 0755 "$stage"
 install -m 0644 "$root/docs/operations/instalacion-linux.md" "$root/docs/operations/router-de-subred.md" "$stage/usr/share/doc/atenea/"

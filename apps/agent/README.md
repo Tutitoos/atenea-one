@@ -10,8 +10,8 @@ Además de las claves habituales del TOML:
 
 ```toml
 interface = "atenea0"
-ipc_socket = "/run/atenea/control.sock"
-status_socket = "/run/atenea/status.sock"
+ipc_socket = "/run/atenea-one/control.sock"
+status_socket = "/run/atenea-one/status.sock"
 # Sustituir por el GID numérico del grupo local autorizado a consultar estado.
 status_gid = 1000
 advertise_routes = ["192.168.50.0/24"]
@@ -37,7 +37,7 @@ El objeto `counters` del estado contiene `init_challenged` (INIT que requiere co
 El estado anti-rollback (`state.bin`) se escribe en un temporal exclusivo y el directorio de estado se crea 0700; se lee sin seguir enlaces simbólicos y solo si es de root o del dueño del directorio. La hora máxima observada avanza solo hasta el fin del lease de la última configuración verificada, y el estado comprometido nunca retrocede en disco. Tras un reloj que estuvo adelantado, con el agente parado:
 
 ```sh
-atenea-one-agent reset-clock --config /etc/atenea/agent.toml
+atenea-one-agent reset-clock --config /etc/atenea-one/agent.toml
 ```
 
 Solo borra la hora máxima observada; conserva versión, serial y anclas. El agente en marcha tiene un candado exclusivo sobre `state.lock` en el directorio de estado, así que `reset-clock` con el agente vivo falla con «otro proceso usa este estado» en lugar de reescribir el estado por debajo de él, y un segundo agente con el mismo directorio de estado tampoco arranca.
@@ -119,7 +119,7 @@ tabla nft y el DNS por enlace de resolved no se toca.
 SNAT afecta exclusivamente al tráfico que entra por la TUN y sale hacia cada subred marcada `snat = true` en la configuración firmada. Las reglas se reemplazan en una transacción nftables en la tabla exclusiva `inet atenea_INTERFAZ`. Sin SNAT, la LAN necesita una ruta de retorno a la red del túnel. Si otro proceso quita la tabla (`nft flush ruleset`, `systemctl reload nftables`), el agente lo detecta en la comprobación que hace cada 30 s con SNAT aplicado, la vuelve a crear con las mismas rutas y lo registra con un aviso; si no puede saber si existe (nft no responde algo legible) no la toca. Solo Linux: macOS y Windows no sirven subredes. El agente elimina su tabla al arrancar y cerrar; tras una caída:
 
 ```sh
-atenea-one-agent cleanup --config /etc/atenea/agent.toml
+atenea-one-agent cleanup --config /etc/atenea-one/agent.toml
 ```
 
 La tabla ausente es un éxito; un error de permisos o de nft es un error, no se oculta. Es adecuado para `ExecStopPost`.
@@ -136,7 +136,7 @@ El socket de control tiene modo 0600 y comprueba las credenciales del proceso re
 
 Si el proceso no puede asignar `status_gid` (sin `CAP_CHOWN` y con un grupo que no es el suyo: las unidades systemd
 solo conservan `CAP_NET_ADMIN`), el agente arranca igualmente, avisa en el registro y el socket de estado conserva el
-grupo del proceso (`atenea` en las unidades). Un grupo propio, o el arranque con privilegios completos (launchd), se
+grupo del proceso (`atenea-one` en las unidades). Un grupo propio, o el arranque con privilegios completos (launchd), se
 aplican como antes.
 
 `services-reload` (ADR-024, fase 5) no acepta argumentos: vuelve a leer `agent.toml` con las mismas reglas de validación del arranque y adopta **solo** la sección `[services]`. No toca el túnel, las rutas, el DNS ni la configuración firmada. Si el fichero no valida, no cambia nada y se registra el rechazo. La respuesta `{"ok":true}` se envía antes de aplicarlo; el nuevo valor aparece en `services_publish` con la siguiente instantánea del estado (aprox. un segundo). Lo usa `atenea-one services publish on|off --network …`.
@@ -144,9 +144,9 @@ aplican como antes.
 Los listeners atienden clientes fuera del bucle TUN/UDP: como máximo 16 conexiones simultáneas por socket, órdenes de hasta 32 bytes y un segundo para toda la conexión (lectura y respuesta). El estado es una instantánea serializada renovada una vez por segundo, no un cálculo por cliente. La saturación del socket de estado no ocupa las plazas del control. Los paquetes rechazados como malformados por el backend TUN se descartan y cuentan en `tx_malformed`; los errores de E/S del dispositivo siguen siendo fatales.
 
 ```sh
-atenea-one status --socket /run/atenea/status.sock
-atenea-one reload --socket /run/atenea/control.sock
-atenea-one down --socket /run/atenea/control.sock
+atenea-one status --socket /run/atenea-one/status.sock
+atenea-one reload --socket /run/atenea-one/control.sock
+atenea-one down --socket /run/atenea-one/control.sock
 ```
 
 El estado IPC y los informes autenticados al control plane incluyen `routes` (`prefix`, `state` y motivo opcional), `dns` (`applied`, `unsupported`, `none`) y `forwarding_ok` (nulo si no sirve subredes). El estado es declarado por el agente, no una prueba de conectividad de la LAN.
@@ -188,7 +188,7 @@ scheme = "https"         # http (por defecto) o https
 
 ### Versiones instaladas (ADR-025)
 
-El agente informa de las versiones de **tres componentes**: él mismo (agente), la CLI (`atenea`) y la aplicación de escritorio (`atenea-desktop`). **No hay interruptor**: es un dato de presentación para quien ya ve al par por política, sin efecto en autorización ni enrutado.
+El agente informa de las versiones de **tres componentes**: él mismo (agente), la CLI (`atenea-one`) y la aplicación de escritorio (`atenea-desktop`). **No hay interruptor**: es un dato de presentación para quien ya ve al par por política, sin efecto en autorización ni enrutado.
 
 - **Qué detecta.** El agente en ejecución sale de su compilación. La CLI y la aplicación, ejecutando `--version` de una **ruta absoluta fija** (Linux `/usr/bin/atenea-one` y `/usr/bin/atenea-desktop`; macOS `/Library/Atenea/bin/atenea-one` y `/Applications/Atenea One.app/Contents/MacOS/atenea-desktop`; Windows `%ProgramFiles%\Atenea\atenea-one.exe` y `atenea-desktop.exe`), sin shell, con el entorno vacío, plazo de 2 s y salida de 256 bytes como máximo, y lectura estricta de `<nombre> <versión> (<commit>)`. Antes de ejecutar exige confianza en la ruta: en Unix el fichero y cada directorio hasta la raíz son de root, sin enlaces y sin escritura de otros (en macOS se admite la escritura del grupo `admin` en un directorio de root, como `/Applications`); en Windows, `check_trusted_binary` (ADR-017 §7). Cualquier fallo omite el componente sin error. Se detecta al arrancar y cada 10 minutos.
 - **La aplicación solo se ejecuta si lleva la marca `ATENEA-DESKTOP-VERSION-FLAG-1`.** Una aplicación anterior a `--version` (hasta la `0.1.31`) ignoraría la opción y arrancaría entera; el agente busca la marca en el binario antes de ejecutarlo y, sin ella, no lo ejecuta ni lo informa. Hasta que se actualice, ese equipo muestra la aplicación como no instalada.
@@ -257,7 +257,7 @@ El paquete sin firmar de `packaging/macos/build-pkg.sh` instala un demonio launc
 
 Solo cliente: adaptador Wintun (tipo `Atenea`, alias `interface`, por ejemplo `atenea0`), direcciones/MTU/rutas mediante los cmdlets nativos NetTCPIP y DNS dividido mediante NRPT por dominio. No instala NAT ni forwarding, no sirve subredes, no modifica rutas predeterminadas ni DNS global. Wintun es la única excepción de controlador aceptada por el responsable el 2026-10-25; no se usa el protocolo WireGuard.
 
-El instalador único de Windows (`packaging/windows/installer.nsi`, ADR-023) registra `AteneaAgent` como LocalSystem con arranque manual; no lo arranca hasta configurar. Los binarios y `wintun.dll` están en `%ProgramFiles%\Atenea`, los datos privados en `%ProgramData%\Atenea`. La construcción descarga Wintun 0.14.1 del sitio oficial con SHA256 fijado, comprueba su firma, lo incrusta sin modificar y conserva su licencia: no hay DLL versionada. El servicio usa `atenea-agent run --service --config RUTA_ABSOLUTA`; `cleanup --config RUTA_ABSOLUTA` limpia residuos propios tras una caída.
+El instalador único de Windows (`packaging/windows/installer.nsi`, ADR-023) registra `AteneaAgent` como LocalSystem con arranque manual; no lo arranca hasta configurar. Los binarios y `wintun.dll` están en `%ProgramFiles%\Atenea`, los datos privados en `%ProgramData%\Atenea`. La construcción descarga Wintun 0.14.1 del sitio oficial con SHA256 fijado, comprueba su firma, lo incrusta sin modificar y conserva su licencia: no hay DLL versionada. El servicio usa `atenea-one-agent run --service --config RUTA_ABSOLUTA`; `cleanup --config RUTA_ABSOLUTA` limpia residuos propios tras una caída.
 
 Configurar `ipc_socket = '\\.\pipe\atenea-control'` y `status_socket = '\\.\pipe\atenea-status'` (literales TOML). Control: DACL SYSTEM/Administradores; estado: solo consultas, con `status_gid = 545` para BUILTIN\Users o `544` para Administradores; omitido limita a SYSTEM/Administradores. No son grupos Unix ni SIDs de grupos locales personalizados. Se rechazan clientes remotos y los ficheros privados usan DACL protegida, no permisos Unix emulados.
 

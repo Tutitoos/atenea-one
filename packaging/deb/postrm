@@ -13,19 +13,19 @@ case "${1:-}" in
                 done < /run/atenea-network.units-before-remove
             fi
             # Incluye instancias habilitadas pero no cargadas, sin tocar sus dropins ni claves.
-            systemctl list-unit-files --no-legend 'atenea-network@*.service' |
+            systemctl list-unit-files --no-legend 'atenea-one-network@*.service' |
                 while read -r unit _; do
                     case "$unit" in
-                        atenea-network@?*.service) systemctl disable "$unit" 2>/dev/null || true ;;
+                        atenea-one-network@?*.service) systemctl disable "$unit" 2>/dev/null || true ;;
                     esac
                 done
             rm -f /run/atenea-network.units-before-remove /run/atenea-network.restart-after-upgrade /run/atenea-agent.restart-after-upgrade
-            systemctl disable atenea-agent.service 2>/dev/null || true
+            systemctl disable atenea-one-agent.service 2>/dev/null || true
             systemctl daemon-reload
-            systemctl reset-failed atenea-agent.service 2>/dev/null || true
+            systemctl reset-failed atenea-one-agent.service 2>/dev/null || true
         fi
         if [ "${1:-}" = purge ]; then
-            echo 'Se conservan /etc/atenea, /var/lib/atenea y el grupo atenea: pueden contener claves o referencias de acceso. Borrado manual explícito: consulte instalacion-linux.md.'
+            echo 'Se conservan /etc/atenea-one, /var/lib/atenea-one y el grupo atenea-one: pueden contener claves o referencias de acceso. Borrado manual explícito: consulte instalacion-linux.md.'
         fi
         ;;
 esac

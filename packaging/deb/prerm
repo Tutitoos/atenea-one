@@ -7,20 +7,46 @@ case "${1:-}" in
     remove|deconfigure|upgrade)
         if [ -d /run/systemd/system ]; then
             # Conservar la lista también para postrm: la plantilla ya no existirá tras remove.
-            systemctl list-units --all --plain --no-legend 'atenea-network@*.service' > /run/atenea-network.units-before-remove
+            systemctl list-units --all --plain --no-legend 'atenea-one-network@*.service' > /run/atenea-network.units-before-remove
             rm -f /run/atenea-network.restart-after-upgrade
             while read -r unit _; do
                 [ -n "$unit" ] || continue
+                # Con el nombre de 0.1.45 (ADR-042): si se vuelve a esa versión, su postinst arranca la misma red.
                 if [ "${1:-}" = upgrade ] && systemctl is-active --quiet "$unit"; then
-                    printf '%s\n' "$unit" >> /run/atenea-network.restart-after-upgrade
+                    printf 'atenea-%s\n' "${unit#atenea-one-}" >> /run/atenea-network.restart-after-upgrade
                 fi
                 systemctl stop "$unit"
             done < /run/atenea-network.units-before-remove
             # En una actualización se recuerda si estaba en marcha para volver a arrancarlo (postinst).
-            if [ "${1:-}" = upgrade ] && systemctl is-active --quiet atenea-agent.service; then
+            if [ "${1:-}" = upgrade ] && systemctl is-active --quiet atenea-one-agent.service; then
                 : > /run/atenea-agent.restart-after-upgrade
             fi
-            systemctl stop atenea-agent.service
+            systemctl stop atenea-one-agent.service
+        fi
+        # 0.1.45 rechaza un /run/atenea que sea enlace; con todo parado se quita y postinst lo repone.
+        if [ -L /run/atenea ]; then
+            rm -f /run/atenea
+        fi
+        # Vuelta a una versión anterior (ADR-042): el StateDirectory=atenea de 0.1.45 no admite un enlace, así que el
+        # estado vuelve a /var/lib/atenea y /var/lib/atenea-one lo enlaza, y las habilitaciones recuperan su nombre.
+        # Instalar otra vez esta versión lo migra de nuevo.
+        # shellcheck disable=SC2016 # formato de dpkg-query, no una expansión del shell
+        if [ "${1:-}" = upgrade ] && dpkg --compare-versions "${2:-}" lt "$(dpkg-query -W -f '${Version}' atenea)"; then
+            if [ -L /var/lib/atenea ] && [ -d /var/lib/atenea-one ] && [ ! -L /var/lib/atenea-one ]; then
+                rm -f /var/lib/atenea
+                mv -T /var/lib/atenea-one /var/lib/atenea
+                ln -s atenea /var/lib/atenea-one
+            fi
+            for link in /etc/systemd/system/multi-user.target.wants/atenea-one-network@*.service /etc/systemd/system/multi-user.target.wants/atenea-one-agent.service; do
+                [ -L "$link" ] || continue
+                name=atenea-${link##*/atenea-one-}
+                case "$name" in
+                    atenea-agent.service) target=atenea-agent.service ;;
+                    *) target=atenea-network@.service ;;
+                esac
+                ln -sfn "/usr/lib/systemd/system/$target" "${link%/*}/$name"
+                rm -f "$link"
+            done
         fi
         ;;
 esac

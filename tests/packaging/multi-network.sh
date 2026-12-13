@@ -6,17 +6,17 @@ set -euo pipefail
 [ "$(cat /proc/1/comm)" = systemd ] || fail 'systemd no es PID 1'
 net_a=00112233-4455-6677-8899-aabb00000001
 net_b=00112233-4455-6677-8899-aabb00000002
-unit_a="atenea-network@$net_a.service"
-unit_b="atenea-network@$net_b.service"
-root_a=/var/lib/atenea/networks
+unit_a="atenea-one-network@$net_a.service"
+unit_b="atenea-one-network@$net_b.service"
+root_a=/var/lib/atenea-one/networks
 # Un --root real fuera del StateDirectory de la plantilla prueba el dropin y el sandbox.
 root_b=/opt/atenea-sintetico/networks
-lab=/var/lib/atenea/packaging-lab
+lab=/var/lib/atenea-one/packaging-lab
 mkdir -p "$lab"
-[ -x /usr/lib/atenea/network-agent ] || fail 'falta lanzador de red'
-if /usr/lib/atenea/network-agent run '../incorrecto'; then fail 'UUID inválido aceptado'; fi
-if /usr/lib/atenea/network-agent run "$net_a" relativa.toml; then fail 'ruta relativa aceptada'; fi
-systemd-analyze verify /usr/lib/systemd/system/atenea-network@.service
+[ -x /usr/lib/atenea-one/network-agent ] || fail 'falta lanzador de red'
+if /usr/lib/atenea-one/network-agent run '../incorrecto'; then fail 'UUID inválido aceptado'; fi
+if /usr/lib/atenea-one/network-agent run "$net_a" relativa.toml; then fail 'ruta relativa aceptada'; fi
+systemd-analyze verify /usr/lib/systemd/system/atenea-one-network@.service
 # La plantilla conserva exactamente todas las restricciones de la unidad legacy.
 python3 - <<'PY'
 from pathlib import Path
@@ -27,14 +27,14 @@ def service(name):
     parser.optionxform = str
     parser.read('/usr/lib/systemd/system/' + name)
     return dict(parser['Service'])
-legacy = service('atenea-agent.service')
-network = service('atenea-network@.service')
+legacy = service('atenea-one-agent.service')
+network = service('atenea-one-network@.service')
 for key, value in legacy.items():
     if key not in {'ExecStart', 'ExecStopPost'}:
         assert network.get(key) == value, (key, value, network.get(key))
 PY
 # Sin configuración la condición impide arrancar, sin crear interfaz alguna.
-systemctl start "atenea-network@$net_a.service"
+systemctl start "atenea-one-network@$net_a.service"
 if systemctl is-active --quiet "$unit_a"; then fail 'arrancó sin agent.toml'; fi
 ip link add pkgbr type bridge
 ip addr add 192.0.2.1/24 dev pkgbr
@@ -130,9 +130,9 @@ network_fixture() {
     cat > "$device/agent.toml" <<EOF
 interface = "$iface"
 listen = "0.0.0.0:$port"
-ipc_socket = "/run/atenea/${uuid: -8}/control.sock"
-status_socket = "/run/atenea/${uuid: -8}/status.sock"
-status_gid = $(getent group atenea | cut -d: -f3)
+ipc_socket = "/run/atenea-one/${uuid: -8}/control.sock"
+status_socket = "/run/atenea-one/${uuid: -8}/status.sock"
+status_gid = $(getent group atenea-one | cut -d: -f3)
 noise_key_file = "$device/noise.key"
 identity_key_file = "$device/identity.key"
 config_file = "$device/config.bin"
@@ -142,8 +142,8 @@ device_id = "$id"
 trust_anchor = "$(cat /tmp/authority/root.pub)"
 EOF
 }
-fixture legacy "$net" /var/lib/atenea/device /var/lib/atenea/config.bin 10.77.0.1 10.77.0.2 10.77.0.0/24 51820
-atenea-one reload --socket /run/atenea/control.sock
+fixture legacy "$net" /var/lib/atenea-one/device /var/lib/atenea-one/config.bin 10.77.0.1 10.77.0.2 10.77.0.0/24 51820
+atenea-one reload --socket /run/atenea-one/control.sock
 network_fixture "$root_a" "$net_a" a atenea1 51821 fd77::10:1 fd77::10:2 fd77::10:0/112
 network_fixture "$root_b" "$net_b" b atenea2 51822 fd77::20:1 fd77::20:2 fd77::20:0/112
 atenea-one network --backend system --root "$root_a" up "$net_a"
@@ -160,36 +160,36 @@ all_traffic() { wait_traffic 10.77.0.2; wait_traffic fd77::10:2; wait_traffic fd
 all_traffic
 for iface in atenea0 atenea1 atenea2; do ip link show "$iface" || fail "falta interfaz $iface"; done
 for suffix in 00000001 00000002; do
-    assert_mode "/run/atenea/$suffix" '750 root atenea'
-    assert_mode "/run/atenea/$suffix/control.sock" '600 root atenea'
-    assert_mode "/run/atenea/$suffix/status.sock" '660 root atenea'
+    assert_mode "/run/atenea-one/$suffix" '750 root atenea-one'
+    assert_mode "/run/atenea-one/$suffix/control.sock" '600 root atenea-one'
+    assert_mode "/run/atenea-one/$suffix/status.sock" '660 root atenea-one'
 done
 for port in 51820 51821 51822; do
     [ -n "$(ss -ulnH "sport = :$port")" ] || fail "falta puerto $port"
 done
 [ "$(systemctl show "$unit_a" -p MainPID --value)" != "$(systemctl show "$unit_b" -p MainPID --value)" ] || fail 'PIDs compartidos'
 # Durante down/restart/disable de A, ni legacy ni B pierden su conexión TCP establecida.
-legacy_pid=$(systemctl show atenea-agent -p MainPID --value)
+legacy_pid=$(systemctl show atenea-one-agent -p MainPID --value)
 b_pid=$(systemctl show "$unit_b" -p MainPID --value)
-legacy_inode=$(stat -c %i /run/atenea/control.sock)
-b_inode=$(stat -c %i /run/atenea/00000002/control.sock)
+legacy_inode=$(stat -c %i /run/atenea-one/control.sock)
+b_inode=$(stat -c %i /run/atenea-one/00000002/control.sock)
 legacy_ifindex=$(cat /sys/class/net/atenea0/ifindex)
 b_ifindex=$(cat /sys/class/net/atenea2/ifindex)
 python3 tests/packaging/traffic.py watch 10.77.0.2 > "$lab/legacy.traffic" 2> "$lab/legacy.error" & watch_legacy=$!
 python3 tests/packaging/traffic.py watch fd77::20:2 > "$lab/b.traffic" 2> "$lab/b.error" & watch_b=$!
 atenea-one network --backend system --root "$root_a" down "$net_a"
 [ ! -e /sys/class/net/atenea1 ] || fail 'down dejó interfaz A'
-[ ! -S /run/atenea/00000001/control.sock ] || fail 'down dejó socket A'
+[ ! -S /run/atenea-one/00000001/control.sock ] || fail 'down dejó socket A'
 atenea-one network --backend system --root "$root_a" up "$net_a"
 wait_traffic fd77::10:2
 systemctl restart "$unit_a"
 wait_traffic fd77::10:2
 systemctl disable --now "$unit_a"
 sleep 2
-[ "$legacy_pid" = "$(systemctl show atenea-agent -p MainPID --value)" ] || fail 'cambió PID legacy'
+[ "$legacy_pid" = "$(systemctl show atenea-one-agent -p MainPID --value)" ] || fail 'cambió PID legacy'
 [ "$b_pid" = "$(systemctl show "$unit_b" -p MainPID --value)" ] || fail 'cambió PID B'
-[ "$legacy_inode" = "$(stat -c %i /run/atenea/control.sock)" ] || fail 'cambió socket legacy'
-[ "$b_inode" = "$(stat -c %i /run/atenea/00000002/control.sock)" ] || fail 'cambió socket B'
+[ "$legacy_inode" = "$(stat -c %i /run/atenea-one/control.sock)" ] || fail 'cambió socket legacy'
+[ "$b_inode" = "$(stat -c %i /run/atenea-one/00000002/control.sock)" ] || fail 'cambió socket B'
 [ "$legacy_ifindex" = "$(cat /sys/class/net/atenea0/ifindex)" ] || fail 'cambió interfaz legacy'
 [ "$b_ifindex" = "$(cat /sys/class/net/atenea2/ifindex)" ] || fail 'cambió interfaz B'
 for watcher in "$watch_legacy" "$watch_b"; do kill -0 "$watcher" || fail 'se interrumpió tráfico de otra red'; done
@@ -207,28 +207,28 @@ for name in ('legacy', 'b'):
     assert [int(x) for x in lines] == list(range(1, len(lines) + 1))
 PY
 # Upgrade recuerda activas, no las meramente habilitadas: A sigue parada.
-systemctl enable "$unit_a" "$unit_b" atenea-agent.service
+systemctl enable "$unit_a" "$unit_b" atenea-one-agent.service
 old_legacy=$legacy_pid
 old_b=$b_pid
 dpkg -i /tmp/atenea.deb
 wait_traffic 10.77.0.2
 wait_traffic fd77::20:2
 if systemctl is-active --quiet "$unit_a"; then fail 'upgrade arrancó red inactiva'; fi
-[ "$old_legacy" != "$(systemctl show atenea-agent -p MainPID --value)" ] || fail 'upgrade no reinició legacy'
+[ "$old_legacy" != "$(systemctl show atenea-one-agent -p MainPID --value)" ] || fail 'upgrade no reinició legacy'
 [ "$old_b" != "$(systemctl show "$unit_b" -p MainPID --value)" ] || fail 'upgrade no reinició B'
 # Las dos activas y legacy también se recuperan en la siguiente actualización.
 atenea-one network --backend system --root "$root_a" up "$net_a"
 all_traffic
 old_a=$(systemctl show "$unit_a" -p MainPID --value)
 old_b=$(systemctl show "$unit_b" -p MainPID --value)
-old_legacy=$(systemctl show atenea-agent -p MainPID --value)
+old_legacy=$(systemctl show atenea-one-agent -p MainPID --value)
 dpkg -i /tmp/atenea.deb
 all_traffic
 [ "$old_a" != "$(systemctl show "$unit_a" -p MainPID --value)" ] || fail 'upgrade no reinició A'
 [ "$old_b" != "$(systemctl show "$unit_b" -p MainPID --value)" ] || fail 'upgrade no reinició B'
-[ "$old_legacy" != "$(systemctl show atenea-agent -p MainPID --value)" ] || fail 'upgrade no reinició legacy'
+[ "$old_legacy" != "$(systemctl show atenea-one-agent -p MainPID --value)" ] || fail 'upgrade no reinició legacy'
 systemctl daemon-reexec
-for unit in atenea-agent.service "$unit_a" "$unit_b"; do
+for unit in atenea-one-agent.service "$unit_a" "$unit_b"; do
     systemctl is-enabled --quiet "$unit" || fail "se perdió habilitación de $unit"
     systemctl is-active --quiet "$unit" || fail "se perdió instancia $unit"
 done
@@ -236,29 +236,29 @@ all_traffic
 # Parar legacy tampoco puede retirar los sockets de las redes.
 a_pid=$(systemctl show "$unit_a" -p MainPID --value)
 b_pid=$(systemctl show "$unit_b" -p MainPID --value)
-systemctl stop atenea-agent
+systemctl stop atenea-one-agent
 wait_traffic fd77::10:2
 wait_traffic fd77::20:2
 [ "$a_pid" = "$(systemctl show "$unit_a" -p MainPID --value)" ] || fail 'stop legacy reinició A'
 [ "$b_pid" = "$(systemctl show "$unit_b" -p MainPID --value)" ] || fail 'stop legacy reinició B'
-systemctl start atenea-agent
+systemctl start atenea-one-agent
 all_traffic
 # Guardar contenido, no solo existencia: remove/purge no pueden alterar claves ni configuración.
-find /var/lib/atenea/device "$root_a/$net_a" "$root_b/$net_b" -type f \( -name '*.key' -o -name agent.toml -o -name network.json -o -name bundle.bin \) -print0 | sort -z | xargs -0 sha256sum > "$lab/preserved.sha256"
+find /var/lib/atenea-one/device "$root_a/$net_a" "$root_b/$net_b" -type f \( -name '*.key' -o -name agent.toml -o -name network.json -o -name bundle.bin \) -print0 | sort -z | xargs -0 sha256sum > "$lab/preserved.sha256"
 assert_networks_removed() {
     for iface in atenea1 atenea2; do
         [ ! -e "/sys/class/net/$iface" ] || fail "interfaz residual $iface"
         if nft list table inet "atenea_$iface" 2>/dev/null; then fail "tabla residual $iface"; fi
     done
     for suffix in 00000001 00000002 "${net_m: -8}"; do
-        [ ! -S "/run/atenea/$suffix/control.sock" ] || fail 'socket control residual'
-        [ ! -S "/run/atenea/$suffix/status.sock" ] || fail 'socket estado residual'
+        [ ! -S "/run/atenea-one/$suffix/control.sock" ] || fail 'socket control residual'
+        [ ! -S "/run/atenea-one/$suffix/status.sock" ] || fail 'socket estado residual'
     done
     for port in 51820 51821 51822; do
         [ -z "$(ss -ulnH "sport = :$port")" ] || fail "puerto residual $port"
     done
     sha256sum -c "$lab/preserved.sha256"
-    for unit in "$unit_a" "$unit_b" atenea-agent.service "$unit_m"; do
+    for unit in "$unit_a" "$unit_b" atenea-one-agent.service "$unit_m"; do
         if systemctl is-active --quiet "$unit"; then fail "servicio residual $unit"; fi
         if systemctl is-enabled --quiet "$unit"; then fail "habilitación residual $unit"; fi
     done
