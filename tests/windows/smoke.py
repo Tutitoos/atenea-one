@@ -64,7 +64,7 @@ def pipe_sddl(pipe):
 
 if __name__ == '__main__' and sys.argv[1:] == ['--pipe-sddl']:
     # diagnostics.ps1 ejecuta este lector en un hijo acotado, antes de parar SCM.
-    for pipe in (r'\\.\pipe\atenea-control', r'\\.\pipe\atenea-status'):
+    for pipe in (r'\\.\pipe\atenea-one-control', r'\\.\pipe\atenea-one-status'):
         try:
             pipe_sddl(pipe)
         except OSError as error:
@@ -73,12 +73,12 @@ if __name__ == '__main__' and sys.argv[1:] == ['--pipe-sddl']:
 
 
 REPO = Path(__file__).resolve().parents[2]
-BIN = Path(os.environ['ProgramFiles']) / 'Atenea'
+BIN = Path(os.environ['ProgramFiles']) / 'Atenea One'
 CLI = BIN / 'atenea-one.exe'
 AGENT = BIN / 'atenea-one-agent.exe'
-DATA = Path(os.environ['ProgramData']) / 'Atenea'
-CONTROL = r'\\.\pipe\atenea-control'
-STATUS = r'\\.\pipe\atenea-status'
+DATA = Path(os.environ['ProgramData']) / 'Atenea One'
+CONTROL = r'\\.\pipe\atenea-one-control'
+STATUS = r'\\.\pipe\atenea-one-status'
 NETWORK = '77777777777777777777777777777777'
 assert os.environ.get('GITHUB_ACTIONS') == 'true'
 assert ctypes.windll.shell32.IsUserAnAdmin()
@@ -199,8 +199,8 @@ try:
         return str(path).replace('\\', '/')
     config.write_text(f'''interface = "atenea0"
 listen = "127.0.0.1:{AGENT_PORT}"
-ipc_socket = '\\\\.\\pipe\\atenea-control'
-status_socket = '\\\\.\\pipe\\atenea-status'
+ipc_socket = '\\\\.\\pipe\\atenea-one-control'
+status_socket = '\\\\.\\pipe\\atenea-one-status'
 status_gid = 545
 noise_key_file = "{toml_path(DATA / 'device/noise.key')}"
 identity_key_file = "{toml_path(DATA / 'device/identity.key')}"

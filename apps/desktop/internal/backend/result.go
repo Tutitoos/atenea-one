@@ -17,7 +17,7 @@ import (
 
 // En Windows la salida de una operación elevada con `Verb = runas` (PowerShell) no se puede capturar, y el proceso
 // elevado nunca escribe en una ruta que controle el usuario (ADR-017 §8). El CLI elevado deja el resultado en
-// `%ProgramData%\Atenea\ui-results\<nonce>\result.json`, una carpeta que solo SYSTEM y Administradores pueden escribir y
+// `%ProgramData%\Atenea One\ui-results\<nonce>\result.json`, una carpeta que solo SYSTEM y Administradores pueden escribir y
 // que `Users` pueden leer. El nonce lo elige la aplicación. El resultado solo aporta el mensaje de error: el estado
 // de las redes se vuelve a leer con `network list`, que es la fuente de verdad.
 
@@ -46,13 +46,13 @@ func ValidNonce(s string) bool {
 	return true
 }
 
-// resultsDir es `%ProgramData%\Atenea\ui-results`.
+// resultsDir es `%ProgramData%\Atenea One\ui-results`.
 func resultsDir() string {
 	base := os.Getenv("ProgramData")
 	if base == "" {
 		base = `C:\ProgramData`
 	}
-	return filepath.Join(base, "Atenea", "ui-results")
+	return filepath.Join(base, "Atenea One", "ui-results")
 }
 
 type opResult struct {

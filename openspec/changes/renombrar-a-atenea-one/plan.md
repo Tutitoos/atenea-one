@@ -234,8 +234,8 @@ function Rename-NetworkServices { } # recuerda Running/Stopped e inicio, recrea 
 
 - `tests/windows/installer-checks.ps1`: estado 0.1.45 sintético registrado con el patrón de `tests/windows/register-legacy.ps1` → tras instalar N, servicios nuevos en el mismo estado, antiguos borrados, uniones presentes; segunda instalación sin cambios; desinstalar limpia ambos nombres.
 
-- [ ] `installer.nsi` (`InstallDir`, `APP_NAME` técnico, clave `AteneaOne` sin cambio), `installer-ops.ps1` (regex de servicios con ambos prefijos, migración), `apps/cli/src/network_windows.rs` (rutas y prefijo de servicio), `crates/enroll/src/lib.rs`, `crates/windows/src/security.rs` y `apps/desktop/internal/backend/networks.go` (tuberías), `apps/desktop/internal/backend/result.go`.
-- [ ] `docs/operations` de Windows y `apps/agent/README.md`.
+- [x] `installer.nsi` (`InstallDir`, `APP_NAME` técnico, clave `AteneaOne` sin cambio), `installer-ops.ps1` (regex de servicios con ambos prefijos, migración), `apps/cli/src/network_windows.rs` (rutas y prefijo de servicio), `crates/enroll/src/lib.rs`, `crates/windows/src/security.rs` y `apps/desktop/internal/backend/networks.go` (tuberías), `apps/desktop/internal/backend/result.go`. Nota: la migración es la acción `Migrate` (la lanza el instalador siempre, también sin entrada de desinstalación, tras `Stop` y antes de `Prepare`); los servicios nuevos se crean con `New-Service` y la línea de órdenes exacta de la CLI (que `up` verifica), el mismo inicio y el disparador de primera IP, y `Start` traduce los nombres anteriores; `AteneaAgent` conserva su nombre pero pasa a las rutas nuevas (una unión no pasa `check_trusted_binary`); `atenea-agent.exe` deja de instalarse. `security.rs` solo tenía nombres de tubería de sus pruebas, sin cambio. Las rutas del CLI y del resultado de la aplicación (`paths_windows.go`, `trust_windows.go`) y `versions.rs` también pasan a «Atenea One».
+- [x] `docs/operations` de Windows y `apps/agent/README.md` (también `instalacion-escritorio.md` y `release.md`).
 - [ ] Verificar con `scripts/check.sh` (target msvc si está instalado) y el job `windows` de CI.
 
 ### Phase 8: escritorio

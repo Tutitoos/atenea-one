@@ -2,23 +2,23 @@
 # SPDX-License-Identifier: Apache-2.0
 #Requires -RunAsAdministrator
 # `atenea-one network up/down` (ADR-017 fase 2) con el cliente ya instalado. SOLO para la VM desechable de CI: crea y borra
-# un servicio AteneaNetwork-<id8> y los directorios de una red de prueba en %ProgramData%\Atenea.
+# un servicio AteneaOneNetwork-<id8> y los directorios de una red de prueba en %ProgramData%\Atenea One.
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Installer)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Solo se permite la VM desechable de GitHub Actions.' }
-$bin = Join-Path $env:ProgramFiles 'Atenea'
-$data = Join-Path $env:ProgramData 'Atenea'
+$bin = Join-Path $env:ProgramFiles 'Atenea One'
+$data = Join-Path $env:ProgramData 'Atenea One'
 $cli = Join-Path $bin 'atenea-one.exe'
 $netId = '00000000-0000-4000-8000-0000abcd1234'
 $short = 'abcd1234'
-$svc = "AteneaNetwork-$short"
+$svc = "AteneaOneNetwork-$short"
 $adapter = "atn_$short"
 $dir = Join-Path $data "networks\$netId"
 $device = Join-Path $dir 'device'
 $public = Join-Path $data 'public'
-$statusPipe = "\\.\pipe\atenea-$short-status"
+$statusPipe = "\\.\pipe\atenea-one-$short-status"
 function Assert-True($Condition, [string]$Message) { if (-not $Condition) { throw "FALLO: $Message" } }
 # 120 s: el primer adaptador de una VM fría llegó a tardar ~59 s en arrancar el agente (dos fallos intermitentes de CI con 40 s).
 function Wait-Until([scriptblock]$Check, [int]$Seconds = 120) {
@@ -74,7 +74,7 @@ function Service-Info { Service-Info-Of $svc }
 function Show-NetworkState {
     Write-Output '=== estado de las redes de prueba antes de limpiar ==='
     try {
-        Get-CimInstance Win32_Service -Filter "Name LIKE 'AteneaNetwork-%'" |
+        Get-CimInstance Win32_Service -Filter "Name LIKE 'AteneaOneNetwork-%'" |
             Select-Object Name, State, ProcessId, ExitCode, ServiceSpecificExitCode, PathName | Format-List | Out-String -Width 240 | Write-Output
         Get-ChildItem -Path (Join-Path $data 'networks/*/device/agent.log') -ErrorAction SilentlyContinue | ForEach-Object {
             Write-Output "--- $($_.FullName)"
@@ -100,7 +100,7 @@ try {
     $text = @"
 interface = "$adapter"
 listen = "127.0.0.1:51899"
-ipc_socket = '\\.\pipe\atenea-$short-control'
+ipc_socket = '\\.\pipe\atenea-one-$short-control'
 status_socket = '$statusPipe'
 status_gid = 545
 noise_key_file = "$(& $toml (Join-Path $device 'noise.key'))"
@@ -123,7 +123,8 @@ trust_anchor = "$anchor"
     Assert-True ($null -ne $s) 'up no creó el servicio'
     Assert-True ($s.StartName -eq 'LocalSystem' -and $s.State -eq 'Running' -and $s.StartMode -eq 'Manual') "servicio: $($s.StartName)/$($s.State)/$($s.StartMode)"
     Assert-True ($s.DisplayName -eq "Atenea One ($short)") "nombre visible: $($s.DisplayName)"
-    $expected = "`"$bin\atenea-one-agent.exe`" run --service --config $config"
+    # «Atenea One» lleva un espacio: la CLI pone también la configuración entre comillas.
+    $expected = "`"$bin\atenea-one-agent.exe`" run --service --config `"$config`""
     Assert-True ($s.PathName -ieq $expected) "línea de órdenes: $($s.PathName) (esperada: $expected)"
     Assert-True ((Get-Item "HKLM:\SYSTEM\CurrentControlSet\Services\$svc").GetValue('DelayedAutostart') -ne 1) 'quedó la marca de arranque automático retrasado'
     $trigger = & "$env:SystemRoot/System32/sc.exe" qtriggerinfo $svc | Out-String
@@ -183,8 +184,8 @@ trust_anchor = "$anchor"
         $n.Log = Join-Path $env:RUNNER_TEMP "fake-control-$($n.Short).log"
         $script:servers += @(Start-Process -FilePath $python -ArgumentList @((Join-Path $PSScriptRoot 'fake_control.py'), $n.Port, $n.Id.Replace('-', ''), $n.Log) -PassThru -WindowStyle Hidden)
         $n.Alias = "atn_$($n.Short)"
-        $n.Service = "AteneaNetwork-$($n.Short)"
-        $n.Pipe = "\\.\pipe\atenea-$($n.Short)-status"
+        $n.Service = "AteneaOneNetwork-$($n.Short)"
+        $n.Pipe = "\\.\pipe\atenea-one-$($n.Short)-status"
     }
     foreach ($n in $nets) {
         $port = $n.Port
@@ -198,7 +199,7 @@ trust_anchor = "$anchor"
         Assert-True ($out -match 'estado=aprobada') "join $($n.Short): $out"
         $cfg = Join-Path $data "networks\$($n.Id)\device\agent.toml"
         $toml = Get-Content -LiteralPath $cfg -Raw
-        Assert-True ($toml -match "atenea-$($n.Short)-control" -and $toml -match "atenea-$($n.Short)-status" -and $toml -match "interface = `"$($n.Alias)`"") "agent.toml de $($n.Short): $toml"
+        Assert-True ($toml -match "atenea-one-$($n.Short)-control" -and $toml -match "atenea-one-$($n.Short)-status" -and $toml -match "interface = `"$($n.Alias)`"") "agent.toml de $($n.Short): $toml"
         Assert-True (((& $sddlSids $cfg) -join ',') -eq 'BA,SY' -and (Get-Acl -LiteralPath $cfg).Sddl -match 'D:P') "DACL de agent.toml de $($n.Short): $((Get-Acl -LiteralPath $cfg).Sddl)"
         $index = Join-Path $public "$($n.Id).json"
         Assert-True ((Get-Acl -LiteralPath $index).Sddl -match 'D:P.*FR;;;BU\)') "DACL del índice público: $((Get-Acl -LiteralPath $index).Sddl)"
@@ -348,7 +349,7 @@ trust_anchor = "$anchor"
     # /PURGE /FORCE borra también las identidades de las redes unidas y sus servicios.
     Assert-True ((Uninstall-Atenea @('/PURGE', '/FORCE')) -eq 0) '/PURGE /FORCE'
     Assert-True (-not (Test-Path $data)) '/PURGE /FORCE dejó datos'
-    Assert-True (@(Get-Service 'AteneaNetwork-*' -ErrorAction SilentlyContinue).Count -eq 0) '/PURGE /FORCE dejó servicios de red'
+    Assert-True (@(Get-Service 'AteneaOneNetwork-*' -ErrorAction SilentlyContinue).Count -eq 0) '/PURGE /FORCE dejó servicios de red'
     Assert-True ((Setup $Installer @('/S')) -eq 0) 'reinstalación final'
     Write-Output 'NETWORK INSTALADOR: OK'
 } catch {
@@ -357,7 +358,7 @@ trust_anchor = "$anchor"
     throw
 } finally {
     foreach ($p in $script:servers) { try { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } catch {} }
-    foreach ($name in @($svc) + @(Get-CimInstance Win32_Service -Filter "Name LIKE 'AteneaNetwork-%'" | ForEach-Object { $_.Name })) {
+    foreach ($name in @($svc) + @(Get-CimInstance Win32_Service -Filter "Name LIKE 'AteneaOneNetwork-%'" | ForEach-Object { $_.Name })) {
         if (Service-Info-Of $name) {
             & "$env:SystemRoot/System32/sc.exe" stop $name | Out-Null
             [void](Wait-Until { (Service-Info-Of $name).State -eq 'Stopped' } 40)

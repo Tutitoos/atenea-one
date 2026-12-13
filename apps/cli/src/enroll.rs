@@ -156,7 +156,7 @@ mod tests {
             advertise_routes: vec!["192.168.10.0/24".into(), "fd12:3456::/32".into()],
             status_socket: Some(
                 if cfg!(windows) {
-                    r"\\.\pipe\atenea-status"
+                    r"\\.\pipe\atenea-one-status"
                 } else {
                     "/run/atenea-one/status.sock"
                 }

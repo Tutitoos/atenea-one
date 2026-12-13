@@ -8,8 +8,8 @@ $ProgressPreference = 'SilentlyContinue'
 function Invoke-Cli([string]$Verb) {
     # Process.Start conserva el handle: Start-Process puede devolver ExitCode=$null (#5421).
     $info = [Diagnostics.ProcessStartInfo]::new()
-    $info.FileName = Join-Path $env:ProgramFiles 'Atenea/atenea-one.exe'
-    $info.Arguments = "$Verb --socket \\.\pipe\atenea-status"
+    $info.FileName = Join-Path $env:ProgramFiles 'Atenea One/atenea-one.exe'
+    $info.Arguments = "$Verb --socket \\.\pipe\atenea-one-status"
     $info.UseShellExecute = $false
     $info.RedirectStandardOutput = $true
     $info.RedirectStandardError = $true
@@ -32,7 +32,7 @@ function Invoke-Cli([string]$Verb) {
     }
 }
 try {
-    $control = [IO.Pipes.NamedPipeClientStream]::new('.', 'atenea-control', [IO.Pipes.PipeDirection]::InOut)
+    $control = [IO.Pipes.NamedPipeClientStream]::new('.', 'atenea-one-control', [IO.Pipes.PipeDirection]::InOut)
     try {
         try {
             $control.Connect(5000)

@@ -12,7 +12,7 @@ import (
 	"strings"
 )
 
-// trustedPath: la aplicación solo eleva el CLI de la carpeta que protege el instalador, `%ProgramFiles%\Atenea\atenea-one.exe`
+// trustedPath: la aplicación solo eleva el CLI de la carpeta que protege el instalador, `%ProgramFiles%\Atenea One\atenea-one.exe`
 // (ADR-017 §7-§8). La ruta sale de la carpeta conocida del sistema y se compara tal cual: ATENEA_ONE_CLI no sirve para una
 // operación con UAC. Tampoco puede ser un enlace.
 // shortcut: no lee la DACL del fichero (exigiría FFI de seguridad en la aplicación): confía en la que fija el instalador

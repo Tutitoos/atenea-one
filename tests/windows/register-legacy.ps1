@@ -10,8 +10,8 @@ param()
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Solo se permite la VM desechable de GitHub Actions.' }
-$bin = Join-Path $env:ProgramFiles 'Atenea'
-$config = Join-Path $env:ProgramData 'Atenea\agent.toml'
+$bin = Join-Path $env:ProgramFiles 'Atenea One'
+$config = Join-Path $env:ProgramData 'Atenea One\agent.toml'
 $sc = Join-Path $env:SystemRoot 'System32/sc.exe'
 $path = '"{0}" run --service --config "{1}"' -f (Join-Path $bin 'atenea-one-agent.exe'), $config
 New-Service -Name AteneaAgent -DisplayName 'Atenea Client' -StartupType Manual -BinaryPathName $path `

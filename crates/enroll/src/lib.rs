@@ -545,7 +545,7 @@ pub fn render(join: &Join, args: &ConfigParams, device: &[u8; 16]) -> Result<Str
             "ipc_socket",
             args.ipc_socket.clone().unwrap_or_else(|| {
                 if cfg!(windows) {
-                    PathBuf::from(r"\\.\pipe\atenea-control")
+                    PathBuf::from(r"\\.\pipe\atenea-one-control")
                 } else {
                     args.dir.join("agent.sock")
                 }

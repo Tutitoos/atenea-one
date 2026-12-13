@@ -242,7 +242,7 @@ fn fixed_path(component: Component) -> Option<PathBuf> {
 /// El servicio corre como SYSTEM: su entorno lo fija el sistema, no un usuario sin privilegios.
 #[cfg(windows)]
 fn fixed_path(component: Component) -> Option<PathBuf> {
-    let base = PathBuf::from(std::env::var_os("ProgramFiles")?).join("Atenea");
+    let base = PathBuf::from(std::env::var_os("ProgramFiles")?).join("Atenea One");
     match component {
         Component::Agent => None,
         Component::Cli => Some(base.join("atenea-one.exe")),

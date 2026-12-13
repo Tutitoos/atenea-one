@@ -55,7 +55,7 @@ pub fn service_status(name: &str) -> io::Result<ServiceStatus> {
     )
 }
 
-/// Un servicio de una red (`AteneaNetwork-<id8>`): LocalSystem, mismo binario que el heredado.
+/// Un servicio de una red (`AteneaOneNetwork-<id8>`): LocalSystem, mismo binario que el heredado.
 pub struct NetworkService {
     pub name: String,
     pub display_name: String,
