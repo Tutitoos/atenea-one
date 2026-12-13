@@ -1,3 +1,5 @@
+# ADR-042: en la versión de transición cada variable de contenedor va con los dos nombres: la imagen nueva lee
+# ATENEA_ONE_*; la anterior, a la que se vuelve en un retroceso, ATENEA_*.
 name: atenea
 x-hardening: &hardening
   restart: unless-stopped
@@ -21,14 +23,14 @@ services:
     entrypoint: [/bin/sleep]
     command: [infinity]
     ports:
-      - '${ATENEA_BIND_IP:-0.0.0.0}:${HTTPS_PORT:-443}:443/tcp'
-      - '${ATENEA_BIND_IP:-0.0.0.0}:${RELAY_UDP_PORT:-443}:443/udp'
+      - '${ATENEA_ONE_BIND_IP:-${ATENEA_BIND_IP:-0.0.0.0}}:${HTTPS_PORT:-443}:443/tcp'
+      - '${ATENEA_ONE_BIND_IP:-${ATENEA_BIND_IP:-0.0.0.0}}:${RELAY_UDP_PORT:-443}:443/udp'
     networks:
       backend: {}
       edge:
         aliases: ['${PANEL_HOST:?}', '${RELAY_HOST:?}']
       proxy:
-        ipv4_address: ${ATENEA_HAPROXY_PROXY_IP:-172.30.84.3}
+        ipv4_address: ${ATENEA_ONE_HAPROXY_PROXY_IP:-${ATENEA_HAPROXY_PROXY_IP:-172.30.84.3}}
     healthcheck:
       <<: *health
       test: [CMD, /bin/true]
@@ -70,9 +72,9 @@ services:
     environment:
       PANEL_HOST: ${PANEL_HOST:?}
       CADDY_TLS: ${CADDY_TLS:?internal o correo ACME}
-      HAPROXY_PROXY_IP: ${ATENEA_HAPROXY_PROXY_IP:-172.30.84.3}
+      HAPROXY_PROXY_IP: ${ATENEA_ONE_HAPROXY_PROXY_IP:-${ATENEA_HAPROXY_PROXY_IP:-172.30.84.3}}
       XDG_CONFIG_HOME: /tmp/config
-    ports: ['${ATENEA_BIND_IP:-0.0.0.0}:${HTTP_PORT:-80}:80/tcp']
+    ports: ['${ATENEA_ONE_BIND_IP:-${ATENEA_BIND_IP:-0.0.0.0}}:${HTTP_PORT:-80}:80/tcp']
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
@@ -80,7 +82,7 @@ services:
       backend: {}
       edge: {}
       proxy:
-        ipv4_address: ${ATENEA_CADDY_PROXY_IP:-172.30.84.2}
+        ipv4_address: ${ATENEA_ONE_CADDY_PROXY_IP:-${ATENEA_CADDY_PROXY_IP:-172.30.84.2}}
         aliases: [caddy-proxy]
     healthcheck:
       <<: *health
@@ -127,18 +129,28 @@ services:
     mem_limit: 512m
     cpus: 1.0
     environment:
+      ATENEA_ONE_CP_LISTEN: 0.0.0.0:8080
       ATENEA_CP_LISTEN: 0.0.0.0:8080
+      ATENEA_ONE_CP_DATABASE_URL_FILE: /run/secrets/app-database-url
       ATENEA_CP_DATABASE_URL_FILE: /run/secrets/app-database-url
+      ATENEA_ONE_CP_OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc-client-secret
       ATENEA_CP_OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc-client-secret
+      ATENEA_ONE_CP_OIDC_ISSUER: https://${PANEL_HOST:?}/dex
       ATENEA_CP_OIDC_ISSUER: https://${PANEL_HOST:?}/dex
+      ATENEA_ONE_CP_OIDC_CLIENT_ID: atenea-control-plane
       ATENEA_CP_OIDC_CLIENT_ID: atenea-control-plane
+      ATENEA_ONE_CP_OIDC_REDIRECT_URL: https://${PANEL_HOST:?}/auth/callback
       ATENEA_CP_OIDC_REDIRECT_URL: https://${PANEL_HOST:?}/auth/callback
+      ATENEA_ONE_CP_PUBLIC_URL: https://${PANEL_HOST:?}
       ATENEA_CP_PUBLIC_URL: https://${PANEL_HOST:?}
+      ATENEA_ONE_CP_ISSUER_KEY_FILE: /run/secrets/issuer.key
       ATENEA_CP_ISSUER_KEY_FILE: /run/secrets/issuer.key
       # Clave de envoltura de las raíces de las redes gestionadas (ADR-029). Perderla es perder esas redes.
+      ATENEA_ONE_CP_ROOT_WRAP_KEY_FILE: /run/secrets/wrap.key
       ATENEA_CP_ROOT_WRAP_KEY_FILE: /run/secrets/wrap.key
       # Solo Caddy, en la red interna dedicada al proxy, puede afirmar X-Real-IP.
-      ATENEA_CP_TRUSTED_PROXIES: '["${ATENEA_CADDY_PROXY_IP:-172.30.84.2}/32"]'
+      ATENEA_ONE_CP_TRUSTED_PROXIES: '["${ATENEA_ONE_CADDY_PROXY_IP:-${ATENEA_CADDY_PROXY_IP:-172.30.84.2}}/32"]'
+      ATENEA_CP_TRUSTED_PROXIES: '["${ATENEA_ONE_CADDY_PROXY_IP:-${ATENEA_CADDY_PROXY_IP:-172.30.84.2}}/32"]'
       SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
       RUST_LOG: info
     secrets: [app-database-url, oidc-client-secret, issuer.key, wrap.key]
@@ -156,14 +168,17 @@ services:
     <<: *hardening
     image: ${COORDINATOR_IMAGE:?digest de imagen requerido}
     environment:
+      ATENEA_ONE_COORD_CONFIG: /etc/atenea/coordinator.toml
       ATENEA_COORD_CONFIG: /etc/atenea/coordinator.toml
+      ATENEA_ONE_COORD_RELAY_SIGNING_KEY_FILE: /run/secrets/relay-signing.hex
       ATENEA_COORD_RELAY_SIGNING_KEY_FILE: /run/secrets/relay-signing.hex
       RUST_LOG: info
       # Solo Caddy, por la red interna del proxy, puede afirmar X-Real-IP (límite de anuncios por origen).
-      ATENEA_COORD_TRUSTED_PROXIES: '["${ATENEA_CADDY_PROXY_IP:-172.30.84.2}/32"]'
+      ATENEA_ONE_COORD_TRUSTED_PROXIES: '["${ATENEA_ONE_CADDY_PROXY_IP:-${ATENEA_CADDY_PROXY_IP:-172.30.84.2}}/32"]'
+      ATENEA_COORD_TRUSTED_PROXIES: '["${ATENEA_ONE_CADDY_PROXY_IP:-${ATENEA_CADDY_PROXY_IP:-172.30.84.2}}/32"]'
     secrets: [relay-signing.hex]
-    volumes: ['${ATENEA_RUNTIME_DIR:?}/config/coordinator.toml:/etc/atenea/coordinator.toml:ro']
-    ports: ['${ATENEA_BIND_IP:-0.0.0.0}:${STUN_PORT:-3478}:3478/udp', '${ATENEA_BIND_IP:-0.0.0.0}:3479:3479/udp']
+    volumes: ['${ATENEA_ONE_RUNTIME_DIR:-${ATENEA_RUNTIME_DIR:?}}/config/coordinator.toml:/etc/atenea/coordinator.toml:ro']
+    ports: ['${ATENEA_ONE_BIND_IP:-${ATENEA_BIND_IP:-0.0.0.0}}:${STUN_PORT:-3478}:3478/udp', '${ATENEA_ONE_BIND_IP:-${ATENEA_BIND_IP:-0.0.0.0}}:3479:3479/udp']
     networks:
       backend: {}
       edge: {}
@@ -178,12 +193,13 @@ services:
     network_mode: service:netns
     cap_add: [NET_BIND_SERVICE]
     environment:
+      ATENEA_ONE_RELAY_CONFIG: /etc/atenea/relay.toml
       ATENEA_RELAY_CONFIG: /etc/atenea/relay.toml
       RUST_LOG: info
     secrets: [relay.key]
     volumes:
-      - '${ATENEA_RUNTIME_DIR:?}/config/relay.toml:/etc/atenea/relay.toml:ro'
-      - '${ATENEA_RUNTIME_DIR:?}/certs/relay.pem:/etc/atenea/relay.pem:ro'
+      - '${ATENEA_ONE_RUNTIME_DIR:-${ATENEA_RUNTIME_DIR:?}}/config/relay.toml:/etc/atenea/relay.toml:ro'
+      - '${ATENEA_ONE_RUNTIME_DIR:-${ATENEA_RUNTIME_DIR:?}}/certs/relay.pem:/etc/atenea/relay.pem:ro'
     healthcheck:
       <<: *health
       test: [CMD, /usr/local/bin/healthcheck, unix, /tmp/relay.sock, 'netns:443']
@@ -191,15 +207,15 @@ services:
       haproxy: {condition: service_healthy}
       netns: {condition: service_healthy}
 secrets:
-  postgres-password: {file: '${ATENEA_RUNTIME_DIR:?}/secrets/postgres-password'}
-  postgres-init: {file: '${ATENEA_RUNTIME_DIR:?}/secrets/postgres-init.sql'}
-  app-database-url: {file: '${ATENEA_RUNTIME_DIR:?}/secrets/app-database-url'}
-  oidc-client-secret: {file: '${ATENEA_RUNTIME_DIR:?}/secrets/oidc-client-secret'}
-  issuer.key: {file: '${ATENEA_RUNTIME_DIR:?}/secrets/issuer.key'}
-  wrap.key: {file: '${ATENEA_RUNTIME_DIR:?}/secrets/wrap.key'}
-  relay-signing.hex: {file: '${ATENEA_RUNTIME_DIR:?}/secrets/relay-signing.hex'}
-  relay.key: {file: '${ATENEA_RUNTIME_DIR:?}/secrets/relay.key'}
-  dex.yaml: {file: '${ATENEA_RUNTIME_DIR:?}/secrets/dex.yaml'}
+  postgres-password: {file: '${ATENEA_ONE_RUNTIME_DIR:-${ATENEA_RUNTIME_DIR:?}}/secrets/postgres-password'}
+  postgres-init: {file: '${ATENEA_ONE_RUNTIME_DIR:-${ATENEA_RUNTIME_DIR:?}}/secrets/postgres-init.sql'}
+  app-database-url: {file: '${ATENEA_ONE_RUNTIME_DIR:-${ATENEA_RUNTIME_DIR:?}}/secrets/app-database-url'}
+  oidc-client-secret: {file: '${ATENEA_ONE_RUNTIME_DIR:-${ATENEA_RUNTIME_DIR:?}}/secrets/oidc-client-secret'}
+  issuer.key: {file: '${ATENEA_ONE_RUNTIME_DIR:-${ATENEA_RUNTIME_DIR:?}}/secrets/issuer.key'}
+  wrap.key: {file: '${ATENEA_ONE_RUNTIME_DIR:-${ATENEA_RUNTIME_DIR:?}}/secrets/wrap.key'}
+  relay-signing.hex: {file: '${ATENEA_ONE_RUNTIME_DIR:-${ATENEA_RUNTIME_DIR:?}}/secrets/relay-signing.hex'}
+  relay.key: {file: '${ATENEA_ONE_RUNTIME_DIR:-${ATENEA_RUNTIME_DIR:?}}/secrets/relay.key'}
+  dex.yaml: {file: '${ATENEA_ONE_RUNTIME_DIR:-${ATENEA_RUNTIME_DIR:?}}/secrets/dex.yaml'}
 volumes:
   pgdata: {}
   caddy-data: {}
@@ -213,5 +229,5 @@ networks:
       config:
         # Caddy (.2) y el netns (.3) tienen IP fija; las asignaciones dinámicas salen de otro rango
         # para que ningún servicio ocupe antes una IP reservada.
-        - subnet: ${ATENEA_PROXY_SUBNET:-172.30.84.0/28}
-          ip_range: ${ATENEA_PROXY_DYNAMIC_RANGE:-172.30.84.8/29}
+        - subnet: ${ATENEA_ONE_PROXY_SUBNET:-${ATENEA_PROXY_SUBNET:-172.30.84.0/28}}
+          ip_range: ${ATENEA_ONE_PROXY_DYNAMIC_RANGE:-${ATENEA_PROXY_DYNAMIC_RANGE:-172.30.84.8/29}}

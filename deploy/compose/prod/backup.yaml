@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: ${ATENEA_BACKUP_IMAGE:?digest de imagen backup requerido}
+    image: ${ATENEA_ONE_BACKUP_IMAGE:-${ATENEA_BACKUP_IMAGE:?digest de imagen backup requerido}}
     secrets:
       - pgbackrest_cipher
     volumes:
@@ -10,7 +10,7 @@ services:
       - /run/pgbackrest:uid=999,gid=999,mode=0700
       - /tmp:rw,noexec,nosuid,size=64m
   backup:
-    image: ${ATENEA_BACKUP_IMAGE:?digest de imagen backup requerido}
+    image: ${ATENEA_ONE_BACKUP_IMAGE:-${ATENEA_BACKUP_IMAGE:?digest de imagen backup requerido}}
     user: postgres
     read_only: true
     restart: unless-stopped
@@ -51,4 +51,4 @@ volumes:
   pg-socket:
 secrets:
   pgbackrest_cipher:
-    file: ${ATENEA_SECRETS_DIR:?Defina directorio de secretos}/pgbackrest-cipher
+    file: ${ATENEA_ONE_SECRETS_DIR:-${ATENEA_SECRETS_DIR:?Defina directorio de secretos}}/pgbackrest-cipher

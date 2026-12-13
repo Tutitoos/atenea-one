@@ -14,6 +14,12 @@ Los ejemplos públicos usan `panel.example.test`, `relay.example.test`,
 La elección y contratación del proveedor pertenece al responsable: ningún módulo
 entregado contrata servidores ni este procedimiento autoriza despliegues reales.
 
+**Nombres de las variables (ADR-042).** Las variables de entorno se llaman `ATENEA_ONE_*`. En la versión de transición
+los nombres anteriores `ATENEA_*` siguen valiendo: si falta la nueva se usa la antigua y el servicio registra un aviso
+que la nombra; con las dos, gana la nueva. Compose y Ansible pasan a los contenedores los dos nombres, para que un
+retroceso a la imagen anterior siga configurado. La versión de retirada deja de leer los antiguos: antes de instalarla,
+revisar que no quede ningún aviso.
+
 Las mediciones de infraestructura publicadas abajo son anteriores al cutover wire-v2/relay-v2. El ejemplo y los fixtures actuales incluyen `relay_id` persistente; su nueva ejecución y la negociación ALPN `/2` quedan sin comprobar durante este cambio.
 
 ## Orden de instalación
@@ -35,7 +41,7 @@ Las mediciones de infraestructura publicadas abajo son anteriores al cutover wir
    acceso por consola disponible. La clave administrativa se instala **antes**
    de prohibir root/contraseña; el usuario administrativo tiene sudo por clave.
 7. Ejecutar `relay.yml` sobre el segundo nodo, configurar el coordinator principal
-   con ambos endpoints y sus `relay_id` distintos en `ATENEA_COORD_RELAYS` y comprobar conmutación desde fuera.
+   con ambos endpoints y sus `relay_id` distintos en `ATENEA_ONE_COORD_RELAYS` y comprobar conmutación desde fuera.
 8. **Observabilidad: opcional, no se aplica por defecto.** `site.yml` no arranca
    Prometheus, Loki, Alloy ni Grafana: solo incluye el rol `observability_agent`,
    que no hace nada salvo que el operador defina el hook `observability_agent_tasks`
@@ -58,10 +64,10 @@ no se instala nada en el anfitrión de administración.
   copia a `atenea_stack_dir` (predeterminado `/opt/atenea`) sin modificar el origen.
 - `atenea_config_source`: directorio **público** que contiene `config/` y `certs/`;
   en el principal: `coordinator.toml`, `relay.toml`, `certs/relay.pem`.
-- `atenea_env`: mapa no secreto para `.env`: `ATENEA_RUNTIME_DIR` igual a
+- `atenea_env`: mapa no secreto para `.env`: `ATENEA_ONE_RUNTIME_DIR` igual a
   `atenea_stack_dir`, `PANEL_HOST`, `RELAY_HOST` y `CADDY_TLS` (correo ACME en producción).
   `PANEL_HOST` debe ser el host con el que se abre el panel: el compose lo usa como
-  `ATENEA_CP_PUBLIC_URL=https://PANEL_HOST`; el WebSocket de eventos y las escrituras del panel
+  `ATENEA_ONE_CP_PUBLIC_URL=https://PANEL_HOST`; el WebSocket de eventos y las escrituras del panel
   con cookie rechazan (`403 invalid_origin`, con aviso en el registro del control plane)
   cualquier otro origen; el síntoma en el panel es «Desconectado» permanente y formularios que fallan.
 - `atenea_stack_images`: mapa **completo servicio → referencia inmutable**:
@@ -100,14 +106,14 @@ Preparar `config/stun.toml`, `config/relay.toml` a partir de los `.example`,
 `certs/relay.pem` y un SOPS separado cuyo único secreto sea `files.relay.key`.
 Generar una sola vez por relay un identificador de 16 bytes con RNG del SO,
 codificarlo en 32 hex minúsculos no cero y conservarlo como `relay_id` en su TOML
-(equivalente a `ATENEA_RELAY_ID` en el proceso). Copiar **ese mismo valor** a la
+(equivalente a `ATENEA_ONE_RELAY_ID` en el proceso). Copiar **ese mismo valor** a la
 entrada del coordinator; el secundario nunca reutiliza el ID del principal.
 Ansible copia la configuración del operador: no genera ni renueva IDs al converger,
 reiniciar Docker o rotar TLS. Mantenerlos en la copia de configuración pública.
 El relay usa exclusivamente ALPN `atenea-relay/2`; actualizar todos los binarios
 y configuraciones juntos, sin compatibilidad v1. Una concesión lleva un token
 de 189 bytes por relay, no un token compartido entre principal y secundario.
-En `atenea_env` necesita `ATENEA_RUNTIME_DIR`; `atenea_stack_images` fija `relay`
+En `atenea_env` necesita `ATENEA_ONE_RUNTIME_DIR`; `atenea_stack_images` fija `relay`
 y `stun` por digest y el rol deriva `RELAY_IMAGE` y `COORDINATOR_IMAGE`.
 El rol rechaza los servicios del principal y otros secretos **antes de arrancar**.
 Los certificados de relay2 requieren renovación del operador, por DNS-01 u otro
@@ -186,7 +192,7 @@ El rol instala la distribución con modo `0644` sea cual sea el del controlador:
 árbol creado con `umask 077` dejaba `haproxy.cfg` y `Caddyfile` ilegibles para sus
 servicios y la entrada en bucle de reinicio (incidente del despliegue de la 0.1.27).
 Arranca PostgreSQL, ejecuta un contenedor efímero `control-plane --migrate` con
-`migration-database-url` montado y `ATENEA_CP_APPLICATION_ROLE=atenea_app`, igual que
+`migration-database-url` montado y `ATENEA_ONE_CP_APPLICATION_ROLE=atenea_app`, igual que
 `deploy/compose/prod/migrate.sh`, **antes** de sustituir las aplicaciones.
 Después ejecuta `up -d --wait --wait-timeout 180` y exige todos los healthchecks
 (ocho servicios en el principal, incluido `netns`; dos en el secundario). El plazo es configurable
@@ -407,10 +413,10 @@ Son **opcionales** (como `backup.yaml`): `site.yml` copia los ficheros pero solo
 
 | Overlay | Qué hace | Efecto en la confianza |
 | --- | --- | --- |
-| `union-codigo.yaml` (conectividad) | El control plane anuncia en el código `ATENEA_STUN_HOST` y el SHA-256 de la CA del relay (`certs/ca.pem`, montada de solo lectura) y sirve esa CA pública en `GET /api/v1/relay-ca`. | Ninguno: es información pública que el cliente verifica contra el hash del código. No abre listeners. |
+| `union-codigo.yaml` (conectividad) | El control plane anuncia en el código `ATENEA_ONE_STUN_HOST` y el SHA-256 de la CA del relay (`certs/ca.pem`, montada de solo lectura) y sirve esa CA pública en `GET /api/v1/relay-ca`. | Ninguno: es información pública que el cliente verifica contra el hash del código. No abre listeners. |
 | `anclas-remotas.yaml` (anclas) | El control plane abre un listener **interno** en el 8082 (sin `ports:`, solo red `backend`) con `GET /internal/v1/root-anchors` y secreto Bearer; el coordinator lo consulta. | **El coordinator pasa a aceptar las redes que cree el control plane** (ADR-018 § 4): solo con la creación de redes restringida a personas de confianza. |
 
-Pasos para la **conectividad**: en `atenea_env`, `ATENEA_STUN_HOST` y `COMPOSE_FILE` (con `union-codigo.yaml`); `site.yml`. Pasos para las **anclas remotas** (además): (1) añadir al fichero SOPS el secreto **`anchors-token`** (≥ 16 caracteres imprimibles, aleatorio; el rol lo instala 0400 con el UID de los servicios); (2) añadir `anclas-remotas.yaml` a `COMPOSE_FILE`; (3) añadir a `coordinator.toml` **de la fuente de configuración** (no solo al servidor) `[anchors_source]` con `url = "http://control-plane:8082/internal/v1/root-anchors"` y `secret_file = "/run/secrets/anchors-token"`; (4) `site.yml`. Sin el segundo overlay una red nueva sigue necesitando su ancla manual en el coordinator (ADR-013 §12); con solo el primero, `join CÓDIGO` escribe `[coordinator]` y baja la CA, pero el coordinator rechaza la raíz hasta que se añada. **Retroceso:** quitar el overlay de `COMPOSE_FILE` (y `anchors_source` en el caso de las anclas) y converger; el CLI y los códigos sin bloque siguen funcionando.
+Pasos para la **conectividad**: en `atenea_env`, `ATENEA_ONE_STUN_HOST` y `COMPOSE_FILE` (con `union-codigo.yaml`); `site.yml`. Pasos para las **anclas remotas** (además): (1) añadir al fichero SOPS el secreto **`anchors-token`** (≥ 16 caracteres imprimibles, aleatorio; el rol lo instala 0400 con el UID de los servicios); (2) añadir `anclas-remotas.yaml` a `COMPOSE_FILE`; (3) añadir a `coordinator.toml` **de la fuente de configuración** (no solo al servidor) `[anchors_source]` con `url = "http://control-plane:8082/internal/v1/root-anchors"` y `secret_file = "/run/secrets/anchors-token"`; (4) `site.yml`. Sin el segundo overlay una red nueva sigue necesitando su ancla manual en el coordinator (ADR-013 §12); con solo el primero, `join CÓDIGO` escribe `[coordinator]` y baja la CA, pero el coordinator rechaza la raíz hasta que se añada. **Retroceso:** quitar el overlay de `COMPOSE_FILE` (y `anchors_source` en el caso de las anclas) y converger; el CLI y los códigos sin bloque siguen funcionando.
 
 **Ensayo (2026-11-03, `bash tests/infra/run.sh`):** etapa 1 con solo `union-codigo.yaml` (`site.yml` real, ocho servicios sanos, puertos publicados sin cambios, **8082 cerrado** en la red `backend`, `GET /api/v1/relay-ca` servido por HAProxy/Caddy con el mismo SHA-256 que `certs/ca.pem` y sin sesión); etapa 2 con ambos (secreto 0400 y UID correcto), siembra de una red con una raíz que el coordinator no tiene estática, `200` con el secreto y `401` sin él o con otro desde la red `backend`, **la ruta interna no responde por HAProxy/Caddy ni con el secreto correcto**, y el coordinator registra «anclas remotas actualizadas» sin avisos.
 

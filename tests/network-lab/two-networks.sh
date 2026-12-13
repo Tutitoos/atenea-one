@@ -7,8 +7,8 @@
 set -uo pipefail
 
 LAB=/tmp/lab
-ROOT=$LAB/networks      # raíz de redes del cliente (ATENEA_NETWORKS_DIR)
-RUN=$LAB/run            # directorio de sockets del cliente (ATENEA_RUN_DIR)
+ROOT=$LAB/networks      # raíz de redes del cliente (ATENEA_ONE_NETWORKS_DIR)
+RUN=$LAB/run            # directorio de sockets del cliente (ATENEA_ONE_RUN_DIR)
 TOOLS=$PWD/tests/network-lab/tools.py
 CP=$PWD/tests/network-lab/cp.py
 export CP_URL=http://192.0.2.254:8080 CP_JAR=$LAB/cp.cookies
@@ -24,7 +24,7 @@ section() { echo; echo "== $*"; }
 uuid_of() { python3 -c "import uuid,sys;print(uuid.UUID(sys.argv[1]))" "$1"; }
 
 # --- cliente (todo `atenea network` se ejecuta dentro del namespace cli) ---
-cli() { ip netns exec cli env ATENEA_NETWORKS_DIR="$ROOT" ATENEA_RUN_DIR="$RUN" atenea "$@"; }
+cli() { ip netns exec cli env ATENEA_ONE_NETWORKS_DIR="$ROOT" ATENEA_ONE_RUN_DIR="$RUN" atenea "$@"; }
 # lj <red> <campo>: campo de `network list --json` para esa red
 lj() { cli network list --json | python3 -c 'import sys,json;r=[x for x in json.load(sys.stdin) if x["network_id"]==sys.argv[1]];print(r[0].get(sys.argv[2],"") if r else "")' "$1" "$2"; }
 id8() { local h=${1//-/}; echo "${h: -8}"; }  # últimos 8 hex: los UUIDv7 comparten el prefijo temporal
@@ -473,7 +473,7 @@ CODE_D=$(echo "$JC_D" | python3 -c 'import sys,json;print(json.load(sys.stdin)["
 expect_eq "el servidor anuncia STUN y hash de la CA en el código" "$(echo "$JC_D" | python3 -c 'import sys,json;c=json.load(sys.stdin)["connectivity"];print(c["stun_host"],c["relay_ca_sha256"])')" "192.0.2.254 $CA_SHA"
 expect_eq "GET /api/v1/relay-ca sirve la CA (mismo hash, sin sesión)" "$(python3 -c "import urllib.request;print(urllib.request.urlopen('$CP_URL/api/v1/relay-ca',timeout=3).read().decode())" | openssl x509 -outform DER | sha256sum | cut -c1-64)" "$CA_SHA"
 # Un dispositivo por namespace, con su propia raíz de redes y de sockets.
-dcli() { local n=$1; shift; ip netns exec $n env ATENEA_NETWORKS_DIR=$LAB/nets-$n ATENEA_RUN_DIR=$LAB/run-$n atenea "$@"; }
+dcli() { local n=$1; shift; ip netns exec $n env ATENEA_ONE_NETWORKS_DIR=$LAB/nets-$n ATENEA_ONE_RUN_DIR=$LAB/run-$n atenea "$@"; }
 dfield() { python3 "$TOOLS" field "$LAB/run-$1/$(id8 $NET_D)/status.sock" "$2" 2>/dev/null; }
 dwait() {  # dwait <ns> <campo> <valor> <segundos>
   local _; for _ in $(seq 1 "$4"); do [ "$(dfield "$1" "$2")" = "$3" ] && return 0; sleep 1; done; return 1

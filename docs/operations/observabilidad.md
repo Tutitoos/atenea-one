@@ -7,9 +7,9 @@ HTTP independiente**, sin autenticación propia. Defaults:
 
 | Servicio | Variable de entorno / campo TOML | Dirección |
 | --- | --- | --- |
-| Control plane | `ATENEA_CP_METRICS_LISTEN` / `metrics_listen` | `127.0.0.1:9101` |
-| Coordinator | `ATENEA_COORD_METRICS_LISTEN` / `metrics_listen` | `127.0.0.1:9102` |
-| Relay | `ATENEA_RELAY_METRICS_LISTEN` / `metrics_listen` | `127.0.0.1:9103` |
+| Control plane | `ATENEA_ONE_CP_METRICS_LISTEN` / `metrics_listen` | `127.0.0.1:9101` |
+| Coordinator | `ATENEA_ONE_COORD_METRICS_LISTEN` / `metrics_listen` | `127.0.0.1:9102` |
+| Relay | `ATENEA_ONE_RELAY_METRICS_LISTEN` / `metrics_listen` | `127.0.0.1:9103` |
 
 **No publicar estos puertos en Internet, ni añadir reverse_proxy ni backend
 HAProxy para `/metrics`.** El router público del control plane reserva `/metrics`
@@ -30,8 +30,8 @@ un exportador fuera de una máquina/red de confianza.
 ## Activación del overlay
 
 Preparar antes la instalación base descrita en ADR-009. Establecer el nombre DNS
-privado `ATENEA_GRAFANA_HOST` (por ejemplo `metrics.example.test`); crear con RNG
-una contraseña fuerte en `${ATENEA_RUNTIME_DIR}/secrets/grafana-admin-password`,
+privado `ATENEA_ONE_GRAFANA_HOST` (por ejemplo `metrics.example.test`); crear con RNG
+una contraseña fuerte en `${ATENEA_ONE_RUNTIME_DIR}/secrets/grafana-admin-password`,
 legible por el uid 472 del contenedor Grafana. Se monta como fichero secreto, nunca
 como valor en Compose. Ejemplo sintético de comando, sin desplegar desde este repo:
 

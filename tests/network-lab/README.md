@@ -15,7 +15,7 @@ El script termina con código distinto de cero si falla algún caso. Los datos s
 Los agentes y relays del laboratorio deben actualizarse juntos: no hay fallback v1.
 `multi-peer.py` genera una vez por montaje un `relay_id` aleatorio de 16 bytes con
 el RNG del SO, lo guarda en `/tmp/lab/relay-id` y comparte sus 32 hex minúsculos
-no cero entre `ATENEA_RELAY_ID` y la entrada de `ATENEA_COORD_RELAYS`.
+no cero entre `ATENEA_ONE_RELAY_ID` y la entrada de `ATENEA_ONE_COORD_RELAYS`.
 El montaje efímero puede cambiar de ID al destruirse; reiniciar un servicio no
 debe generar otra audiencia. Si se añaden relays, cada uno necesita un ID distinto
 y su token propio. TLS usa exclusivamente ALPN `atenea-relay/2`.
@@ -47,7 +47,7 @@ Limitaciones honestas:
 - El código exige `https://`; el control plane del laboratorio es `http`. Se inicia sesión con `PUBLIC_URL` http, se reinicia con `https://192.0.2.254:8080` (para que el servidor emita códigos válidos) y el CLI usa `--insecure-http`, que sustituye el esquema. No se prueba TLS real.
 - El servidor solo rechaza CIDR solapados dentro de una organización: la red C es de otra organización y el rechazo lo hace el cliente al recibir la configuración (el código no lleva CIDR), no en `join`.
 - Cada red usa su propia raíz de confianza; reutilizar una raíz entre redes (ADR-013 §5) no se prueba.
-- El script asume las salidas del CLI (`red=`, `huella_dispositivo=`, `estado=`, `network list --json`, `network.json`, `ATENEA_RUN_DIR`); si el CLI cambia de formato hay que ajustarlo.
+- El script asume las salidas del CLI (`red=`, `huella_dispositivo=`, `estado=`, `network list --json`, `network.json`, `ATENEA_ONE_RUN_DIR`); si el CLI cambia de formato hay que ajustarlo.
 - «Ficheros intactos» compara `network.json`, `agent.toml`, claves y bundle; el estado y la configuración firmada que el agente reescribe se excluyen a propósito. El script añade `interval_secs = 10` a `[sync]` del `agent.toml` del cliente (como `e2e-cp.sh`) entre `join` y `up`.
 - En las secciones A/B/C el coordinator y el relay no intervienen; los caminos son directos por el puente `br0` (la sección ADR-018, abajo, sí usa un coordinator real). Un solo servidor y una sola máquina: no mide carga ni macOS.
 - Ejecutado el 2026-10-28 en Docker (Apple silicon, arm64): `COMPROBACIONES: 127; pasan: 127; fallan: 0`, `DOS REDES: TODO OK`. Incluye diez comprobaciones nuevas de roles e información del servidor. El PATCH firmado por dispositivo devuelve `401 invalid_session`; el mismo firmante accede a `/device/peers` con HTTP 200. La primera ejecución tuvo tres fallos del script al interpretar `device_id` como texto en lugar de bytes y se interrumpió con un error de sintaxis después de editar el script mientras estaba ejecutándose. Se corrigió solo el script y la segunda ejecución completó todos los casos. No cubre TLS real (el CP del laboratorio es `http` y el CLI sustituye el esquema con `--insecure-http`), ni macOS, ni carga.

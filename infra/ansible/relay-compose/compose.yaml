@@ -1,3 +1,5 @@
+# ADR-042: en la versión de transición cada variable de contenedor va con los dos nombres: la imagen nueva lee
+# ATENEA_ONE_*; la anterior, a la que se vuelve en un retroceso, ATENEA_*.
 ---
 name: atenea-relay
 x-hardening: &hardening
@@ -15,10 +17,11 @@ services:
     <<: *hardening
     image: ${RELAY_IMAGE:?imagen por digest}
     environment:
+      ATENEA_ONE_RELAY_CONFIG: /etc/atenea/relay.toml
       ATENEA_RELAY_CONFIG: /etc/atenea/relay.toml
     volumes:
-      - '${ATENEA_RUNTIME_DIR:?}/config/relay.toml:/etc/atenea/relay.toml:ro'
-      - '${ATENEA_RUNTIME_DIR:?}/certs/relay.pem:/etc/atenea/relay.pem:ro'
+      - '${ATENEA_ONE_RUNTIME_DIR:-${ATENEA_RUNTIME_DIR:?}}/config/relay.toml:/etc/atenea/relay.toml:ro'
+      - '${ATENEA_ONE_RUNTIME_DIR:-${ATENEA_RUNTIME_DIR:?}}/certs/relay.pem:/etc/atenea/relay.pem:ro'
     secrets: [relay.key]
     ports: ['443:443/tcp', '443:443/udp']
     networks: [edge]
@@ -31,9 +34,10 @@ services:
     <<: *hardening
     image: ${COORDINATOR_IMAGE:?imagen por digest}
     environment:
+      ATENEA_ONE_COORD_CONFIG: /etc/atenea/stun.toml
       ATENEA_COORD_CONFIG: /etc/atenea/stun.toml
     volumes:
-      - '${ATENEA_RUNTIME_DIR:?}/config/stun.toml:/etc/atenea/stun.toml:ro'
+      - '${ATENEA_ONE_RUNTIME_DIR:-${ATENEA_RUNTIME_DIR:?}}/config/stun.toml:/etc/atenea/stun.toml:ro'
     ports: ['3478:3478/udp', '3479:3479/udp']
     networks: [edge]
     healthcheck:
@@ -43,6 +47,6 @@ services:
       retries: 12
 secrets:
   relay.key:
-    file: '${ATENEA_RUNTIME_DIR:?}/secrets/relay.key'
+    file: '${ATENEA_ONE_RUNTIME_DIR:-${ATENEA_RUNTIME_DIR:?}}/secrets/relay.key'
 networks:
   edge: {}

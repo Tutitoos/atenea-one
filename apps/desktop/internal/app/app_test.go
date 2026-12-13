@@ -70,8 +70,8 @@ func fakeCLI(t *testing.T) (listFile string) {
 	if err := os.WriteFile(cli, []byte("#!/bin/sh\ncat '"+listFile+"'\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("ATENEA_CLI", cli)
-	t.Setenv("ATENEA_RUN_DIR", "/run/atenea-prueba")
+	t.Setenv("ATENEA_ONE_CLI", cli)
+	t.Setenv("ATENEA_ONE_RUN_DIR", "/run/atenea-prueba")
 	return listFile
 }
 

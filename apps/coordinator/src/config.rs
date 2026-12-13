@@ -197,12 +197,17 @@ impl Default for Config {
 }
 impl Config {
     pub fn load() -> Result<Self, Box<figment::Error>> {
+        use atenea_one_observability::env;
+        env::warn_legacy("COORD_");
         let mut f = Figment::from(Serialized::defaults(Self::default()));
-        if let Ok(path) = std::env::var("ATENEA_COORD_CONFIG") {
+        if let Some(path) = env::var("COORD_CONFIG") {
             f = f.merge(Toml::file(path));
         }
-        f = f.merge(Env::prefixed("ATENEA_COORD_").ignore(&["RELAYS"]));
-        if let Ok(json) = std::env::var("ATENEA_COORD_RELAYS") {
+        // El prefijo nuevo va encima: con las dos definidas gana ATENEA_ONE_COORD_* (ADR-042).
+        f = f
+            .merge(Env::prefixed("ATENEA_COORD_").ignore(&["RELAYS"]))
+            .merge(Env::prefixed("ATENEA_ONE_COORD_").ignore(&["RELAYS"]));
+        if let Some(json) = env::var("COORD_RELAYS") {
             let relays: Vec<Relay> = serde_json::from_str(&json).map_err(|_| {
                 Box::new(figment::Error::from(
                     "RELAYS requiere una lista JSON válida",

@@ -5,13 +5,13 @@ Servicio sin base de datos: presencia, rendezvous autorizado mutuamente y dos pu
 ## Arranque
 
 ```sh
-ATENEA_COORD_ANCHORS='["<clave pública raíz: 64 caracteres hex>"]' \
+ATENEA_ONE_COORD_ANCHORS='["<clave pública raíz: 64 caracteres hex>"]' \
   cargo run -p atenea-one-coordinator
 ```
 
 Preparar el ancla con la **clave pública** de la raíz que firmó el certificado de emisor; no usar la clave de identidad del dispositivo ni la del emisor. Codificar sus 32 bytes públicos en hexadecimal; nunca copiar el fichero de clave privada. Se admiten varias raíces explícitas; el coordinator no aprende `next_anchor` de los anuncios. Una lista vacía o claves débiles/incorrectas impiden arrancar. HTTP escucha por defecto solo en loopback; para exposición pública usar un proxy HTTPS de confianza sin registrar Authorization ni cuerpos. `observed_ip` es la dirección del peer TCP inmediato (la del proxy cuando lo hay), no una dirección obtenida de `X-Forwarded-For`; es informativa, no autoriza candidatos.
 
-`ATENEA_COORD_CONFIG=/ruta/coordinator.toml` carga TOML opcional; después las variables `ATENEA_COORD_*` prevalecen. Claves TOML en minúsculas. Listas en variables con sintaxis Figment: `ATENEA_COORD_STUN_PORTS='[3478,3479]'`, `ATENEA_COORD_ANCHORS='["hex", "hex"]'`.
+`ATENEA_ONE_COORD_CONFIG=/ruta/coordinator.toml` carga TOML opcional; después las variables `ATENEA_COORD_*` prevalecen. Claves TOML en minúsculas. Listas en variables con sintaxis Figment: `ATENEA_ONE_COORD_STUN_PORTS='[3478,3479]'`, `ATENEA_ONE_COORD_ANCHORS='["hex", "hex"]'`.
 
 | Sufijo de variable / clave TOML | Predeterminado | Uso |
 | --- | --- | --- |
@@ -62,14 +62,14 @@ STUN acepta únicamente Binding request bien formado y responde XOR-MAPPED-ADDRE
 
 ```sh
 chmod 400 /ruta/relay-signing.hex
-export ATENEA_COORD_RELAY_SIGNING_KEY_FILE=/ruta/relay-signing.hex
-export ATENEA_COORD_RELAYS='[{"relay_id":"11111111111111111111111111111111","name":"principal","udp":"relay.example:443","tls":"relay.example:443","tls_name":"relay.example"}]'
+export ATENEA_ONE_COORD_RELAY_SIGNING_KEY_FILE=/ruta/relay-signing.hex
+export ATENEA_ONE_COORD_RELAYS='[{"relay_id":"11111111111111111111111111111111","name":"principal","udp":"relay.example:443","tls":"relay.example:443","tls_name":"relay.example"}]'
 atenea-coordinator --print-relay-key
 ```
 
-La semilla debe generarse de forma segura y ser distinta de claves raíz, emisor y dispositivos. `--print-relay-key` imprime únicamente su clave pública hex y sale sin abrir sockets; entregar esa clave **pública**, nunca la semilla, al operador del relay para su lista `ATENEA_RELAY_COORDINATOR_KEYS`. El fichero TOML también permite `[[relays]]`; los endpoints admiten DNS, IPv4 e IPv6 entre corchetes y puertos 1–65535.
+La semilla debe generarse de forma segura y ser distinta de claves raíz, emisor y dispositivos. `--print-relay-key` imprime únicamente su clave pública hex y sale sin abrir sockets; entregar esa clave **pública**, nunca la semilla, al operador del relay para su lista `ATENEA_ONE_RELAY_COORDINATOR_KEYS`. El fichero TOML también permite `[[relays]]`; los endpoints admiten DNS, IPv4 e IPv6 entre corchetes y puertos 1–65535.
 
-`relay_id` es obligatorio: generar una vez 16 bytes aleatorios con el RNG del SO, persistir sus 32 dígitos hex minúsculos y configurar exactamente el mismo valor en `ATENEA_RELAY_ID` del relay. El ID del ejemplo es solo para laboratorio; no derivarlo de DNS/IP/certificado ni regenerarlo con rotaciones o reinicios. No se aceptan IDs cero, mayúsculas, nombres vacíos, IDs/nombres duplicados ni más de cuatro relays; no se trunca la lista. Un cambio de ID exige actualizar ambos extremos y emitir tokens nuevos, sin alias ni compatibilidad relay-v1.
+`relay_id` es obligatorio: generar una vez 16 bytes aleatorios con el RNG del SO, persistir sus 32 dígitos hex minúsculos y configurar exactamente el mismo valor en `ATENEA_ONE_RELAY_ID` del relay. El ID del ejemplo es solo para laboratorio; no derivarlo de DNS/IP/certificado ni regenerarlo con rotaciones o reinicios. No se aceptan IDs cero, mayúsculas, nombres vacíos, IDs/nombres duplicados ni más de cuatro relays; no se trunca la lista. Un cambio de ID exige actualizar ambos extremos y emitir tokens nuevos, sin alias ni compatibilidad relay-v1.
 
 En contenedores monte el fichero con el UID del usuario del servicio y modo 0400. Se admiten 0400 y 0600; se rechazan, entre otros, 0440, 0640, 0644, 0604 y 0700.
 

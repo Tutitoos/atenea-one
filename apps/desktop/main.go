@@ -137,7 +137,7 @@ func main() {
 
 	if smoke {
 		// Prueba de humo: la interfaz embebida carga bajo la CSP y el filtro y llama a métodos vinculados. Sin redes ni
-		// cliente (el humo apunta ATENEA_CLI a una ruta inexistente) la pantalla de inicio abre el asistente (ADR-021),
+		// cliente (el humo apunta ATENEA_ONE_CLI a una ruta inexistente) la pantalla de inicio abre el asistente (ADR-021),
 		// así que debe llegar a NetworkList y también a ClientStatus: comprueba el método nuevo de punta a punta.
 		var mu sync.Mutex
 		seen := map[string]bool{}

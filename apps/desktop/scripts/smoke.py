@@ -18,7 +18,7 @@ with tempfile.TemporaryDirectory() as scratch:
     env = dict(os.environ)
     env["ATENEA_ONE_SMOKE"] = "1"
     # Sin CLI instalado, `network list` es una lista vacía: no depende del equipo del runner.
-    env["ATENEA_CLI"] = os.path.join(scratch, "no-existe")
+    env["ATENEA_ONE_CLI"] = os.path.join(scratch, "no-existe")
     log = os.path.join(scratch, "salida.txt")
     with open(log, "wb") as out:
         proc = subprocess.Popen(command, stdout=out, stderr=subprocess.STDOUT, env=env)

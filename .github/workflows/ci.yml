@@ -57,6 +57,8 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android
           df -h /
+      - name: Variables antiguas y nuevas en Compose (ADR-042)
+        run: bash tests/infra/compose-env.sh
       - name: Preparar imágenes (descarga y compila)
         run: tests/infra/preparar-imagenes.sh
       - name: Liberar la caché de construcción
@@ -239,7 +241,7 @@ jobs:
         timeout-minutes: 5
         run: |
           packaging/windows/get-wintun.ps1 -Destination "$env:RUNNER_TEMP/wintun"
-          $env:ATENEA_WINTUN_DLL = "$env:RUNNER_TEMP/wintun/wintun.dll"
+          $env:ATENEA_ONE_WINTUN_DLL = "$env:RUNNER_TEMP/wintun/wintun.dll"
           cargo run -p atenea-one-tunnel --example two_adapters
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Aceptación elevada en VM desechable

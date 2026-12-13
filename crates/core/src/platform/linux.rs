@@ -27,16 +27,16 @@ pub struct Binaries {
     pub proc_sys: PathBuf,
 }
 impl Default for Binaries {
-    /// Rutas fijas; el administrador puede sustituirlas con `ATENEA_IP`, `ATENEA_NFT` y
-    /// `ATENEA_RESOLVECTL` (absolutas; `command` rechaza las que no son de root o del proceso).
+    /// Rutas fijas; el administrador puede sustituirlas con `ATENEA_ONE_IP`, `ATENEA_ONE_NFT` y
+    /// `ATENEA_ONE_RESOLVECTL` (absolutas; `command` rechaza las que no son de root o del proceso).
     fn default() -> Self {
         let bin = |var: &str, fixed: &str| {
-            std::env::var_os(var).map_or_else(|| fixed.into(), PathBuf::from)
+            crate::run::env_var_os(var).map_or_else(|| fixed.into(), PathBuf::from)
         };
         Self {
-            ip: bin("ATENEA_IP", "/usr/sbin/ip"),
-            nft: bin("ATENEA_NFT", "/usr/sbin/nft"),
-            resolvectl: bin("ATENEA_RESOLVECTL", "/usr/bin/resolvectl"),
+            ip: bin("IP", "/usr/sbin/ip"),
+            nft: bin("NFT", "/usr/sbin/nft"),
+            resolvectl: bin("RESOLVECTL", "/usr/bin/resolvectl"),
             proc_sys: "/proc/sys".into(),
         }
     }

@@ -6,7 +6,7 @@
 
 ## Comandos
 
-Todos aceptan `--root <dir>` (también `ATENEA_NETWORKS_DIR`). `join`, `up`, `down`, `leave` y `services publish` cambian el sistema y se ejecutan como root.
+Todos aceptan `--root <dir>` (también `ATENEA_ONE_NETWORKS_DIR`). `join`, `up`, `down`, `leave` y `services publish` cambian el sistema y se ejecutan como root.
 El indicador global `--backend auto|process|system` selecciona el gestor. `auto` usa systemd en Linux si es PID 1 y launchd en macOS; sin systemd conserva el arranque como proceso. `process` fuerza ese modo (laboratorios) y `system` fuerza el gestor nativo. Se conserva la selección en `network.json` (`service_backend`) y `list` la muestra como `backend`. Antes de cambiar de gestor hay que parar la instancia con su gestor actual.
 
 ```sh
@@ -83,7 +83,7 @@ Nota (decisión fuera del contrato): el directorio de la red es 0711 en vez de 0
 | --- | --- |
 | Interfaz | `atenea<N>` con la N libre más baja (según los `network.json` y, en Linux, `/sys/class/net`) |
 | Puerto UDP | el primero libre ≥ 51820 que no usen otras redes y que se pueda abrir (bind de prueba) |
-| Sockets | `/run/atenea/<id8>/control.sock` y `status.sock` (Linux) o `/var/run/atenea/<id8>/…` (macOS); `ATENEA_RUN_DIR` lo sustituye (laboratorio). Los crea `up` (0755 root; el agente exige directorio de root y no escribible por grupo/otros) |
+| Sockets | `/run/atenea/<id8>/control.sock` y `status.sock` (Linux) o `/var/run/atenea/<id8>/…` (macOS); `ATENEA_ONE_RUN_DIR` lo sustituye (laboratorio). Los crea `up` (0755 root; el agente exige directorio de root y no escribible por grupo/otros) |
 
 `<id8>` son los **últimos** 8 dígitos hex del UUID: los UUIDv7 del servidor comparten el prefijo temporal, de modo que los 8 primeros colisionan. `join` rechaza una colisión.
 

@@ -44,7 +44,7 @@ integra las mismas comprobaciones y el build del panel con las de Rust.
 
 ```sh
 pnpm --filter @atenea-one/web build
-ATENEA_CP_WEB_DIR=/ruta/atenea-one/apps/web/build/client atenea-control-plane
+ATENEA_ONE_CP_WEB_DIR=/ruta/atenea-one/apps/web/build/client atenea-control-plane
 ```
 
 El control plane sirve `build/client`, devuelve `index.html` para rutas SPA y

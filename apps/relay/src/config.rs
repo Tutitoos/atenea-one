@@ -67,12 +67,17 @@ impl Default for Config {
 }
 impl Config {
     pub fn load() -> Result<Self, Box<figment::Error>> {
+        use atenea_one_observability::env;
+        env::warn_legacy("RELAY_");
         let mut f = Figment::from(Serialized::defaults(Self::default()));
-        if let Ok(p) = std::env::var("ATENEA_RELAY_CONFIG") {
+        if let Some(p) = env::var("RELAY_CONFIG") {
             f = f.merge(Toml::file(p));
         }
-        let f = f.merge(Env::prefixed("ATENEA_RELAY_"));
-        let f = if let Ok(id) = std::env::var("ATENEA_RELAY_ID") {
+        // El prefijo nuevo va encima: con las dos definidas gana ATENEA_ONE_RELAY_* (ADR-042).
+        let f = f
+            .merge(Env::prefixed("ATENEA_RELAY_"))
+            .merge(Env::prefixed("ATENEA_ONE_RELAY_"));
+        let f = if let Some(id) = env::var("RELAY_ID") {
             f.merge(Serialized::default("relay_id", id))
         } else {
             f

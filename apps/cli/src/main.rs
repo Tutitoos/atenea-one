@@ -132,7 +132,7 @@ enum Cmd {
     },
     /// Varias redes por dispositivo: unirse con un código, listar, arrancar, parar y salir (ADR-013).
     Network {
-        /// Directorio raíz de las redes (por defecto `ATENEA_NETWORKS_DIR` o el del sistema).
+        /// Directorio raíz de las redes (por defecto `ATENEA_ONE_NETWORKS_DIR` o el del sistema).
         #[arg(long, global = true)]
         root: Option<PathBuf>,
         /// Selección del gestor: auto (systemd/launchd si existe), process o system.
@@ -148,7 +148,7 @@ enum Cmd {
     },
     /// Servicios que este equipo expone en una red (ADR-024).
     Services {
-        /// Directorio raíz de las redes (por defecto `ATENEA_NETWORKS_DIR` o el del sistema).
+        /// Directorio raíz de las redes (por defecto `ATENEA_ONE_NETWORKS_DIR` o el del sistema).
         #[arg(long, global = true)]
         root: Option<PathBuf>,
         #[command(subcommand)]

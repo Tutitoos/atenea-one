@@ -97,7 +97,7 @@ El modo `--quota` añade:
 
 Para la cuota de red hacen falta más dispositivos en un grupo que `ceil(max_long_polls/4)`; el grupo por defecto de 128 cubre el máximo por defecto de 64 polls/red. Una configuración distinta exige adaptar ambos parámetros. Las pruebas observan el contrato HTTP; un `429` no identifica por sí solo qué cubo interno lo produjo si coinciden límites. La caché de nonces y el límite global deben analizarse junto con métricas/configuración del servidor; este arnés **no afirma** aislar ni demostrar exhaustivamente todas las ramas internas de cuota/cancelación.
 
-**Límite de admisión:** el valor por defecto del producto es 4096 presencias. Con ese valor, 5000 y 10000 **deben registrar rechazo/fallo de población completa**, no una capacidad de 10000. Para medir admisión efectiva de 10000 hace falta un ensayo separado con `ATENEA_COORD_MAX_PRESENCES=10000` (o TOML equivalente), registrar también los otros límites de tablas/cubos y dejar explícito que se ha cambiado la configuración. El worker no eleva límites ni reinicia servicios de forma oculta.
+**Límite de admisión:** el valor por defecto del producto es 4096 presencias. Con ese valor, 5000 y 10000 **deben registrar rechazo/fallo de población completa**, no una capacidad de 10000. Para medir admisión efectiva de 10000 hace falta un ensayo separado con `ATENEA_ONE_COORD_MAX_PRESENCES=10000` (o TOML equivalente), registrar también los otros límites de tablas/cubos y dejar explícito que se ha cambiado la configuración. El worker no eleva límites ni reinicia servicios de forma oculta.
 
 ## PostgreSQL y control-plane
 

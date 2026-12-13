@@ -42,6 +42,7 @@ utoipa = { version = "6", features = ["uuid", "chrono"] }
 zeroize = "1"
 
 [dev-dependencies]
+figment = { version = "0.10", features = ["env", "toml", "test"] }
 futures-util = "=0.3.34"
 tokio-tungstenite = "=0.29.0"
 http-body-util = "0.1"

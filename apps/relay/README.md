@@ -15,14 +15,14 @@ En el equipo del coordinator, con el directorio `/etc/atenea` preparado:
 ```sh
 umask 077
 openssl rand -hex 32 > /etc/atenea/relay-signing-key.hex
-ATENEA_COORD_RELAY_SIGNING_KEY_FILE=/etc/atenea/relay-signing-key.hex \
+ATENEA_ONE_COORD_RELAY_SIGNING_KEY_FILE=/etc/atenea/relay-signing-key.hex \
   atenea-coordinator --print-relay-key
 ```
 
 Configurar esa misma ruta en el servicio del coordinator y su lista `RELAYS`
 con las entradas públicas UDP/TLS, `tls_name` y el mismo `relay_id` de cada instancia.
 Generar una vez `openssl rand -hex 16` (rechazar cero), persistirlo y no reutilizarlo
-entre relays distintos. `ATENEA_RELAY_ID` o `relay_id` es obligatorio: exactamente
+entre relays distintos. `ATENEA_ONE_RELAY_ID` o `relay_id` es obligatorio: exactamente
 32 hex minúsculos no cero. Rotar certificados no cambia esta audiencia.
 
 Preparar certificado de servidor y clave privada PEM para el nombre público del
@@ -56,7 +56,7 @@ status_socket = "/run/atenea/relay.sock"
 proxy_protocol = true
 ```
 
-`ATENEA_RELAY_CONFIG=/etc/atenea/relay.toml atenea-relay` carga valores por defecto,
+`ATENEA_ONE_RELAY_CONFIG=/etc/atenea/relay.toml atenea-relay` carga valores por defecto,
 TOML y entorno, en ese orden. Crear previamente el directorio del socket de estado
 con permisos de acceso apropiados. Una ruta de socket preexistente impide arrancar:
 no se borra automáticamente un socket de otro proceso. SIGINT/SIGTERM detienen
@@ -82,7 +82,7 @@ TCP_TOTAL más los listeners; el relay no lo ajusta.
 
 Todas tienen el prefijo `ATENEA_RELAY_`; el nombre del campo TOML es el sufijo en
 minúsculas. Listas de entorno usan sintaxis Figment, por ejemplo
-`ATENEA_RELAY_COORDINATOR_KEYS='["<hex>"]'`.
+`ATENEA_ONE_RELAY_COORDINATOR_KEYS='["<hex>"]'`.
 
 | Sufijo | Por defecto | Significado |
 | --- | --- | --- |
@@ -155,7 +155,7 @@ esa IP consume K·(N−1) asignaciones cuando todos usan relay. Con el valor 32 
 56. En la topología home con un agente en otra NAT, N=6 consume 25 en NAT1 y
 N=8 consume 49. No es un límite al número total de pares directos.
 
-Para dimensionar ese despliegue, `ATENEA_RELAY_MAX_PER_IP=64` (o
+Para dimensionar ese despliegue, `ATENEA_ONE_RELAY_MAX_PER_IP=64` (o
 `max_per_ip = 64` en el TOML) reutiliza la opción existente; no cambia el valor
 por defecto. Rango: 1..=MAX_ALLOCATIONS (este último como máximo 1.000.000).
 Respetar también MAX_PER_NETWORK/MAX_ALLOCATIONS y las cuotas independientes de
