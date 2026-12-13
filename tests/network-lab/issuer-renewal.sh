@@ -27,7 +27,7 @@ e = datetime.datetime.fromisoformat(sys.stdin.read().strip())
 print((e - datetime.datetime.now(datetime.timezone.utc)).days)"
 }
 cert() {  # cert SERIAL DÍAS SALIDA [RAÍZ] [CLAVE_EMISOR] [RED_HEX]
-  atenea issuer-cert --root "${4:-$LAB/root.key}" --issuer-key "${5:-$LAB/issuer.key}" --network-id "${6:-$NETHEX}" \
+  atenea-one issuer-cert --root "${4:-$LAB/root.key}" --issuer-key "${5:-$LAB/issuer.key}" --network-id "${6:-$NETHEX}" \
     --serial "$1" --valid-days "$2" --out "$3"
 }
 upload() { api PUT /api/v1/networks/$NETID/issuer-cert --file "$1"; }
@@ -64,10 +64,10 @@ export ATENEA_CP_ISSUER_KEY_FILE=$LAB/issuer.key
 export ATENEA_CP_CONFIG_VALIDITY_SECS=40
 export ATENEA_CP_DEV_INSECURE_COOKIES=true
 export ATENEA_CP_LISTEN=0.0.0.0:8080
-ATENEA_CP_DATABASE_URL=$ADMIN_URL ATENEA_CP_APPLICATION_ROLE=atenea_app atenea-control-plane --migrate > $LAB/migrate.log 2>&1
+ATENEA_CP_DATABASE_URL=$ADMIN_URL ATENEA_CP_APPLICATION_ROLE=atenea_app atenea-one-control-plane --migrate > $LAB/migrate.log 2>&1
 check "migraciones aplicadas" test $? -eq 0
 export ATENEA_CP_DATABASE_URL=postgres://atenea_app:app-pass@postgres/atenea
-atenea-control-plane > $LAB/cp.log 2>&1 & CPPID=$!
+atenea-one-control-plane > $LAB/cp.log 2>&1 & CPPID=$!
 for _ in $(seq 1 30); do python3 -c "import urllib.request;urllib.request.urlopen('$CP_URL/healthz',timeout=2)" 2>/dev/null && break; sleep 1; done
 check "control plane en /healthz" python3 -c "import urllib.request;urllib.request.urlopen('$CP_URL/healthz',timeout=2)"
 
@@ -75,7 +75,7 @@ section "Red con raíz y emisor desechables; certificado inicial (serial 1, 30 d
 python3 "$CP" login admin@example.test password > $LAB/login.txt 2>&1
 expect_eq "inicio de sesión OIDC" "$(cat $LAB/login.txt)" admin@example.test
 ORG=$(api POST /api/v1/orgs --json '{"name":"renovacion"}' --field id)
-atenea root-init --out $LAB/root.key > $LAB/root.pub
+atenea-one root-init --out $LAB/root.key > $LAB/root.pub
 NETID=$(api POST /api/v1/orgs/$ORG/networks --json "{\"name\":\"red-renovacion\",\"ipv4_cidr\":\"10.77.0.0/24\",\"ipv6_cidr\":\"fd77::/64\",\"root_anchor\":\"$(cat $LAB/root.pub)\"}" --field id)
 NETHEX=${NETID//-/}
 [ -n "$NETID" ] && ok "red creada ($NETID)" || bad "no se creó la red"
@@ -85,15 +85,15 @@ D1=$(days_left)
 check "el servidor informa su caducidad: ~30 días (obtenido $D1)" test "$D1" -ge 29 -a "$D1" -le 30
 
 section "Un agente real obtiene configuración con el certificado serial 1"
-atenea device-init --dir $LAB/a > $LAB/a.info
+atenea-one device-init --dir $LAB/a > $LAB/a.info
 api POST /api/v1/networks/$NETID/enrollment-tokens --json '{"ttl_secs":600}' > $LAB/a.token.json
 python3 -c "import json;print(json.dumps(json.load(open('$LAB/a.token.json'))['join']))" > $LAB/a.join.json
-atenea enroll --url $CP_URL --token "$(python3 -c "import json;print(json.load(open('$LAB/a.token.json'))['token'])")" --dir $LAB/a --name host-a --insecure-http > $LAB/a.enroll.txt 2>&1
+atenea-one enroll --url $CP_URL --token "$(python3 -c "import json;print(json.load(open('$LAB/a.token.json'))['token'])")" --dir $LAB/a --name host-a --insecure-http > $LAB/a.enroll.txt 2>&1
 DEV_A=$(python3 -c "import uuid;print(uuid.UUID('$(sed -n 's/^device_id=//p' $LAB/a.info)'))")
 api POST /api/v1/networks/$NETID/devices/$DEV_A/approve > /dev/null && ok "dispositivo aprobado" || bad "no se aprobó"
-atenea agent-config --join "$(cat $LAB/a.join.json)" --dir $LAB/a --out $LAB/a.toml --state-dir $LAB/a.state --config-file $LAB/a.cfg --ipc-socket $LAB/a.sock --insecure-http
+atenea-one agent-config --join "$(cat $LAB/a.join.json)" --dir $LAB/a --out $LAB/a.toml --state-dir $LAB/a.state --config-file $LAB/a.cfg --ipc-socket $LAB/a.sock --insecure-http
 echo "interval_secs = 10" >> $LAB/a.toml
-ip netns exec a atenea up --config $LAB/a.toml --log $LAB/a.log >/dev/null && ok "agente arrancado" || { bad "arranque"; cat $LAB/a.log; exit 1; }
+ip netns exec a atenea-one up --config $LAB/a.toml --log $LAB/a.log >/dev/null && ok "agente arrancado" || { bad "arranque"; cat $LAB/a.log; exit 1; }
 for _ in $(seq 1 30); do [ "$(field a config.lease_active)" = true ] && break; sleep 1; done
 expect_eq "lease activo con el certificado serial 1" "$(field a config.lease_active)" true
 V0=$(field a config.version)
@@ -114,7 +114,7 @@ check "subir de nuevo el mismo serial 2 es idempotente" upload $LAB/s2.cert
 section "Rechazos del servidor (no deben cambiar el certificado vigente)"
 cert 3 30 $LAB/otra-red.cert "" "" 00112233445566778899aabbccddeeff
 check_fail "certificado de OTRA red: rechazado" upload $LAB/otra-red.cert
-atenea root-init --out $LAB/root2.key >/dev/null
+atenea-one root-init --out $LAB/root2.key >/dev/null
 cert 3 30 $LAB/otra-raiz.cert $LAB/root2.key
 check_fail "certificado firmado por OTRA raíz: rechazado" upload $LAB/otra-raiz.cert
 python3 -c "import secrets;print(secrets.token_hex(32))" > $LAB/issuer2.key; chmod 600 $LAB/issuer2.key
@@ -149,17 +149,17 @@ for _ in $(seq 1 30); do [ "$(field a sync.last_error)" = none ] && break; sleep
 expect_eq "el error issuer_rollback desaparece del estado del agente" "$(field a sync.last_error)" none
 
 section "Renovación con el agente APAGADO: al volver acepta el serial nuevo (3) sin intervención"
-atenea down --socket $LAB/a.sock; sleep 2
+atenea-one down --socket $LAB/a.sock; sleep 2
 cert 3 90 $LAB/s3.cert
 check "certificado serial 3 subido con el agente apagado" upload $LAB/s3.cert
 sleep 45  # más que la validez de la configuración (40 s): al volver, la última configuración guardada ya habrá caducado
-ip netns exec a atenea up --config $LAB/a.toml --log $LAB/a.log >/dev/null && ok "agente arrancado de nuevo" || bad "no arrancó de nuevo"
+ip netns exec a atenea-one up --config $LAB/a.toml --log $LAB/a.log >/dev/null && ok "agente arrancado de nuevo" || bad "no arrancó de nuevo"
 for _ in $(seq 1 40); do [ "$(field a config.lease_active)" = true ] && break; sleep 1; done
 expect_eq "tras volver, el agente recupera el lease (el servidor solo tiene el serial 3)" "$(field a config.lease_active)" true
 expect_eq "sin errores de sincronización tras volver" "$(field a sync.last_error)" none
 
 section "Limpieza"
-atenea down --socket $LAB/a.sock; sleep 1
+atenea-one down --socket $LAB/a.sock; sleep 1
 kill $CPPID 2>/dev/null
 echo
 if [ $FAILS -eq 0 ]; then echo "ENSAYO DE RENOVACIÓN DEL EMISOR: TODO OK"; else echo "ENSAYO DE RENOVACIÓN DEL EMISOR: $FAILS fallo(s)"; fi

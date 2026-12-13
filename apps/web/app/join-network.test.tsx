@@ -83,7 +83,7 @@ it.each([
  vi.spyOn(api,'GET').mockResolvedValue({data:{...info,connectivity},response:new Response()});
  const user=userEvent.setup(); const copy=vi.spyOn(navigator.clipboard,'writeText').mockResolvedValue();
  wrap(<JoinNetwork net="red" canEdit policy="cerrada"/>);
- const command=`sudo atenea network join '${info.code}' --up`;
+ const command=`sudo atenea-one network join '${info.code}' --up`;
  expect(await screen.findByText(command)).toBeVisible();
  expect(screen.getByText(text)).toBeVisible();
  expect(screen.queryByText(/--stun-host/)).not.toBeInTheDocument();
@@ -93,20 +93,20 @@ it.each([
 it('si el servidor no anuncia conectividad, el panel avisa de que hacen falta --stun-host/--relay-ca',async()=>{
  vi.spyOn(api,'GET').mockResolvedValue({data:{...info,connectivity:null},response:new Response()});
  wrap(<JoinNetwork net="red" canEdit policy="cerrada"/>);
- expect(await screen.findByText("sudo atenea network join 'ATENEA1-CODIGO-SINTETICO' --up")).toBeVisible();
+ expect(await screen.findByText("sudo atenea-one network join 'ATENEA1-CODIGO-SINTETICO' --up")).toBeVisible();
  expect(screen.getByText(/no anuncia conectividad/)).toBeVisible();
  expect(screen.getByText(/--stun-host/)).toBeVisible();
 });
 it('el comando escapa un código con comillas',async()=>{
  vi.spyOn(api,'GET').mockResolvedValue({data:{...info,code:"AB'C",connectivity:null},response:new Response()});
  wrap(<JoinNetwork net="red" canEdit policy="cerrada"/>);
- expect(await screen.findByText("sudo atenea network join 'AB'\\''C' --up")).toBeVisible();
+ expect(await screen.findByText("sudo atenea-one network join 'AB'\\''C' --up")).toBeVisible();
 });
 it('el código con token también enseña el comando de unión',async()=>{
  vi.spyOn(api,'POST').mockResolvedValue({data:{token:'secreto-sintetico',expires_at:'2026-01-01T01:00:00Z',join:{url:info.url,token:'secreto-sintetico',network_id:device.id,root_anchor:'aa'.repeat(32)},code:'ATENEA1-TOKEN-SINTETICO',connectivity:{stun_host:'relay.example.test',relay_ca_sha256:HASH},root_anchor_fingerprint:info.root_anchor_fingerprint},response:new Response()});
  const user=userEvent.setup();wrap(<Enrollment net="red" canAutoApprove/>);
  await user.click(screen.getByRole('button',{name:'Crear token'}));
- expect(await screen.findByText("sudo atenea network join 'ATENEA1-TOKEN-SINTETICO' --up")).toBeVisible();
+ expect(await screen.findByText("sudo atenea-one network join 'ATENEA1-TOKEN-SINTETICO' --up")).toBeVisible();
  expect(screen.getByText(/relay\.example\.test/)).toBeVisible();
  await user.click(screen.getByRole('button',{name:/Ya lo guardé/}));
  expect(screen.queryByText(/ATENEA1-TOKEN-SINTETICO/)).not.toBeInTheDocument();
@@ -124,7 +124,7 @@ it('con conectividad, ofrece el código sin bloque para un CLI anterior, con su 
  expect(await screen.findByLabelText('Código sin conectividad')).toHaveValue(LEGACY);
  expect(get).toHaveBeenLastCalledWith('/api/v1/networks/{net}/join-code',{params:{path:{net:'red'},query:{conectividad:'0'}}});
  // El CLI anterior no tiene --up: el comando lleva el STUN que anuncia el servidor y el siguiente paso aparte.
- const command=`sudo atenea network join '${LEGACY}' --stun-host relay.example.test`;
+ const command=`sudo atenea-one network join '${LEGACY}' --stun-host relay.example.test`;
  expect(screen.getByText(command)).toBeVisible();
  expect(screen.getByText(/--relay-ca RUTA/)).toBeVisible();
  expect(screen.getByText(/network up/)).toBeVisible();
@@ -155,7 +155,7 @@ it('el token para un CLI anterior se pide con ?conectividad=0 y su comando no ll
  const user=userEvent.setup();wrap(<Enrollment net="red" canAutoApprove/>);
  await user.click(screen.getByRole('checkbox',{name:/CLI anterior a la 0\.1\.9/}));
  await user.click(screen.getByRole('button',{name:'Crear token'}));
- expect(await screen.findByText(`sudo atenea network join '${LEGACY}' --stun-host HOST`)).toBeVisible();
+ expect(await screen.findByText(`sudo atenea-one network join '${LEGACY}' --stun-host HOST`)).toBeVisible();
  expect(post).toHaveBeenCalledWith('/api/v1/networks/{net}/enrollment-tokens',{params:{path:{net:'red'},query:{conectividad:'0'}},body:{ttl_secs:3600,auto_approve:false,role:'device'}});
  expect(screen.queryByText(/no anuncia conectividad/)).not.toBeInTheDocument();
  expect(screen.getByText(/network up/)).toBeVisible();
@@ -168,7 +168,7 @@ it('el token para un CLI anterior usa el STUN real del servidor en lugar de HOST
  await user.click(screen.getByRole('checkbox',{name:/CLI anterior a la 0\.1\.9/}));
  await waitFor(()=>expect(get).toHaveBeenCalledWith('/api/v1/networks/{net}/join-code',{params:{path:{net:'red'}}}));
  await user.click(screen.getByRole('button',{name:'Crear token'}));
- const command=`sudo atenea network join '${LEGACY}' --stun-host relay.example.test`;
+ const command=`sudo atenea-one network join '${LEGACY}' --stun-host relay.example.test`;
  expect(await screen.findByText(command)).toBeVisible();
  expect(screen.queryByText(/HOST/)).not.toBeInTheDocument();
  await user.click(screen.getByRole('button',{name:'Copiar comando de unión (CLI anterior)'}));
@@ -180,7 +180,7 @@ it('si no se conoce el STUN, el comando para un CLI anterior avisa de que hay qu
  const user=userEvent.setup();wrap(<Enrollment net="red" canAutoApprove/>);
  await user.click(screen.getByRole('checkbox',{name:/CLI anterior a la 0\.1\.9/}));
  await user.click(screen.getByRole('button',{name:'Crear token'}));
- expect(await screen.findByText(`sudo atenea network join '${LEGACY}' --stun-host HOST`)).toBeVisible();
+ expect(await screen.findByText(`sudo atenea-one network join '${LEGACY}' --stun-host HOST`)).toBeVisible();
  expect(screen.getByText(/Sustituye HOST por el STUN del servidor/)).toBeVisible();
 });
 it('marca solo solicitudes pendientes',()=>{

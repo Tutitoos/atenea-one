@@ -65,7 +65,7 @@ def cmd_inject(dst, port, hexpayload, mode):
 
 
 def cmd_counter(sock, name):
-    out = subprocess.check_output(["atenea", "status", "--socket", sock])
+    out = subprocess.check_output(["atenea-one", "status", "--socket", sock])
     print(json.loads(out)["counters"].get(name, 0))
 
 
@@ -142,7 +142,7 @@ def cmd_send_udp(dst, port, text):
 
 def cmd_field(sock, dotted):
     """Valor de un campo del estado del agente (ruta con puntos); 'none' si es null."""
-    v = json.loads(subprocess.check_output(["atenea", "status", "--socket", sock]))
+    v = json.loads(subprocess.check_output(["atenea-one", "status", "--socket", sock]))
     for k in dotted.split("."):
         v = v[int(k)] if isinstance(v, list) else v[k]
     print("none" if v is None else str(v).lower() if isinstance(v, bool) else v)

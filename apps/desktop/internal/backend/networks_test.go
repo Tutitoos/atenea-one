@@ -404,7 +404,7 @@ func TestSetServicesPublishRunsTheExactClosedCommand(t *testing.T) {
 	if len(*calls) != 2 {
 		t.Errorf("una validación fallida no debe elevar nada: %q", *calls)
 	}
-	if _, err := ServicesPublishScript("/usr/bin/atenea; id", testID, true); err == nil {
+	if _, err := ServicesPublishScript("/usr/bin/atenea-one; id", testID, true); err == nil {
 		t.Error("una ruta de CLI con metacaracteres debía rechazarse")
 	}
 }

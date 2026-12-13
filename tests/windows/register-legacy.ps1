@@ -13,7 +13,7 @@ if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Solo se permite la VM desechable de
 $bin = Join-Path $env:ProgramFiles 'Atenea'
 $config = Join-Path $env:ProgramData 'Atenea\agent.toml'
 $sc = Join-Path $env:SystemRoot 'System32/sc.exe'
-$path = '"{0}" run --service --config "{1}"' -f (Join-Path $bin 'atenea-agent.exe'), $config
+$path = '"{0}" run --service --config "{1}"' -f (Join-Path $bin 'atenea-one-agent.exe'), $config
 New-Service -Name AteneaAgent -DisplayName 'Atenea Client' -StartupType Manual -BinaryPathName $path `
     -Description 'Cliente Atenea: túnel cifrado, rutas firmadas y DNS dividido.' | Out-Null
 & $sc failure AteneaAgent reset= 86400 actions= restart/5000/restart/15000/restart/60000 | Out-Null

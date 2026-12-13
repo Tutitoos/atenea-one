@@ -15,14 +15,16 @@ commit=${ATENEA_ONE_BUILD_COMMIT:-unknown}
 output=$4
 case "$arch" in amd64|arm64) ;; *) echo 'Arquitectura no admitida' >&2; exit 2 ;; esac
 [[ "$version" =~ ^[0-9][a-zA-Z0-9.+:~\-]*$ ]] || { echo 'Versión Debian inválida' >&2; exit 2; }
-for name in atenea atenea-agent; do
+for name in atenea-one atenea-one-agent; do
     [ -x "$bin/$name" ] || { echo "Falta el ejecutable $bin/$name" >&2; exit 1; }
 done
 root=$(cd "$(dirname "$0")/../.." && pwd)
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 install -d "$stage/DEBIAN" "$stage/usr/bin" "$stage/usr/lib/atenea" "$stage/usr/lib/systemd/system" "$stage/usr/share/doc/atenea"
-install -m 0755 "$bin/atenea" "$bin/atenea-agent" "$stage/usr/bin/"
+install -m 0755 "$bin/atenea-one" "$bin/atenea-one-agent" "$stage/usr/bin/"
+# Alias de la versión de transición (ADR-042): el mismo binario, que avisa de que el nombre se retirará.
+ln -s atenea-one "$stage/usr/bin/atenea"
 install -m 0644 "$root/packaging/systemd/atenea-agent.service" "$root/packaging/systemd/atenea-network@.service" "$stage/usr/lib/systemd/system/"
 install -m 0755 "$root/packaging/systemd/network-agent" "$stage/usr/lib/atenea/"
 install -m 0644 "$root/packaging/deb/agent.toml.example" "$root/packaging/deb/99-atenea-router.conf.example" "$stage/usr/share/doc/atenea/"

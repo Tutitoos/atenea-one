@@ -9,7 +9,7 @@ El paquete se redactó contra `a0f8ac7` (2026-10-26). Desde entonces el reposito
 **Lo que cambia respecto a lo que leen los documentos restantes** (comprobado con `git diff --name-status a0f8ac7 HEAD`; ver cada documento para el detalle):
 
 - **Control plane:** migraciones `0005` a `0008`; unión por código y solicitudes de unión sin token (endpoint público), `POST /api/v1/device/leave` firmado por el dispositivo, nombres y rol de dispositivo (metadatos **sin firmar**), información del servidor, miembros con correo y alta por correo, renombrado de organización y red.
-- **Agente y CLI:** varias redes por dispositivo (`atenea network …`), servicio del sistema por red (systemd y launchd), migración de la instalación heredada con scripts privilegiados, tres correcciones del motor de recuperación de rutas.
+- **Agente y CLI:** varias redes por dispositivo (`atenea-one network …`), servicio del sistema por red (systemd y launchd), migración de la instalación heredada con scripts privilegiados, tres correcciones del motor de recuperación de rutas.
 - **Aplicación de escritorio (`apps/desktop`)**, nueva: nuevo límite de confianza; las operaciones que cambian el sistema se ejecutan elevando (`osascript` en macOS, `pkexec` en Linux) sobre el CLI (ADR-011), y puede escribir un fichero de arranque de usuario.
 - **Panel web:** rediseño completo (bloques A y B) con E2E real.
 - **Decisiones:** ADR-006 y ADR-010 a ADR-016 (el índice está en [architecture/README.md](../architecture/README.md)). ADR-016 documenta, con medición, que la ACL sin estado deja pasar el tráfico inverso (TCP: solo el SYN; UDP e ICMP: sin límite de puertos).

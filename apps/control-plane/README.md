@@ -78,11 +78,11 @@ La **0.1.37** añade la migración **0020** (ADR-031, adenda): un disparador `BE
 
 ## Emisor y certificado por red
 
-1. En la estación offline, `atenea root-init --out /ruta/offline/root.key` crea la raíz e imprime el ancla pública. Guarde esa raíz **fuera del control plane**.
+1. En la estación offline, `atenea-one root-init --out /ruta/offline/root.key` crea la raíz e imprime el ancla pública. Guarde esa raíz **fuera del control plane**.
 2. Prepare la semilla del emisor antes del primer arranque: en un directorio privado vacío de la estación de administración, `umask 077; openssl rand -hex 32 > issuer.key`. El RNG del sistema genera los 32 bytes; no escriba una clave a mano. Copie esta clave al servidor en un fichero 0400 (0600 también admitido), propietario del usuario del servicio, y configure `ISSUER_KEY_FILE`. Arranque el servicio, cree la organización y la red por API con el ancla pública de la raíz; obtendrá el UUID de red.
-3. En la estación offline certifique esa misma clave: `atenea issuer-cert --root /ruta/offline/root.key --issuer-key /ruta/privada/issuer.key --network-id HEX32 --serial 1 --valid-days 30 --out /ruta/privada/issuer.cert`. `HEX32` es el UUID de red sin guiones. La raíz nunca se copia al servidor.
+3. En la estación offline certifique esa misma clave: `atenea-one issuer-cert --root /ruta/offline/root.key --issuer-key /ruta/privada/issuer.key --network-id HEX32 --serial 1 --valid-days 30 --out /ruta/privada/issuer.cert`. `HEX32` es el UUID de red sin guiones. La raíz nunca se copia al servidor.
 4. Cargue `issuer.cert` (178 bytes) por `PUT /api/v1/networks/UUID/issuer-cert`, cuerpo `application/octet-stream`, sesión admin/owner y CSRF. Se verifica red, raíz, firma y vigencia.
-5. Para otra red del mismo proceso repita `issuer-cert` con la misma `issuer.key`, el nuevo UUID y un serial adecuado. `atenea issuer-init` también genera clave y certificado juntos cuando ya se conoce el identificador de red; no sustituya por accidente la clave del emisor de un proceso que sirve otras redes.
+5. Para otra red del mismo proceso repita `issuer-cert` con la misma `issuer.key`, el nuevo UUID y un serial adecuado. `atenea-one issuer-init` también genera clave y certificado juntos cuando ya se conoce el identificador de red; no sustituya por accidente la clave del emisor de un proceso que sirve otras redes.
 
 La emisión responde `503 issuer_unavailable` sin certificado adecuado o si este no cubre el lease completo. Renueve antes del vencimiento; no amplíe el lease para compensar una pérdida del canal de control. La configuración incluye solo dispositivos aprobados relacionados por políticas, junto con las reglas inversas necesarias para ACL sin estado.
 
@@ -93,7 +93,7 @@ iniciar tráfico TCP a A en cualquier puerto, no solo responder a conexiones de 
 Revise ambos sentidos (también para subredes): estas políticas no expresan acceso
 estrictamente unidireccional ni retorno limitado a conexiones ya iniciadas.
 
-Cree un token de enrolamiento desde la red y entregue `join` por un canal seguro: contiene URL, token de un uso y ancla de confianza. El operador genera las claves con `atenea device-init --dir DIR` y ejecuta `atenea enroll --url URL --token TOKEN --dir DIR --name NOMBRE`. Compare la huella del bundle por otro canal antes de aprobar. Nunca coloque tokens reales en historial compartido ni documentación.
+Cree un token de enrolamiento desde la red y entregue `join` por un canal seguro: contiene URL, token de un uso y ancla de confianza. El operador genera las claves con `atenea-one device-init --dir DIR` y ejecuta `atenea-one enroll --url URL --token TOKEN --dir DIR --name NOMBRE`. Compare la huella del bundle por otro canal antes de aprobar. Nunca coloque tokens reales en historial compartido ni documentación.
 
 ### Nombres de dispositivo (ADR-012)
 

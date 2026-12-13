@@ -4,7 +4,7 @@
 set -eu
 # No habilitar servicios en un volumen distinto del sistema arrancado.
 [ "${3:-/}" = / ] || exit 0
-# 0711: atravesable (no listable) para que `atenea network list` y la app lean `networks/<uuid>/network.json`
+# 0711: atravesable (no listable) para que `atenea-one network list` y la app lean `networks/<uuid>/network.json`
 # sin root (ADR-013 fase 4). Las claves y el agent.toml conservan sus propios modos restrictivos.
 install -d -o root -g wheel -m 0711 '/Library/Application Support/Atenea'
 # `bootout` es asíncrono: si el proceso anterior aún no ha salido, `bootstrap` falla con «5: Input/output error».
@@ -18,6 +18,8 @@ reload() {
     done
     launchctl bootstrap system "$2"
 }
+# ADR-042: el agente se llama ahora atenea-one-agent; el binario anterior ya no lo usa ningún lanzador.
+rm -f /Library/Atenea/bin/atenea-agent
 if [ -f '/Library/Application Support/Atenea/agent.toml' ]; then
     reload one.atenea.agent /Library/LaunchDaemons/one.atenea.agent.plist
 fi

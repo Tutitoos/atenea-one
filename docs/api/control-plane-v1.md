@@ -126,14 +126,14 @@ Las mutaciones generan `audit_events`: `org.create`, `org.rename`, `member.set`,
 ## 5. Enrolamiento
 
 1. Un administrador crea un token (`auto_approve` por defecto `false`) y entrega `join` al operador del dispositivo por un canal fuera de banda; **el `root_anchor` va en `join`** para que el agente lo fije como ancla de confianza (el servicio de enrolamiento no es la fuente de confianza de esa clave).
-2. El dispositivo ejecuta `atenea device-init` (genera claves y `bundle.bin`) y `atenea enroll`, que hace `POST /api/v1/enroll`.
+2. El dispositivo ejecuta `atenea-one device-init` (genera claves y `bundle.bin`) y `atenea-one enroll`, que hace `POST /api/v1/enroll`.
 3. El servidor, **en una sola transacción**:
    - Consume el token con `UPDATE enrollment_tokens SET consumed_at = now() WHERE token_hash = $1 AND consumed_at IS NULL AND expires_at > now() RETURNING …` (dos peticiones simultáneas con el mismo token: una gana, la otra recibe `401 invalid_token`; token caducado, usado o inexistente: la misma respuesta).
    - Parsea el `DeviceBundle` y comprueba `verify()` (prueba de posesión de la clave de identidad). `device_id` lo trae el bundle; si ya existe, `409`.
    - Inserta el dispositivo en `pending` (o `approved` y asigna IPs, si el token tenía `auto_approve`). Una clave Noise o de identidad repetida en la red: `409` y el token **no** se consume (la transacción revierte).
    - Registra `device.enroll`.
 4. Respuesta `201 {device_id, network_id, status}`.
-5. Mientras esté `pending`, `GET /device/config` devuelve `403 device_not_approved`. Un administrador compara la **huella del bundle** (`atenea device-init` la imprime; el inventario la muestra) por otro canal antes de aprobar.
+5. Mientras esté `pending`, `GET /device/config` devuelve `403 device_not_approved`. Un administrador compara la **huella del bundle** (`atenea-one device-init` la imprime; el inventario la muestra) por otro canal antes de aprobar.
 
 Límite de tasa de `/api/v1/enroll` por IP de origen (token bucket en memoria, configurable; por defecto 10 por minuto) para frenar la adivinación de tokens (256 bits: no es el control principal).
 Los límites por IP usan la IP cliente: `X-Real-IP` solo si el peer TCP está en `trusted_proxies`; si no, el peer. IPv6 se agrupa por /64 (todas las direcciones de una /64 comparten cubo); IPv4 y las IPv4 mapeadas no cambian. `GET /auth/login` tiene límite análogo (`login_per_minute`, `429 rate_limited`) y tope de 10 000 flujos OIDC vigentes; `oidc_flows` y `sessions` caducados se purgan cada minuto. Las peticiones firmadas (`config`, `peers`, `status`, `routes`, `leave`) se limitan por dispositivo (`device_per_minute`, `429`) tras verificar la firma y antes de abrir transacción; la caché de nonces está acotada (65 536 en total y 16 384 por red; llena → `429`, sin expulsar nonces vigentes) para que una red no deje a las demás sin renovar. Salvo en `leave`, un dispositivo no aprobado recibe `403` sin bloquear la fila de la red **ni ocupar la caché de nonces** (su petición repetida vuelve a dar `403`, no `401`). Límite conocido: varias redes a la vez sí pueden llenar la caché; no hay cuota de redes ni de dispositivos por cuenta. `config.issue` se audita como máximo una vez por dispositivo y hora.
@@ -161,7 +161,7 @@ Los límites por IP usan la IP cliente: `X-Real-IP` solo si el peer TCP está en
 
 ## 7. Configuración y operación
 
-- Variables `ATENEA_CP_*` (Figment; también fichero TOML opcional): `DATABASE_URL`, `LISTEN`, `PUBLIC_URL`, `OIDC_*`, `ISSUER_KEY_FILE` (semilla hex 0600, mismo formato que `atenea issuer-init`), `CONFIG_VALIDITY_SECS` (300), `DEV_INSECURE_COOKIES` (desactiva `Secure` solo en desarrollo; por defecto falso y se registra un aviso al activarlo).
+- Variables `ATENEA_CP_*` (Figment; también fichero TOML opcional): `DATABASE_URL`, `LISTEN`, `PUBLIC_URL`, `OIDC_*`, `ISSUER_KEY_FILE` (semilla hex 0600, mismo formato que `atenea-one issuer-init`), `CONFIG_VALIDITY_SECS` (300), `DEV_INSECURE_COOKIES` (desactiva `Secure` solo en desarrollo; por defecto falso y se registra un aviso al activarlo).
 - **`PUBLIC_URL` debe ser el origen exacto con el que los navegadores abren el panel** (esquema, host y puerto; el valor por defecto es `http://127.0.0.1:8080`). Se usa para las URL de los códigos de unión y para validar `Origin` en el WebSocket de eventos (§10.3) y en las escrituras con cookie (§3.1): con otro origen, por ejemplo detrás de un proxy con otro host o puerto, el WebSocket y **todas las escrituras del panel** responden `403 invalid_origin` (el panel muestra «Desconectado» de forma permanente y los formularios fallan). El servidor registra un aviso con el origen esperado y el recibido.
 - Registro con `tracing`; no se registran tokens, cookies, claves ni cuerpos de configuración.
 - `/healthz` y migraciones automáticas al arrancar con `--migrate` (no por defecto).

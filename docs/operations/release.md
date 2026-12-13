@@ -65,7 +65,7 @@ antes de generar el manifiesto. No copiar paquetes de otro commit ni añadir
 ficheros después de firmar.
 
 **Nombres de los artefactos publicados:** `atenea-<componente>-<versión>-<os>-<arq>.<ext>` con `os` en `linux`, `macos`
-o `windows` y `arq` en `amd64` o `arm64` (`atenea-cli-<v>-linux-<arq>.deb`, `atenea-one-<v>-macos-<arq>.pkg`,
+o `windows` y `arq` en `amd64` o `arm64` (`atenea-one-cli-<v>-linux-<arq>.deb`, `atenea-one-<v>-macos-<arq>.pkg`,
 `atenea-one-<v>-windows-amd64.exe`: instalador único de Windows con cliente, agente, aplicación de escritorio y Wintun, ADR-023; el job `suite-windows` lo construye sin recompilar, lo instala, actualiza y desinstala en un runner desechable y lo atesta). `atenea.deb` se mantiene como alias del
 `.deb` del CLI para no romper descargas existentes; entra en el manifiesto y en la atestación como cualquier otro fichero.
 

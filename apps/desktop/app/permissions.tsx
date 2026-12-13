@@ -69,7 +69,7 @@ export function PeerPermissions({ deviceId, status, network, canWrite, stale }: 
     </> : <p className="text-sm text-gray-400">Este dispositivo no tiene permisos de administración en esta red.</p>}
     {known?.in_scope === false && <p className="mt-2 text-sm text-gray-400">Este dispositivo está fuera de tu alcance: no puedes cambiar sus permisos.</p>}
     {entry && !mine && <p className="mt-2 text-sm text-gray-400">Solo puedes cambiar o retirar los permisos que diste tú, no los de un administrador ni los de otro equipo.</p>}
-    {!canWrite && <p className="mt-2 text-sm text-gray-400">En este sistema la aplicación no puede hacer cambios: usa <code>atenea network grant</code> en una terminal con privilegios.</p>}
+    {!canWrite && <p className="mt-2 text-sm text-gray-400">En este sistema la aplicación no puede hacer cambios: usa <code>atenea-one network grant</code> en una terminal con privilegios.</p>}
     {editable && <GrantForm key={entry?.granted_at ?? 'nuevo'} network={network} target={deviceId} own={own} members={devices.filter((d) => d.in_scope && d.status === 'approved')} current={mine ? entry : undefined} />}
   </section>;
 }

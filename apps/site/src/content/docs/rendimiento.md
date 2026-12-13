@@ -51,7 +51,7 @@ Con 63 tiempos de primer eco en 21 experimentos (tres controles sin inundación 
 
 El residuo de unos 5 s en el par nuevo coincide con el paso de rendezvous del coordinator, un límite de diseño que no ha cambiado. **No es un A/B controlado**: las series antiguas proceden de sesiones y versiones de arnés distintas, y los tiempos incluyen convergencia y primer eco, no solo el handshake criptográfico. No son un SLA.
 
-La parada del agente (`atenea down`) tardó menos de 3 s en 21 de 21 invocaciones (máximo 2,084 s).
+La parada del agente (`atenea-one down`) tardó menos de 3 s en 21 de 21 invocaciones (máximo 2,084 s).
 
 ## Estabilidad (soak de 12 minutos)
 

@@ -62,11 +62,11 @@ build() {
   # Las revisiones anteriores al renombrado (ADR-042) llaman a sus paquetes atenea-*.
   grep -q '^name = "atenea-one-control-plane"' "$1/apps/control-plane/Cargo.toml" || p=atenea-
   (cd "$1" && CARGO_TARGET_DIR=$out nice -n 19 cargo build --locked -j 2 -p "${p}control-plane" "${@:3}")
-  cp "$out/debug/atenea-control-plane" "$2"
+  cp "$out/debug/${p}control-plane" "$2" # binario = paquete en ambas eras
 }
 build "$TMP/previous" "$TMP/bin/n"
 build "$TMP/next" "$TMP/bin/n1" -p atenea-one-cli # NEXT es el árbol actual, ya renombrado
-cp "$TARGET/rollback-0045/next/debug/atenea" "$TMP/bin/atenea"
+cp "$TARGET/rollback-0045/next/debug/atenea-one" "$TMP/bin/atenea-one"
 cmp -s "$TMP/bin/n" "$TMP/bin/n1" && { echo 'N y N+1 son el mismo binario' >&2; exit 1; }
 printf 'N sha256=%s\nN+1 sha256=%s\n' "$(shasum -a 256 "$TMP/bin/n" | cut -c1-64)" "$(shasum -a 256 "$TMP/bin/n1" | cut -c1-64)"
 
@@ -287,7 +287,7 @@ elif stage=='reupgrade':
 state_path.write_text(json.dumps(s))
 PY
 probe() {
-  PROBE_DIR=$TMP PROBE_BASE="http://127.0.0.1:$CP_PORT" PROBE_CLI=$TMP/bin/atenea PROBE_ISSUER=$TMP/issuer.key \
+  PROBE_DIR=$TMP PROBE_BASE="http://127.0.0.1:$CP_PORT" PROBE_CLI=$TMP/bin/atenea-one PROBE_ISSUER=$TMP/issuer.key \
     PROBE_PASSWORD=$ACCOUNT_PASSWORD UPGRADE_SESSION=$SESSION_TOKEN UPGRADE_CSRF=$CSRF_TOKEN python3 "$TMP/probe.py" "$1"
 }
 start "$TMP/bin/n"

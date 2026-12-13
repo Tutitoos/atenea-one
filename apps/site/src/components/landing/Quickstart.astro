@@ -17,13 +17,13 @@ const steps = [
     title: "Enrola el dispositivo",
     text: "Genera las claves en el dispositivo y enrólalo con el token. Después, un administrador compara la huella y lo aprueba.",
     command:
-      'sudo atenea device-init --dir /var/lib/atenea/device\nsudo atenea enroll --url https://control.example.test --token "$TOKEN" --dir /var/lib/atenea/device',
+      'sudo atenea-one device-init --dir /var/lib/atenea/device\nsudo atenea-one enroll --url https://control.example.test --token "$TOKEN" --dir /var/lib/atenea/device',
   },
   {
     title: "Arranca el agente",
     text: "Genera la configuración y arranca el servicio. Sin configuración firmada vigente el tráfico queda denegado.",
     command:
-      "sudo atenea agent-config --join /root/join.json --dir /var/lib/atenea/device --out /etc/atenea/agent.toml\nsudo systemctl enable --now atenea-agent.service\nsudo atenea status --socket /run/atenea/control.sock",
+      "sudo atenea-one agent-config --join /root/join.json --dir /var/lib/atenea/device --out /etc/atenea/agent.toml\nsudo systemctl enable --now atenea-agent.service\nsudo atenea-one status --socket /run/atenea/control.sock",
   },
 ];
 ---

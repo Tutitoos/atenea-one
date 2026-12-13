@@ -8,7 +8,7 @@ $ProgressPreference = 'SilentlyContinue'
 function Invoke-Cli([string]$Verb) {
     # Process.Start conserva el handle: Start-Process puede devolver ExitCode=$null (#5421).
     $info = [Diagnostics.ProcessStartInfo]::new()
-    $info.FileName = Join-Path $env:ProgramFiles 'Atenea/atenea.exe'
+    $info.FileName = Join-Path $env:ProgramFiles 'Atenea/atenea-one.exe'
     $info.Arguments = "$Verb --socket \\.\pipe\atenea-status"
     $info.UseShellExecute = $false
     $info.RedirectStandardOutput = $true

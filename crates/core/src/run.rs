@@ -24,7 +24,7 @@ use tokio::net::UdpSocket;
 use tokio::sync::Notify;
 
 #[derive(Parser)]
-#[command(name = "atenea-agent", version)]
+#[command(name = "atenea-one-agent", version)]
 struct Cli {
     #[command(subcommand)]
     cmd: Cmd,

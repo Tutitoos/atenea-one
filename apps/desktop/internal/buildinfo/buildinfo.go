@@ -11,7 +11,7 @@ import (
 	"io"
 )
 
-// Name es el nombre que imprime la línea de versión, igual que `atenea --version` y `atenea-agent --version`.
+// Name es el nombre que imprime la línea de versión, igual que `atenea-one --version` y `atenea-one-agent --version`.
 const Name = "atenea-desktop"
 
 // Marker es una cadena que solo llevan las aplicaciones que entienden `--version`. El agente la busca en el binario

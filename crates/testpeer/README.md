@@ -2,12 +2,12 @@
 
 `atenea-one-testpeer` responde a eco ICMPv4 e ICMPv6 dentro de una sesión Noise IK de Atenea, sin crear interfaces, rutas ni DNS y sin privilegios. No es un agente ni un router. Usa las bibliotecas de protocolo, sesión y antirreplay del agente; no añade dependencias externas al workspace.
 
-Crear ambos directorios con `atenea device-init --dir DIR`. El agente debe tener una configuración firmada que autorice la clave pública del par, sus direcciones de túnel y el tráfico ICMP, con `127.0.0.1:51821` como endpoint del par. El bundle indicado debe obtenerse por un canal de confianza: se verifica su prueba de posesión, no una cadena de confianza externa.
+Crear ambos directorios con `atenea-one device-init --dir DIR`. El agente debe tener una configuración firmada que autorice la clave pública del par, sus direcciones de túnel y el tráfico ICMP, con `127.0.0.1:51821` como endpoint del par. El bundle indicado debe obtenerse por un canal de confianza: se verifica su prueba de posesión, no una cadena de confianza externa.
 
 ```sh
 cargo run -p atenea-one-testpeer -- \
   --device-dir /tmp/atenea-peer \
-  --agent-bundle /tmp/atenea-agent/bundle.bin \
+  --agent-bundle /tmp/atenea-one-agent/bundle.bin \
   --listen 127.0.0.1:51821 \
   --own-addr 10.77.0.1 --own-addr6 fd77::1 \
   --agent-addr 10.77.0.2 --agent-addr6 fd77::2 \

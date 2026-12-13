@@ -28,17 +28,17 @@ rm -rf "$LAB"; mkdir -p "$LAB"
 NET=00112233445566778899aabbccddeeff
 VALID=240; REFRESH=20
 
-atenea root-init --out $LAB/root.key > $LAB/root.pub
+atenea-one root-init --out $LAB/root.key > $LAB/root.pub
 ROOT_PUB=$(cat $LAB/root.pub)
-atenea issuer-init --root $LAB/root.key --network-id $NET --serial 1 --valid-days 30 --out-dir $LAB/issuer > /dev/null
-for n in a b; do atenea device-init --dir $LAB/$n > $LAB/$n.info; done
+atenea-one issuer-init --root $LAB/root.key --network-id $NET --serial 1 --valid-days 30 --out-dir $LAB/issuer > /dev/null
+for n in a b; do atenea-one device-init --dir $LAB/$n > $LAB/$n.info; done
 devid() { sed -n 's/^device_id=//p' $LAB/$1.info; }
 bash tests/network-lab/nat/gen-certs.sh $LAB/certs > /dev/null
 
 # Clave de firma de tokens (solo en el coordinator) y su pública para el relay
 ( umask 077; head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > $LAB/relay-signing.hex )
 export ATENEA_COORD_RELAY_SIGNING_KEY_FILE=$LAB/relay-signing.hex
-RELAY_PUB=$(atenea-coordinator --print-relay-key)
+RELAY_PUB=$(atenea-one-coordinator --print-relay-key)
 # Audiencia creada con el material del laboratorio, nunca en start_services.
 RELAY_ID=$(python3 -c 'import secrets; value = secrets.token_hex(16); assert int(value, 16) != 0; print(value)')
 printf '%s\n' "$RELAY_ID" > "$LAB/relay-id"
@@ -58,7 +58,7 @@ src = "any"
 dst = "any"
 EOF
 }
-issue() { atenea issue --issuer-key $LAB/issuer/issuer.key --issuer-cert $LAB/issuer/issuer.cert --spec $LAB/$1.spec.toml --out $LAB/$1.cfg 2>/dev/null; }
+issue() { atenea-one issue --issuer-key $LAB/issuer/issuer.key --issuer-cert $LAB/issuer/issuer.cert --spec $LAB/$1.spec.toml --out $LAB/$1.cfg 2>/dev/null; }
 spec a 1 b 2; spec b 2 a 1
 
 agentcfg() {
@@ -113,23 +113,23 @@ start_services() {
   agentcfg a; agentcfg b
   ATENEA_COORD_LISTEN="[::]:8081" ATENEA_COORD_STUN_BIND="::" ATENEA_COORD_ANCHORS="[\"$ROOT_PUB\"]" \
     ATENEA_COORD_RELAYS="[{\"relay_id\":\"$RELAY_ID\",\"name\":\"lab\",\"udp\":\"198.51.100.10:443\",\"tls\":\"198.51.100.10:443\",\"tls_name\":\"relay.atenea.one\"}]" \
-    ip netns exec inet atenea-coordinator > $LAB/coord.log 2>&1 &
+    ip netns exec inet atenea-one-coordinator > $LAB/coord.log 2>&1 &
   ATENEA_RELAY_ID="$RELAY_ID" ATENEA_RELAY_UDP_LISTEN=0.0.0.0:443 ATENEA_RELAY_TCP_LISTEN=127.0.0.1:8443 \
     ATENEA_RELAY_COORDINATOR_KEYS="[\"$RELAY_PUB\"]" \
     ATENEA_RELAY_TLS_CERT_FILE=$LAB/certs/relay.pem ATENEA_RELAY_TLS_KEY_FILE=$LAB/certs/relay.key \
     ATENEA_RELAY_PROXY_PROTOCOL=true ATENEA_RELAY_STATUS_SOCKET=$LAB/relay.sock \
-    ip netns exec inet atenea-relay > $LAB/relay.log 2>&1 &
+    ip netns exec inet atenea-one-relay > $LAB/relay.log 2>&1 &
   ip netns exec inet python3 tests/network-lab/nat/fake-web.py 8082 > /dev/null 2>&1 &
   sleep 1
   start_haproxy 8443 8082 || bad "no arranca HAProxy"
   ( while true; do issue a; issue b; sleep $REFRESH; done ) &
   REFRESHER=$!
-  ip netns exec a atenea up --config $LAB/a.toml --log $LAB/a.log >/dev/null
-  ip netns exec b atenea up --config $LAB/b.toml --log $LAB/b.log >/dev/null
+  ip netns exec a atenea-one up --config $LAB/a.toml --log $LAB/a.log >/dev/null
+  ip netns exec b atenea-one up --config $LAB/b.toml --log $LAB/b.log >/dev/null
 }
 
 stop_services() {
-  atenea down --socket $LAB/a.sock >/dev/null 2>&1; atenea down --socket $LAB/b.sock >/dev/null 2>&1
+  atenea-one down --socket $LAB/a.sock >/dev/null 2>&1; atenea-one down --socket $LAB/b.sock >/dev/null 2>&1
   kill $REFRESHER 2>/dev/null
   topo_teardown
 }

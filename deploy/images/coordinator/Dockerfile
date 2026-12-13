@@ -13,7 +13,7 @@ RUN --mount=type=cache,id=atenea-one-cargo-registry,target=/usr/local/cargo/regi
     --mount=type=cache,id=atenea-one-cargo-target,target=/app/target,sharing=locked \
     cargo build --release --locked -p atenea-one-control-plane -p atenea-one-coordinator -p atenea-one-relay -p atenea-one-cli \
     && mkdir /out \
-    && cp target/release/atenea-control-plane target/release/atenea-coordinator target/release/atenea-relay target/release/atenea /out/
+    && cp target/release/atenea-one-control-plane target/release/atenea-one-coordinator target/release/atenea-one-relay target/release/atenea-one /out/
 COPY deploy/images/healthcheck.rs /healthcheck.rs
 RUN rustc --edition=2024 -O /healthcheck.rs -o /out/healthcheck \
     && rustc --edition=2024 --test /healthcheck.rs -o /healthcheck-test \
@@ -23,13 +23,13 @@ FROM gcr.io/distroless/cc-debian13:nonroot@sha256:3ee00291cf386ec52a552e6a858d55
 ARG ATENEA_ONE_BUILD_COMMIT=unknown
 LABEL org.opencontainers.image.revision=$ATENEA_ONE_BUILD_COMMIT
 LABEL org.opencontainers.image.source=https://github.com/Tutitoos/atenea-one
-COPY --from=build /out/atenea /usr/local/bin/atenea
-COPY --from=build /out/atenea-coordinator /usr/local/bin/atenea-coordinator
+COPY --from=build /out/atenea-one /usr/local/bin/atenea-one
+COPY --from=build /out/atenea-one-coordinator /usr/local/bin/atenea-one-coordinator
 USER 65532:65532
-ENTRYPOINT ["/usr/local/bin/atenea"]
+ENTRYPOINT ["/usr/local/bin/atenea-one"]
 
 FROM tools AS runtime
 COPY --from=build /out/healthcheck /usr/local/bin/healthcheck
 ENV ATENEA_COORD_LISTEN=0.0.0.0:8081
 EXPOSE 8081 3478/udp 3479/udp
-ENTRYPOINT ["/usr/local/bin/atenea-coordinator"]
+ENTRYPOINT ["/usr/local/bin/atenea-one-coordinator"]

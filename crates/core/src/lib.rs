@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Motor del agente VPN: dueño de la TUN y de las claves del dispositivo.
 //!
-//! Es una librería para que lo usen el binario `atenea-agent` y, más adelante, los clientes
+//! Es una librería para que lo usen el binario `atenea-one-agent` y, más adelante, los clientes
 //! móviles (ADR-035). Solo `run` y `build_info` son públicos.
 
 mod admin;
@@ -28,7 +28,7 @@ mod sync;
 mod testutil;
 mod versions;
 
-/// Versión del motor; el binario `atenea-agent` debe llevar la misma (lo comprueba un test).
+/// Versión del motor; el binario `atenea-one-agent` debe llevar la misma (lo comprueba un test).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub use platform::TunDevice;

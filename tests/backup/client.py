@@ -17,7 +17,7 @@ import cp
 P = Path('/lab')
 BIN = '/cache/target/release/'
 def cli(*args):
-    return subprocess.check_output([BIN + 'atenea', *args], text=True).strip()
+    return subprocess.check_output([BIN + 'atenea-one', *args], text=True).strip()
 def api(method, path, data=None):
     status, body = cp.call(method, path, json.dumps(data).encode() if data is not None else None)
     assert status < 400, (status, body)
@@ -36,7 +36,7 @@ def probe():
     wait_health()
     cfg = P / 'device.cfg'
     cfg.unlink(missing_ok=True)
-    subprocess.run([BIN+'atenea', 'up', '--config', '/lab/agent.toml', '--log', '/lab/agent.log'], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run([BIN+'atenea-one', 'up', '--config', '/lab/agent.toml', '--log', '/lab/agent.log'], check=True, stdout=subprocess.DEVNULL)
     try:
         for _ in range(120):
             try:

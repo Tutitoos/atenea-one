@@ -63,10 +63,10 @@ ip -n h3 addr add 192.168.50.99/24 dev eth0; ip -n h3 route add default via 192.
 
 NET=00112233445566778899aabbccddeeff
 VALID=40; REFRESH=10
-atenea root-init --out $LAB/root.key > $LAB/root.pub
+atenea-one root-init --out $LAB/root.key > $LAB/root.pub
 ROOT_PUB=$(cat $LAB/root.pub)
-atenea issuer-init --root $LAB/root.key --network-id $NET --serial 1 --valid-days 30 --out-dir $LAB/issuer > /dev/null
-for n in a r a2; do atenea device-init --dir $LAB/$n > $LAB/$n.info; done
+atenea-one issuer-init --root $LAB/root.key --network-id $NET --serial 1 --valid-days 30 --out-dir $LAB/issuer > /dev/null
+for n in a r a2; do atenea-one device-init --dir $LAB/$n > $LAB/$n.info; done
 
 spec_client() { # spec_client <ns> <idx> [1 = con rutas y DNS | 0 = sin ellos]
   local n=$1 i=$2
@@ -107,7 +107,7 @@ spec_router() { # spec_router <snat: true|false>
     echo "[dns]"; echo 'servers = ["10.77.0.2"]'; echo 'domains = ["lab.internal"]'
   } > $LAB/r.spec.toml
 }
-issue() { atenea issue --issuer-key $LAB/issuer/issuer.key --issuer-cert $LAB/issuer/issuer.cert --spec $LAB/$1.spec.toml --out $LAB/$1.cfg 2>>$LAB/issue.err; }
+issue() { atenea-one issue --issuer-key $LAB/issuer/issuer.key --issuer-cert $LAB/issuer/issuer.cert --spec $LAB/$1.spec.toml --out $LAB/$1.cfg 2>>$LAB/issue.err; }
 reissue_all() { issue a; issue r; issue a2; }
 spec_client a 1; spec_client a2 3; spec_router false
 reissue_all || { cat $LAB/issue.err; exit 1; }
@@ -130,8 +130,8 @@ EOF
 agentcfg a; agentcfg a2
 agentcfg r "status_socket = \"$LAB/r.status.sock\"
 status_gid = 4242"
-up()   { ip netns exec $1 atenea up --config $LAB/$1.toml --log $LAB/$1.log; }
-down() { atenea down --socket $LAB/$1.sock >/dev/null 2>&1; sleep 0.5; }
+up()   { ip netns exec $1 atenea-one up --config $LAB/$1.toml --log $LAB/$1.log; }
+down() { atenea-one down --socket $LAB/$1.sock >/dev/null 2>&1; sleep 0.5; }
 
 touch $LAB/issuing
 ( while [ -e $LAB/issuing ]; do reissue_all; sleep $REFRESH; done ) &
@@ -216,11 +216,11 @@ check "a2 alcanza a su vecino local h3 (192.168.50.99)" ip netns exec a2 ping -c
 section "Control local: un usuario sin permiso no gobierna el agente"
 NOBODY="setpriv --reuid=65534 --regid=65534 --clear-groups"
 chmod 755 $LAB
-check "un usuario normal NO puede parar al agente por el socket de control" bash -c "! $NOBODY atenea down --socket $LAB/r.sock"
-check "un usuario normal NO puede leer el estado por el socket de control" bash -c "! $NOBODY atenea status --socket $LAB/r.sock"
-check "un usuario fuera del grupo NO lee el socket de estado" bash -c "! $NOBODY atenea status --socket $LAB/r.status.sock"
-check "un usuario del grupo (4242) SÍ lee el estado" bash -c "setpriv --reuid=65534 --regid=4242 --groups 4242 atenea status --socket $LAB/r.status.sock | grep -q public_key"
-check "un usuario del grupo NO puede parar por el socket de estado" bash -c "! setpriv --reuid=65534 --regid=4242 --groups 4242 atenea down --socket $LAB/r.status.sock"
+check "un usuario normal NO puede parar al agente por el socket de control" bash -c "! $NOBODY atenea-one down --socket $LAB/r.sock"
+check "un usuario normal NO puede leer el estado por el socket de control" bash -c "! $NOBODY atenea-one status --socket $LAB/r.sock"
+check "un usuario fuera del grupo NO lee el socket de estado" bash -c "! $NOBODY atenea-one status --socket $LAB/r.status.sock"
+check "un usuario del grupo (4242) SÍ lee el estado" bash -c "setpriv --reuid=65534 --regid=4242 --groups 4242 atenea-one status --socket $LAB/r.status.sock | grep -q public_key"
+check "un usuario del grupo NO puede parar por el socket de estado" bash -c "! setpriv --reuid=65534 --regid=4242 --groups 4242 atenea-one down --socket $LAB/r.status.sock"
 check "el agente r sigue activo tras los intentos" ip netns exec a ping -c 1 -W 3 192.168.50.20
 expect_eq "modo del socket de control" "$(stat -c %a $LAB/r.sock)" 600
 expect_eq "modo del socket de estado" "$(stat -c %a $LAB/r.status.sock)" 660
@@ -250,8 +250,8 @@ section "Restauración: caída brusca (kill -9), limpieza y parada limpia"
 # SNAT activo para comprobar la tabla huérfana
 spec_router true; issue r
 wait_for 25 bash -c "ip netns exec r nft list table inet atenea_atenea0"
-PID_R=$(pgrep -f "atenea-agent run --config $LAB/r.toml" | head -1)
-PID_A=$(pgrep -f "atenea-agent run --config $LAB/a.toml" | head -1)
+PID_R=$(pgrep -f "atenea-one-agent run --config $LAB/r.toml" | head -1)
+PID_A=$(pgrep -f "atenea-one-agent run --config $LAB/a.toml" | head -1)
 kill -9 $PID_A
 sleep 1
 check "kill -9 de a: la interfaz atenea0 desaparece con el proceso" bash -c '! ip -n a link show atenea0'
@@ -259,9 +259,9 @@ check "kill -9 de a: sin rutas de la subred residuales" bash -c "! ip -n a route
 kill -9 $PID_R
 sleep 1
 check "kill -9 de r: la tabla nftables queda huérfana (es lo esperado)" bash -c "ip netns exec r nft list table inet atenea_atenea0"
-ip netns exec r atenea-agent cleanup --config $LAB/r.toml
-check "atenea-agent cleanup elimina la tabla huérfana" bash -c "! ip netns exec r nft list table inet atenea_atenea0"
-check "cleanup es idempotente (tabla ausente = éxito)" ip netns exec r atenea-agent cleanup --config $LAB/r.toml
+ip netns exec r atenea-one-agent cleanup --config $LAB/r.toml
+check "atenea-one-agent cleanup elimina la tabla huérfana" bash -c "! ip netns exec r nft list table inet atenea_atenea0"
+check "cleanup es idempotente (tabla ausente = éxito)" ip netns exec r atenea-one-agent cleanup --config $LAB/r.toml
 rm -f $LAB/r.sock $LAB/a.sock $LAB/r.status.sock
 up r; up a
 wait_for 30 test "$(field a config.lease_active)" = true

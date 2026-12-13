@@ -52,7 +52,7 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 #[derive(Parser)]
-#[command(name = "atenea", version)]
+#[command(name = "atenea-one", version)]
 struct Cli {
     #[command(subcommand)]
     cmd: Cmd,
@@ -172,7 +172,12 @@ enum Cmd {
 }
 
 fn main() -> ExitCode {
-    if build_info::print_version("atenea") {
+    // ADR-042: en la versión de transición también se instala como `atenea`; la salida estándar no cambia.
+    // shortcut: el alias se retira en la versión de retirada (renombrar-a-atenea-one, fase 11).
+    if invoked_as_alias() {
+        eprintln!("aviso: el comando `atenea` está obsoleto y se retirará: usa `atenea-one`");
+    }
+    if build_info::print_version("atenea-one") {
         return ExitCode::SUCCESS;
     }
     match run(Cli::parse().cmd) {
@@ -182,6 +187,15 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// El ejecutable se llama `atenea` (el alias de la transición), con o sin `.exe`.
+fn invoked_as_alias() -> bool {
+    std::env::args_os().next().is_some_and(|arg0| {
+        Path::new(&arg0)
+            .file_stem()
+            .is_some_and(|stem| stem == "atenea")
+    })
 }
 
 fn run(cmd: Cmd) -> Result<(), String> {
@@ -313,9 +327,9 @@ fn up(config: &Path, agent: Option<PathBuf>, log: &Path) -> Result<(), String> {
         None => std::env::current_exe()
             .map_err(|e| e.to_string())?
             .with_file_name(if cfg!(windows) {
-                "atenea-agent.exe"
+                "atenea-one-agent.exe"
             } else {
-                "atenea-agent"
+                "atenea-one-agent"
             }),
     };
     let logf = std::fs::OpenOptions::new()
@@ -370,7 +384,7 @@ mod tests {
     #[test]
     fn enroll_accepts_tokens_starting_with_hyphen() {
         let cli = Cli::try_parse_from([
-            "atenea",
+            "atenea-one",
             "enroll",
             "--url",
             "https://x.test",
@@ -389,7 +403,7 @@ mod tests {
     fn parses_route_and_status_options() {
         assert!(
             Cli::try_parse_from([
-                "atenea",
+                "atenea-one",
                 "agent-config",
                 "--join",
                 "join.json",
@@ -410,7 +424,7 @@ mod tests {
         );
         assert!(
             Cli::try_parse_from([
-                "atenea",
+                "atenea-one",
                 "agent-config",
                 "--join",
                 "join.json",
@@ -424,7 +438,7 @@ mod tests {
             .is_err()
         );
         assert!(matches!(
-            Cli::try_parse_from(["atenea", "reload", "--socket", "/control"])
+            Cli::try_parse_from(["atenea-one", "reload", "--socket", "/control"])
                 .unwrap()
                 .cmd,
             Cmd::Reload { .. }
@@ -435,7 +449,7 @@ mod tests {
     fn cookie_threshold_cli_rejects_non_positive_or_out_of_range_values() {
         for value in ["1", "100", "4294967295", "0", "-1", "4294967296", "1.5"] {
             let result = Cli::try_parse_from([
-                "atenea",
+                "atenea-one",
                 "agent-config",
                 "--join",
                 "join.json",
@@ -450,7 +464,7 @@ mod tests {
         }
         assert!(
             Cli::try_parse_from([
-                "atenea",
+                "atenea-one",
                 "agent-config",
                 "--join",
                 "join.json",

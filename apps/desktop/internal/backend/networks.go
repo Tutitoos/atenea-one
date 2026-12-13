@@ -36,11 +36,11 @@ func CLIPath() string {
 	}
 	switch runtime.GOOS {
 	case "darwin":
-		return "/Library/Atenea/bin/atenea"
+		return "/Library/Atenea/bin/atenea-one"
 	case "windows":
 		return windowsCLIPath()
 	}
-	return "/usr/bin/atenea"
+	return "/usr/bin/atenea-one"
 }
 
 // RunDir es el directorio de ejecución de los agentes: ATENEA_ONE_RUN_DIR o el del sistema.
@@ -93,7 +93,7 @@ func NetworkSocket(id string) (string, error) {
 	return filepath.Join(RunDir(), ShortID(id), "status.sock"), nil
 }
 
-// List devuelve `atenea network list --json` (sin privilegios), también en Windows. Sin CLI es una lista vacía.
+// List devuelve `atenea-one network list --json` (sin privilegios), también en Windows. Sin CLI es una lista vacía.
 // Rechaza cualquier salida que no sea un array JSON antes de entregarla.
 func List() (string, error) {
 	cli := CLIPath()
@@ -124,7 +124,7 @@ func List() (string, error) {
 			return text, nil
 		}
 	}
-	return "", errors.New("`atenea network list` devolvió una respuesta inesperada")
+	return "", errors.New("`atenea-one network list` devolvió una respuesta inesperada")
 }
 
 // listTTL es lo que se reutiliza la última lista: la ventana (5 s), la bandeja y DevicePing/OpenPanel la piden a
@@ -148,7 +148,7 @@ func InvalidateList() {
 	listCache.mu.Unlock()
 }
 
-// Legacy devuelve `atenea network legacy --json`: {"present": bool}. Sin CLI (o en Windows) no hay instalación
+// Legacy devuelve `atenea-one network legacy --json`: {"present": bool}. Sin CLI (o en Windows) no hay instalación
 // heredada que importar.
 func Legacy() (string, error) {
 	cli := CLIPath()
@@ -168,10 +168,10 @@ func Legacy() (string, error) {
 			return text, nil
 		}
 	}
-	return "", errors.New("`atenea network legacy` devolvió una respuesta inesperada")
+	return "", errors.New("`atenea-one network legacy` devolvió una respuesta inesperada")
 }
 
-// Inspect decodifica un código sin privilegios, sin disco y sin red (`atenea network inspect`).
+// Inspect decodifica un código sin privilegios, sin disco y sin red (`atenea-one network inspect`).
 func Inspect(raw string) (string, error) {
 	code, err := NormalizeCode(raw)
 	if err != nil {
@@ -185,7 +185,7 @@ func Inspect(raw string) (string, error) {
 	if json.Unmarshal([]byte(text), &v) == nil && v != nil {
 		return text, nil
 	}
-	return "", errors.New("`atenea network inspect` devolvió una respuesta inesperada")
+	return "", errors.New("`atenea-one network inspect` devolvió una respuesta inesperada")
 }
 
 // Elevate ejecuta la orden con el diálogo de autorización del sistema. Es una variable para que las pruebas la
@@ -376,7 +376,7 @@ func JoinedNetwork(network string) (map[string]any, error) {
 }
 
 // KnownNetwork busca la red en la última lista obtenida aunque haya pasado listTTL. Saber que una red está unida no
-// exige sondear otra vez a todos los agentes (lo lento de `atenea network list`): unirse o salir desde la aplicación
+// exige sondear otra vez a todos los agentes (lo lento de `atenea-one network list`): unirse o salir desde la aplicación
 // invalida la lista, y si el CLI la cambió por fuera el socket del agente falla al leerlo. Sin lista guardada, o sin
 // la red en ella, pregunta al CLI como JoinedNetwork.
 func KnownNetwork(network string) (map[string]any, error) {

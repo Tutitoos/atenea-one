@@ -6,7 +6,7 @@ mod build_info;
 use atenea_one_control_plane::{AppState, config::Config};
 #[tokio::main]
 async fn main() {
-    if build_info::print_version("atenea-control-plane") {
+    if build_info::print_version("atenea-one-control-plane") {
         return;
     }
     if run().await.is_err() {
@@ -151,7 +151,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 }
 
 const ROTATE_USAGE: &str =
-    "uso: atenea-control-plane rotate-wrap-key --old FICHERO --new FICHERO [--dry-run]";
+    "uso: atenea-one-control-plane rotate-wrap-key --old FICHERO --new FICHERO [--dry-run]";
 
 /// Rotación de la clave de envoltura de las raíces gestionadas (ADR-040). Con el control plane parado.
 async fn rotate_wrap_key(

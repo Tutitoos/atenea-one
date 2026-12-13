@@ -1,6 +1,6 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
-//! `atenea network` en Windows (ADR-017 §2): `list` y `legacy` leen sin privilegios el índice público
+//! `atenea-one network` en Windows (ADR-017 §2): `list` y `legacy` leen sin privilegios el índice público
 //! `%ProgramData%\Atenea\public\<UUID>.json`, que el árbol privado de las redes no expone.
 use crate::network_common::{Meta, is_uuid_name};
 use std::path::Path;
@@ -157,7 +157,7 @@ mod system {
                 .and_then(|text| legacy_port(&text))
         }
 
-        /// El servicio de una red, con el binario fijo `%ProgramFiles%\Atenea\atenea-agent.exe` (ADR-017 §7).
+        /// El servicio de una red, con el binario fijo `%ProgramFiles%\Atenea\atenea-one-agent.exe` (ADR-017 §7).
         fn service_spec_unchecked(&self, m: &Meta) -> Result<NetworkService, String> {
             let program_files =
                 std::env::var_os("ProgramFiles").ok_or("falta la variable ProgramFiles")?;
@@ -166,7 +166,7 @@ mod system {
                 display_name: format!("Atenea One ({})", short(&m.network_id)),
                 executable: PathBuf::from(program_files)
                     .join("Atenea")
-                    .join("atenea-agent.exe"),
+                    .join("atenea-one-agent.exe"),
                 config: self.device_dir(&m.network_id).join("agent.toml"),
             })
         }
@@ -468,7 +468,7 @@ mod system {
                     up_locked(ctx, &id).map_err(|e| {
                         format!(
                             "unido a la red (el servidor ya aceptó la solicitud), pero no se pudo arrancar: {e}. \
-                             Arráncala con `atenea network up {}` desde una consola de Administrador",
+                             Arráncala con `atenea-one network up {}` desde una consola de Administrador",
                             short(&id)
                         )
                     })?;
@@ -477,7 +477,7 @@ mod system {
                     );
                 } else {
                     println!(
-                        "Siguiente paso: atenea network up {} (consola de Administrador)",
+                        "Siguiente paso: atenea-one network up {} (consola de Administrador)",
                         short(&id)
                     );
                 }
@@ -489,7 +489,7 @@ mod system {
             }
             Err(e) => Err(format!(
                 "{}. El servidor YA aceptó la solicitud: se conserva {} (claves nuevas del dispositivo); \
-                 si no puedes completarla, usa `atenea network leave {id}` para revocar el dispositivo",
+                 si no puedes completarla, usa `atenea-one network leave {id}` para revocar el dispositivo",
                 e.message,
                 net.display()
             )),
@@ -701,7 +701,7 @@ mod system {
         let text = if json {
             serde_json::json!({ "present": present }).to_string()
         } else if present {
-            "Hay una instalación heredada (servicio AteneaAgent). Windows no la migra: desinstálala, reinstala y únete con `atenea network join`".into()
+            "Hay una instalación heredada (servicio AteneaAgent). Windows no la migra: desinstálala, reinstala y únete con `atenea-one network join`".into()
         } else {
             "No hay instalación heredada".to_string()
         };

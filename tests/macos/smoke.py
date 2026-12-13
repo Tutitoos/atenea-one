@@ -18,8 +18,8 @@ import time
 
 REPO = Path(__file__).resolve().parents[2]
 BIN = REPO / "target/debug"
-CLI = BIN / "atenea"
-AGENT = BIN / "atenea-agent"
+CLI = BIN / "atenea-one"
+AGENT = BIN / "atenea-one-agent"
 NETWORK = "77777777777777777777777777777777"
 RESOLVER = Path("/etc/resolver/lab.internal")
 OWNER = "# Atenea One: resolver administrado\n"
@@ -232,7 +232,7 @@ def multi_networks(work):
     default_root = base / "networks"
     default_root.mkdir(mode=0o700)
     installed.mkdir(parents=True, mode=0o755)
-    for name in ("atenea", "atenea-agent"):
+    for name in ("atenea-one", "atenea-one-agent"):
         shutil.copyfile(BIN / name, installed / name)
         (installed / name).chmod(0o755)
     for name in ("atenea-launchd.sh", "atenea-uninstall.sh", "atenea-network.sh"):

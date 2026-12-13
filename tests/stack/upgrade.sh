@@ -77,7 +77,7 @@ build() {
       # Las revisiones anteriores al renombrado (ADR-042) llaman a sus paquetes atenea-*.
       p=atenea-one-control-plane; grep -q "^name = \"$p\"" apps/control-plane/Cargo.toml || p=atenea-control-plane
       cargo build --release --locked --offline -p "$p"
-      cp /cache/target/release/atenea-control-plane /out/atenea-control-plane
+      cp "/cache/target/release/$p" /out/atenea-control-plane # binario = paquete en ambas eras
     '
   docker build --network none --pull=false --progress=plain \
     --build-arg "RUNTIME_IMAGE=$RUNTIME_IMAGE" -f "$TMP/Dockerfile" -t "$image" "$TMP"

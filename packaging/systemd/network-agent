@@ -28,4 +28,4 @@ mode=$(stat -c %a "$parent")
 runtime="$parent/${uuid: -8}"
 [ ! -L "$runtime" ] || { echo 'Runtime de red no puede ser un enlace' >&2; exit 1; }
 install -d -o root -g atenea -m 0750 "$runtime"
-exec /usr/bin/atenea-agent "$operation" --config "$config"
+exec /usr/bin/atenea-one-agent "$operation" --config "$config"

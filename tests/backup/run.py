@@ -68,8 +68,8 @@ def cycle(n):
         for k,v in env.items(): args += ['-e',k+'='+v]
         run('run','-d','--privileged','--name',lab,'--network',tag,'-v',str(ROOT)+':/src:ro','-v','atenea-one-lab-target:/cache:ro','-v',state+':/lab',*args,'atenea-one-lab','sleep','infinity')
         if migrate:
-            run('exec','-e',f'ATENEA_CP_DATABASE_URL=postgres://postgres:{password}@postgres/atenea','-e','ATENEA_CP_APPLICATION_ROLE=atenea_app',lab,'atenea-control-plane','--migrate')
-        run('exec','-d',lab,'bash','-c','exec atenea-control-plane > /lab/control-plane.log 2>&1')
+            run('exec','-e',f'ATENEA_CP_DATABASE_URL=postgres://postgres:{password}@postgres/atenea','-e','ATENEA_CP_APPLICATION_ROLE=atenea_app',lab,'atenea-one-control-plane','--migrate')
+        run('exec','-d',lab,'bash','-c','exec atenea-one-control-plane > /lab/control-plane.log 2>&1')
     def key_exec(script):
         return run('run','--rm','--entrypoint','sh','-v',str(ROOT)+':/src:ro','-v',state+':/lab',IMAGE,'-ec',script)
     password=secrets.token_hex(16)
@@ -123,7 +123,7 @@ def cycle(n):
             run('exec',pg,'pg_amcheck','-U','postgres','-d','atenea','--install-missing')
             # Un esquema futuro real (columna + migración 6) no se abre con el migrador 0001–0005.
             sql("ALTER TABLE devices ADD COLUMN restore_future boolean; INSERT INTO _sqlx_migrations(version,description,success,checksum,execution_time) VALUES(6,'esquema futuro del simulacro',true,decode('00','hex'),0)")
-            mismatch=run('exec','-e',f'ATENEA_CP_DATABASE_URL=postgres://postgres:{password}@postgres/atenea',lab,'atenea-control-plane','--migrate',check=False)
+            mismatch=run('exec','-e',f'ATENEA_CP_DATABASE_URL=postgres://postgres:{password}@postgres/atenea',lab,'atenea-one-control-plane','--migrate',check=False)
             assert mismatch.returncode != 0, mismatch.stdout
             started=destroy(); restore('--type=time','--target='+target,'--target-action=promote'); start_lab(); client('probe')
             pitr_rto=time.monotonic()-started
@@ -148,7 +148,7 @@ def cycle(n):
             lost_seconds=float(sql(f"SELECT EXTRACT(EPOCH FROM '{last_commit}'::timestamptz - max(committed_at)) FROM restore_markers"))
             row={'ciclo':n,'latest_rto_s':round(latest_rto,3),'latest_rpo_tx':0,'latest_rpo_s':0,'pitr_rto_s':round(pitr_rto,3),'pitr_excluidas_tx':2,'sin_wal_perdidas_tx':3,'sin_wal_rpo_s':round(lost_seconds,3),'clave_rto_s':round(key_rto,3)}
             print(json.dumps(row),flush=True)
-            print('OK: completa + incremental + WAL; pérdida volumen; latest; PITR antes DELETE; healthz + configuración aceptada por agente; pg_amcheck; constraints; pgBackRest verify detecta corrupción; age corrupto; sin clave; esquema distinto; archivo WAL eliminado; emisor restaurado y atenea issue aceptado',flush=True)
+            print('OK: completa + incremental + WAL; pérdida volumen; latest; PITR antes DELETE; healthz + configuración aceptada por agente; pg_amcheck; constraints; pgBackRest verify detecta corrupción; age corrupto; sin clave; esquema distinto; archivo WAL eliminado; emisor restaurado y atenea-one issue aceptado',flush=True)
             results.append(row)
         finally:
             for c in [lab,pg,dex]: run('rm','-f',c,check=False)

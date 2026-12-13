@@ -12,9 +12,11 @@ trap 'rm -rf "$work"' EXIT HUP INT TERM
 root="$work/root"
 # Lo que se ejecuta como root va bajo /Library (root:wheel), nunca bajo /usr/local (puede ser de un usuario).
 mkdir -p "$root/Library/Atenea/bin" "$root/private/etc/paths.d" "$root/Library/LaunchDaemons" "$work/scripts"
-for bin in atenea atenea-agent; do
+for bin in atenea-one atenea-one-agent; do
     install -m 0755 "$bins/$bin" "$root/Library/Atenea/bin/$bin"
 done
+# Alias de la versión de transición (ADR-042): el mismo binario, que avisa de que el nombre se retirará.
+ln -s atenea-one "$root/Library/Atenea/bin/atenea"
 install -m 0755 "$repo/packaging/macos/atenea-uninstall.sh" "$root/Library/Atenea/bin/atenea-uninstall.sh"
 install -m 0755 "$repo/packaging/macos/atenea-launchd.sh" "$root/Library/Atenea/bin/atenea-launchd.sh"
 install -m 0644 "$repo/packaging/macos/atenea-network.sh" "$root/Library/Atenea/bin/atenea-network.sh"

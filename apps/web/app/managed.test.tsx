@@ -172,7 +172,7 @@ it('añadir un equipo pide un token de una hora con aprobación automática y mu
   await user.click(screen.getByRole('button', { name: 'Generar comando' }));
   expect(post).toHaveBeenCalledWith('/api/v1/networks/{net}/enrollment-tokens', {
     params: { path: { net: 'red' } }, body: { ttl_secs: 3600, auto_approve: true, role: 'device' } });
-  expect(await screen.findByText("sudo atenea network join 'ATENEA1-SINTETICO' --up")).toBeVisible();
+  expect(await screen.findByText("sudo atenea-one network join 'ATENEA1-SINTETICO' --up")).toBeVisible();
   expect(screen.getByText(/No se vuelve a mostrar/)).toBeVisible();
   // Con políticas ya creadas no se ofrece «permitir todo».
   expect(screen.queryByRole('button', { name: 'Permitir todo entre equipos' })).not.toBeInTheDocument();

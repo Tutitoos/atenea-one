@@ -100,7 +100,7 @@ func (a *App) readStatus(network string) (any, map[string]any, error) {
 	return value, obj, nil
 }
 
-// Status es el estado de una red unida con `atenea network join` más su salud, que se calcula aquí una sola vez
+// Status es el estado de una red unida con `atenea-one network join` más su salud, que se calcula aquí una sola vez
 // y comparten la bandeja y la ventana: el frontend no repite el criterio. No hay instancia «predeterminada».
 func (a *App) Status(network string) (string, error) {
 	value, obj, err := a.readStatus(network)
@@ -119,7 +119,7 @@ func (a *App) Status(network string) (string, error) {
 	return string(out), err
 }
 
-// NetworkList son las redes unidas (`atenea network list --json`, sin privilegios).
+// NetworkList son las redes unidas (`atenea-one network list --json`, sin privilegios).
 func (a *App) NetworkList() (string, error) { return backend.List() }
 
 // NetworkLegacy informa de si queda una instalación heredada pendiente de importar.

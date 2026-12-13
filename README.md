@@ -30,7 +30,7 @@ En la estación de administración (la raíz nunca se copia al servidor), certif
 clave de emisor existente para la red creada en el control plane y sube el certificado:
 
 ```sh
-atenea issuer-cert --root ROOT.key --issuer-key ISSUER.key --network-id HEX \
+atenea-one issuer-cert --root ROOT.key --issuer-key ISSUER.key --network-id HEX \
   --serial 2 --valid-days 30 --out red.cert
 ```
 
@@ -38,12 +38,12 @@ El administrador entrega el objeto `join` por un canal de confianza: comprueba s
 `root_anchor` fuera de banda. En el dispositivo:
 
 ```sh
-atenea device-init --dir ./dispositivo
+atenea-one device-init --dir ./dispositivo
 # Sin --name, el dispositivo se llama como el sistema y se actualiza solo si lo renombras;
 # con --name NOMBRE el nombre queda fijado (un administrador también puede cambiarlo en el panel).
-atenea enroll --url https://vpn.example.test --token TOKEN --dir ./dispositivo
-atenea agent-config --join join.json --dir ./dispositivo --out agent.toml
-sudo atenea up --config agent.toml
+atenea-one enroll --url https://vpn.example.test --token TOKEN --dir ./dispositivo
+atenea-one agent-config --join join.json --dir ./dispositivo --out agent.toml
+sudo atenea-one up --config agent.toml
 ```
 
 `--join` acepta un fichero o el objeto JSON literal. El token no se guarda ni se

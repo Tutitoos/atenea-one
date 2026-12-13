@@ -56,10 +56,10 @@ export ATENEA_CP_ISSUER_KEY_FILE=$LAB/issuer.key
 export ATENEA_CP_CONFIG_VALIDITY_SECS=40
 export ATENEA_CP_DEV_INSECURE_COOKIES=true
 export ATENEA_CP_LISTEN=0.0.0.0:8080
-ATENEA_CP_DATABASE_URL=$ADMIN_URL ATENEA_CP_APPLICATION_ROLE=atenea_app atenea-control-plane --migrate > $LAB/migrate.log 2>&1
+ATENEA_CP_DATABASE_URL=$ADMIN_URL ATENEA_CP_APPLICATION_ROLE=atenea_app atenea-one-control-plane --migrate > $LAB/migrate.log 2>&1
 check "migraciones aplicadas" test $? -eq 0
 export ATENEA_CP_DATABASE_URL=postgres://atenea_app:app-pass@postgres/atenea
-atenea-control-plane > $LAB/cp.log 2>&1 & CPPID=$!
+atenea-one-control-plane > $LAB/cp.log 2>&1 & CPPID=$!
 for _ in $(seq 1 30); do python3 -c "import urllib.request;urllib.request.urlopen('$CP_URL/healthz',timeout=2)" 2>/dev/null && break; sleep 1; done
 check "control plane en /healthz" python3 -c "import urllib.request;urllib.request.urlopen('$CP_URL/healthz',timeout=2)"
 
@@ -68,12 +68,12 @@ python3 "$CP" login admin@example.test password > $LAB/login.txt 2>&1
 expect_eq "inicio de sesión OIDC completado" "$(cat $LAB/login.txt)" admin@example.test
 [ "$(cat $LAB/login.txt)" = admin@example.test ] || { tail -20 $LAB/cp.log; exit 1; }
 ORG=$(api POST /api/v1/orgs --json '{"name":"lab"}' --field id)
-atenea root-init --out $LAB/root.key > $LAB/root.pub
+atenea-one root-init --out $LAB/root.key > $LAB/root.pub
 ROOT_PUB=$(cat $LAB/root.pub)
 NETID=$(api POST /api/v1/orgs/$ORG/networks --json "{\"name\":\"lab-movil\",\"ipv4_cidr\":\"10.79.0.0/24\",\"ipv6_cidr\":\"fd79::/64\",\"root_anchor\":\"$ROOT_PUB\"}" --field id)
 [ -n "$NETID" ] && ok "red creada ($NETID)" || { bad "no se creó la red"; exit 1; }
 NETHEX=${NETID//-/}
-atenea issuer-cert --root $LAB/root.key --issuer-key $LAB/issuer.key --network-id $NETHEX --serial 1 --valid-days 30 --out $LAB/issuer.cert
+atenea-one issuer-cert --root $LAB/root.key --issuer-key $LAB/issuer.key --network-id $NETHEX --serial 1 --valid-days 30 --out $LAB/issuer.cert
 check "certificado de emisor subido" api PUT /api/v1/networks/$NETID/issuer-cert --file $LAB/issuer.cert
 
 token() {  # token <nombre>: crea un token de un solo uso y deja su JSON en $LAB/<nombre>.token.json
@@ -81,16 +81,16 @@ token() {  # token <nombre>: crea un token de un solo uso y deja su JSON en $LAB
 }
 tokfield() { python3 -c "import json;print(json.load(open('$LAB/$1.token.json'))['$2'])"; }
 
-atenea device-init --dir $LAB/a > $LAB/a.info
+atenea-one device-init --dir $LAB/a > $LAB/a.info
 token a
 python3 -c "import json;print(json.dumps(json.load(open('$LAB/a.token.json'))['join']))" > $LAB/a.join.json
-atenea enroll --url $CP_URL --token "$(tokfield a token)" --dir $LAB/a --name host-a --insecure-http > $LAB/a.enroll.txt 2>&1
+atenea-one enroll --url $CP_URL --token "$(tokfield a token)" --dir $LAB/a --name host-a --insecure-http > $LAB/a.enroll.txt 2>&1
 DEV_A=$(uuid_of "$(sed -n 's/^device_id=//p' $LAB/a.info)")
 api POST /api/v1/networks/$NETID/devices/$DEV_A/approve > /dev/null && ok "A aprobado" || bad "no se aprobó A"
 api PATCH /api/v1/networks/$NETID/devices/$DEV_A --json '{"endpoints":["192.0.2.1:51820"]}' >/dev/null
-atenea agent-config --join "$(cat $LAB/a.join.json)" --dir $LAB/a --out $LAB/a.toml --state-dir $LAB/a.state --config-file $LAB/a.cfg --ipc-socket $LAB/a.sock --insecure-http > /dev/null
+atenea-one agent-config --join "$(cat $LAB/a.join.json)" --dir $LAB/a --out $LAB/a.toml --state-dir $LAB/a.state --config-file $LAB/a.cfg --ipc-socket $LAB/a.sock --insecure-http > /dev/null
 echo "interval_secs = 10" >> $LAB/a.toml
-ip netns exec a atenea up --config $LAB/a.toml --log $LAB/a.log > /dev/null && ok "agente A arrancado" || { bad "arranque de A"; cat $LAB/a.log; }
+ip netns exec a atenea-one up --config $LAB/a.toml --log $LAB/a.log > /dev/null && ok "agente A arrancado" || { bad "arranque de A"; cat $LAB/a.log; }
 for _ in $(seq 1 30); do [ "$(field a config.lease_active)" = true ] && break; sleep 1; done
 expect_eq "A obtuvo una configuración vigente" "$(field a config.lease_active)" true
 IP_A=$(ip -n a -4 -o addr show dev atenea0 | python3 -c "import sys,re;print(re.search(r'inet (\S+?)/',sys.stdin.read()).group(1))")
@@ -107,8 +107,8 @@ DEV_M=$(sed -n 's/^dispositivo=//p' $OUT/joined.txt)
 expect_eq "el alta queda pendiente de aprobación" "$(sed -n 's/^estado=//p' $OUT/joined.txt)" pendiente_de_aprobacion
 check "el inventario muestra al dispositivo móvil" bash -c "python3 $CP api GET /api/v1/networks/$NETID/devices | grep -q '$DEV_M'"
 # Con claves ya creadas: así el rechazo viene del servidor y no de un `bundle.bin` ausente.
-atenea device-init --dir $LAB/x > /dev/null
-check "el token de un solo uso no se reutiliza (lo rechaza el servidor)" bash -c "! atenea enroll --url $CP_URL --token '$(tokfield m token)' --dir $LAB/x --name otra --insecure-http > $LAB/x.out 2>&1 && ! grep -q 'bundle.bin' $LAB/x.out && grep -q . $LAB/x.out"
+atenea-one device-init --dir $LAB/x > /dev/null
+check "el token de un solo uso no se reutiliza (lo rechaza el servidor)" bash -c "! atenea-one enroll --url $CP_URL --token '$(tokfield m token)' --dir $LAB/x --name otra --insecure-http > $LAB/x.out 2>&1 && ! grep -q 'bundle.bin' $LAB/x.out && grep -q . $LAB/x.out"
 echo "       respuesta del servidor: $(tr '\n' ' ' < $LAB/x.out | cut -c1-120)"
 api POST /api/v1/networks/$NETID/devices/$DEV_M/approve >/dev/null && ok "móvil aprobado en el panel" || bad "no se aprobó el móvil"
 touch $OUT/approved
@@ -119,7 +119,7 @@ section "Salida del núcleo para validarla con zod"
 for f in list-pending list-running status; do echo "FIXTURE $f $(tr -d '\n' < $OUT/$f.json)"; done
 
 section "Limpieza"
-atenea down --socket $LAB/a.sock >/dev/null 2>&1; sleep 1
+atenea-one down --socket $LAB/a.sock >/dev/null 2>&1; sleep 1
 kill $CPPID 2>/dev/null
 echo
 if [ $FAILS -eq 0 ]; then echo "E2E MÓVIL: TODO OK"; else echo "E2E MÓVIL: $FAILS fallo(s)"; fi

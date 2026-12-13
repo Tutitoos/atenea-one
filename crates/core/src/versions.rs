@@ -33,8 +33,8 @@ impl Component {
     /// Nombre con el que cada binario imprime su línea de versión.
     fn binary(self) -> &'static str {
         match self {
-            Self::Agent => "atenea-agent",
-            Self::Cli => "atenea",
+            Self::Agent => "atenea-one-agent",
+            Self::Cli => "atenea-one",
             Self::Desktop => "atenea-desktop",
         }
     }
@@ -223,7 +223,7 @@ fn is_trusted(path: &Path) -> bool {
 fn fixed_path(component: Component) -> Option<PathBuf> {
     match component {
         Component::Agent => None,
-        Component::Cli => Some("/usr/bin/atenea".into()),
+        Component::Cli => Some("/usr/bin/atenea-one".into()),
         Component::Desktop => Some("/usr/bin/atenea-desktop".into()),
     }
 }
@@ -232,7 +232,7 @@ fn fixed_path(component: Component) -> Option<PathBuf> {
 fn fixed_path(component: Component) -> Option<PathBuf> {
     match component {
         Component::Agent => None,
-        Component::Cli => Some("/Library/Atenea/bin/atenea".into()),
+        Component::Cli => Some("/Library/Atenea/bin/atenea-one".into()),
         Component::Desktop => {
             Some("/Applications/Atenea One.app/Contents/MacOS/atenea-desktop".into())
         }
@@ -245,7 +245,7 @@ fn fixed_path(component: Component) -> Option<PathBuf> {
     let base = PathBuf::from(std::env::var_os("ProgramFiles")?).join("Atenea");
     match component {
         Component::Agent => None,
-        Component::Cli => Some(base.join("atenea.exe")),
+        Component::Cli => Some(base.join("atenea-one.exe")),
         Component::Desktop => Some(base.join("atenea-desktop.exe")),
     }
 }
@@ -340,7 +340,7 @@ mod tests {
     #[test]
     fn the_version_line_has_one_strict_shape() {
         let ok = |component, text: &str| parse_line(component, text.as_bytes());
-        let cli = ok(Component::Cli, &format!("atenea 0.1.31 ({COMMIT})\n")).unwrap();
+        let cli = ok(Component::Cli, &format!("atenea-one 0.1.31 ({COMMIT})\n")).unwrap();
         assert_eq!(
             (cli.component, cli.version.as_str(), cli.commit.as_str()),
             (Component::Cli, "0.1.31", COMMIT)
@@ -357,17 +357,18 @@ mod tests {
             "",
             "\n",
             "atenea",
-            "atenea 0.1.31",
-            "atenea 0.1.31 ()",
-            "atenea  0.1.31 (abcdef0)",
-            "atenea 0.1.31 (abcdef0) extra",
-            "atenea 0.1.31 (abcdef0)\nsegunda línea",
-            "atenea 0.1.31 (ABCDEF0)",
-            "atenea 0.1.31 (abcdef)",
-            "atenea 0.1.31 (Unknown)",
-            "atenea 0.1 31 (abcdef0)",
-            "atenea 0.1.31; id (abcdef0)",
-            "atenea-agent 0.1.31 (abcdef0)",
+            "atenea-one 0.1.31",
+            "atenea-one 0.1.31 ()",
+            "atenea-one  0.1.31 (abcdef0)",
+            "atenea-one 0.1.31 (abcdef0) extra",
+            "atenea-one 0.1.31 (abcdef0)\nsegunda línea",
+            "atenea-one 0.1.31 (ABCDEF0)",
+            "atenea-one 0.1.31 (abcdef)",
+            "atenea-one 0.1.31 (Unknown)",
+            "atenea-one 0.1 31 (abcdef0)",
+            "atenea-one 0.1.31; id (abcdef0)",
+            "atenea-one-agent 0.1.31 (abcdef0)",
+            "atenea 0.1.31 (abcdef0)",
             "atenea-desktop 0.1.31 (abcdef0)",
         ] {
             assert!(ok(Component::Cli, bad).is_none(), "{bad:?}");
@@ -376,14 +377,14 @@ mod tests {
         assert!(
             ok(
                 Component::Cli,
-                &format!("atenea {} (abcdef0)", "1".repeat(33))
+                &format!("atenea-one {} (abcdef0)", "1".repeat(33))
             )
             .is_none()
         );
         assert!(
             ok(
                 Component::Cli,
-                &format!("atenea {} (abcdef0)", "1".repeat(32))
+                &format!("atenea-one {} (abcdef0)", "1".repeat(32))
             )
             .is_some()
         );
@@ -453,7 +454,7 @@ mod tests {
         #[test]
         fn a_well_behaved_binary_is_detected_and_the_rest_are_left_out() {
             let dir = Dir::new("detect");
-            let cli = dir.script("atenea", &format!("echo 'atenea 0.1.31 ({COMMIT})'"));
+            let cli = dir.script("atenea", &format!("echo 'atenea-one 0.1.31 ({COMMIT})'"));
             let found_cli = found(&cli, Component::Cli);
             assert_eq!(found_cli.len(), 1);
             assert_eq!(found_cli[0].version, "0.1.31");
@@ -469,7 +470,7 @@ mod tests {
             assert!(found(&dir.script("vacio", "true"), Component::Cli).is_empty());
             assert!(
                 found(
-                    &dir.script("falla", "echo 'atenea 1.0.0 (abcdef0)'; exit 3"),
+                    &dir.script("falla", "echo 'atenea-one 1.0.0 (abcdef0)'; exit 3"),
                     Component::Cli
                 )
                 .is_empty()
@@ -484,7 +485,7 @@ mod tests {
             let script = dir.script(
                 "atenea",
                 &format!(
-                    "touch '{}'; echo 'atenea 0.1.31 (abcdef0)'",
+                    "touch '{}'; echo 'atenea-one 0.1.31 (abcdef0)'",
                     marker.display()
                 ),
             );
@@ -500,7 +501,7 @@ mod tests {
             let dir = Dir::new("limits");
             let long = dir.script(
                 "larga",
-                "echo 'atenea 0.1.31 (abcdef0)'; head -c 400 /dev/zero | tr '\\0' x",
+                "echo 'atenea-one 0.1.31 (abcdef0)'; head -c 400 /dev/zero | tr '\\0' x",
             );
             assert!(found(&long, Component::Cli).is_empty());
             let hang = dir.script("cuelga", "exec /bin/sleep 30");
@@ -514,7 +515,7 @@ mod tests {
             // Cierra la salida pero no termina.
             let alive = dir.script(
                 "vivo",
-                "echo 'atenea 0.1.31 (abcdef0)'; exec >&-; exec /bin/sleep 30",
+                "echo 'atenea-one 0.1.31 (abcdef0)'; exec >&-; exec /bin/sleep 30",
             );
             let started = Instant::now();
             assert!(found(&alive, Component::Cli).is_empty());
@@ -532,7 +533,7 @@ mod tests {
             // añade el propio intérprete de órdenes.
             let script = dir.script(
                 "atenea",
-                "[ \"$(/usr/bin/env | /usr/bin/wc -l)\" -le 5 ] && echo 'atenea 0.1.31 (abcdef0)'",
+                "[ \"$(/usr/bin/env | /usr/bin/wc -l)\" -le 5 ] && echo 'atenea-one 0.1.31 (abcdef0)'",
             );
             assert!(
                 std::env::vars_os().count() > 5,
@@ -569,7 +570,7 @@ mod tests {
             // La marca solo se exige a la aplicación: la CLI nunca la necesita.
             assert_eq!(
                 found(
-                    &dir.script("atenea", "echo 'atenea 0.1.31 (abcdef0)'"),
+                    &dir.script("atenea", "echo 'atenea-one 0.1.31 (abcdef0)'"),
                     Component::Cli
                 )
                 .len(),
@@ -648,7 +649,7 @@ mod tests {
         #[test]
         fn the_real_check_rejects_symlinks_and_files_the_current_user_owns() {
             let dir = Dir::new("real");
-            let script = dir.script("atenea", "echo 'atenea 0.1.31 (abcdef0)'");
+            let script = dir.script("atenea", "echo 'atenea-one 0.1.31 (abcdef0)'");
             // Un fichero de un usuario sin privilegios nunca es de confianza (salvo que la prueba corra como root).
             let root = std::fs::metadata(&script)
                 .map(|m| std::os::unix::fs::MetadataExt::uid(&m) == 0)

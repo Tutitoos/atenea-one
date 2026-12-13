@@ -12,7 +12,7 @@ description = "CLI de Atenea One: claves, emisión de configuraciones firmadas y
 workspace = true
 
 [[bin]]
-name = "atenea"
+name = "atenea-one"
 path = "src/main.rs"
 
 [dependencies]

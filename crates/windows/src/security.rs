@@ -1181,7 +1181,7 @@ mod trusted_binary_tests {
     fn a_binary_in_a_user_writable_directory_is_rejected() {
         let dir = std::env::temp_dir().join(format!("atenea-trust-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let exe = dir.join("atenea-agent.exe");
+        let exe = dir.join("atenea-one-agent.exe");
         std::fs::write(&exe, b"x").unwrap();
         let error = check_trusted_binary(&exe).unwrap_err();
         std::fs::remove_dir_all(&dir).unwrap();
@@ -1191,7 +1191,7 @@ mod trusted_binary_tests {
     #[test]
     fn relative_and_dotted_paths_are_rejected() {
         for path in [
-            r"atenea-agent.exe",
+            r"atenea-one-agent.exe",
             r"C:\Windows\..\Windows\System32\cmd.exe",
             r"\\server\share\a.exe",
         ] {

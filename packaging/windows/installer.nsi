@@ -1,10 +1,10 @@
 ; Copyright 2026 Tutitoos
 ; SPDX-License-Identifier: Apache-2.0
 ; Instalador único de Windows (ADR-023): agente, CLI, aplicación de escritorio y Wintun, por equipo (administrador). No
-; registra ningún servicio ni configura nada: cada red crea el suyo con `atenea network join/up` (ADR-017). Un servicio
+; registra ningún servicio ni configura nada: cada red crea el suyo con `atenea-one network join/up` (ADR-017). Un servicio
 ; heredado `AteneaAgent` de una instalación anterior se respeta. Las comprobaciones privilegiadas están en installer-ops.ps1.
 ;
-; Variables de compilación (/D): VERSION, VIVERSION (a.b.c.d), BINDIR (atenea.exe y atenea-agent.exe), APPBIN
+; Variables de compilación (/D): VERSION, VIVERSION (a.b.c.d), BINDIR (atenea-one.exe y atenea-one-agent.exe), APPBIN
 ; (atenea-desktop.exe), WINTUNDIR (wintun.dll y WINTUN-LICENSE.txt de get-wintun.ps1), BUILDINFO, OUTFILE.
 Unicode true
 !include "MUI2.nsh"
@@ -150,8 +150,12 @@ Section "Instalar"
     ${EndIf}
     !insertmacro Ops Prepare ""
     SetOutPath "$INSTDIR"
-    File "/oname=atenea.exe" "${BINDIR}\atenea.exe"
-    File "/oname=atenea-agent.exe" "${BINDIR}\atenea-agent.exe"
+    File "/oname=atenea-one.exe" "${BINDIR}\atenea-one.exe"
+    File "/oname=atenea-one-agent.exe" "${BINDIR}\atenea-one-agent.exe"
+    ; ADR-042, versión de transición: `atenea.exe` es el alias de la CLI (un enlace exige privilegios) y
+    ; `atenea-agent.exe` sigue siendo el binario de los servicios de red ya creados hasta que se migren.
+    File "/oname=atenea.exe" "${BINDIR}\atenea-one.exe"
+    File "/oname=atenea-agent.exe" "${BINDIR}\atenea-one-agent.exe"
     File "/oname=atenea-desktop.exe" "${APPBIN}"
     File "/oname=wintun.dll" "${WINTUNDIR}\wintun.dll"
     File "/oname=WINTUN-LICENSE.txt" "${WINTUNDIR}\WINTUN-LICENSE.txt"
@@ -211,6 +215,8 @@ Section "Uninstall"
         SetErrorLevel 2
         Abort
     ${EndIf}
+    Delete "$INSTDIR\atenea-one.exe"
+    Delete "$INSTDIR\atenea-one-agent.exe"
     Delete "$INSTDIR\atenea.exe"
     Delete "$INSTDIR\atenea-agent.exe"
     Delete "$INSTDIR\atenea-desktop.exe"

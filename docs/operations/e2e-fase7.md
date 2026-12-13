@@ -22,7 +22,7 @@ Topología: cliente `a`, segundo cliente `a2`, router de subred `r` (192.168.50.
 | Control local: un usuario sin grupo no para ni lee; el grupo del socket de estado solo lee; modos 0600 y 0660 | Correcto |
 | Una configuración sin la ruta la retira; una posterior la vuelve a instalar | Correcto |
 | Captura del puente subyacente: el contenido enviado a la VM no aparece en claro | 0 apariciones |
-| `kill -9` del cliente: sin interfaz ni rutas residuales; `kill -9` del router: la tabla nftables queda (esperado), `atenea-agent cleanup` la elimina y es idempotente; reinicio y parada limpia | Correcto |
+| `kill -9` del cliente: sin interfaz ni rutas residuales; `kill -9` del router: la tabla nftables queda (esperado), `atenea-one-agent cleanup` la elimina y es idempotente; reinicio y parada limpia | Correcto |
 
 ## Paquete y servicio (`tests/packaging`)
 
@@ -40,7 +40,7 @@ Topología: cliente `a`, segundo cliente `a2`, router de subred `r` (192.168.50.
 
 - **No se ha instalado en un Proxmox ni en una VM Proxmox real**: no hay acceso desde este entorno. El criterio del plan («acceso real a VM interna en Proxmox») queda **pendiente de tu validación**.
 - Con `systemd-resolved` real el agente se probó en el paquete instalado; en el laboratorio de subredes y el E2E del panel el DNS usa un `resolvectl` simulado (sin systemd en esos contenedores).
-- El laboratorio manual de subredes emite con `atenea issue`; el ciclo con control plane real se prueba en el E2E del panel (un router, un cliente).
+- El laboratorio manual de subredes emite con `atenea-one issue`; el ciclo con control plane real se prueba en el E2E del panel (un router, un cliente).
 - Solo IPv4/IPv6 de red privada; no hay prueba de subredes solapadas entre **dos routers** (el control plane lo rechaza con 409 y el agente lo rechaza al verificar).
 - No se probó amd64 ni otras distribuciones; el `.deb` se construyó y probó en arm64.
 - Sin revisión criptográfica externa del formato v2.

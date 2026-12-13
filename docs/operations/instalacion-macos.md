@@ -2,9 +2,9 @@
 
 macOS es **solo cliente**: consume rutas aprobadas y DNS dividido; rechaza `advertise_routes` y no instala pf, SNAT ni forwarding. La política y el protocolo son los mismos que Linux. Requiere macOS, herramientas nativas (`ifconfig`, `route`, `netstat`) y root para abrir utun/configurar red. No usa NetworkExtension ni extensiones de kernel externas.
 
-Para estar en varias redes a la vez y unirse con un código (`atenea network join`), véase [Varias redes con la CLI](redes-multiples-cli.md).
+Para estar en varias redes a la vez y unirse con un código (`atenea-one network join`), véase [Varias redes con la CLI](redes-multiples-cli.md).
 
-Desde ADR-013 fase 3, `sudo atenea network up <UUID>` genera un LaunchDaemon `one.atenea.network.<id8>` (root:wheel 0644); `down` lo deshabilita y para, y `leave` además lo retira y borra la identidad local. La etiqueta `one.atenea.agent` y su configuración heredada no se convierten ni se reutilizan. Cada instancia limpia únicamente sus resolutores marcados; los antiguos pertenecen solo a la heredada. La desinstalación conserva claves y directorios de red. La aceptación de multiinstancia (instancia heredada + dos redes) pasó en la CI de macOS en un runner desechable: **no ejecutar esos scripts en el Mac del piloto**. Más detalles en [servicios por red](redes-multiples-cli.md#servicios-por-red-y-compatibilidad).
+Desde ADR-013 fase 3, `sudo atenea-one network up <UUID>` genera un LaunchDaemon `one.atenea.network.<id8>` (root:wheel 0644); `down` lo deshabilita y para, y `leave` además lo retira y borra la identidad local. La etiqueta `one.atenea.agent` y su configuración heredada no se convierten ni se reutilizan. Cada instancia limpia únicamente sus resolutores marcados; los antiguos pertenecen solo a la heredada. La desinstalación conserva claves y directorios de red. La aceptación de multiinstancia (instancia heredada + dos redes) pasó en la CI de macOS en un runner desechable: **no ejecutar esos scripts en el Mac del piloto**. Más detalles en [servicios por red](redes-multiples-cli.md#servicios-por-red-y-compatibilidad).
 
 ## Construcción sin instalar
 
@@ -41,9 +41,9 @@ sudo installer -pkg target/macos-package/atenea-cli-*.pkg -target /
 
 Sin `/Library/Application Support/Atenea/agent.toml`, el postinstall no registra ni arranca el demonio. `RunAtLoad` es falso; `KeepAlive/PathState` solo mantiene el servicio cuando existe ese fichero. El lanzador vuelve a comprobarlo, crea `/var/run/atenea` (0700 root:wheel, o 0750 root:`status_gid` si la configuración define `status_gid`; ver más abajo) y limpia resolutores propios antes de ejecutar el agente. El plist ejecuta como root:wheel y conserva stdout/stderr en `/var/log/atenea-agent.log` (administrar rotación de logs con las herramientas del sistema). No sustituye una configuración firmada por valores de ejemplo.
 
-Los ejecutables se instalan en `/Library/Atenea/bin` (root:wheel 0755; `/etc/paths.d/atenea` lo añade al `PATH` de las shells nuevas), nunca bajo `/usr/local`: ahí el directorio puede pertenecer al usuario administrador (Homebrew en Intel) y quien pueda escribirlo sustituiría un binario que launchd ejecuta como root. El lanzador exige además, antes de ejecutar, que `/Library`, `/Library/Atenea`, `bin` y los dos ficheros pertenezcan a root y no sean escribibles por grupo ni otros (si no, termina con error y no arranca el agente). Una instalación anterior en `/usr/local/bin` no se limpia sola: eliminar `atenea`, `atenea-agent`, `atenea-uninstall.sh` y `/usr/local/libexec/atenea-launchd.sh` a mano tras actualizar.
+Los ejecutables se instalan en `/Library/Atenea/bin` (root:wheel 0755; `/etc/paths.d/atenea` lo añade al `PATH` de las shells nuevas), nunca bajo `/usr/local`: ahí el directorio puede pertenecer al usuario administrador (Homebrew en Intel) y quien pueda escribirlo sustituiría un binario que launchd ejecuta como root. El lanzador exige además, antes de ejecutar, que `/Library`, `/Library/Atenea`, `bin` y los dos ficheros pertenezcan a root y no sean escribibles por grupo ni otros (si no, termina con error y no arranca el agente). Una instalación anterior en `/usr/local/bin` no se limpia sola: eliminar `atenea`, `atenea-one-agent`, `atenea-uninstall.sh` y `/usr/local/libexec/atenea-launchd.sh` a mano tras actualizar.
 
-Crear las claves con `atenea device-init` en un directorio privado y obtener una configuración firmada vigente del administrador de red. Un TOML local orientativo (sustituir identificadores/ancla por los emitidos):
+Crear las claves con `atenea-one device-init` en un directorio privado y obtener una configuración firmada vigente del administrador de red. Un TOML local orientativo (sustituir identificadores/ancla por los emitidos):
 
 ```toml
 interface = "utun"
@@ -58,18 +58,18 @@ device_id = "22222222222222222222222222222222"
 trust_anchor = "1111111111111111111111111111111111111111111111111111111111111111"
 ```
 
-`utun` pide al kernel un índice libre; `utunN` solicita ese índice concreto y falla si está ocupado. El nombre real se utiliza para rutas, MTU y exclusión de candidatos. No usar `atenea0` en macOS. Las rutas de ficheros son ejemplos del paquete, no valores predeterminados nuevos del programa. Claves y TOML deben ser 0600 root; el directorio de configuración, 0711 root:wheel (atravesable, no listable: `atenea network list` y la aplicación leen sin root `networks/<uuid>/network.json`, que no contiene secretos; antes de v0.1.3 era 0700 y `list` sin root fallaba con «permiso denegado»). En Linux `/var/lib/atenea` es 0711 root:atenea por la misma razón (hasta la `0.1.25` era 0700 y `list` solo funcionaba como root); la aplicación sigue sin probarse en Linux.
+`utun` pide al kernel un índice libre; `utunN` solicita ese índice concreto y falla si está ocupado. El nombre real se utiliza para rutas, MTU y exclusión de candidatos. No usar `atenea0` en macOS. Las rutas de ficheros son ejemplos del paquete, no valores predeterminados nuevos del programa. Claves y TOML deben ser 0600 root; el directorio de configuración, 0711 root:wheel (atravesable, no listable: `atenea-one network list` y la aplicación leen sin root `networks/<uuid>/network.json`, que no contiene secretos; antes de v0.1.3 era 0700 y `list` sin root fallaba con «permiso denegado»). En Linux `/var/lib/atenea` es 0711 root:atenea por la misma razón (hasta la `0.1.25` era 0700 y `list` solo funcionaba como root); la aplicación sigue sin probarse en Linux.
 
 Tras colocar configuración y claves:
 
 ```sh
 sudo launchctl bootstrap system /Library/LaunchDaemons/one.atenea.agent.plist
-sudo atenea status --socket /var/run/atenea/control.sock
+sudo atenea-one status --socket /var/run/atenea/control.sock
 ```
 
 Para consultar estado sin root, configurar `status_socket` y el GID numérico `status_gid` de un grupo local autorizado: **el lanzador del servicio crea entonces `/var/run/atenea` como 0750 root:grupo** para que ese grupo pueda atravesarlo (sin `status_gid`, o con un valor no numérico, queda 0700 root:wheel; el agente nunca cambia los permisos del directorio y rechaza uno escribible por grupo u otros). Antes de este cambio el lanzador lo dejaba siempre en 0700 y había que modificarlo a mano; el efecto (estado sin root inaccesible bajo `launchd`) se dedujo al leer el lanzador y el código del agente, no se llegó a observar. **Observado después (2026-10-27) en un Mac real, con el servicio bajo `launchd`:** con `status_gid = 20` el estado se lee sin `sudo`. El análisis de `status_gid` con valores válidos y no válidos se comprobó aparte. **No está comprobado** con el paquete `.pkg` ni tras reiniciar el Mac. El socket de control sigue en 0600 y valida la identidad Unix del par; el de estado es 0660 y no acepta órdenes de control. No conceder lectura de claves al grupo. El backend reutiliza `peer_cred`, chown y persistencia privada Unix (0600 y fsync); no añade código unsafe al agente.
 
-**Migración al modelo de redes (ADR-013 §10).** La instancia heredada de esta sección se puede importar como una red más con `sudo atenea network migrate-legacy` (ver [redes múltiples](redes-multiples-cli.md#migrar-la-instalación-heredada-adr-013-10)). Tras migrar no existe `/Library/Application Support/Atenea/agent.toml`: `one.atenea.agent` queda deshabilitada, su `KeepAlive/PathState` no la relanza y `postinstall` solo la recarga si ese fichero existe. El socket `/var/run/atenea/status.sock` pasa a `/var/run/atenea/<id8>/status.sock`. **No comprobado en un Mac real** (solo pruebas unitarias y el ensayo Linux).
+**Migración al modelo de redes (ADR-013 §10).** La instancia heredada de esta sección se puede importar como una red más con `sudo atenea-one network migrate-legacy` (ver [redes múltiples](redes-multiples-cli.md#migrar-la-instalación-heredada-adr-013-10)). Tras migrar no existe `/Library/Application Support/Atenea/agent.toml`: `one.atenea.agent` queda deshabilitada, su `KeepAlive/PathState` no la relanza y `postinstall` solo la recarga si ese fichero existe. El socket `/var/run/atenea/status.sock` pasa a `/var/run/atenea/<id8>/status.sock`. **No comprobado en un Mac real** (solo pruebas unitarias y el ensayo Linux).
 
 ## Red y limpieza
 
@@ -78,10 +78,10 @@ Las direcciones se aplican con `ifconfig`, MTU firmada y alias IPv4/IPv6; IPv6 u
 El DNS se escribe exclusivamente en `/etc/resolver/<dominio>` con `nameserver IP`. No modifica DNS global, `/etc/resolv.conf` ni la ruta predeterminada. Rechaza dominio vacío, raíz `.` y nombres que no sean etiquetas DNS; nunca sobrescribe un resolutor ajeno. La primera línea `# Atenea One: resolver administrado` identifica los únicos ficheros que puede retirar. Hay una instancia de sistema de Atenea: la limpieza abarca sus resolutores propios, aunque cambie el índice utun tras una caída. Los cambios de rutas/direcciones se retiran al cerrar el descriptor; los resolutores se limpian al parar, arrancar y ejecutar:
 
 ```sh
-sudo atenea-agent cleanup --config '/Library/Application Support/Atenea/agent.toml'
+sudo atenea-one-agent cleanup --config '/Library/Application Support/Atenea/agent.toml'
 ```
 
-`cleanup` puede ejecutarse después de SIGKILL. No destruye interfaces ajenas. Para parar sin que KeepAlive lo reinicie, usar `launchctl bootout system/one.atenea.agent`; una orden `atenea down` aislada permite el reinicio de launchd mientras siga existiendo la configuración.
+`cleanup` puede ejecutarse después de SIGKILL. No destruye interfaces ajenas. Para parar sin que KeepAlive lo reinicie, usar `launchctl bootout system/one.atenea.agent`; una orden `atenea-one down` aislada permite el reinicio de launchd mientras siga existiendo la configuración.
 
 **Prioridad del servicio.** Hasta la 0.1.34 el plist de cada red llevaba `ProcessType = Background`, con el que macOS frena el agente si el equipo va cargado. Desde [ADR-030](../architecture/ADR-030-cambio-de-red-y-despertar.md) no lo lleva, y el `.pkg` quita ese valor (y solo ese) de los plists de red ya instalados antes de recargar el servicio (`normal_priority`; prueba sin privilegios en `tests/macos/test_plist_priority.py`). **Sin comprobar** con el `.pkg` real instalado sobre un Mac con redes unidas.
 
@@ -102,7 +102,7 @@ sudo atenea-agent cleanup --config '/Library/Application Support/Atenea/agent.to
 
 Instalar un `.pkg` nuevo reinicia los servicios de las redes que estaban activas (los túneles se cortan unos segundos) y no
 conecta las detenidas. **Problema conocido de la 0.1.13:** su `postinstall` fijaba `/var/run/atenea` a `0700` aunque ya existiera,
-y con eso un usuario sin privilegios dejaba de poder leer los sockets de estado: `atenea network list` y la aplicación
+y con eso un usuario sin privilegios dejaba de poder leer los sockets de estado: `atenea-one network list` y la aplicación
 enseñaban todas las redes como «detenida» aunque los agentes y los túneles siguieran en marcha. Si ocurre, se arregla con
 `sudo chmod 0755 /var/run/atenea` (o reiniciando el Mac). **Desde la versión que lleva el arreglo** el instalador solo crea ese
 directorio si falta y nunca baja los permisos de uno existente (`ensure_run_dir` en `atenea-network.sh`), y **repara el

@@ -4,7 +4,7 @@
 # E2E de versiones mixtas (dentro del contenedor, ver run-e2e-mixed.sh): como e2e-relay.sh, pero con agentes, coordinator
 # y relay de DOS versiones (la anterior en /old, compilada del tag, y la del árbol actual en /src). Para cada
 # combinación fuerza directo, relay UDP y relay TLS y comprueba integridad y ausencia de fallos de autenticación.
-# Las configuraciones firmadas las emite siempre el `atenea` actual (en producción las emite el control plane nuevo).
+# Las configuraciones firmadas las emite siempre el `atenea-one` actual (en producción las emite el control plane nuevo).
 set -uo pipefail
 
 LAB=/tmp/lab
@@ -31,17 +31,17 @@ rm -rf "$LAB"; mkdir -p "$LAB"
 NET=00112233445566778899aabbccddeeff
 VALID=240; REFRESH=20
 
-atenea root-init --out $LAB/root.key > $LAB/root.pub
+atenea-one root-init --out $LAB/root.key > $LAB/root.pub
 ROOT_PUB=$(cat $LAB/root.pub)
-atenea issuer-init --root $LAB/root.key --network-id $NET --serial 1 --valid-days 30 --out-dir $LAB/issuer > /dev/null
-for n in a b; do atenea device-init --dir $LAB/$n > $LAB/$n.info; done
+atenea-one issuer-init --root $LAB/root.key --network-id $NET --serial 1 --valid-days 30 --out-dir $LAB/issuer > /dev/null
+for n in a b; do atenea-one device-init --dir $LAB/$n > $LAB/$n.info; done
 devid() { sed -n 's/^device_id=//p' $LAB/$1.info; }
 bash tests/network-lab/nat/gen-certs.sh $LAB/certs > /dev/null
 
 # Clave de firma de tokens (solo en el coordinator) y su pública para el relay
 ( umask 077; head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > $LAB/relay-signing.hex )
 export ATENEA_COORD_RELAY_SIGNING_KEY_FILE=$LAB/relay-signing.hex
-RELAY_PUB=$(atenea-coordinator --print-relay-key)
+RELAY_PUB=$(atenea-one-coordinator --print-relay-key)
 # Audiencia creada con el material del laboratorio, nunca en start_services.
 RELAY_ID=$(python3 -c 'import secrets; value = secrets.token_hex(16); assert int(value, 16) != 0; print(value)')
 printf '%s\n' "$RELAY_ID" > "$LAB/relay-id"
@@ -61,7 +61,7 @@ src = "any"
 dst = "any"
 EOF
 }
-issue() { atenea issue --issuer-key $LAB/issuer/issuer.key --issuer-cert $LAB/issuer/issuer.cert --spec $LAB/$1.spec.toml --out $LAB/$1.cfg 2>/dev/null; }
+issue() { atenea-one issue --issuer-key $LAB/issuer/issuer.key --issuer-cert $LAB/issuer/issuer.cert --spec $LAB/$1.spec.toml --out $LAB/$1.cfg 2>/dev/null; }
 spec a 1 b 2; spec b 2 a 1
 
 agentcfg() {
@@ -174,9 +174,9 @@ case_run() {  # case_run <etiqueta> <agente A> <agente B> <coordinator> <relay>
   stop_services
 }
 
-case_run "A anterior, B nueva, coordinator y relay nuevos" $OLD/atenea $NEW/atenea $NEW/atenea-coordinator $NEW/atenea-relay
-case_run "A nueva, B anterior, coordinator y relay anteriores" $NEW/atenea $OLD/atenea $OLD/atenea-coordinator $OLD/atenea-relay
-case_run "A y B anteriores, coordinator y relay nuevos" $OLD/atenea $OLD/atenea $NEW/atenea-coordinator $NEW/atenea-relay
+case_run "A anterior, B nueva, coordinator y relay nuevos" $OLD/atenea $NEW/atenea-one $NEW/atenea-one-coordinator $NEW/atenea-one-relay
+case_run "A nueva, B anterior, coordinator y relay anteriores" $NEW/atenea-one $OLD/atenea $OLD/atenea-coordinator $OLD/atenea-relay
+case_run "A y B anteriores, coordinator y relay nuevos" $OLD/atenea $OLD/atenea $NEW/atenea-one-coordinator $NEW/atenea-one-relay
 
 echo
 if [ $FAILS -eq 0 ]; then echo "E2E VERSIONES MIXTAS: TODO OK"; else echo "E2E VERSIONES MIXTAS: $FAILS fallo(s)"; fi

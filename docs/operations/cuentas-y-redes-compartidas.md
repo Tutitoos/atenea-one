@@ -18,7 +18,7 @@ Los datos de las cuentas viven en el servidor, en la misma base PostgreSQL que e
 
 ## Crear una red (modo gestionado)
 
-[ADR-029](../architecture/ADR-029-redes-gestionadas-por-el-servidor.md). En Organización → Crear red solo se escribe un **nombre**. El servidor genera la clave raíz de la red, firma el certificado de emisor (30 días) y lo renueva solo cuando le queda un tercio; asigna los rangos (el primer `/24` libre de `10.64.0.0/10` y un `/64` ULA). En «Resumen», «Añadir un equipo» genera un único comando, `sudo atenea network join '<código>' --up`, con un token de una hora que aprueba solo; el equipo crea sus claves en local. «Permitir todo entre equipos» crea en un clic la política de cualquiera a cualquiera (sin políticas no hay tráfico entre equipos).
+[ADR-029](../architecture/ADR-029-redes-gestionadas-por-el-servidor.md). En Organización → Crear red solo se escribe un **nombre**. El servidor genera la clave raíz de la red, firma el certificado de emisor (30 días) y lo renueva solo cuando le queda un tercio; asigna los rangos (el primer `/24` libre de `10.64.0.0/10` y un `/64` ULA). En «Resumen», «Añadir un equipo» genera un único comando, `sudo atenea-one network join '<código>' --up`, con un token de una hora que aprueba solo; el equipo crea sus claves en local. «Permitir todo entre equipos» crea en un clic la política de cualquiera a cualquiera (sin políticas no hay tráfico entre equipos).
 
 **Quien controle el servidor puede emitir por cualquier red gestionada.** Es el coste de lo automático (como en ZeroTier y Tailscale). La raíz va cifrada en la base con una clave de envoltura que **no** está en la base ni en sus copias.
 
@@ -44,7 +44,7 @@ Resella **todas** las raíces gestionadas con una clave nueva, en una sola trans
 
 1. Guardar la copia de la base y de las claves (`keys-backup.sh`). Esa copia sigue cifrada con la clave vieja: se conserva junto a ella mientras se pueda volver atrás.
 2. Generar la clave nueva en un fichero 0400 o 0600: `openssl rand -hex 32 > wrap.key.new`.
-3. Simulacro, con el servicio aún en marcha (no escribe nada): `atenea-control-plane rotate-wrap-key --old wrap.key --new wrap.key.new --dry-run`. Con Compose, `docker compose run --rm` con los dos ficheros montados y las mismas variables de base de datos que el servicio.
+3. Simulacro, con el servicio aún en marcha (no escribe nada): `atenea-one-control-plane rotate-wrap-key --old wrap.key --new wrap.key.new --dry-run`. Con Compose, `docker compose run --rm` con los dos ficheros montados y las mismas variables de base de datos que el servicio.
 4. Parar el control plane.
 5. Repetir el comando sin `--dry-run`. Imprime cuántas raíces selló; si falla, no cambia nada y se puede reintentar.
 6. Sustituir `wrap.key` por la clave nueva (y en el fichero de secretos cifrado y en la copia de claves) y arrancar el control plane.
@@ -55,12 +55,12 @@ No arrancar con la clave vieja tras rotar: las raíces ya no abren con ella, no 
 
 Para quien no quiera que el servidor pueda emitir por su red. El panel lo ofrece en «Avanzado» del diálogo Crear red (Organización → Crear red):
 
-1. En el equipo del usuario: `atenea root-init --out raiz-offline`. Imprime la clave pública (64 caracteres) y guarda la privada en `raiz-offline`.
+1. En el equipo del usuario: `atenea-one root-init --out raiz-offline`. Imprime la clave pública (64 caracteres) y guarda la privada en `raiz-offline`.
 2. Esa clave pública va en el campo «Ancla pública raíz». Solo ella viaja al servidor.
 3. Tras crear la red, «DNS y certificado» muestra la clave pública del emisor del servidor y el comando con el identificador de la red ya relleno:
 
    ```sh
-   atenea issuer-cert --root raiz-offline --issuer-pub <clave del emisor> \
+   atenea-one issuer-cert --root raiz-offline --issuer-pub <clave del emisor> \
      --network-id <id sin guiones> --serial 1 --valid-days 30 --out issuer.cert
    ```
 
@@ -69,7 +69,7 @@ Para quien no quiera que el servidor pueda emitir por su red. El panel lo ofrece
 
 **Si se pierde la raíz no hay recuperación** (ADR-005): al caducar el certificado la red deja de emitir configuraciones y hay que reincorporar cada dispositivo con una raíz nueva. El panel lo avisa al crear la red.
 
-`atenea issuer-cert` admite `--issuer-key <fichero>` (quien tiene la semilla del emisor) o `--issuer-pub <hex>` (la clave pública que muestra el panel); se pasa uno solo.
+`atenea-one issuer-cert` admite `--issuer-key <fichero>` (quien tiene la semilla del emisor) o `--issuer-pub <hex>` (la clave pública que muestra el panel); se pasa uno solo.
 
 ## Invitar a otra cuenta
 

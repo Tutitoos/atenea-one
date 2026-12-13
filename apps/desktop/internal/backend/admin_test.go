@@ -19,7 +19,7 @@ const (
 )
 
 func TestAdminScriptsAreTheExactClosedCommands(t *testing.T) {
-	cli := "/usr/local/bin/atenea"
+	cli := "/usr/local/bin/atenea-one"
 	for _, tc := range []struct {
 		op   AdminOp
 		p    AdminParams
@@ -43,7 +43,7 @@ func TestAdminScriptsAreTheExactClosedCommands(t *testing.T) {
 }
 
 func TestAdminScriptRejectsAnythingOutsideTheClosedAlphabets(t *testing.T) {
-	cli := "/usr/local/bin/atenea"
+	cli := "/usr/local/bin/atenea-one"
 	bad := []struct {
 		name string
 		op   AdminOp
@@ -82,7 +82,7 @@ func TestAdminScriptRejectsAnythingOutsideTheClosedAlphabets(t *testing.T) {
 			t.Errorf("%s aceptado: %q", tc.name, got)
 		}
 	}
-	if _, err := AdminScript("/usr/bin/atenea; id", AdminApprove, testID, AdminParams{Fingerprint: adminFP}); err == nil {
+	if _, err := AdminScript("/usr/bin/atenea-one; id", AdminApprove, testID, AdminParams{Fingerprint: adminFP}); err == nil {
 		t.Error("una ruta de CLI con metacaracteres debía rechazarse")
 	}
 	for _, op := range []string{"", "join", "policy", "approve --all", "JOIN-CODE"} {

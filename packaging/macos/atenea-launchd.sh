@@ -14,7 +14,7 @@ bin=/Library/Atenea/bin
 
 # El agente corre como root: toda la ruta hasta el binario debe ser de root y sin escritura de
 # grupo/otros (renombrar dentro de un directorio ajeno basta para sustituir el ejecutable).
-for path in /Library /Library/Atenea "$bin" "$bin/atenea-agent" "$bin/atenea-launchd.sh"; do
+for path in /Library /Library/Atenea "$bin" "$bin/atenea-one-agent" "$bin/atenea-launchd.sh"; do
     set -- $(/usr/bin/stat -L -f '%u %Sp' "$path")
     case "$1 $2" in
     '0 '?????-??-*) ;;
@@ -45,5 +45,5 @@ case "$gid" in
 '' | *[!0-9]*) install -d -o root -g wheel -m 0700 "$runtime" ;;
 *) install -d -o root -g "$gid" -m 0750 "$runtime" ;;
 esac
-"$bin/atenea-agent" cleanup --config "$config"
-exec "$bin/atenea-agent" run --config "$config"
+"$bin/atenea-one-agent" cleanup --config "$config"
+exec "$bin/atenea-one-agent" run --config "$config"

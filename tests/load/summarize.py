@@ -56,9 +56,9 @@ def handshake(directory):
     for row in read(directory/'handshake.jsonl'):
         versions=[r for r in metadata if r['wall_unix']<=row['wall_unix']]
         if not versions:continue
-        row['agent_sha256']=versions[-1]['binaries']['atenea-agent']['sha256']
+        row['agent_sha256']=versions[-1]['binaries']['atenea-one-agent']['sha256']
         if row['kind']=='handshake-flood' and 'timings' in row:
-            agents=[r for r in row['resources'].values() if r['name']=='atenea-agent' and 'cpu_s' in r]
+            agents=[r for r in row['resources'].values() if r['name']=='atenea-one-agen' and 'cpu_s' in r]
             row['responder']=max(agents,key=lambda r:r['cpu_s'])
             last=row
         elif row['kind']=='handshake-retry-audit':

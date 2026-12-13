@@ -9,7 +9,7 @@ use std::process::Command;
 #[test]
 fn directorio_de_redes_por_variable_nueva_o_antigua() {
     let list = |vars: &[(&str, &Path)]| {
-        let mut cmd = Command::new(env!("CARGO_BIN_EXE_atenea"));
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_atenea-one"));
         cmd.args(["network", "list", "--json"])
             .env_remove("ATENEA_ONE_NETWORKS_DIR")
             .env_remove("ATENEA_NETWORKS_DIR");

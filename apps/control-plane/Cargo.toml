@@ -11,11 +11,6 @@ description = "Control plane de Atenea One"
 [lints]
 workspace = true
 
-# El binario instalado conserva su nombre hasta la fase 4 del cambio renombrar-a-atenea-one.
-[[bin]]
-name = "atenea-control-plane"
-path = "src/main.rs"
-
 [dependencies]
 argon2 = "0.6"
 atenea-one-observability.workspace = true

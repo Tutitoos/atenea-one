@@ -15,7 +15,7 @@ hours = float(sys.argv[2])
 assert mode in ('tunnel', 'handshake', 'relay', 'soak')
 assert 0 < hours <= 168
 metadata = dict(kind='metadata',scenario=mode,wall_unix=time.time(),kernel=list(os.uname()),binaries={})
-for binary in ('atenea','atenea-agent','atenea-coordinator','atenea-relay'):
+for binary in ('atenea-one','atenea-one-agent','atenea-one-coordinator','atenea-one-relay'):
     executable = Path('/cache/target/release') / binary
     if (Path('/load-bin')/binary).exists():
         executable=Path('/load-bin')/binary
@@ -27,7 +27,7 @@ with Path('/results/metadata.jsonl').open('a') as stream:
     stream.write(json.dumps(metadata)+'\n')
 source = Path('tests/network-lab/nat/e2e-relay.sh').read_text()
 prefix = source.split('# ---------------------------------------------------------------- home: caminos forzados')[0]
-prefix = prefix.replace('cargo build --release --locked -q 2>&1 | tail -3', 'test -x /cache/target/release/atenea-agent')
+prefix = prefix.replace('cargo build --release --locked -q 2>&1 | tail -3', 'test -x /cache/target/release/atenea-one-agent')
 prefix = prefix.replace('export PATH=$CARGO_TARGET_DIR/release:$PATH','export PATH=/load-bin:$CARGO_TARGET_DIR/release:$PATH')
 if mode == 'handshake':
     prefix = prefix.replace('VALID=240; REFRESH=20','VALID=3600; REFRESH=20')

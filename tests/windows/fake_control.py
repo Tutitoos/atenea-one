@@ -1,6 +1,6 @@
 # Copyright 2026 Tutitoos
 # SPDX-License-Identifier: Apache-2.0
-"""Control plane mínimo y SINTÉTICO para `atenea network join/leave` en el runner de CI.
+"""Control plane mínimo y SINTÉTICO para `atenea-one network join/leave` en el runner de CI.
 
 Acepta el enrolamiento (201) y la revocación (200) sin validar firmas ni tokens, y apunta cada petición en un
 fichero para que la prueba compruebe lo que llegó. No es un servidor real: no emite configuraciones.

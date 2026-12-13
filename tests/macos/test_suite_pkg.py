@@ -31,7 +31,7 @@ class SuitePackage(unittest.TestCase):
         cls.tmp = Path(tempfile.mkdtemp())
         bins = cls.tmp / 'bins'
         bins.mkdir()
-        for name in ('atenea', 'atenea-agent'):
+        for name in ('atenea-one', 'atenea-one-agent'):
             (bins / name).write_text('#!/bin/sh\nexit 0\n')
             (bins / name).chmod(0o755)
         env = {**os.environ, 'ATENEA_ONE_BIN_DIR': str(bins), 'ATENEA_ONE_VERSION': VERSION}
@@ -71,7 +71,7 @@ class SuitePackage(unittest.TestCase):
         info = (expanded / 'desktop.pkg/PackageInfo').read_text()
         self.assertIn('install-location="/Applications"', info)
         self.assertIn('relocatable="false"', info)  # si no, el instalador «actualizaría» una copia de la carpeta del usuario
-        for component, wanted in (('desktop.pkg', 'Atenea One.app'), ('client.pkg', 'Library/Atenea/bin/atenea')):
+        for component, wanted in (('desktop.pkg', 'Atenea One.app'), ('client.pkg', 'Library/Atenea/bin/atenea-one')):
             bom = run('lsbom', str(expanded / component / 'Bom')).stdout.splitlines()
             owned = [line.split('\t') for line in bom if line.startswith(f'./{wanted}')]
             self.assertTrue(owned, wanted)

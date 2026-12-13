@@ -37,14 +37,14 @@ setup)
   rm -rf "$LAB"; mkdir -p "$LAB"
   topo_setup home || exit 1
   ip addr add $CP_IP/24 dev nl-public
-  atenea root-init --out $LAB/root.key > $LAB/root.pub
+  atenea-one root-init --out $LAB/root.key > $LAB/root.pub
   ROOT_PUB=$(cat $LAB/root.pub)
   bash "$ROOT/tests/network-lab/nat/gen-certs.sh" $LAB/certs > /dev/null || exit 1
   ( umask 077; head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > $LAB/relay-signing.hex
     head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > $LAB/issuer.key
     head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > $LAB/wrap.key
     python3 -c 'import secrets; print(secrets.token_hex(24))' > $LAB/anchors-token )
-  RELAY_PUB=$(ATENEA_COORD_RELAY_SIGNING_KEY_FILE=$LAB/relay-signing.hex atenea-coordinator --print-relay-key)
+  RELAY_PUB=$(ATENEA_COORD_RELAY_SIGNING_KEY_FILE=$LAB/relay-signing.hex atenea-one-coordinator --print-relay-key)
   RELAY_ID=$(python3 -c 'import secrets; value = secrets.token_hex(16); assert int(value, 16) != 0; print(value)')
   printf '%s\n' "$RELAY_ID" > "$LAB/relay-id"
 
@@ -61,9 +61,9 @@ setup)
   # Redes gestionadas (las que crea el panel): clave de envoltura y lectura interna de anclas para el coordinator.
   export ATENEA_CP_ROOT_WRAP_KEY_FILE=$LAB/wrap.key
   export ATENEA_CP_INTERNAL_LISTEN=$CP_IP:8083 ATENEA_CP_INTERNAL_SECRET_FILE=$LAB/anchors-token
-  ATENEA_CP_DATABASE_URL=$ADMIN_URL ATENEA_CP_APPLICATION_ROLE=atenea_app atenea-control-plane --migrate > $LAB/migrate.log 2>&1 || { cat $LAB/migrate.log; exit 1; }
+  ATENEA_CP_DATABASE_URL=$ADMIN_URL ATENEA_CP_APPLICATION_ROLE=atenea_app atenea-one-control-plane --migrate > $LAB/migrate.log 2>&1 || { cat $LAB/migrate.log; exit 1; }
   ATENEA_CP_DATABASE_URL=postgres://atenea_app:app-pass@postgres/atenea \
-    setsid nohup atenea-control-plane > $LAB/cp.log 2>&1 &
+    setsid nohup atenea-one-control-plane > $LAB/cp.log 2>&1 &
 
   # Coordinator, relay, web falso y HAProxy en inet. Ancla fija de la raíz offline y, además, las de las redes
   # gestionadas, que no se conocen de antemano: las lee del control plane (ADR-018 § 3.4).
@@ -73,12 +73,12 @@ setup)
   ATENEA_COORD_LISTEN="[::]:8081" ATENEA_COORD_STUN_BIND="::" ATENEA_COORD_ANCHORS="[\"$ROOT_PUB\"]" \
     ATENEA_COORD_RELAY_SIGNING_KEY_FILE=$LAB/relay-signing.hex \
     ATENEA_COORD_RELAYS="[{\"relay_id\":\"$RELAY_ID\",\"name\":\"lab\",\"udp\":\"198.51.100.10:443\",\"tls\":\"198.51.100.10:443\",\"tls_name\":\"relay.atenea.one\"}]" \
-    setsid nohup ip netns exec inet atenea-coordinator > $LAB/coord.log 2>&1 &
+    setsid nohup ip netns exec inet atenea-one-coordinator > $LAB/coord.log 2>&1 &
   ATENEA_RELAY_ID="$RELAY_ID" ATENEA_RELAY_UDP_LISTEN=0.0.0.0:443 ATENEA_RELAY_TCP_LISTEN=127.0.0.1:8443 \
     ATENEA_RELAY_COORDINATOR_KEYS="[\"$RELAY_PUB\"]" \
     ATENEA_RELAY_TLS_CERT_FILE=$LAB/certs/relay.pem ATENEA_RELAY_TLS_KEY_FILE=$LAB/certs/relay.key \
     ATENEA_RELAY_PROXY_PROTOCOL=true ATENEA_RELAY_STATUS_SOCKET=$LAB/relay.sock \
-    setsid nohup ip netns exec inet atenea-relay > $LAB/relay.log 2>&1 &
+    setsid nohup ip netns exec inet atenea-one-relay > $LAB/relay.log 2>&1 &
   setsid nohup ip netns exec inet python3 "$ROOT/tests/network-lab/nat/fake-web.py" 8082 > /dev/null 2>&1 &
   sleep 1
   start_haproxy 8443 8082 || exit 1
@@ -116,19 +116,19 @@ SH
 issuer-cert)
   # Cada spec firma su propia red; la CLI no sobrescribe certificados.
   rm -f "$LAB/issuer.cert"
-  atenea issuer-cert --root $LAB/root.key --issuer-key $LAB/issuer.key --network-id "${1//-/}" --serial 1 --valid-days 30 --out $LAB/issuer.cert
+  atenea-one issuer-cert --root $LAB/root.key --issuer-key $LAB/issuer.key --network-id "${1//-/}" --serial 1 --valid-days 30 --out $LAB/issuer.cert
   ;;
 device-init)
-  atenea device-init --dir $LAB/$1 > $LAB/$1.info && cat $LAB/$1.info
+  atenea-one device-init --dir $LAB/$1 > $LAB/$1.info && cat $LAB/$1.info
   ;;
 enroll)
-  atenea enroll --url "$2" --token "$3" --dir $LAB/$1 --name "host-$1" --insecure-http
+  atenea-one enroll --url "$2" --token "$3" --dir $LAB/$1 --name "host-$1" --insecure-http
   ;;
 start-agent)
   n=$1
   advertise=()
   if [[ "$n" == r ]]; then advertise=(--advertise-route 192.168.50.0/24); fi
-  atenea agent-config --join "$2" --dir $LAB/$n --out $LAB/$n.toml --state-dir $LAB/$n.state --config-file $LAB/$n.cfg --ipc-socket $LAB/$n.sock --insecure-http "${advertise[@]}" >/dev/null || exit 1
+  atenea-one agent-config --join "$2" --dir $LAB/$n --out $LAB/$n.toml --state-dir $LAB/$n.state --config-file $LAB/$n.cfg --ipc-socket $LAB/$n.sock --insecure-http "${advertise[@]}" >/dev/null || exit 1
   {
     echo "interval_secs = 10"
     printf '\n[coordinator]\nurl = "http://198.51.100.10:8081"\ninsecure_http = true\nstun = ["198.51.100.10:3478", "198.51.100.10:3479"]\nrelay_ca_file = "%s/certs/ca.pem"\n' "$LAB"
@@ -136,7 +136,7 @@ start-agent)
   if [[ "$n" == r || "$n" == c ]]; then
     export ATENEA_ONE_RESOLVECTL="$LAB/dns-bin/$n/resolvectl"
   fi
-  ip netns exec $n atenea up --config $LAB/$n.toml --log $LAB/$n.log
+  ip netns exec $n atenea-one up --config $LAB/$n.toml --log $LAB/$n.log
   ;;
 field)
   python3 "$TOOLS" field "$LAB/$1.sock" "$2"

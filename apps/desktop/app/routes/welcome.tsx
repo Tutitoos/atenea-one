@@ -121,7 +121,7 @@ export default function Welcome() {
           <p>Un administrador debe aprobar este equipo. Dile esta huella del dispositivo para que la compare por otro canal:</p>
           {joined.fingerprint
             ? <p className="mt-2"><span className="select-text font-mono">{joined.fingerprint}</span><CopyButton value={joined.fingerprint} label="huella del dispositivo" /></p>
-            : <p className="mt-2 text-gray-400">El cliente no ha devuelto la huella; consúltala con <code>atenea network list</code>.</p>}
+            : <p className="mt-2 text-gray-400">El cliente no ha devuelto la huella; consúltala con <code>atenea-one network list</code>.</p>}
           <p role="status" className="mt-2 text-gray-400">Estado: {joinedNet ? stateText[joinedNet.state] : 'enviada la solicitud'}. Se actualiza solo.</p>
           <div className="mt-3 flex items-center gap-2">
             <button type="button" className={button} disabled={panel.isPending} onClick={() => panel.mutate(joined.networkId)}>Abrir en el panel</button>

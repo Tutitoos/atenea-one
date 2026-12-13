@@ -40,7 +40,7 @@ docker run --rm --pull never --network none \
         cargo build --offline --locked --release -p atenea-one-cli -p atenea-one-agent -p atenea-one-control-plane -p atenea-one-coordinator -p atenea-one-relay
         # Sin red no están en caché las dependencias solo de Windows (windows-service): se limita a la plataforma del ensayo.
         cargo metadata --offline --locked --format-version 1 --filter-platform "$(rustc -vV | awk "/^host:/ {print \$2}")" > /out/cargo-metadata.json
-        for name in atenea atenea-agent atenea-control-plane atenea-coordinator atenea-relay; do
+        for name in atenea-one atenea-one-agent atenea-one-control-plane atenea-one-coordinator atenea-one-relay; do
             output=$(/cache/target/release/$name --version)
             [ "$output" = "$name $ATENEA_ONE_VERSION ($ATENEA_ONE_BUILD_COMMIT)" ]
             printf "%s\n" "$output"
@@ -54,8 +54,8 @@ out = pathlib.Path(__import__('sys').argv[1])
 (out / 'BUILD-INFO.json').write_text(json.dumps({'version': os.environ['ATENEA_ONE_VERSION'], 'commit': os.environ['ATENEA_ONE_BUILD_COMMIT'], 'toolchain': (out / 'toolchain.txt').read_text().strip()}, sort_keys=True) + '\n')
 PY
 mkdir "$work/bin"
-cp "$dist/atenea-linux" "$work/bin/atenea"
-cp "$dist/atenea-agent-linux" "$work/bin/atenea-agent"
+cp "$dist/atenea-one-linux" "$work/bin/atenea-one"
+cp "$dist/atenea-one-agent-linux" "$work/bin/atenea-one-agent"
 # dpkg viene de la imagen de infraestructura ya instalada.
 docker run --rm --pull never --network none --entrypoint bash \
     -v "$root:/src:ro" -v "$work/bin:/bins:ro" -v "$dist:/out" \
@@ -68,17 +68,17 @@ for service in control-plane coordinator relay; do
     ref="atenea-one-release-$service:local-$$"
     refs+=("$ref")
     mkdir "$work/$service"
-    cp "$dist/atenea-$service-linux" "$work/$service/atenea-$service"
-    if [ "$service" != relay ]; then cp "$dist/atenea-linux" "$work/$service/atenea"; fi
+    cp "$dist/atenea-one-$service-linux" "$work/$service/atenea-one-$service"
+    if [ "$service" != relay ]; then cp "$dist/atenea-one-linux" "$work/$service/atenea-one"; fi
     # Conserva el runtime y el panel existentes; solo sustituye binarios e identidad.
     cat > "$work/$service/Dockerfile" <<EOF
 FROM atenea-one/$service:local
 LABEL org.opencontainers.image.revision=$ATENEA_ONE_BUILD_COMMIT
-COPY atenea-$service /usr/local/bin/atenea-$service
+COPY atenea-one-$service /usr/local/bin/atenea-one-$service
 EOF
-    if [ "$service" != relay ]; then echo 'COPY atenea /usr/local/bin/atenea' >> "$work/$service/Dockerfile"; fi
+    if [ "$service" != relay ]; then echo 'COPY atenea-one /usr/local/bin/atenea-one' >> "$work/$service/Dockerfile"; fi
     docker build --pull=false --network none -t "$ref" "$work/$service"
-    [ "$(docker run --rm --pull never --network none "$ref" --version)" = "atenea-$service $ATENEA_ONE_VERSION ($ATENEA_ONE_BUILD_COMMIT)" ]
+    [ "$(docker run --rm --pull never --network none "$ref" --version)" = "atenea-one-$service $ATENEA_ONE_VERSION ($ATENEA_ONE_BUILD_COMMIT)" ]
     image_args+=("$service=$ref")
 done
 # postgres-backup se reconstruye sin red sobre la imagen local ya instalada (apt necesita red): solo cambia la identidad.

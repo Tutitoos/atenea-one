@@ -1,6 +1,6 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
-//! Lo que `atenea network` comparte entre Unix y Windows: metadatos públicos de una red, resolución por
+//! Lo que `atenea-one network` comparte entre Unix y Windows: metadatos públicos de una red, resolución por
 //! prefijo o nombre, confirmación interactiva y el examen de un código de unión (sin disco ni red).
 use crate::network_service::Service;
 use atenea_one_enroll::{CodeInfo, code_info};
@@ -58,7 +58,7 @@ pub fn resolve<'a>(metas: &'a [Meta], query: &str) -> Result<&'a Meta, String> {
     match found.as_slice() {
         [m] => Ok(m),
         [] => Err(format!(
-            "ninguna red coincide con «{query}» (usa `atenea network list`)"
+            "ninguna red coincide con «{query}» (usa `atenea-one network list`)"
         )),
         many => Err(format!(
             "«{query}» es ambiguo; candidatas:\n{}",

@@ -74,8 +74,8 @@ if __name__ == '__main__' and sys.argv[1:] == ['--pipe-sddl']:
 
 REPO = Path(__file__).resolve().parents[2]
 BIN = Path(os.environ['ProgramFiles']) / 'Atenea'
-CLI = BIN / 'atenea.exe'
-AGENT = BIN / 'atenea-agent.exe'
+CLI = BIN / 'atenea-one.exe'
+AGENT = BIN / 'atenea-one-agent.exe'
 DATA = Path(os.environ['ProgramData']) / 'Atenea'
 CONTROL = r'\\.\pipe\atenea-control'
 STATUS = r'\\.\pipe\atenea-status'

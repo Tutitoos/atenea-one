@@ -20,12 +20,12 @@ def run():
     # Proceso propio: cuotas por defecto, tabla reducida SOLO para regresión de recuperación F1.
     relay_id=(LAB/'relay-id').read_text().strip()
     seed=(LAB/'relay-signing.hex').read_text().strip()
-    public=command('atenea-coordinator','--print-relay-key').strip()
+    public=command('atenea-one-coordinator','--print-relay-key').strip()
     env=os.environ|dict(ATENEA_RELAY_ID=relay_id,ATENEA_RELAY_UDP_LISTEN='[::]:444',ATENEA_RELAY_TCP_LISTEN='127.0.0.1:8444',
         ATENEA_RELAY_COORDINATOR_KEYS=json.dumps([public]),ATENEA_RELAY_TLS_CERT_FILE=str(LAB/'certs/relay.pem'),
         ATENEA_RELAY_TLS_KEY_FILE=str(LAB/'certs/relay.key'),ATENEA_RELAY_STATUS_SOCKET=str(LAB/'capacity.sock'),ATENEA_RELAY_METRICS_LISTEN='127.0.0.1:9104',ATENEA_RELAY_MAX_RATE_ENTRIES='65536')
     log=(LAB/'capacity.log').open('w')
-    relay=subprocess.Popen(['atenea-relay'],env=env,stdout=log,stderr=subprocess.STDOUT)
+    relay=subprocess.Popen(['atenea-one-relay'],env=env,stdout=log,stderr=subprocess.STDOUT)
     signer=subprocess.Popen(['atenea-one-load-sign','raw-sign'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
     def sign(key,message):
         signer.stdin.write(key+'\t'+message.hex()+'\n');signer.stdin.flush()

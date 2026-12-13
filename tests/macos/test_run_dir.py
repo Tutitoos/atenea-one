@@ -3,7 +3,7 @@
 """El .pkg no debe cambiar los permisos de /var/run/atenea al actualizar.
 
 La v0.1.13 hacía `install -d -m 0700 /var/run/atenea` incondicionalmente: con las redes unidas ya en marcha, los usuarios
-sin privilegios perdían el acceso a sus sockets de estado y `atenea network list` y la aplicación enseñaban todas las redes
+sin privilegios perdían el acceso a sus sockets de estado y `atenea-one network list` y la aplicación enseñaban todas las redes
 como «detenida» hasta reiniciar. Aquí se prueba, sin privilegios y sobre un directorio temporal, la función real del
 instalador (`ensure_run_dir`, en atenea-network.sh)."""
 import grp
