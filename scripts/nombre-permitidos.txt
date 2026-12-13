@@ -1,0 +1,38 @@
+# Copyright 2026 Tutitoos
+# SPDX-License-Identifier: Apache-2.0
+# Nombres `atenea` que se quedan (ADR-042 §7) y rutas que la guardia no mira. Lo lee scripts/check-nombre.py.
+# `token <texto>`: se borra del fichero antes de contar. `ruta <prefijo>`: ficheros que no se cuentan.
+# Cada entrada nueva lleva encima su motivo.
+
+# Dominio inverso: launchd, recibo de pkgutil, escritorio y móviles siguen el dominio, no el nombre técnico.
+token one.atenea.
+# Protocolo y formatos publicados: cambiarlos rompe clientes, firmas o releases verificadas.
+token atenea-relay/2
+token atenea:commit
+token atenea:target
+token atenea-audit-snapshot/1
+# Datos del servidor: renombrarlos exige ventana, ALTER y copia completa nueva (ADR-042 §7).
+token atenea_app
+token stanza=atenea
+token atenea_pgdata
+token atenea_caddy-data
+token atenea_atenea-state
+# Móvil: fuera de este cambio; se renombra en el cambio de identificadores móviles.
+token @atenea/mobile
+token atenea-mobile
+token atenea_mobile
+ruta apps/android/
+ruta apps/ios/
+ruta apps/mobile/
+ruta crates/mobile/
+
+# Histórico: conserva los nombres de su época.
+ruta docs/superpowers/
+ruta openspec/changes/archive/
+ruta docs/operations/v0.
+# Describen el cambio de nombre y por fuerza citan los anteriores.
+ruta docs/architecture/ADR-042-nombre-tecnico-atenea-one.md
+ruta openspec/changes/renombrar-a-atenea-one/
+ruta scripts/check-nombre.py
+ruta scripts/nombre-
+ruta tests/ci/nombre.sh
