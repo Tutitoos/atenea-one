@@ -36,7 +36,7 @@ func CLIPath() string {
 	}
 	switch runtime.GOOS {
 	case "darwin":
-		return "/Library/Atenea/bin/atenea-one"
+		return "/Library/Atenea One/bin/atenea-one"
 	case "windows":
 		return windowsCLIPath()
 	}
@@ -49,9 +49,9 @@ func RunDir() string {
 		return p
 	}
 	if runtime.GOOS == "darwin" {
-		return "/var/run/atenea"
+		return "/var/run/atenea-one"
 	}
-	return "/run/atenea"
+	return "/run/atenea-one"
 }
 
 // ClientInfo es lo único que la interfaz sabe del cliente instalado (ADR-021): el sistema, si la aplicación puede

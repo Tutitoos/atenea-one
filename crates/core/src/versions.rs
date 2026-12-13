@@ -232,7 +232,7 @@ fn fixed_path(component: Component) -> Option<PathBuf> {
 fn fixed_path(component: Component) -> Option<PathBuf> {
     match component {
         Component::Agent => None,
-        Component::Cli => Some("/Library/Atenea/bin/atenea-one".into()),
+        Component::Cli => Some("/Library/Atenea One/bin/atenea-one".into()),
         Component::Desktop => {
             Some("/Applications/Atenea One.app/Contents/MacOS/atenea-desktop".into())
         }

@@ -71,7 +71,7 @@ class SuitePackage(unittest.TestCase):
         info = (expanded / 'desktop.pkg/PackageInfo').read_text()
         self.assertIn('install-location="/Applications"', info)
         self.assertIn('relocatable="false"', info)  # si no, el instalador «actualizaría» una copia de la carpeta del usuario
-        for component, wanted in (('desktop.pkg', 'Atenea One.app'), ('client.pkg', 'Library/Atenea/bin/atenea-one')):
+        for component, wanted in (('desktop.pkg', 'Atenea One.app'), ('client.pkg', 'Library/Atenea One/bin/atenea-one')):
             bom = run('lsbom', str(expanded / component / 'Bom')).stdout.splitlines()
             owned = [line.split('\t') for line in bom if line.startswith(f'./{wanted}')]
             self.assertTrue(owned, wanted)

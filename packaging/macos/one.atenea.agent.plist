@@ -3,18 +3,18 @@
 <plist version="1.0"><dict>
   <key>Label</key><string>one.atenea.agent</string>
   <key>ProgramArguments</key><array>
-    <string>/Library/Atenea/bin/atenea-launchd.sh</string>
+    <string>/Library/Atenea One/bin/atenea-launchd.sh</string>
   </array>
   <key>UserName</key><string>root</string>
   <key>GroupName</key><string>wheel</string>
   <key>RunAtLoad</key><false/>
   <key>KeepAlive</key><dict>
     <key>PathState</key><dict>
-      <key>/Library/Application Support/Atenea/agent.toml</key><true/>
+      <key>/Library/Application Support/Atenea One/agent.toml</key><true/>
     </dict>
   </dict>
   <key>ThrottleInterval</key><integer>10</integer>
   <key>Umask</key><integer>63</integer>
-  <key>StandardOutPath</key><string>/var/log/atenea-agent.log</string>
-  <key>StandardErrorPath</key><string>/var/log/atenea-agent.log</string>
+  <key>StandardOutPath</key><string>/var/log/atenea-one-agent.log</string>
+  <key>StandardErrorPath</key><string>/var/log/atenea-one-agent.log</string>
 </dict></plist>

@@ -130,7 +130,7 @@ def diagnostics(work):
         except subprocess.SubprocessError as error:
             raise RuntimeError("cleanup no terminó dentro del plazo") from error
     if (work / "multi-enabled").exists():
-        base = Path("/Library/Application Support/Atenea")
+        base = BASE
         for index in range(3):
             network = f"77777777-7777-4777-8777-77770000000{index}"
             label = "one.atenea.agent" if index == 0 else f"one.atenea.network.{network[-8:]}"
@@ -138,7 +138,7 @@ def diagnostics(work):
             device = base / "legacy-device" if index == 0 else network_root / network / "device"
             config = base / "agent.toml" if index == 0 else device / "agent.toml"
             for path in (work / f"multi-{index}/peer.log",
-                         Path("/var/log/atenea-agent.log") if not index else device / "agent.log"):
+                         Path("/var/log/atenea-one-agent.log") if not index else device / "agent.log"):
                 if path.exists():
                     phase(f"log {path}")
                     print(path.read_text(errors="replace"), file=sys.stderr, flush=True)
@@ -155,6 +155,39 @@ def diagnostics(work):
                              capture_output=True, text=True, timeout=5)
                 print(result.stdout, result.stderr, file=sys.stderr, flush=True)
                 result.check_returncode()
+
+
+# ADR-042: rutas de esta versión y las de 0.1.45, de las que parte la prueba de actualización.
+BASE = Path("/Library/Application Support/Atenea One")
+INSTALLED = Path("/Library/Atenea One/bin")
+OLD_BASE = Path("/Library/Application Support/Atenea")
+OLD_INSTALLED = Path("/Library/Atenea/bin")
+OLD_NAMES = (("/Library/Application Support/Atenea One", "/Library/Application Support/Atenea"),
+             ("/Library/Atenea One/bin/", "/Library/Atenea/bin/"), ("/var/run/atenea-one", "/var/run/atenea"))
+
+
+def as_0145(daemons, loaded):
+    """Deja el estado como lo tendría 0.1.45 (rutas, plists y agent.toml con los nombres anteriores) y carga `loaded`
+    con su plist antiguo: su lanzador ya no existe, pero launchd lo tiene cargado, como antes de actualizar."""
+    for label in loaded:
+        run(["/bin/launchctl", "bootout", f"system/{label}"], capture_output=True, timeout=10)
+        until(lambda: run(["/bin/launchctl", "print", f"system/{label}"], capture_output=True).returncode != 0,
+              description=f"bootout {label}")
+    BASE.rename(OLD_BASE)
+    for path in [*OLD_BASE.rglob("agent.toml"), *daemons.glob("one.atenea.network.*.plist")]:
+        text = path.read_text()
+        for new, old in OLD_NAMES:
+            text = text.replace(new, old)
+        path.write_text(text)
+    OLD_INSTALLED.mkdir(parents=True)
+    # El lanzador de 0.1.45 se sustituye por uno que solo espera: lo importante es que launchd lo tenga en marcha.
+    for name, text in (("atenea", "#!/bin/sh\n"), ("atenea-launchd.sh", "#!/bin/sh\nexec /bin/sleep 600\n")):
+        (OLD_INSTALLED / name).write_text(text)
+        (OLD_INSTALLED / name).chmod(0o755)
+    Path("/etc/paths.d/atenea").write_text("/Library/Atenea/bin\n")
+    for label in loaded:
+        if label != "one.atenea.agent":
+            call("/bin/launchctl", "bootstrap", "system", daemons / f"{label}.plist")
 
 
 def defaults():
@@ -222,11 +255,11 @@ def ask(path, command):
 def multi_networks(work):
     """Solo CI: legacy + dos servicios launchd, cada uno con utun y DNS reales."""
     assert sys.platform == "darwin" and os.getuid() == 0 and os.environ.get("GITHUB_ACTIONS") == "true"
-    base = Path("/Library/Application Support/Atenea")
+    base = BASE
     root = base / "test-networks"
-    installed = Path("/Library/Atenea/bin")
+    installed = INSTALLED
     daemons = Path("/Library/LaunchDaemons")
-    assert not base.exists() and not installed.parent.exists(), "Runner no desechable"
+    assert not any(path.exists() or path.is_symlink() for path in (base, installed.parent, OLD_BASE, OLD_INSTALLED.parent)), "Runner no desechable"
     base.mkdir(mode=0o700)
     root.mkdir(mode=0o700)
     default_root = base / "networks"
@@ -294,7 +327,7 @@ def multi_networks(work):
             domain = f"multi-{index}.internal"
             resolver = Path("/etc/resolver") / domain
             assert not resolver.exists()
-            runtime = Path("/var/run/atenea") / short if index else Path("/var/run/atenea")
+            runtime = Path("/var/run/atenea-one") / short if index else Path("/var/run/atenea-one")
             config = device_dir / "agent.toml" if index else base / "agent.toml"
             config.write_text(f'''interface = "utun"
 listen = "127.0.0.1:{51900 + index * 2}"
@@ -414,9 +447,15 @@ domains = ["{domain}"]
         # Actualización: reinicia servicios activos, pero no conecta una red detenida.
         call(CLI, "network", "--root", a["root"], "down", a["network"])
         until(lambda: not a["resolver"].exists(), description="red A detenida antes de actualización")
+        # La actualización parte de una instalación 0.1.45 sintética: el instalador mueve el estado y relanza lo que corría.
+        as_0145(daemons, [instances[0]["label"], b["label"]])
         call("/bin/sh", REPO / "packaging/macos/postinstall", "", "", "/")
         until(lambda: b["resolver"].exists() and instances[0]["resolver"].exists(),
               description="servicios tras actualización")
+        assert OLD_BASE.is_symlink() and os.readlink(OLD_BASE) == "Atenea One", "falta el enlace del estado"
+        assert OLD_INSTALLED.parent.is_symlink() and not Path("/etc/paths.d/atenea").exists()
+        assert all("/Library/Atenea One/bin/atenea-launchd.sh" in item["plist"].read_text() for item in (a, b))
+        assert ask(Path("/var/run/atenea") / b["short"] / "status.sock", "status"), "la ruta antigua del socket no resuelve"
         assert run(["/bin/launchctl", "print", f"system/{a['label']}"],
                    capture_output=True).returncode != 0
         disabled = call("/bin/launchctl", "print-disabled", "system")
@@ -432,6 +471,7 @@ domains = ["{domain}"]
                 call("/sbin/ifconfig", line.split(":")[0]))
         call("/bin/sh", installed / "atenea-uninstall.sh")
         assert not installed.exists(), "Uninstall dejó ejecutables instalados"
+        assert not OLD_INSTALLED.parent.is_symlink(), "Uninstall dejó el enlace /Library/Atenea"
         for item in instances:
             assert not item["plist"].exists()
             assert not item["resolver"].exists()
@@ -462,7 +502,12 @@ domains = ["{domain}"]
             item["plist"].unlink(missing_ok=True)
         foreign.unlink(missing_ok=True)
         foreign_resolver.unlink(missing_ok=True)
-        shutil.rmtree(base)
+        for path in (OLD_BASE, OLD_INSTALLED.parent, Path("/var/run/atenea"), Path("/etc/paths.d/atenea")):
+            if path.is_symlink() or path.is_file():
+                path.unlink()
+            elif path.exists():
+                shutil.rmtree(path)
+        shutil.rmtree(base, ignore_errors=True)
         shutil.rmtree(installed.parent, ignore_errors=True)
         (work / "multi-enabled").unlink(missing_ok=True)
 

@@ -4,9 +4,10 @@
 set -eu
 # No habilitar servicios en un volumen distinto del sistema arrancado.
 [ "${3:-/}" = / ] || exit 0
-# 0711: atravesable (no listable) para que `atenea-one network list` y la app lean `networks/<uuid>/network.json`
-# sin root (ADR-013 fase 4). Las claves y el agent.toml conservan sus propios modos restrictivos.
-install -d -o root -g wheel -m 0711 '/Library/Application Support/Atenea'
+bin='/Library/Atenea One/bin'
+here=$(dirname "$0")
+# ADR-042: con estado en la ruta antigua y en la nueva no se toca nada (ni se paran servicios).
+/bin/sh "$here/migrate-names" --check
 # `bootout` es asíncrono: si el proceso anterior aún no ha salido, `bootstrap` falla con «5: Input/output error».
 reload() {
     launchctl bootout "system/$1" 2>/dev/null || :
@@ -18,22 +19,35 @@ reload() {
     done
     launchctl bootstrap system "$2"
 }
-# ADR-042: el agente se llama ahora atenea-one-agent; el binario anterior ya no lo usa ningún lanzador.
-rm -f /Library/Atenea/bin/atenea-agent
-if [ -f '/Library/Application Support/Atenea/agent.toml' ]; then
-    reload one.atenea.agent /Library/LaunchDaemons/one.atenea.agent.plist
-fi
-# Reiniciar solo servicios de red registrados; no habilitar redes detenidas.
-for path in /Library /Library/Atenea /Library/Atenea/bin /Library/Atenea/bin/atenea-network.sh; do
+for path in /Library '/Library/Atenea One' "$bin" "$bin/atenea-network.sh"; do
     [ ! -L "$path" ] || exit 78
     set -- $(/usr/bin/stat -f '%u %Sp' "$path")
     case "$1 $2" in '0 '?????-??-*) ;; *) exit 78 ;; esac
 done
-. /Library/Atenea/bin/atenea-network.sh
-# /var/run/atenea: solo se crea si falta; sus permisos los fijan los lanzadores (ver `ensure_run_dir`).
-ensure_run_dir /var/run/atenea
+. "$bin/atenea-network.sh"
+# Las redes cargadas se descargan antes de mover su estado y se vuelven a cargar después; las detenidas siguen así.
+loaded=
+for plist in /Library/LaunchDaemons/one.atenea.network.*.plist; do
+    [ -e "$plist" ] || continue
+    label=${plist##*/}
+    label=${label%.plist}
+    if launchctl print "system/$label" >/dev/null 2>&1; then
+        loaded="$loaded $label"
+        stop_service "$label"
+    fi
+done
+stop_service one.atenea.agent
+/bin/sh "$here/migrate-names"
+# 0711: atravesable (no listable) para que `atenea-one network list` y la app lean `networks/<uuid>/network.json`
+# sin root (ADR-013 fase 4). Las claves y el agent.toml conservan sus propios modos restrictivos.
+install -d -o root -g wheel -m 0711 '/Library/Application Support/Atenea One'
+if [ -f '/Library/Application Support/Atenea One/agent.toml' ]; then
+    reload one.atenea.agent /Library/LaunchDaemons/one.atenea.agent.plist
+fi
+# /var/run/atenea-one: solo se crea si falta; sus permisos los fijan los lanzadores (ver `ensure_run_dir`).
+ensure_run_dir /var/run/atenea-one
 # Repara una 0.1.13 previa (dejó este directorio en 0700 con redes en marcha): ver `repair_run_dir`.
-repair_run_dir /var/run/atenea
+repair_run_dir /var/run/atenea-one
 for plist in /Library/LaunchDaemons/one.atenea.network.*.plist; do
     [ -e "$plist" ] || continue
     if ! network_plist "$plist"; then
@@ -41,7 +55,5 @@ for plist in /Library/LaunchDaemons/one.atenea.network.*.plist; do
         continue
     fi
     normal_priority "$plist" || echo "No se pudo quitar la prioridad de fondo de $plist" >&2
-    if launchctl print "system/$label" >/dev/null 2>&1; then
-        reload "$label" "$plist"
-    fi
+    case " $loaded " in *" $label "*) reload "$label" "$plist" ;; esac
 done
