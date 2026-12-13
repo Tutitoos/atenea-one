@@ -15,9 +15,7 @@ fuzz_target!(|data: &[u8]| {
     // Cada operación: modo + desplazamiento; cubre borde de ventana, saltos grandes y u64::MAX.
     // `arbitrary` devuelve ceros al agotarse la entrada: hay que parar explícitamente.
     while !u.is_empty() {
-        let Ok((mode, off)) = u.arbitrary::<(u8, u16)>() else {
-            break;
-        };
+        let Ok((mode, off)) = u.arbitrary::<(u8, u16)>() else { break };
         let off = u64::from(off);
         let m = max.unwrap_or(0);
         let c = match mode % 6 {

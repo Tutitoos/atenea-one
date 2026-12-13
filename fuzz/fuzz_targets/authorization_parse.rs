@@ -26,10 +26,6 @@ fuzz_target!(|data: &[u8]| {
         hex(&request.nonce),
         hex(&request.sig)
     );
-    assert_eq!(
-        text.to_ascii_lowercase(),
-        canonical.to_ascii_lowercase(),
-        "dos textos distintos para la misma petición"
-    );
+    assert_eq!(text.to_ascii_lowercase(), canonical.to_ascii_lowercase(), "dos textos distintos para la misma petición");
     assert_eq!(parse_authorization(&canonical).expect("canónico"), request);
 });

@@ -64,10 +64,7 @@ fuzz_target!(|data: &[u8]| {
     let _ = looks_like_stun(data);
     match parse(data) {
         Ok(Message::BindingRequest { tx }) => {
-            assert_eq!(
-                parse(&encode_binding_request(&tx)),
-                Ok(Message::BindingRequest { tx })
-            );
+            assert_eq!(parse(&encode_binding_request(&tx)), Ok(Message::BindingRequest { tx }));
         }
         Ok(Message::BindingSuccess { tx, mapped }) => {
             let again = encode_binding_success(&tx, mapped);
@@ -86,32 +83,16 @@ fuzz_target!(|data: &[u8]| {
             // Repetición de un candidato anterior: ejercita la deduplicación.
             input.push(input[usize::from(kind) % input.len()]);
         } else {
-            let Ok(c) = candidate(&mut u, kind % 6) else {
-                break;
-            };
+            let Ok(c) = candidate(&mut u, kind % 6) else { break };
             input.push(c);
         }
     }
 
     let out = sanitize_candidates(input.iter().copied(), max);
     assert_eq!(out, model(&input, max));
-    assert!(
-        out.len() <= max,
-        "{} candidatos con límite {max}",
-        out.len()
-    );
-    assert_eq!(
-        out.iter().collect::<HashSet<_>>().len(),
-        out.len(),
-        "candidato repetido"
-    );
+    assert!(out.len() <= max, "{} candidatos con límite {max}", out.len());
+    assert_eq!(out.iter().collect::<HashSet<_>>().len(), out.len(), "candidato repetido");
     assert!(out.iter().all(candidate_ok), "candidato no aceptable");
-    let first_private = out
-        .iter()
-        .position(|a| private_spec(&a.ip()))
-        .unwrap_or(out.len());
-    assert!(
-        out[first_private..].iter().all(|a| private_spec(&a.ip())),
-        "público después de privado"
-    );
+    let first_private = out.iter().position(|a| private_spec(&a.ip())).unwrap_or(out.len());
+    assert!(out[first_private..].iter().all(|a| private_spec(&a.ip())), "público después de privado");
 });

@@ -18,9 +18,7 @@ fn check<const N: usize>(s: &str) {
 }
 
 fuzz_target!(|data: &[u8]| {
-    let Ok(s) = std::str::from_utf8(data) else {
-        return;
-    };
+    let Ok(s) = std::str::from_utf8(data) else { return };
     check::<0>(s);
     check::<1>(s);
     check::<4>(s);
