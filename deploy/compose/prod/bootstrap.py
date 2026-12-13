@@ -13,9 +13,18 @@ panel, relay = os.environ['PANEL_HOST'], os.environ['RELAY_HOST']
 # Los nombres se interpolan en YAML/TOML y certificados, nunca admiten sintaxis.
 assert all(name and all(c.isalnum() or c in '.-' for c in name) for name in (panel, relay))
 # Laboratorio por defecto; un piloto fija validez, correo de Dex y nombre del relay por entorno.
-days_ca, days_cert = os.environ.get('ATENEA_CA_DAYS', '2'), os.environ.get('ATENEA_CERT_DAYS', '2')
-dex_email = os.environ.get('ATENEA_DEX_EMAIL', 'admin@example.test')
-relay_name = os.environ.get('ATENEA_RELAY_NAME', 'lab')
+def env(suffix, default):
+    """ATENEA_ONE_<sufijo> o, en la versión de transición, ATENEA_<sufijo> con aviso (ADR-042)."""
+    # shortcut: la lectura de ATENEA_<sufijo> se borra en la versión de retirada (renombrar-a-atenea-one, fase 11).
+    if f'ATENEA_ONE_{suffix}' in os.environ:
+        return os.environ[f'ATENEA_ONE_{suffix}']
+    if f'ATENEA_{suffix}' in os.environ:
+        print(f'aviso: ATENEA_{suffix} está obsoleta y se retirará: usa ATENEA_ONE_{suffix}', file=sys.stderr)
+        return os.environ[f'ATENEA_{suffix}']
+    return default
+days_ca, days_cert = env('CA_DAYS', '2'), env('CERT_DAYS', '2')
+dex_email = env('DEX_EMAIL', 'admin@example.test')
+relay_name = env('RELAY_NAME', 'lab')
 assert days_ca.isdigit() and days_cert.isdigit() and 0 < int(days_cert) <= int(days_ca)
 assert dex_email.count('@') == 1 and all(c.isalnum() or c in '@.-_+' for c in dex_email)
 assert relay_name and all(c.isalnum() or c in '.-_' for c in relay_name)

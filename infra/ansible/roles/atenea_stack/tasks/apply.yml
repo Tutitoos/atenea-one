@@ -33,6 +33,11 @@
           - --no-deps
           - -v
           - "{{ atenea_stack_dir }}/secrets/migration-database-url:/run/secrets/migration-database-url:ro"
+          # Los dos nombres: la imagen anterior solo lee ATENEA_* (ADR-042).
+          - -e
+          - ATENEA_ONE_CP_DATABASE_URL_FILE=/run/secrets/migration-database-url
+          - -e
+          - ATENEA_ONE_CP_APPLICATION_ROLE=atenea_app
           - -e
           - ATENEA_CP_DATABASE_URL_FILE=/run/secrets/migration-database-url
           - -e

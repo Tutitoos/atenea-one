@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-// fakeCLI escribe un «CLI» de shell en un directorio temporal y lo fija como ATENEA_CLI. Devuelve el fichero donde
+// fakeCLI escribe un «CLI» de shell en un directorio temporal y lo fija como ATENEA_ONE_CLI. Devuelve el fichero donde
 // el CLI vuelca sus argumentos (`$*`), para comprobar con qué lo llamó el backend.
 func fakeCLI(t *testing.T, body string) string {
 	t.Helper()
@@ -28,7 +28,7 @@ func fakeCLI(t *testing.T, body string) string {
 	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("ATENEA_CLI", path)
+	t.Setenv("ATENEA_ONE_CLI", path)
 	return args
 }
 
@@ -42,7 +42,7 @@ func readArgs(t *testing.T, path string) string {
 }
 
 func TestListWithoutCLIIsAnEmptyList(t *testing.T) {
-	t.Setenv("ATENEA_CLI", filepath.Join(t.TempDir(), "no-existe"))
+	t.Setenv("ATENEA_ONE_CLI", filepath.Join(t.TempDir(), "no-existe"))
 	if got, err := List(); err != nil || got != "[]" {
 		t.Fatalf("List = %q, %v", got, err)
 	}
@@ -295,8 +295,21 @@ func TestApplyOtherOperationsUseTheCallerNetworkAndTheirOwnPrompt(t *testing.T) 
 	}
 }
 
+// ADR-042: ATENEA_ONE_CLI gana; sin ella vale ATENEA_CLI (versión de transición).
+func TestCLIPathReadsTheNewNameFirst(t *testing.T) {
+	t.Setenv("ATENEA_CLI", "/antigua")
+	t.Setenv("ATENEA_ONE_CLI", "")
+	if got := CLIPath(); got != "/antigua" {
+		t.Fatalf("CLIPath = %q con solo la antigua", got)
+	}
+	t.Setenv("ATENEA_ONE_CLI", "/nueva")
+	if got := CLIPath(); got != "/nueva" {
+		t.Fatalf("CLIPath = %q con las dos", got)
+	}
+}
+
 func TestNetworkSocketIsTheCLISocketPath(t *testing.T) {
-	t.Setenv("ATENEA_RUN_DIR", "/tmp/run")
+	t.Setenv("ATENEA_ONE_RUN_DIR", "/tmp/run")
 	got, err := NetworkSocket(testID)
 	want := "/tmp/run/456789ab/status.sock"
 	if runtime.GOOS == "windows" {

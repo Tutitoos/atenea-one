@@ -6,6 +6,7 @@ package backend
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -14,10 +15,23 @@ import (
 	"time"
 )
 
-// CLIPath es el binario del CLI que instala el paquete. ATENEA_CLI lo sustituye (desarrollo y pruebas), pero una operación
-// con privilegios solo lo ejecuta si pasa CheckCLI.
+// envVar devuelve ATENEA_ONE_<sufijo> o, si falta, ATENEA_<sufijo> con un aviso por la salida de error (ADR-042).
+// shortcut: la lectura de ATENEA_<sufijo> se borra en la versión de retirada (renombrar-a-atenea-one, fase 11).
+func envVar(suffix string) string {
+	if p := os.Getenv("ATENEA_ONE_" + suffix); p != "" {
+		return p
+	}
+	p := os.Getenv("ATENEA_" + suffix)
+	if p != "" {
+		fmt.Fprintf(os.Stderr, "aviso: ATENEA_%s está obsoleta y se retirará: usa ATENEA_ONE_%s\n", suffix, suffix)
+	}
+	return p
+}
+
+// CLIPath es el binario del CLI que instala el paquete. ATENEA_ONE_CLI lo sustituye (desarrollo y pruebas), pero una
+// operación con privilegios solo lo ejecuta si pasa CheckCLI.
 func CLIPath() string {
-	if p := os.Getenv("ATENEA_CLI"); p != "" {
+	if p := envVar("CLI"); p != "" {
 		return p
 	}
 	switch runtime.GOOS {
@@ -29,9 +43,9 @@ func CLIPath() string {
 	return "/usr/bin/atenea"
 }
 
-// RunDir es el directorio de ejecución de los agentes: ATENEA_RUN_DIR o el del sistema.
+// RunDir es el directorio de ejecución de los agentes: ATENEA_ONE_RUN_DIR o el del sistema.
 func RunDir() string {
-	if p := os.Getenv("ATENEA_RUN_DIR"); p != "" {
+	if p := envVar("RUN_DIR"); p != "" {
 		return p
 	}
 	if runtime.GOOS == "darwin" {
@@ -185,7 +199,7 @@ var Elevate = func(script, prompt string) (string, error) {
 }
 
 // CheckCLI comprueba, antes de una operación con privilegios, que ningún usuario sin privilegios puede sustituir el CLI
-// (ver trustedPath): vale igual para la ruta fija del paquete que para ATENEA_CLI. Es una variable para que las pruebas,
+// (ver trustedPath): vale igual para la ruta fija del paquete que para ATENEA_ONE_CLI. Es una variable para que las pruebas,
 // con un CLI falso en un directorio temporal del usuario, la sustituyan.
 var CheckCLI = trustedPath
 

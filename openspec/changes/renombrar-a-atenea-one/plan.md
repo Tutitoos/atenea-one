@@ -121,10 +121,15 @@ ATENEA_ONE_BIND_IP: ${ATENEA_ONE_BIND_IP:-${ATENEA_BIND_IP:-0.0.0.0}}
 - `packages/ai-atenea-one/mcp/config.test.ts`: `ATENEA_ONE_AI_URL` y el respaldo `ATENEA_AI_URL`.
 - `tests/infra`: `docker compose config` con solo las variables antiguas y con solo las nuevas da el mismo resultado.
 
-- [ ] Servidores: segunda capa figment con prefijo `ATENEA_ONE_` y aviso por cada variable antigua usada (con `tracing`, como el resto de avisos de arranque).
-- [ ] CLI, agente, túnel, escritorio y plugin: función local de respaldo con comentario `shortcut: se borra en N+1`.
-- [ ] Compose, `.env.example`, `infra/ansible` (`env.j2`, `relay-compose`, `apply.yml`) y documentación de operación con los nombres nuevos y el respaldo anidado.
-- [ ] Verificar con `scripts/check.sh` y `tests/infra/run.sh`.
+- [x] Servidores: segunda capa figment con prefijo `ATENEA_ONE_` y aviso por cada variable antigua usada (con `tracing`, como el resto de avisos de arranque).
+  - El respaldo y los avisos de los tres servidores están en `atenea_one_observability::env`, que ya comparten; no merecía tres copias.
+- [x] CLI, agente, túnel, escritorio y plugin: función local de respaldo con comentario `shortcut: se borra en N+1`.
+  - La CLI, el agente, el escritorio y el plugin avisan por la salida de error (el agente lee `ATENEA_ONE_LOG` antes de configurar el registro); el túnel, con `tracing`.
+- [x] Compose, `.env.example`, `infra/ansible` (`env.j2`, `relay-compose`, `apply.yml`) y documentación de operación con los nombres nuevos y el respaldo anidado.
+  - Las variables de contenedor van con los dos nombres en la versión de transición: la imagen nueva lee `ATENEA_ONE_*` y la anterior, a la que vuelve un retroceso de Ansible, `ATENEA_*`. Por lo mismo, los `ENV` de las imágenes (`deploy/images/*/Dockerfile`) siguen con el nombre antiguo hasta la retirada: con el nuevo, el valor por defecto de la imagen ganaría a un `ATENEA_CP_*` que fijara el operador. `env.j2` no cambia: escribe los nombres que trae el inventario.
+  - La guardia de nombres sube a mano en los ficheros con esta compatibilidad (lista base, `AGENTS.md`); la fase 11 la quita.
+- [x] Verificar con `scripts/check.sh` y `tests/infra/run.sh`.
+  - `scripts/check.sh` en verde (834 pruebas Rust, panel, sitio, escritorio); `tests/infra/compose-env.sh` (nuevo, en el job `infra` de CI) da el mismo `docker compose config` con las variables antiguas y con las nuevas. Mutaciones de control: invertir las capas figment hace fallar la prueba del control plane, preferir la antigua en la CLI hace fallar `apps/cli/tests/variables.rs`, y quitar el respaldo de `ATENEA_BIND_IP` hace fallar `compose-env.sh`. `tests/infra/run.sh` necesita las imágenes del laboratorio: lo cubre el job `infra` de CI. Sin comprobar aquí: el túnel en Windows (`ATENEA_ONE_WINTUN_DLL`, job `windows`).
 
 ### Phase 4: binarios y comando `atenea-one`
 
@@ -318,7 +323,7 @@ Solo cuando el piloto entero esté en N. Quita alias, lecturas de variables anti
 - Las suites de variables de la fase 3 pasan a comprobar que la variable antigua se ignora con aviso.
 - `tests/macos` y `tests/windows`: N → N+1 sin uniones ni enlaces; salto directo rechazado.
 
-- [ ] Borrar las funciones de respaldo de variables, la segunda capa figment (cambiar el aviso a «ignorada»), el alias, los enlaces y uniones (los borra el instalador), la cookie antigua y los ficheros de traspaso antiguos.
+- [ ] Borrar las funciones de respaldo de variables, la segunda capa figment (cambiar el aviso a «ignorada»), las variables de contenedor antiguas de Compose y Ansible (los `ENV` de las imágenes pasan al nombre nuevo), el alias, los enlaces y uniones (los borra el instalador), la cookie antigua y los ficheros de traspaso antiguos.
 - [ ] Renombrar los paquetes Debian; quitar el artefacto `atenea.deb` y la aceptación de `atenea-cli-*.deb` en `wizard.ts`.
 - [ ] Vaciar la lista base de la guardia; dejar solo `scripts/nombre-permitidos.txt`. Actualizar ADR-042 (estado) y la documentación de operación.
 - [ ] Verificar con `scripts/check.sh`, `tests/packaging/run.sh` y los jobs `macos`, `windows` y `desktop` de CI.

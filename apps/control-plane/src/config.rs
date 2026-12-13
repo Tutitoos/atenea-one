@@ -103,23 +103,26 @@ impl Default for Config {
 }
 impl Config {
     pub fn load() -> Result<Self, Box<figment::Error>> {
+        use atenea_one_observability::env;
+        env::warn_legacy("CP_");
         let mut f = Figment::from(Serialized::defaults(Self::default()));
-        if let Ok(path) = std::env::var("ATENEA_CP_CONFIG") {
+        if let Some(path) = env::var("CP_CONFIG") {
             f = f.merge(Toml::file(path));
         }
         for field in ["DATABASE_URL", "OIDC_CLIENT_SECRET"] {
-            if let Ok(path) = std::env::var(format!("ATENEA_CP_{field}_FILE")) {
+            if let Some(path) = env::var(&format!("CP_{field}_FILE")) {
                 let value = read_secret(std::path::Path::new(&path)).map_err(|_| {
                     Box::new(figment::Error::from("no se pudo leer secreto por fichero"))
                 })?;
                 f = f.merge(Serialized::default(&field.to_lowercase(), value));
             }
         }
-        f.merge(
-            Env::prefixed("ATENEA_CP_").ignore(&["DATABASE_URL_FILE", "OIDC_CLIENT_SECRET_FILE"]),
-        )
-        .extract()
-        .map_err(Box::new)
+        // El prefijo nuevo va encima: con las dos definidas gana ATENEA_ONE_CP_* (ADR-042).
+        let secrets = ["DATABASE_URL_FILE", "OIDC_CLIENT_SECRET_FILE"];
+        f.merge(Env::prefixed("ATENEA_CP_").ignore(&secrets))
+            .merge(Env::prefixed("ATENEA_ONE_CP_").ignore(&secrets))
+            .extract()
+            .map_err(Box::new)
     }
 }
 
@@ -148,6 +151,42 @@ mod tests {
         assert!(read_secret(&path).is_err());
         std::fs::remove_file(&path).unwrap();
         assert!(read_secret(&path).is_err());
+    }
+}
+
+#[cfg(test)]
+mod nombres {
+    use super::Config;
+
+    // ADR-042: la versión de transición lee ATENEA_ONE_CP_* y, si falta, ATENEA_CP_*.
+    #[test]
+    #[allow(clippy::result_large_err)] // el tipo de error del cierre lo fija figment::Jail
+    fn variables_nuevas_y_antiguas() {
+        figment::Jail::expect_with(|jail| {
+            jail.set_env("ATENEA_CP_PUBLIC_URL", "https://antigua.example.test");
+            assert_eq!(
+                Config::load().map_err(|e| e.to_string())?.public_url,
+                "https://antigua.example.test"
+            );
+            jail.set_env("ATENEA_ONE_CP_PUBLIC_URL", "https://nueva.example.test");
+            assert_eq!(
+                Config::load().map_err(|e| e.to_string())?.public_url,
+                "https://nueva.example.test"
+            );
+            jail.create_file("antiguo", "antigua")?;
+            jail.create_file("nuevo", "nueva")?;
+            jail.set_env("ATENEA_CP_DATABASE_URL_FILE", "antiguo");
+            assert_eq!(
+                Config::load().map_err(|e| e.to_string())?.database_url,
+                "antigua"
+            );
+            jail.set_env("ATENEA_ONE_CP_DATABASE_URL_FILE", "nuevo");
+            assert_eq!(
+                Config::load().map_err(|e| e.to_string())?.database_url,
+                "nueva"
+            );
+            Ok(())
+        });
     }
 }
 

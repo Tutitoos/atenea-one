@@ -25,7 +25,7 @@ func countingCLI(t *testing.T, body string) (runs func() int) {
 	if err := os.WriteFile(cli, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("ATENEA_CLI", cli)
+	t.Setenv("ATENEA_ONE_CLI", cli)
 	InvalidateList()
 	return func() int {
 		b, _ := os.ReadFile(log)

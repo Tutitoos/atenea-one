@@ -146,14 +146,26 @@ pub(crate) fn shutdown_runtime(runtime: tokio::runtime::Runtime) {
     runtime.shutdown_timeout(Duration::from_secs(2));
 }
 
-/// Nivel desde `ATENEA_LOG` (error|warn|info|debug); por defecto info.
+/// Nivel desde `ATENEA_ONE_LOG` (error|warn|info|debug); por defecto info.
 fn log_level() -> tracing::Level {
-    match std::env::var("ATENEA_LOG").as_deref() {
-        Ok("error") => tracing::Level::ERROR,
-        Ok("warn") => tracing::Level::WARN,
-        Ok("debug") => tracing::Level::DEBUG,
+    match env_var_os("LOG").as_ref().and_then(|v| v.to_str()) {
+        Some("error") => tracing::Level::ERROR,
+        Some("warn") => tracing::Level::WARN,
+        Some("debug") => tracing::Level::DEBUG,
         _ => tracing::Level::INFO,
     }
+}
+
+/// `ATENEA_ONE_<sufijo>`; si falta, `ATENEA_<sufijo>` con aviso por la salida de error, que es la del registro y
+/// existe antes de configurarlo (ADR-042).
+// shortcut: la lectura de ATENEA_<sufijo> se borra en la versión de retirada (renombrar-a-atenea-one, fase 11).
+pub(crate) fn env_var_os(suffix: &str) -> Option<std::ffi::OsString> {
+    let new = std::env::var_os(format!("ATENEA_ONE_{suffix}"));
+    let old = std::env::var_os(format!("ATENEA_{suffix}"));
+    if new.is_none() && old.is_some() {
+        eprintln!("aviso: ATENEA_{suffix} está obsoleta y se retirará: usa ATENEA_ONE_{suffix}");
+    }
+    new.or(old)
 }
 
 fn unix_now() -> u64 {

@@ -220,26 +220,32 @@ describe("loadConfig", () => {
     writeFileSync(file, body);
     chmodSync(file, 0o600);
     expect(loadConfig({}, home)).toEqual({ url: "https://control.example.test", token: TOKEN });
-    const env = { ATENEA_AI_URL: "http://control.example.test/", ATENEA_AI_TOKEN: TOKEN };
+    const env = { ATENEA_ONE_AI_URL: "http://control.example.test/", ATENEA_ONE_AI_TOKEN: TOKEN };
     expect(loadConfig(env, "/nonexistent")).toEqual({ url: "http://control.example.test", token: TOKEN });
   });
 
+  it("acepta los nombres antiguos ATENEA_AI_* y gana el nuevo (ADR-042)", () => {
+    const old = { ATENEA_AI_URL: "https://antigua.example.test", ATENEA_AI_TOKEN: TOKEN };
+    expect(loadConfig(old, "/nonexistent").url).toBe("https://antigua.example.test");
+    expect(loadConfig({ ...old, ATENEA_ONE_AI_URL: "https://nueva.example.test" }, "/nonexistent").url).toBe("https://nueva.example.test");
+  });
+
   it("falla con mensaje claro si falta o el token no tiene forma de atsvc_", () => {
-    expect(msg(() => loadConfig({}, "/nonexistent"))).toMatch(/ATENEA_AI_URL/);
-    const bad = { ATENEA_AI_URL: "https://control.example.test", ATENEA_AI_TOKEN: "secreto-raro" };
+    expect(msg(() => loadConfig({}, "/nonexistent"))).toMatch(/ATENEA_ONE_AI_URL/);
+    const bad = { ATENEA_ONE_AI_URL: "https://control.example.test", ATENEA_ONE_AI_TOKEN: "secreto-raro" };
     expect(msg(() => loadConfig(bad, "/x"))).toMatch(/atsvc_/);
     expect(msg(() => loadConfig(bad, "/x"))).not.toContain("secreto-raro");
   });
 
-  it("ATENEA_AI_URL solo admite un origen http(s), sin ruta, query, fragmento ni credenciales", () => {
+  it("ATENEA_ONE_AI_URL solo admite un origen http(s), sin ruta, query, fragmento ni credenciales", () => {
     for (const u of [
       "https://control.example.test/base", "https://control.example.test/x?a=", "https://control.example.test/?",
       "https://control.example.test/#x", "https://usuario@otro.example.test", "https://a:b@otro.example.test",
       "ftp://control.example.test", "control.example.test",
     ]) {
-      expect(msg(() => loadConfig({ ATENEA_AI_URL: u, ATENEA_AI_TOKEN: TOKEN }, "/nonexistent")), u).toMatch(/URL del control plane/);
+      expect(msg(() => loadConfig({ ATENEA_ONE_AI_URL: u, ATENEA_ONE_AI_TOKEN: TOKEN }, "/nonexistent")), u).toMatch(/URL del control plane/);
     }
-    expect(loadConfig({ ATENEA_AI_URL: "https://control.example.test/", ATENEA_AI_TOKEN: TOKEN }, "/x").url).toBe("https://control.example.test");
-    expect(loadConfig({ ATENEA_AI_URL: "http://127.0.0.1:8080", ATENEA_AI_TOKEN: TOKEN }, "/x").url).toBe("http://127.0.0.1:8080");
+    expect(loadConfig({ ATENEA_ONE_AI_URL: "https://control.example.test/", ATENEA_ONE_AI_TOKEN: TOKEN }, "/x").url).toBe("https://control.example.test");
+    expect(loadConfig({ ATENEA_ONE_AI_URL: "http://127.0.0.1:8080", ATENEA_ONE_AI_TOKEN: TOKEN }, "/x").url).toBe("http://127.0.0.1:8080");
   });
 });

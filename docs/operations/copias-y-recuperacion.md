@@ -11,8 +11,8 @@ El volumen `pgbackrest-repo` **sigue en el mismo nodo**: protege frente a pérdi
 ## Preparación
 
 1. Obtener la imagen del release: `postgres-backup` se publica en GHCR por digest junto a las demás (campo `registry_digest` de su entrada en `images.json`, cotejable con el manifiesto firmado). Para laboratorio sin release: `docker build -t atenea-one/postgres-backup:local -f deploy/backup/Dockerfile .`.
-2. En la estación del operador generar un secreto aleatorio para `pgbackrest-cipher` y custodiar una copia offline independiente del volumen y del nodo. Montarlo mediante `ATENEA_SECRETS_DIR`; debe ser legible por el usuario `postgres` del contenedor, no por usuarios ajenos. No escribirlo en Compose, Git, argumentos o capturas. Compose local no garantiza que `uid/mode` cambien los permisos de un bind mount: ajustar propietario/permisos reales.
-3. Definir `ATENEA_BACKUP_IMAGE` con el `registry_digest` de `postgres-backup` del release (`repositorio@sha256:...`), no una etiqueta mutable (en el laboratorio se permite la etiqueta local explícita). Aplicar ambos ficheros: `docker compose -f deploy/compose/prod/compose.yaml -f deploy/compose/prod/backup.yaml config --quiet`, luego `up -d`. El overlay conserva `pgdata`, añade `pgbackrest-repo` y socket Unix compartido. PostgreSQL archiva WAL y el servicio `backup` usa el socket local con usuario postgres.
+2. En la estación del operador generar un secreto aleatorio para `pgbackrest-cipher` y custodiar una copia offline independiente del volumen y del nodo. Montarlo mediante `ATENEA_ONE_SECRETS_DIR`; debe ser legible por el usuario `postgres` del contenedor, no por usuarios ajenos. No escribirlo en Compose, Git, argumentos o capturas. Compose local no garantiza que `uid/mode` cambien los permisos de un bind mount: ajustar propietario/permisos reales.
+3. Definir `ATENEA_ONE_BACKUP_IMAGE` con el `registry_digest` de `postgres-backup` del release (`repositorio@sha256:...`), no una etiqueta mutable (en el laboratorio se permite la etiqueta local explícita). Aplicar ambos ficheros: `docker compose -f deploy/compose/prod/compose.yaml -f deploy/compose/prod/backup.yaml config --quiet`, luego `up -d`. El overlay conserva `pgdata`, añade `pgbackrest-repo` y socket Unix compartido. PostgreSQL archiva WAL y el servicio `backup` usa el socket local con usuario postgres.
 4. `docker compose -f deploy/compose/prod/compose.yaml -f deploy/compose/prod/backup.yaml exec -u postgres postgres backup-entrypoint pgbackrest --stanza=atenea check`. Revisar `info --output=json`, fecha de la última completa/incremental y errores del archivador (`pg_stat_archiver`). Verificación completa: `exec -u postgres postgres backup-entrypoint backup-verify`. **pgBackRest 2.59.3 puede devolver 0 con checksum inválido**: el wrapper examina también `status: error/invalid` y falla; se ensayó este caso. Se ejecuta tras cada completa diaria.
 5. Copia de emergencia antes de una migración: mismo prefijo, `exec -u postgres postgres backup-entrypoint pgbackrest --stanza=atenea --type=full backup`; registrar digest del control plane, versión de PostgreSQL y checksums de `_sqlx_migrations` junto a la copia.
 
@@ -105,9 +105,9 @@ Validación real del overlay (código de salida 0, sin salida):
 ```sh
 env PANEL_HOST=panel.example.test RELAY_HOST=relay.example.test CADDY_TLS=internal \
   CONTROL_PLANE_IMAGE=atenea-one/control-plane:local COORDINATOR_IMAGE=atenea-one/coordinator:local \
-  RELAY_IMAGE=atenea-one/relay:local ATENEA_RUNTIME_DIR=/tmp/atenea-backup-synthetic \
-  ATENEA_SECRETS_DIR=/tmp/atenea-backup-synthetic/secrets \
-  ATENEA_BACKUP_IMAGE=atenea-one-backup-lab:latest \
+  RELAY_IMAGE=atenea-one/relay:local ATENEA_ONE_RUNTIME_DIR=/tmp/atenea-backup-synthetic \
+  ATENEA_ONE_SECRETS_DIR=/tmp/atenea-backup-synthetic/secrets \
+  ATENEA_ONE_BACKUP_IMAGE=atenea-one-backup-lab:latest \
   docker compose -f deploy/compose/prod/compose.yaml -f deploy/compose/prod/backup.yaml config --quiet
 ```
 
@@ -119,7 +119,7 @@ Restauración sobre un VPS **nuevo** (se ensayó en un contenedor aislado del mi
 
 ## Activación y restauración reales en el piloto (2026-10-27)
 
-Un VPS Debian 13 con el stack del piloto. **Cómo se activó** (el rol de Ansible no gestiona este overlay): la imagen `postgres-backup` se construyó en el propio nodo desde `deploy/backup` (PostgreSQL 17.11, pgBackRest 2.60.0) y se fijó por su ID `sha256:…`; el inventario añade a `atenea_env` `COMPOSE_FILE` (con **rutas absolutas**: relativas se resuelven desde el directorio de quien ejecuta, no desde `--project-directory`) con `backup.yaml` en último lugar para que sustituya la imagen de `postgres`, `ATENEA_SECRETS_DIR` y `ATENEA_BACKUP_IMAGE`; `backup` se añade al mapa de imágenes y `pgbackrest-cipher` a `atenea_stack_postgres_secrets` (lo lee el uid 999). Así lo respetan los comandos de Ansible y la unidad `atenea-stack.service`. **Esa imagen no forma parte del release firmado** (hueco: publicarla y firmarla).
+Un VPS Debian 13 con el stack del piloto. **Cómo se activó** (el rol de Ansible no gestiona este overlay): la imagen `postgres-backup` se construyó en el propio nodo desde `deploy/backup` (PostgreSQL 17.11, pgBackRest 2.60.0) y se fijó por su ID `sha256:…`; el inventario añade a `atenea_env` `COMPOSE_FILE` (con **rutas absolutas**: relativas se resuelven desde el directorio de quien ejecuta, no desde `--project-directory`) con `backup.yaml` en último lugar para que sustituya la imagen de `postgres`, `ATENEA_ONE_SECRETS_DIR` y `ATENEA_ONE_BACKUP_IMAGE`; `backup` se añade al mapa de imágenes y `pgbackrest-cipher` a `atenea_stack_postgres_secrets` (lo lee el uid 999). Así lo respetan los comandos de Ansible y la unidad `atenea-stack.service`. **Esa imagen no forma parte del release firmado** (hueco: publicarla y firmarla).
 
 `backup.yaml` ganó un healthcheck porque el rol exige `healthy` a todos los servicios: exige estado `ok` del stanza y una copia de menos de 3 h.
 

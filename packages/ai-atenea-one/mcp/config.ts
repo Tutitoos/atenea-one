@@ -28,17 +28,27 @@ function urlOrigin(raw: string | undefined): string {
   return u.origin;
 }
 
+/** `ATENEA_ONE_<sufijo>` o, si falta, `ATENEA_<sufijo>` con aviso por la salida de error (ADR-042). */
+// shortcut: la lectura de ATENEA_<sufijo> se borra en la versión de retirada (renombrar-a-atenea-one, fase 11).
+function envVar(env: Record<string, string | undefined>, suffix: string): string | undefined {
+  const value = env[`ATENEA_ONE_${suffix}`];
+  if (value) return value;
+  const old = env[`ATENEA_${suffix}`];
+  if (old) process.stderr.write(`aviso: ATENEA_${suffix} está obsoleta y se retirará: usa ATENEA_ONE_${suffix}\n`);
+  return old;
+}
+
 /** Ninguno de los errores incluye el valor del token. */
 export function loadConfig(env: Record<string, string | undefined>, homeDir: string): Config {
-  let url = env.ATENEA_AI_URL;
-  let token = env.ATENEA_AI_TOKEN;
+  let url = envVar(env, "AI_URL");
+  let token = envVar(env, "AI_TOKEN");
   if (!url || !token) {
     const file = join(homeDir, ".config", "ai-atenea-one", "config.toml");
     let st;
     try {
       st = statSync(file);
     } catch {
-      throw new Error(`Falta configuración: define ATENEA_AI_URL y ATENEA_AI_TOKEN o crea ${file} (modo 0600) con url y token.`);
+      throw new Error(`Falta configuración: define ATENEA_ONE_AI_URL y ATENEA_ONE_AI_TOKEN o crea ${file} (modo 0600) con url y token.`);
     }
     if ((st.mode & 0o077) !== 0) throw new Error(`${file} debe tener modo 0600 (chmod 600): contiene el token.`);
     const cfg = parseToml(readFileSync(file, "utf8"));

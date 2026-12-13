@@ -6,7 +6,7 @@ Monolito Axum y PostgreSQL: OIDC, sesiones, organizaciones, RBAC, IPAM, enrolami
 
 PostgreSQL 17 es la versión del entorno de integración. Termine TLS en un proxy de confianza y mantenga el puerto de PostgreSQL fuera de Internet. Registre en el proveedor OIDC el callback exacto y habilite Authorization Code; MFA corresponde al proveedor.
 
-Puede usar un TOML indicado por `ATENEA_CP_CONFIG`; sus claves son los nombres de la tabla en minúsculas. Las variables `ATENEA_CP_*` prevalecen sobre el fichero.
+Puede usar un TOML indicado por `ATENEA_ONE_CP_CONFIG`; sus claves son los nombres de la tabla en minúsculas. Las variables `ATENEA_CP_*` prevalecen sobre el fichero.
 
 | Sufijo de variable | Valor / función |
 | --- | --- |
@@ -29,7 +29,7 @@ Puede usar un TOML indicado por `ATENEA_CP_CONFIG`; sus claves son los nombres d
 | `APPLICATION_ROLE` | Rol que recibe permisos limitados al aplicar migraciones |
 | `WEB_DIR` | Opcional: directorio `apps/web/build/client`; sirve SPA y assets desde este mismo origen |
 
-**IP cliente tras proxy.** El despliegue de referencia (HAProxy → Caddy → control plane) pasa la IP real con PROXY v2 y Caddy fija `X-Real-IP` con `header_up`, sustituyendo cualquier valor del cliente. La red interna dedicada `proxy` usa `172.30.84.0/29`: HAProxy ocupa `.3` (único origen PROXY v2 admitido por Caddy) y Caddy `.2` (único proxy admitido por el control plane). Los aliases `caddy-proxy` y `control-plane-proxy` pertenecen solo a esa red. Si el rango se solapa con el entorno, ajuste conjuntamente `ATENEA_PROXY_SUBNET`, `ATENEA_HAPROXY_PROXY_IP` y `ATENEA_CADDY_PROXY_IP` antes de actualizar el despliegue; las listas de confianza siguen esas direcciones exactas, no rangos privados completos. Fuera de compose configure `TRUSTED_PROXIES` con los peers concretos del proxy. Sin proxy confiable, todas sus peticiones comparten el cubo del peer TCP.
+**IP cliente tras proxy.** El despliegue de referencia (HAProxy → Caddy → control plane) pasa la IP real con PROXY v2 y Caddy fija `X-Real-IP` con `header_up`, sustituyendo cualquier valor del cliente. La red interna dedicada `proxy` usa `172.30.84.0/29`: HAProxy ocupa `.3` (único origen PROXY v2 admitido por Caddy) y Caddy `.2` (único proxy admitido por el control plane). Los aliases `caddy-proxy` y `control-plane-proxy` pertenecen solo a esa red. Si el rango se solapa con el entorno, ajuste conjuntamente `ATENEA_ONE_PROXY_SUBNET`, `ATENEA_ONE_HAPROXY_PROXY_IP` y `ATENEA_ONE_CADDY_PROXY_IP` antes de actualizar el despliegue; las listas de confianza siguen esas direcciones exactas, no rangos privados completos. Fuera de compose configure `TRUSTED_PROXIES` con los peers concretos del proxy. Sin proxy confiable, todas sus peticiones comparten el cubo del peer TCP.
 
 **IdP y MFA.** MFA corresponde al proveedor OIDC: producción exige un IdP con MFA. El Dex del ejemplo usa contraseña estática de un factor y no demuestra MFA; el control plane no comprueba `amr`/`acr`. El correo del ID token se guarda solo con `email_verified: true`; si el proveedor no lo declara o es `false`, `users.email` queda `NULL` y esa cuenta no puede añadirse a una organización por correo (sí por identificador de usuario).
 
@@ -44,13 +44,13 @@ Puede usar un TOML indicado por `ATENEA_CP_CONFIG`; sus claves son los nombres d
 Ejemplo sintético (no incluya secretos reales en el repositorio):
 
 ```sh
-export ATENEA_CP_DATABASE_URL='postgres://atenea_app:CAMBIAR@127.0.0.1/atenea'
-export ATENEA_CP_PUBLIC_URL='https://control.example.test'
-export ATENEA_CP_OIDC_ISSUER='https://login.example.test'
-export ATENEA_CP_OIDC_CLIENT_ID='atenea-control-plane'
-export ATENEA_CP_OIDC_CLIENT_SECRET='CAMBIAR'
-export ATENEA_CP_OIDC_REDIRECT_URL='https://control.example.test/auth/callback'
-export ATENEA_CP_ISSUER_KEY_FILE='/ruta/privada/issuer.key'
+export ATENEA_ONE_CP_DATABASE_URL='postgres://atenea_app:CAMBIAR@127.0.0.1/atenea'
+export ATENEA_ONE_CP_PUBLIC_URL='https://control.example.test'
+export ATENEA_ONE_CP_OIDC_ISSUER='https://login.example.test'
+export ATENEA_ONE_CP_OIDC_CLIENT_ID='atenea-control-plane'
+export ATENEA_ONE_CP_OIDC_CLIENT_SECRET='CAMBIAR'
+export ATENEA_ONE_CP_OIDC_REDIRECT_URL='https://control.example.test/auth/callback'
+export ATENEA_ONE_CP_ISSUER_KEY_FILE='/ruta/privada/issuer.key'
 RUST_LOG=info cargo run -p atenea-one-control-plane
 ```
 
@@ -61,8 +61,8 @@ RUST_LOG=info cargo run -p atenea-one-control-plane
 El arranque normal **no** migra. Aplique SQLx con una conexión administrativa propietaria del esquema y `--migrate`; `APPLICATION_ROLE` concede al rol de aplicación los permisos necesarios y le quita `UPDATE`, `DELETE` y `TRUNCATE` de auditoría. No ejecute el servicio habitual como propietario ni superusuario: estos eluden la protección de permisos.
 
 ```sh
-ATENEA_CP_DATABASE_URL='postgres://migrador:CAMBIAR@127.0.0.1/atenea' \
-ATENEA_CP_APPLICATION_ROLE=atenea_app \
+ATENEA_ONE_CP_DATABASE_URL='postgres://migrador:CAMBIAR@127.0.0.1/atenea' \
+ATENEA_ONE_CP_APPLICATION_ROLE=atenea_app \
 cargo run -p atenea-one-control-plane -- --migrate
 ```
 
@@ -109,7 +109,7 @@ El inventario expone `name_source` y `hostname`. `GET /api/v1/device/peers`, con
 
 ## Panel, informes y métricas
 
-Tras compilar `apps/web`, configure `ATENEA_CP_WEB_DIR` con su `build/client`.
+Tras compilar `apps/web`, configure `ATENEA_ONE_CP_WEB_DIR` con su `build/client`.
 Mantenga `PUBLIC_URL` igual al origen público del navegador: el WebSocket de
 `/api/v1/networks/{net}/events` rechaza cualquier otro `Origin`. El proxy debe
 reenviar el upgrade WebSocket y permitir conexiones persistentes/ping cada 25 s.

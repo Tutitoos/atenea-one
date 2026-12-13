@@ -73,7 +73,7 @@ No usar `atenea up` simultáneamente con systemd. Parar con `systemctl stop aten
 
 El agente ejecuta `/usr/sbin/ip`, `/usr/sbin/nft` y `/usr/bin/resolvectl` con entorno vacío (sin `PATH` heredado). Cada ejecutable y su directorio deben ser de root y no escribibles por grupo/otros; si no, el agente se niega a lanzarlo. Los directorios de los sockets (`/run/atenea`) deben cumplir lo mismo: el socket se crea en un subdirectorio temporal privado, se verifica y se renombra al destino; un enlace simbólico o fichero ajeno en esa ruta se rechaza.
 
-La unidad añade filtro de syscalls `@system-service`, arquitectura nativa, `ProtectHostname`, `ProtectProc=invisible` y `PrivateMounts`. Si una distribución instala los binarios en otra ruta, fijarla con `Environment=ATENEA_IP=/ruta/absoluta` (también `ATENEA_NFT`, `ATENEA_RESOLVECTL`) en un drop-in de systemd, nunca por `PATH`; se aplican las mismas comprobaciones de propietario y permisos. Una syscall denegada por el filtro devuelve `EPERM` y queda en el diario.
+La unidad añade filtro de syscalls `@system-service`, arquitectura nativa, `ProtectHostname`, `ProtectProc=invisible` y `PrivateMounts`. Si una distribución instala los binarios en otra ruta, fijarla con `Environment=ATENEA_ONE_IP=/ruta/absoluta` (también `ATENEA_ONE_NFT`, `ATENEA_ONE_RESOLVECTL`) en un drop-in de systemd, nunca por `PATH`; se aplican las mismas comprobaciones de propietario y permisos. Una syscall denegada por el filtro devuelve `EPERM` y queda en el diario.
 
 ## Claves y credenciales de systemd
 

@@ -34,7 +34,7 @@ beforeAll(async () => {
       command: process.execPath,
       args: ["mcp/server.ts"],
       cwd: fileURLToPath(new URL("..", import.meta.url)),
-      env: { PATH: process.env.PATH ?? "", ATENEA_AI_URL: `http://127.0.0.1:${port}`, ATENEA_AI_TOKEN: TOKEN },
+      env: { PATH: process.env.PATH ?? "", ATENEA_ONE_AI_URL: `http://127.0.0.1:${port}`, ATENEA_ONE_AI_TOKEN: TOKEN },
       stderr: "pipe",
     }),
   );

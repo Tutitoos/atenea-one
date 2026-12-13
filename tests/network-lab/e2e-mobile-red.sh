@@ -24,7 +24,7 @@ cargo test -p atenea-mobile --locked --lib --no-run -q 2>&1 | tail -3
 export PATH=$CARGO_TARGET_DIR/release:$PATH
 rm -rf "$LAB"; mkdir -p "$LAB/bin" "$OUT"
 printf '#!/bin/sh\necho "$@" >> %s/resolvectl.log\n' "$LAB" > $LAB/bin/resolvectl; chmod +x $LAB/bin/resolvectl
-export ATENEA_RESOLVECTL=$LAB/bin/resolvectl
+export ATENEA_ONE_RESOLVECTL=$LAB/bin/resolvectl
 
 section "Entorno: m (núcleo móvil), r (router de subred) y h (VM de la LAN interna)"
 ip link add br0 type bridge && ip link set br0 up

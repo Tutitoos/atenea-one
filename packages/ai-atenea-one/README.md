@@ -32,7 +32,7 @@ Node ≥ 22.18 (ejecuta TypeScript directamente) y las dependencias instaladas c
    chmod 600 ~/.config/ai-atenea-one/config.toml
    ```
 
-   Alternativa: variables de entorno `ATENEA_AI_URL` y `ATENEA_AI_TOKEN`.
+   Alternativa: variables de entorno `ATENEA_ONE_AI_URL` y `ATENEA_ONE_AI_TOKEN`.
 3. Caduca (3600 s a 90 días) y se revoca desde el panel; con `401 invalid_session` pide uno nuevo.
 
 El token no se escribe en logs ni en respuestas de las tools. No lo pegues en commits, issues ni documentos públicos.

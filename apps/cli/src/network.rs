@@ -303,10 +303,23 @@ mod imp {
         net_class: PathBuf,
     }
 
+    /// `ATENEA_ONE_<sufijo>`; si falta, `ATENEA_<sufijo>` con aviso (ADR-042).
+    // shortcut: la lectura de ATENEA_<sufijo> se borra en la versión de retirada (renombrar-a-atenea-one, fase 11).
+    fn env_var_os(suffix: &str) -> Option<std::ffi::OsString> {
+        let new = std::env::var_os(format!("ATENEA_ONE_{suffix}"));
+        let old = std::env::var_os(format!("ATENEA_{suffix}"));
+        if new.is_none() && old.is_some() {
+            eprintln!(
+                "aviso: ATENEA_{suffix} está obsoleta y se retirará: usa ATENEA_ONE_{suffix}"
+            );
+        }
+        new.or(old)
+    }
+
     impl Ctx {
         pub fn new(root: Option<PathBuf>) -> Result<Self, String> {
             let root = root
-                .or_else(|| std::env::var_os("ATENEA_NETWORKS_DIR").map(PathBuf::from))
+                .or_else(|| env_var_os("NETWORKS_DIR").map(PathBuf::from))
                 .unwrap_or_else(|| {
                     PathBuf::from(if cfg!(target_os = "macos") {
                         "/Library/Application Support/Atenea/networks"
@@ -314,7 +327,7 @@ mod imp {
                         "/var/lib/atenea/networks"
                     })
                 });
-            let run = std::env::var_os("ATENEA_RUN_DIR").map_or_else(
+            let run = env_var_os("RUN_DIR").map_or_else(
                 || {
                     PathBuf::from(if cfg!(target_os = "macos") {
                         "/var/run/atenea"
@@ -327,7 +340,7 @@ mod imp {
             Ok(Self {
                 root: std::path::absolute(root).map_err(|e| e.to_string())?,
                 run: std::path::absolute(run).map_err(|e| e.to_string())?,
-                agent: std::env::var_os("ATENEA_AGENT_BIN").map(PathBuf::from),
+                agent: env_var_os("AGENT_BIN").map(PathBuf::from),
                 backend: Backend::Auto,
                 legacy: PathBuf::from(if cfg!(target_os = "macos") {
                     "/Library/Application Support/Atenea/agent.toml"

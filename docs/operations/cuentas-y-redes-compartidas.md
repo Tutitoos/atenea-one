@@ -10,7 +10,7 @@ Los datos de las cuentas viven en el servidor, en la misma base PostgreSQL que e
 
 ## Operador
 
-- **Abrir el registro.** Está cerrado por defecto. Se abre con `ATENEA_CP_REGISTRATION_OPEN=true` y se cierra quitándolo. Actualizar el control plane no lo abre.
+- **Abrir el registro.** Está cerrado por defecto. Se abre con `ATENEA_ONE_CP_REGISTRATION_OPEN=true` y se cierra quitándolo. Actualizar el control plane no lo abre.
 - **Límites** (variables `ATENEA_CP_*`): `REGISTER_PER_MINUTE` (5 por IP, IPv6 por /64), `REGISTER_GLOBAL_PER_MINUTE` (30), `LOGIN_PER_MINUTE` (20, compartido con el inicio OIDC), `PASSWORD_MIN_CHARS` (12; se puede bajar, pero nunca de 8), `PERSONAL_MAX_NETWORKS` (3), `PERSONAL_MAX_DEVICES` (64 no revocados por red) y `MAX_OPEN_INVITATIONS` (10 por red). Los topes de redes y dispositivos solo afectan a las organizaciones personales; las demás no los tienen.
 - **GitHub y otros proveedores.** Siguen entrando por OIDC. Añadir GitHub es configuración de Dex en el despliegue (un conector `github`), no del control plane. No está probado en el piloto.
 - **Sin correo.** El servidor no envía correos: no hay verificación ni recuperación por correo. Quien pierde la contraseña y los códigos pierde la cuenta; el operador puede restablecerla desde la base, con auditoría.
@@ -33,7 +33,7 @@ La casilla «Asignar también direcciones IPv6» viene marcada. Sin ella la red 
 
 ### Operador: la clave de envoltura
 
-- `ATENEA_CP_ROOT_WRAP_KEY_FILE`: fichero regular 0400 o 0600 con 64 dígitos hexadecimales (32 bytes aleatorios, p. ej. `openssl rand -hex 32`). Sin él **no se crean redes gestionadas** (`409 managed_unavailable`); las redes con raíz propia siguen funcionando. Si el fichero se configura y no se puede leer, el control plane no arranca.
+- `ATENEA_ONE_CP_ROOT_WRAP_KEY_FILE`: fichero regular 0400 o 0600 con 64 dígitos hexadecimales (32 bytes aleatorios, p. ej. `openssl rand -hex 32`). Sin él **no se crean redes gestionadas** (`409 managed_unavailable`); las redes con raíz propia siguen funcionando. Si el fichero se configura y no se puede leer, el control plane no arranca.
 - **Despliegue con Compose y Ansible:** es el secreto `wrap.key` (el rol rechaza cualquier nombre con «root»). `bootstrap.py` lo genera en una instalación nueva; en una existente hay que añadirlo al fichero de secretos cifrado **antes** de actualizar, porque Compose lo exige y sin él la actualización falla y se recupera la versión anterior. `keys-backup.sh` lo incluye en la copia de claves si existe.
 - Se guarda aparte de la base y de sus copias, con el mismo cuidado que `issuer.key`, y **se incluye en el simulacro de restauración**. Una copia de la base sin esa clave no revela ninguna raíz; **perder la clave equivale a perder todas las raíces gestionadas** (habría que reincorporar cada equipo).
 - Cada firma queda en la auditoría como `network.issuer_cert` con `actor_kind = system`. Una tarea revisa cada hora qué certificados están en su último tercio; si una renovación falla se registra en el log y se reintenta en el siguiente barrido.

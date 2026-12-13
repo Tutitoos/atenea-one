@@ -20,7 +20,7 @@ all:
           atenea_config_source: /ruta/publica/principal
           # config/relay.toml y coordinator.toml comparten el relay_id del principal:
           # 32 hex minúsculos no cero, generados una vez con RNG del SO y persistidos.
-          # Cada entrada adicional de ATENEA_COORD_RELAYS lleva otro relay_id único.
+          # Cada entrada adicional de ATENEA_ONE_COORD_RELAYS lleva otro relay_id único.
     relays:
       hosts:
         relay2.example.test:

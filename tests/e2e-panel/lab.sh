@@ -134,7 +134,7 @@ start-agent)
     printf '\n[coordinator]\nurl = "http://198.51.100.10:8081"\ninsecure_http = true\nstun = ["198.51.100.10:3478", "198.51.100.10:3479"]\nrelay_ca_file = "%s/certs/ca.pem"\n' "$LAB"
   } >> $LAB/$n.toml
   if [[ "$n" == r || "$n" == c ]]; then
-    export ATENEA_RESOLVECTL="$LAB/dns-bin/$n/resolvectl"
+    export ATENEA_ONE_RESOLVECTL="$LAB/dns-bin/$n/resolvectl"
   fi
   ip netns exec $n atenea up --config $LAB/$n.toml --log $LAB/$n.log
   ;;

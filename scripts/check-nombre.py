@@ -17,7 +17,11 @@ ROOT = Path(__file__).resolve().parent.parent
 ALLOWED = ROOT / "scripts" / "nombre-permitidos.txt"
 BASELINE = ROOT / "scripts" / "nombre-baseline.txt"
 NAME = re.compile(r"(?<![a-z])atenea(?![-_.]?one(?![a-z]))|ATENEA_(?!ONE(?![A-Z]))")
-HEADER = "# Copyright 2026 Tutitoos\n# SPDX-License-Identifier: Apache-2.0\n# <recuento> <ruta>; solo se encoge (scripts/check-nombre.py --shrink).\n"
+HEADER = (
+    "# Copyright 2026 Tutitoos\n# SPDX-License-Identifier: Apache-2.0\n"
+    "# <recuento> <ruta>; solo se encoge (scripts/check-nombre.py --shrink). Excepción: la compatibilidad temporal de la\n"
+    "# versión de transición (ADR-042, fases 3 a 10 de renombrar-a-atenea-one) la sube a mano en su PR; la retirada la quita.\n"
+)
 
 
 def count(text: str, tokens: list[str]) -> int:

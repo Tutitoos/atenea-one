@@ -106,7 +106,7 @@ Con `545`, la lectura positiva de un usuario estándar es obligatoria: no se ace
 
 El pipe de estado con `545` lleva una etiqueta obligatoria Medium/No-Write-Up para admitir al lector estándar de integridad media; no permite escritura de procesos Low/Untrusted. El canal de control y el estado privado no reciben esta etiqueta rebajada.
 
-Wintun se busca junto al ejecutable; para una ejecución administrativa controlada también se admite `ATENEA_WINTUN_DLL` con una ruta absoluta protegida. No cargar DLLs de un directorio descargable o modificable por usuarios sin privilegios.
+Wintun se busca junto al ejecutable; para una ejecución administrativa controlada también se admite `ATENEA_ONE_WINTUN_DLL` con una ruta absoluta protegida. No cargar DLLs de un directorio descargable o modificable por usuarios sin privilegios.
 
 ## Operación, limpieza y retirada
 
