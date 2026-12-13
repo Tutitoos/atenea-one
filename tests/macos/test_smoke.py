@@ -156,7 +156,7 @@ class NetworkPackaging(unittest.TestCase):
             result = subprocess.run(["/bin/sh", "-c", script, "test", str(helper), network, directory],
                                     capture_output=True, text=True, check=True)
             self.assertEqual(result.stdout.splitlines(), [
-                f"{directory}/{network}/device/agent.toml", "/var/run/atenea/00000001"])
+                f"{directory}/{network}/device/agent.toml", "/var/run/atenea-one/00000001"])
             for bad_id, bad_root in ((network[:-1] + "A", directory), ("../" + network, directory),
                                      (network.replace("-", ""), directory), (network, directory + "/"),
                                      (network, directory + "/../x"), (network, "relative")):

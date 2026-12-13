@@ -118,7 +118,8 @@ func validName(name string) (string, bool, error) {
 // Script es la orden de shell que se ejecuta con privilegios. Todos los fragmentos variables ya están
 // validados (ValidUUID, NormalizeCode, un número), así que no contienen comillas ni metacaracteres.
 func Script(cli string, op Op, network, code, name string, gid uint32) (string, error) {
-	if err := validCLI(cli); err != nil {
+	cli, err := shellCLI(cli)
+	if err != nil {
 		return "", err
 	}
 	net := func() (string, error) {
@@ -172,20 +173,26 @@ func Script(cli string, op Op, network, code, name string, gid uint32) (string, 
 	return "", errors.New("operación no permitida")
 }
 
-func validCLI(cli string) error {
+// shellCLI valida la ruta del CLI y la devuelve lista para la orden de shell: entre comillas simples si lleva espacios
+// (`/Library/Atenea One/bin`, ADR-042). El alfabeto no contiene comillas, así que nada cierra la cita.
+func shellCLI(cli string) (string, error) {
 	for i := range len(cli) {
 		c := cli[i]
-		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || strings.IndexByte("/._-", c) >= 0) {
-			return errors.New("ruta del CLI no válida")
+		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || strings.IndexByte("/._- ", c) >= 0) {
+			return "", errors.New("ruta del CLI no válida")
 		}
 	}
-	return nil
+	if strings.Contains(cli, " ") {
+		return "'" + cli + "'", nil
+	}
+	return cli, nil
 }
 
 // ServicesPublishScript es EXACTAMENTE `<cli> services publish on|off --network <uuid>` (ADR-024, fase 5): lista
 // cerrada, sin argumentos libres.
 func ServicesPublishScript(cli, network string, on bool) (string, error) {
-	if err := validCLI(cli); err != nil {
+	cli, err := shellCLI(cli)
+	if err != nil {
 		return "", err
 	}
 	if !ValidUUID(network) {

@@ -123,7 +123,8 @@ func validPorts(s string) bool {
 // AdminScript es la orden de shell elevada de cada operación: una sola llamada al CLI con argumentos fijos y
 // validados (identificadores, huella, protocolo, puertos). Nada libre llega a la orden.
 func AdminScript(cli string, op AdminOp, network string, p AdminParams) (string, error) {
-	if err := validCLI(cli); err != nil {
+	cli, err := shellCLI(cli)
+	if err != nil {
 		return "", err
 	}
 	if !ValidUUID(network) {

@@ -181,7 +181,7 @@ mod unix {
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>Label</key><string>{label}</string>
-<key>ProgramArguments</key><array><string>/Library/Atenea/bin/atenea-launchd.sh</string><string>{id}</string><string>{root}</string></array>
+<key>ProgramArguments</key><array><string>/Library/Atenea One/bin/atenea-launchd.sh</string><string>{id}</string><string>{root}</string></array>
 <key>UserName</key><string>root</string>
 <key>GroupName</key><string>wheel</string>
 <key>Umask</key><integer>63</integer>
@@ -349,7 +349,7 @@ mod unix {
         #[test]
         fn generated_plist_is_valid_xml_and_pins_its_configuration() {
             let text = plist(
-                Path::new("/Library/Application Support/Atenea/redes & prueba"),
+                Path::new("/Library/Application Support/Atenea One/redes & prueba"),
                 ID,
             )
             .unwrap();
@@ -367,7 +367,7 @@ mod unix {
             // Con `ProcessType = Background` macOS frena el agente cuando el equipo va cargado y deja de responder a
             // la app y a sus propios plazos de red.
             let text = plist(
-                Path::new("/Library/Application Support/Atenea/networks"),
+                Path::new("/Library/Application Support/Atenea One/networks"),
                 ID,
             )
             .unwrap();

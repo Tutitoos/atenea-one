@@ -13,7 +13,7 @@ cliente, la aplicación lo dice y no ofrece unirse.
 | --- | --- | --- | --- |
 | Linux (Debian 13, Ubuntu 24.04 o posterior) | `atenea-desktop-<versión>-linux-<arq>.deb` | `sudo apt install ./atenea-one-cli-*-linux-*.deb ./atenea-desktop-*-linux-*.deb` | `/usr/bin/atenea-desktop`, entrada de menú e icono. Depende de `libgtk-4-1`, `libwebkitgtk-6.0-4` y de `atenea (= <misma versión>)` (el cliente, ADR-022): `apt` se niega a instalarlo sin el cliente o con otra versión. |
 | Linux (Fedora y derivadas) | `atenea-desktop-<versión>-linux-<arq>.rpm` | `sudo dnf install ./atenea-desktop-*-linux-*.rpm` | Lo mismo; depende de `gtk4` y `webkitgtk6.0`. |
-| macOS 11 o posterior | `atenea-one-<versión>-macos-<arq>.pkg` (**recomendado**: cliente y aplicación) | `sudo installer -pkg atenea-one-*-macos-*.pkg -target /` o doble clic | Instala el cliente (`/Library/Atenea/bin`) **y** `Atenea One.app` en `/Applications` como propiedad de root (ADR-022), con una sola autorización. Vive en la barra de menús (sin icono en el Dock). |
+| macOS 11 o posterior | `atenea-one-<versión>-macos-<arq>.pkg` (**recomendado**: cliente y aplicación) | `sudo installer -pkg atenea-one-*-macos-*.pkg -target /` o doble clic | Instala el cliente (`/Library/Atenea One/bin`) **y** `Atenea One.app` en `/Applications` como propiedad de root (ADR-022), con una sola autorización. Vive en la barra de menús (sin icono en el Dock). |
 | macOS (solo la aplicación) | `atenea-desktop-<versión>-macos-<arq>.dmg` | Abrir el DMG y arrastrar «Atenea One» a Aplicaciones | `Atenea One.app` con firma **ad hoc**; el cliente se instala aparte. |
 | Windows 10/11 x64 | `atenea-one-<versión>-windows-amd64.exe` (cliente, agente y aplicación) | Ejecutar con doble clic (UAC) o `/S` desde una consola elevada | Instalación **por equipo** (`%ProgramFiles%\Atenea`), acceso directo «Atenea One» en el menú Inicio y desinstalador; **sin firma de código** (ADR-023). Ya no hay instalador por usuario de la aplicación sola. El runtime WebView2 de Microsoft debe estar presente: si falta, el instalador avisa y la ventana no abre hasta instalarlo. |
 
@@ -113,7 +113,7 @@ notarización y sin actualizador (ADR-019, decisión 9).
 
 **Ruta del CLI en las operaciones con privilegios.** Unirse, conectar, desconectar, salir, importar la instalación heredada y
 publicar servicios ejecutan el CLI con `osascript` o `pkexec`. Antes de pedir la autorización, la aplicación exige que esa
-ruta (`/Library/Atenea/bin/atenea-one` o `/usr/bin/atenea-one`) no pueda sustituirla un usuario sin privilegios: un fichero regular
+ruta (`/Library/Atenea One/bin/atenea-one` o `/usr/bin/atenea-one`) no pueda sustituirla un usuario sin privilegios: un fichero regular
 de root, sin enlaces simbólicos y sin escritura de grupo ni de otros, y lo mismo para cada directorio hasta `/` (la regla de
 `network_service::trusted` del CLI). Si no se cumple, la operación falla sin abrir el diálogo. `ATENEA_ONE_CLI` (desarrollo y
 pruebas) sigue sustituyendo la ruta en las lecturas (`list`, `inspect`, `legacy` y el estado del cliente), pero en una

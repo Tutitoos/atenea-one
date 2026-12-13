@@ -17,7 +17,9 @@ pkgutil --expand-full "$pkg" "$work/x"
 for component in client.pkg desktop.pkg; do
     [ -d "$work/x/$component" ] || { echo "Falta el componente $component" >&2; exit 1; }
 done
-cmp "$work/x/client.pkg/Scripts/postinstall" "$repo/packaging/macos/postinstall" || { echo 'El postinstall del cliente no es el del repositorio' >&2; exit 1; }
+for script in postinstall migrate-names; do
+    cmp "$work/x/client.pkg/Scripts/$script" "$repo/packaging/macos/$script" || { echo "El $script del cliente no es el del repositorio" >&2; exit 1; }
+done
 [ -x "$work/x/client.pkg/Scripts/postinstall" ] || { echo 'El postinstall no es ejecutable' >&2; exit 1; }
 app="$work/x/desktop.pkg/Payload/Atenea One.app"
 [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")" = "$version" ] || { echo 'Versión de la aplicación distinta' >&2; exit 1; }

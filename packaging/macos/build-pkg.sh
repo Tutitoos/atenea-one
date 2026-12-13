@@ -11,19 +11,19 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT HUP INT TERM
 root="$work/root"
 # Lo que se ejecuta como root va bajo /Library (root:wheel), nunca bajo /usr/local (puede ser de un usuario).
-mkdir -p "$root/Library/Atenea/bin" "$root/private/etc/paths.d" "$root/Library/LaunchDaemons" "$work/scripts"
+mkdir -p "$root/Library/Atenea One/bin" "$root/private/etc/paths.d" "$root/Library/LaunchDaemons" "$work/scripts"
 for bin in atenea-one atenea-one-agent; do
-    install -m 0755 "$bins/$bin" "$root/Library/Atenea/bin/$bin"
+    install -m 0755 "$bins/$bin" "$root/Library/Atenea One/bin/$bin"
 done
 # Alias de la versión de transición (ADR-042): el mismo binario, que avisa de que el nombre se retirará.
-ln -s atenea-one "$root/Library/Atenea/bin/atenea"
-install -m 0755 "$repo/packaging/macos/atenea-uninstall.sh" "$root/Library/Atenea/bin/atenea-uninstall.sh"
-install -m 0755 "$repo/packaging/macos/atenea-launchd.sh" "$root/Library/Atenea/bin/atenea-launchd.sh"
-install -m 0644 "$repo/packaging/macos/atenea-network.sh" "$root/Library/Atenea/bin/atenea-network.sh"
+ln -s atenea-one "$root/Library/Atenea One/bin/atenea"
+install -m 0755 "$repo/packaging/macos/atenea-uninstall.sh" "$root/Library/Atenea One/bin/atenea-uninstall.sh"
+install -m 0755 "$repo/packaging/macos/atenea-launchd.sh" "$root/Library/Atenea One/bin/atenea-launchd.sh"
+install -m 0644 "$repo/packaging/macos/atenea-network.sh" "$root/Library/Atenea One/bin/atenea-network.sh"
 install -m 0644 "$repo/packaging/macos/one.atenea.agent.plist" "$root/Library/LaunchDaemons/one.atenea.agent.plist"
-install -m 0755 "$repo/packaging/macos/postinstall" "$work/scripts/postinstall"
-install -m 0644 /dev/stdin "$root/private/etc/paths.d/atenea" <<'EOF'
-/Library/Atenea/bin
+install -m 0755 "$repo/packaging/macos/postinstall" "$repo/packaging/macos/migrate-names" "$work/scripts/"
+install -m 0644 /dev/stdin "$root/private/etc/paths.d/atenea-one" <<'EOF'
+/Library/Atenea One/bin
 EOF
 mkdir -p "$root/usr/local/share/atenea"
 python3 "$repo/scripts/release/build-info.py" > "$root/usr/local/share/atenea/BUILD-INFO.json"

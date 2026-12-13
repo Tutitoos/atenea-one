@@ -16,7 +16,7 @@ import (
 // Los casos son los de las pruebas de apps/desktop/src/networks.rs: paridad demostrada, no supuesta.
 const (
 	testID  = "0199ab12-3456-7def-8abc-0123456789ab"
-	testCLI = "/Library/Atenea/bin/atenea-one"
+	testCLI = "/Library/Atenea One/bin/atenea-one"
 )
 
 func TestUUIDMustBeCanonicalLowercase(t *testing.T) {
@@ -52,15 +52,16 @@ func TestPastedCodeIsNormalizedAndOnlyTheFormatAlphabetPasses(t *testing.T) {
 
 func TestPrivilegedScriptsAreExactlyTheAllowedCLICalls(t *testing.T) {
 	code := "ATENEA1-ABCDEF-GH23"
+	cli := "'" + testCLI + "'" // la ruta de macOS lleva un espacio: va entre comillas
 	cases := []struct {
 		op   Op
 		code string
 		want string
 	}{
-		{OpJoin, code, testCLI + " network join " + code + " --yes --status-gid 20 && " + testCLI + " network up " + testID},
-		{OpUp, "", testCLI + " network up " + testID},
-		{OpDown, "", testCLI + " network down " + testID},
-		{OpLeave, "", testCLI + " network leave " + testID + " --yes"},
+		{OpJoin, code, cli + " network join " + code + " --yes --status-gid 20 && " + cli + " network up " + testID},
+		{OpUp, "", cli + " network up " + testID},
+		{OpDown, "", cli + " network down " + testID},
+		{OpLeave, "", cli + " network leave " + testID + " --yes"},
 	}
 	for _, c := range cases {
 		got, err := Script(testCLI, c.op, testID, c.code, "", 20)
@@ -84,7 +85,7 @@ func TestNoUnvalidatedTextReachesThePrivilegedScript(t *testing.T) {
 	if _, err := Script(testCLI, OpJoin, testID, "ATENEA1-AB; id", "", 20); err == nil {
 		t.Error("código con metacaracteres aceptado")
 	}
-	for _, cli := range []string{"/x; id", "/x\"y"} {
+	for _, cli := range []string{"/x; id", "/x\"y", "/x'y", "/x y'; id"} {
 		if _, err := Script(cli, OpUp, testID, "", "", 0); err == nil {
 			t.Errorf("ruta del CLI %q aceptada", cli)
 		}
@@ -92,7 +93,7 @@ func TestNoUnvalidatedTextReachesThePrivilegedScript(t *testing.T) {
 }
 
 func TestMigrateScriptIsExactAndNameIsOptional(t *testing.T) {
-	base := testCLI + " network migrate-legacy --yes"
+	base := "'" + testCLI + "' network migrate-legacy --yes"
 	for _, name := range []string{""} {
 		if got, err := Script(testCLI, OpMigrate, "", "", name, 0); err != nil || got != base {
 			t.Errorf("sin nombre: %q, %v", got, err)

@@ -322,7 +322,7 @@ mod imp {
                 .or_else(|| env_var_os("NETWORKS_DIR").map(PathBuf::from))
                 .unwrap_or_else(|| {
                     PathBuf::from(if cfg!(target_os = "macos") {
-                        "/Library/Application Support/Atenea/networks"
+                        "/Library/Application Support/Atenea One/networks"
                     } else {
                         "/var/lib/atenea-one/networks"
                     })
@@ -330,7 +330,7 @@ mod imp {
             let run = env_var_os("RUN_DIR").map_or_else(
                 || {
                     PathBuf::from(if cfg!(target_os = "macos") {
-                        "/var/run/atenea"
+                        "/var/run/atenea-one"
                     } else {
                         "/run/atenea-one"
                     })
@@ -343,7 +343,7 @@ mod imp {
                 agent: env_var_os("AGENT_BIN").map(PathBuf::from),
                 backend: Backend::Auto,
                 legacy: PathBuf::from(if cfg!(target_os = "macos") {
-                    "/Library/Application Support/Atenea/agent.toml"
+                    "/Library/Application Support/Atenea One/agent.toml"
                 } else {
                     "/etc/atenea-one/agent.toml"
                 }),
