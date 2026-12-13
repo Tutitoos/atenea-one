@@ -47,8 +47,14 @@ sync_tree
 XCODEGEN_VERSION=2.49.0
 XCODEGEN_SHA256=ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53
 team=${ATENEA_TEAM_ID:-}
+# La versión visible de la app y de la extensión es la del núcleo que llevan dentro.
+version=$(awk -F'"' '/^version = /{print $2; exit}' crates/mobile/Cargo.toml)
+# shortcut: el número de compilación es el parche (0.1.45 → 45); si se sube a TestFlight hará falta uno que crezca
+# también entre versiones menores.
+build=${version##*.}
+[ -n "$version" ] && [ -n "$build" ] || { log "no se pudo leer la versión de crates/mobile/Cargo.toml"; exit 2; }
 # Estos valores se insertan entre comillas simples en el script que corre el Mac: nada que pueda cerrarlas.
-for pair in "ATENEA_TEAM_ID=$team" "ATENEA_BUNDLE_PREFIX=${ATENEA_BUNDLE_PREFIX:-}" "--scheme=$scheme" "--configuration=$configuration"; do
+for pair in "ATENEA_TEAM_ID=$team" "ATENEA_BUNDLE_PREFIX=${ATENEA_BUNDLE_PREFIX:-}" "ATENEA_VERSION=$version" "ATENEA_BUILD=$build" "--scheme=$scheme" "--configuration=$configuration"; do
   case ${pair#*=} in
     *[!A-Za-z0-9._-]*) log "${pair%%=*} solo admite letras, cifras, punto, guion y guion bajo"; exit 2 ;;
   esac
@@ -94,6 +100,7 @@ if [ -n '$scheme' ]; then
   mkdir -p apps/ios/Generated
   cp build/swift/atenea_mobile.swift apps/ios/Generated/
   export ATENEA_TEAM_ID='$team' ATENEA_BUNDLE_PREFIX='${ATENEA_BUNDLE_PREFIX:-invalid.example}'
+  export ATENEA_VERSION='$version' ATENEA_BUILD='$build'
   (cd apps/ios && "\$xg/xcodegen/bin/xcodegen" generate --quiet >&2)
   if [ -n '$team' ]; then signing="-allowProvisioningUpdates"; else
     echo "sin ATENEA_TEAM_ID: compilación sin firmar (solo comprueba que compila)" >&2

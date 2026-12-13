@@ -2,6 +2,7 @@
 # extensión de túnel que ejecuta `atenea-mobile` (ADR-035). El proyecto se genera con XcodeGen
 # (`scripts/mobile/ios-build.sh --scheme Atenea`); no se versiona el .xcodeproj.
 # Los datos de la cuenta de Apple no viven aquí: llegan por ATENEA_TEAM_ID y ATENEA_BUNDLE_PREFIX.
+# La versión tampoco: ATENEA_VERSION y ATENEA_BUILD salen de crates/mobile/Cargo.toml (`ios-build.sh`).
 name: Atenea
 options:
   deploymentTarget:
@@ -15,6 +16,8 @@ settings:
     SWIFT_VERSION: "5.0"
     DEVELOPMENT_TEAM: ${ATENEA_TEAM_ID}
     ATENEA_BUNDLE_PREFIX: ${ATENEA_BUNDLE_PREFIX}
+    MARKETING_VERSION: ${ATENEA_VERSION}
+    CURRENT_PROJECT_VERSION: ${ATENEA_BUILD}
 targets:
   Atenea:
     type: application
@@ -54,6 +57,9 @@ targets:
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+        # Sin estas dos, XcodeGen escribe 1.0 y 1 aunque se pasen MARKETING_VERSION y CURRENT_PROJECT_VERSION.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         AteneaAppGroup: group.$(ATENEA_BUNDLE_PREFIX).spike
         AteneaTunnelBundleId: $(ATENEA_BUNDLE_PREFIX).spike.tunnel
     entitlements:
@@ -82,6 +88,9 @@ targets:
       path: Tunnel/Info.plist
       properties:
         CFBundleDisplayName: Atenea túnel
+        # La extensión debe llevar la misma versión que la app que la contiene.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         AteneaAppGroup: group.$(ATENEA_BUNDLE_PREFIX).spike
         NSExtension:
           NSExtensionPointIdentifier: com.apple.networkextension.packet-tunnel
