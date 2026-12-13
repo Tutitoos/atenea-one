@@ -3,7 +3,7 @@
 //! Agente VPN: binario fino sobre `atenea-one-core`.
 
 fn main() -> std::process::ExitCode {
-    if atenea_one_core::build_info::print_version("atenea-agent") {
+    if atenea_one_core::build_info::print_version("atenea-one-agent") {
         return std::process::ExitCode::SUCCESS;
     }
     atenea_one_core::run::main()

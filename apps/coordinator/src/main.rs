@@ -9,7 +9,7 @@ use tokio::{net::TcpListener, sync::watch};
 
 #[tokio::main]
 async fn main() {
-    if build_info::print_version("atenea-coordinator") {
+    if build_info::print_version("atenea-one-coordinator") {
         return;
     }
     if run().await.is_err() {

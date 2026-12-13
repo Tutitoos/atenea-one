@@ -20,7 +20,7 @@ trap 'rm -rf "$work"' EXIT
 docker run --rm --pull never --network none \
     -v "$src:/src:ro" -v "$work:/out" \
     -v atenea-one-lab-target:/cache -v atenea-one-cargo-registry:/usr/local/cargo/registry \
-    -e ATENEA_ONE_BUILD_COMMIT="$commit" -e ATENEA_ONE_VERSION="$version" -e SOURCE_DATE_EPOCH="$epoch" \
+    -e ATENEA_ONE_BUILD_COMMIT="$commit" -e ATENEA_BUILD_COMMIT="$commit" -e ATENEA_ONE_VERSION="$version" -e SOURCE_DATE_EPOCH="$epoch" \
     -e RUSTUP_TOOLCHAIN=1.99.1 -e CARGO_BUILD_JOBS=2 -e CARGO_TARGET_DIR=/cache/target \
     --entrypoint bash atenea-one-lab -c '
         set -euo pipefail
@@ -28,25 +28,29 @@ docker run --rm --pull never --network none \
         cp -R /src/Cargo.toml /src/Cargo.lock /src/crates /src/apps .
         # Cargo decide por mtimes: dos revisiones no deben reutilizar artefactos de la otra.
         find crates apps -name "*.rs" -exec touch {} +
-        cargo build --release --locked --offline -p atenea-one-cli -p atenea-one-control-plane -p atenea-one-coordinator -p atenea-one-relay
-        for name in atenea atenea-control-plane atenea-coordinator atenea-relay; do
-            [ "$(/cache/target/release/$name --version)" = "$name $ATENEA_ONE_VERSION ($ATENEA_ONE_BUILD_COMMIT)" ]
-            cp /cache/target/release/$name /out/$name
+        # Las revisiones anteriores a ADR-042 llaman atenea-* a sus paquetes y binarios; se copian con el nombre nuevo.
+        p=atenea-one; grep -q "^name = \"atenea-one\"" apps/cli/Cargo.toml || p=atenea
+        cargo build --release --locked --offline -p atenea-one-cli -p atenea-one-control-plane -p atenea-one-coordinator -p atenea-one-relay 2>/dev/null \
+            || cargo build --release --locked --offline -p atenea-cli -p atenea-control-plane -p atenea-coordinator -p atenea-relay
+        for name in "" -control-plane -coordinator -relay; do
+            [ "$(/cache/target/release/$p$name --version)" = "$p$name $ATENEA_ONE_VERSION ($ATENEA_ONE_BUILD_COMMIT)" ]
+            cp /cache/target/release/$p$name /out/atenea-one$name
+            echo "$p$name" > /out/atenea-one$name.prefix
         done
     '
 for service in control-plane coordinator relay; do
     mkdir "$work/$service"
-    cp "$work/atenea-$service" "$work/$service/"
-    [ "$service" = relay ] || cp "$work/atenea" "$work/$service/"
+    cp "$work/atenea-one-$service" "$work/$service/"
+    [ "$service" = relay ] || cp "$work/atenea-one" "$work/$service/"
     {
         echo "FROM atenea-one/$service:local"
         echo "LABEL org.opencontainers.image.revision=$commit"
-        echo "COPY atenea-$service /usr/local/bin/atenea-$service"
-        [ "$service" = relay ] || echo "COPY atenea /usr/local/bin/atenea"
+        echo "COPY atenea-one-$service /usr/local/bin/atenea-one-$service"
+        [ "$service" = relay ] || echo "COPY atenea-one /usr/local/bin/atenea-one"
     } > "$work/$service/Dockerfile"
     ref="atenea-one-rehearsal/$service:$tag"
     docker build --pull=false --network none -q -t "$ref" "$work/$service" >/dev/null
     reported=$(docker run --rm --pull never --network none "$ref" --version)
-    [ "$reported" = "atenea-$service $version ($commit)" ] || { echo "versión inesperada en $ref: $reported" >&2; exit 1; }
+    [ "$reported" = "$(cat "$work/atenea-one-$service.prefix") $version ($commit)" ] || { echo "versión inesperada en $ref: $reported" >&2; exit 1; }
     echo "$service $ref $reported"
 done

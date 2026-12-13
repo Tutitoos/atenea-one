@@ -100,7 +100,7 @@ for origin in [cp.BASE, 'http://198.51.100.10:8081']:
     except urllib.error.HTTPError as error:
         assert error.code == 404
 # También se ejercita el arranque erróneo: Figment antes imprimía entradas privadas.
-for binary, prefix, field in [('atenea-control-plane','ATENEA_CP_','CONFIG_VALIDITY_SECS'), ('atenea-coordinator','ATENEA_COORD_','PRESENCE_TTL_SECS'), ('atenea-relay','ATENEA_RELAY_','UDP_LISTEN')]:
+for binary, prefix, field in [('atenea-one-control-plane','ATENEA_CP_','CONFIG_VALIDITY_SECS'), ('atenea-one-coordinator','ATENEA_COORD_','PRESENCE_TTL_SECS'), ('atenea-one-relay','ATENEA_RELAY_','UDP_LISTEN')]:
     env = dict(os.environ)
     env[prefix+field] = private[0]
     process = subprocess.run([binary], env=env, capture_output=True, text=True)

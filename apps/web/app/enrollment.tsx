@@ -21,8 +21,8 @@ export function Enrollment({ net, canAutoApprove }: { net: string; canAutoApprov
   const [error, setError] = useState('');
   const [ttlError, setTtlError] = useState('');
   const [pending, setPending] = useState(false);
-  const commands = token ? 'atenea device-init --dir ./dispositivo\n' +
-    `atenea enroll --url ${shellQuote(token.join.url)} --token ${shellQuote(token.join.token)}` +
+  const commands = token ? 'atenea-one device-init --dir ./dispositivo\n' +
+    `atenea-one enroll --url ${shellQuote(token.join.url)} --token ${shellQuote(token.join.token)}` +
     " --dir ./dispositivo --name 'mi-dispositivo'" : '';
   return <Card title="Token de inscripción" className="incorporar-token">
     <p>El token se muestra una sola vez y solo se conserva en memoria. Compártelo por un canal seguro.

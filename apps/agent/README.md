@@ -22,7 +22,7 @@ identity_key_file = "credential:identity"
 
 `advertise_routes` es opcional (vacío por defecto), admite hasta ocho prefijos privados y requiere `[sync]` para declararlos al control plane. Se declara al arrancar, después de aplicar una configuración o de `reload`, y cada cinco minutos; los fallos no se registran con cuerpos ni claves y se cuentan en `sync.route_announce_errors`. Recargar una lista vacía retira una declaración anterior. `reload` vuelve a leer esta lista local y fuerza la lectura de la configuración firmada; el resto de cambios locales requiere reiniciar el servicio.
 
-`handshake_cookie_threshold_per_second` es un entero positivo de 32 bits (por defecto 100; cero se rechaza), configurable también con `atenea agent-config --handshake-cookie-threshold-per-second N`. Cuenta INIT wire-v2 con longitud y MAC1 válidos en ventanas monotónicas de un segundo; al superar el umbral se exige MAC2 antes de DH. La cookie no autentica al par ni sustituye las cuotas DH existentes; su respuesta tampoco confirma ni marca sano un camino. Véase [wire-v2](../../docs/protocol/wire-v2.md). Cambiar el umbral requiere reiniciar.
+`handshake_cookie_threshold_per_second` es un entero positivo de 32 bits (por defecto 100; cero se rechaza), configurable también con `atenea-one agent-config --handshake-cookie-threshold-per-second N`. Cuenta INIT wire-v2 con longitud y MAC1 válidos en ventanas monotónicas de un segundo; al superar el umbral se exige MAC2 antes de DH. La cookie no autentica al par ni sustituye las cuotas DH existentes; su respuesta tampoco confirma ni marca sano un camino. Véase [wire-v2](../../docs/protocol/wire-v2.md). Cambiar el umbral requiere reiniciar.
 
 Las respuestas de cookie reservan por par configurado 2/s y ráfaga4, compartidos entre sus endpoints/candidatos exactos (IP y puerto) y contextos relay. Desconocidos usan otros cubos: 20/s y ráfaga20 por IP/IPv6 /64, global100/s y ráfaga100, tabla≤4096. Agotar estos últimos no consume las reservas. Una coincidencia de origen no autentica al par y las reservas no garantizan disponibilidad del enlace ni de la CPU.
 
@@ -32,12 +32,12 @@ El objeto `counters` del estado contiene `init_challenged` (INIT que requiere co
 
 ## Transporte, estado y recuperación
 
-`sync.url` y `coordinator.url` exigen `https`; `http` solo se admite hacia loopback o con `insecure_http = true` en esa sección (laboratorio; `atenea enroll` y `agent-config` aceptan `--insecure-http` con el mismo alcance). `sync` solo sustituye `config_file` con una configuración que verifica (firma, serial, versión y reloj) contra el estado vigente.
+`sync.url` y `coordinator.url` exigen `https`; `http` solo se admite hacia loopback o con `insecure_http = true` en esa sección (laboratorio; `atenea-one enroll` y `agent-config` aceptan `--insecure-http` con el mismo alcance). `sync` solo sustituye `config_file` con una configuración que verifica (firma, serial, versión y reloj) contra el estado vigente.
 
 El estado anti-rollback (`state.bin`) se escribe en un temporal exclusivo y el directorio de estado se crea 0700; se lee sin seguir enlaces simbólicos y solo si es de root o del dueño del directorio. La hora máxima observada avanza solo hasta el fin del lease de la última configuración verificada, y el estado comprometido nunca retrocede en disco. Tras un reloj que estuvo adelantado, con el agente parado:
 
 ```sh
-atenea-agent reset-clock --config /etc/atenea/agent.toml
+atenea-one-agent reset-clock --config /etc/atenea/agent.toml
 ```
 
 Solo borra la hora máxima observada; conserva versión, serial y anclas. El agente en marcha tiene un candado exclusivo sobre `state.lock` en el directorio de estado, así que `reset-clock` con el agente vivo falla con «otro proceso usa este estado» en lugar de reescribir el estado por debajo de él, y un segundo agente con el mismo directorio de estado tampoco arranca.
@@ -119,12 +119,12 @@ tabla nft y el DNS por enlace de resolved no se toca.
 SNAT afecta exclusivamente al tráfico que entra por la TUN y sale hacia cada subred marcada `snat = true` en la configuración firmada. Las reglas se reemplazan en una transacción nftables en la tabla exclusiva `inet atenea_INTERFAZ`. Sin SNAT, la LAN necesita una ruta de retorno a la red del túnel. Si otro proceso quita la tabla (`nft flush ruleset`, `systemctl reload nftables`), el agente lo detecta en la comprobación que hace cada 30 s con SNAT aplicado, la vuelve a crear con las mismas rutas y lo registra con un aviso; si no puede saber si existe (nft no responde algo legible) no la toca. Solo Linux: macOS y Windows no sirven subredes. El agente elimina su tabla al arrancar y cerrar; tras una caída:
 
 ```sh
-atenea-agent cleanup --config /etc/atenea/agent.toml
+atenea-one-agent cleanup --config /etc/atenea/agent.toml
 ```
 
 La tabla ausente es un éxito; un error de permisos o de nft es un error, no se oculta. Es adecuado para `ExecStopPost`.
 
-La parada por `atenea down`, SIGTERM/SIGINT (systemd/launchd) o SCM de Windows
+La parada por `atenea-one down`, SIGTERM/SIGINT (systemd/launchd) o SCM de Windows
 completa primero la limpieza de red, el vaciado del estado y la retirada del IPC.
 Después, ambas entradas del agente limitan a dos segundos la espera de cierre del
 runtime: un long-poll HTTP síncrono pendiente no retiene el proceso hasta su timeout.
@@ -139,14 +139,14 @@ solo conservan `CAP_NET_ADMIN`), el agente arranca igualmente, avisa en el regis
 grupo del proceso (`atenea` en las unidades). Un grupo propio, o el arranque con privilegios completos (launchd), se
 aplican como antes.
 
-`services-reload` (ADR-024, fase 5) no acepta argumentos: vuelve a leer `agent.toml` con las mismas reglas de validación del arranque y adopta **solo** la sección `[services]`. No toca el túnel, las rutas, el DNS ni la configuración firmada. Si el fichero no valida, no cambia nada y se registra el rechazo. La respuesta `{"ok":true}` se envía antes de aplicarlo; el nuevo valor aparece en `services_publish` con la siguiente instantánea del estado (aprox. un segundo). Lo usa `atenea services publish on|off --network …`.
+`services-reload` (ADR-024, fase 5) no acepta argumentos: vuelve a leer `agent.toml` con las mismas reglas de validación del arranque y adopta **solo** la sección `[services]`. No toca el túnel, las rutas, el DNS ni la configuración firmada. Si el fichero no valida, no cambia nada y se registra el rechazo. La respuesta `{"ok":true}` se envía antes de aplicarlo; el nuevo valor aparece en `services_publish` con la siguiente instantánea del estado (aprox. un segundo). Lo usa `atenea-one services publish on|off --network …`.
 
 Los listeners atienden clientes fuera del bucle TUN/UDP: como máximo 16 conexiones simultáneas por socket, órdenes de hasta 32 bytes y un segundo para toda la conexión (lectura y respuesta). El estado es una instantánea serializada renovada una vez por segundo, no un cálculo por cliente. La saturación del socket de estado no ocupa las plazas del control. Los paquetes rechazados como malformados por el backend TUN se descartan y cuentan en `tx_malformed`; los errores de E/S del dispositivo siguen siendo fatales.
 
 ```sh
-atenea status --socket /run/atenea/status.sock
-atenea reload --socket /run/atenea/control.sock
-atenea down --socket /run/atenea/control.sock
+atenea-one status --socket /run/atenea/status.sock
+atenea-one reload --socket /run/atenea/control.sock
+atenea-one down --socket /run/atenea/control.sock
 ```
 
 El estado IPC y los informes autenticados al control plane incluyen `routes` (`prefix`, `state` y motivo opcional), `dns` (`applied`, `unsupported`, `none`) y `forwarding_ok` (nulo si no sirve subredes). El estado es declarado por el agente, no una prueba de conectividad de la LAN.
@@ -190,7 +190,7 @@ scheme = "https"         # http (por defecto) o https
 
 El agente informa de las versiones de **tres componentes**: él mismo (agente), la CLI (`atenea`) y la aplicación de escritorio (`atenea-desktop`). **No hay interruptor**: es un dato de presentación para quien ya ve al par por política, sin efecto en autorización ni enrutado.
 
-- **Qué detecta.** El agente en ejecución sale de su compilación. La CLI y la aplicación, ejecutando `--version` de una **ruta absoluta fija** (Linux `/usr/bin/atenea` y `/usr/bin/atenea-desktop`; macOS `/Library/Atenea/bin/atenea` y `/Applications/Atenea One.app/Contents/MacOS/atenea-desktop`; Windows `%ProgramFiles%\Atenea\atenea.exe` y `atenea-desktop.exe`), sin shell, con el entorno vacío, plazo de 2 s y salida de 256 bytes como máximo, y lectura estricta de `<nombre> <versión> (<commit>)`. Antes de ejecutar exige confianza en la ruta: en Unix el fichero y cada directorio hasta la raíz son de root, sin enlaces y sin escritura de otros (en macOS se admite la escritura del grupo `admin` en un directorio de root, como `/Applications`); en Windows, `check_trusted_binary` (ADR-017 §7). Cualquier fallo omite el componente sin error. Se detecta al arrancar y cada 10 minutos.
+- **Qué detecta.** El agente en ejecución sale de su compilación. La CLI y la aplicación, ejecutando `--version` de una **ruta absoluta fija** (Linux `/usr/bin/atenea-one` y `/usr/bin/atenea-desktop`; macOS `/Library/Atenea/bin/atenea-one` y `/Applications/Atenea One.app/Contents/MacOS/atenea-desktop`; Windows `%ProgramFiles%\Atenea\atenea-one.exe` y `atenea-desktop.exe`), sin shell, con el entorno vacío, plazo de 2 s y salida de 256 bytes como máximo, y lectura estricta de `<nombre> <versión> (<commit>)`. Antes de ejecutar exige confianza en la ruta: en Unix el fichero y cada directorio hasta la raíz son de root, sin enlaces y sin escritura de otros (en macOS se admite la escritura del grupo `admin` en un directorio de root, como `/Applications`); en Windows, `check_trusted_binary` (ADR-017 §7). Cualquier fallo omite el componente sin error. Se detecta al arrancar y cada 10 minutos.
 - **La aplicación solo se ejecuta si lleva la marca `ATENEA-DESKTOP-VERSION-FLAG-1`.** Una aplicación anterior a `--version` (hasta la `0.1.31`) ignoraría la opción y arrancaría entera; el agente busca la marca en el binario antes de ejecutarlo y, sin ella, no lo ejecuta ni lo informa. Hasta que se actualice, ese equipo muestra la aplicación como no instalada.
 - **Informe.** `versions` viaja en el informe de 15 s (`[{"component","version","commit"}]`, como mucho una por componente) en cuanto hay una primera detección; lista vacía incluida, que sustituye lo guardado. Antes de la primera detección el campo no se envía. **El servidor debe tener la migración `0012` antes de actualizar el agente**: un servidor anterior rechaza el informe entero (`deny_unknown_fields`).
 - **Estado local.** `versions` (lista, o `null` hasta la primera detección) en el nivel principal, y por par `versions` y `versions_at` (fecha RFC 3339 de su último informe, `null` si nunca informó: «sin informar», distinto de «sin componentes»). Cada entrada de un par se valida por separado; un servidor anterior sin el campo equivale a «sin informar».

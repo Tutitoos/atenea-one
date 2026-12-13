@@ -27,10 +27,10 @@ NET=00112233445566778899aabbccddeeff
 VALID=240; REFRESH=20
 
 # Jerarquía de confianza y dispositivos (una vez; las topologías se rehacen)
-atenea root-init --out $LAB/root.key > $LAB/root.pub
+atenea-one root-init --out $LAB/root.key > $LAB/root.pub
 ROOT_PUB=$(cat $LAB/root.pub)
-atenea issuer-init --root $LAB/root.key --network-id $NET --serial 1 --valid-days 30 --out-dir $LAB/issuer > /dev/null
-for n in a b; do atenea device-init --dir $LAB/$n > $LAB/$n.info; done
+atenea-one issuer-init --root $LAB/root.key --network-id $NET --serial 1 --valid-days 30 --out-dir $LAB/issuer > /dev/null
+for n in a b; do atenea-one device-init --dir $LAB/$n > $LAB/$n.info; done
 devid() { sed -n 's/^device_id=//p' $LAB/$1.info; }
 
 spec() {  # spec <ns> <idx> <peer_ns> <peer_idx>   (sin endpoints: nada fijo, todo por coordinator)
@@ -48,7 +48,7 @@ src = "any"
 dst = "any"
 EOF
 }
-issue() { atenea issue --issuer-key $LAB/issuer/issuer.key --issuer-cert $LAB/issuer/issuer.cert --spec $LAB/$1.spec.toml --out $LAB/$1.cfg 2>/dev/null; }
+issue() { atenea-one issue --issuer-key $LAB/issuer/issuer.key --issuer-cert $LAB/issuer/issuer.cert --spec $LAB/$1.spec.toml --out $LAB/$1.cfg 2>/dev/null; }
 spec a 1 b 2; spec b 2 a 1
 
 agentcfg() {  # agentcfg <ns> <listen> <coord_url> <stun_host>
@@ -83,15 +83,15 @@ run_case() {
   agentcfg a "$listen" "$url" "$stun"; agentcfg b "$listen" "$url" "$stun"
 
   ATENEA_COORD_LISTEN="[::]:8081" ATENEA_COORD_STUN_BIND="::" ATENEA_COORD_ANCHORS="[\"$ROOT_PUB\"]" \
-    ip netns exec inet atenea-coordinator > $LAB/coord.log 2>&1 &
+    ip netns exec inet atenea-one-coordinator > $LAB/coord.log 2>&1 &
   sleep 1
   ( while true; do issue a; issue b; sleep $REFRESH; done ) &
   REFRESHER=$!
   if [ "$extra" = many ]; then
     for i in $(seq 17 28); do ip netns exec a ip addr add 172.$i.0.1/32 dev eth0; done
   fi
-  ip netns exec a atenea up --config $LAB/a.toml --log $LAB/a.log >/dev/null
-  ip netns exec b atenea up --config $LAB/b.toml --log $LAB/b.log >/dev/null
+  ip netns exec a atenea-one up --config $LAB/a.toml --log $LAB/a.log >/dev/null
+  ip netns exec b atenea-one up --config $LAB/b.toml --log $LAB/b.log >/dev/null
 
   local connected=no
   for _ in $(seq 1 $([ "$expect" = direct ] && echo 45 || echo 30)); do
@@ -180,7 +180,7 @@ run_case ipv6 direct ipv6
 section "Presencia con TTL: sin dispositivos fantasma"
 P0=$(ip netns exec inet python3 -c "import urllib.request,json;print(json.load(urllib.request.urlopen('http://[::1]:8081/healthz',timeout=3))['presence'])" 2>/dev/null || echo error)
 echo "       presencias con los agentes activos: $P0"
-atenea down --socket $LAB/a.sock; atenea down --socket $LAB/b.sock
+atenea-one down --socket $LAB/a.sock; atenea-one down --socket $LAB/b.sock
 kill $REFRESHER 2>/dev/null
 for _ in $(seq 1 90); do
   P=$(ip netns exec inet python3 -c "import urllib.request,json;print(json.load(urllib.request.urlopen('http://[::1]:8081/healthz',timeout=3))['presence'])" 2>/dev/null || echo error)

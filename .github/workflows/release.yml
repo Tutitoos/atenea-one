@@ -36,7 +36,7 @@ jobs:
           cargo fetch --locked
           cargo build --offline --locked --release -p atenea-one-cli -p atenea-one-agent -p atenea-one-control-plane -p atenea-one-coordinator -p atenea-one-relay
           mkdir dist
-          for name in atenea atenea-agent atenea-control-plane atenea-coordinator atenea-relay; do
+          for name in atenea-one atenea-one-agent atenea-one-control-plane atenea-one-coordinator atenea-one-relay; do
             test "$(target/release/$name --version)" = "$name $ATENEA_ONE_VERSION ($ATENEA_ONE_BUILD_COMMIT)"
             cp "target/release/$name" "dist/$name-linux"
           done
@@ -45,12 +45,12 @@ jobs:
           python3 scripts/release/build-info.py > dist/BUILD-INFO.json
           python3 -c 'import json, subprocess; p="dist/BUILD-INFO.json"; d=json.load(open(p)); d["toolchain"]=subprocess.check_output(["rustc","--version"],text=True).strip(); open(p,"w").write(json.dumps(d,sort_keys=True)+"\n")'
           arch=$(dpkg --print-architecture)
-          packaging/deb/build.sh target/release "$ATENEA_ONE_VERSION" "$arch" "dist/atenea-cli-$ATENEA_ONE_VERSION-linux-$arch.deb"
+          packaging/deb/build.sh target/release "$ATENEA_ONE_VERSION" "$arch" "dist/atenea-one-cli-$ATENEA_ONE_VERSION-linux-$arch.deb"
           # Alias: quien descargaba `atenea.deb` sigue recibiendo el mismo paquete (entra en manifiesto y atestación).
-          cp "dist/atenea-cli-$ATENEA_ONE_VERSION-linux-$arch.deb" dist/atenea.deb
+          cp "dist/atenea-one-cli-$ATENEA_ONE_VERSION-linux-$arch.deb" dist/atenea.deb
           python3 scripts/release/sbom.py rust dist/cargo-metadata.json dist/rust.cdx.json --version "$ATENEA_ONE_VERSION" --commit "$ATENEA_ONE_BUILD_COMMIT" \
             --target "$host" --deb-depends packaging/deb/build.sh \
-            --root atenea-cli --root atenea-agent --root atenea-control-plane --root atenea-coordinator --root atenea-relay
+            --root atenea-one-cli --root atenea-one-agent --root atenea-one-control-plane --root atenea-one-coordinator --root atenea-one-relay
           python3 scripts/release/sbom.py panel pnpm-lock.yaml dist/panel.cdx.json --version "$ATENEA_ONE_VERSION" --commit "$ATENEA_ONE_BUILD_COMMIT"
       - name: Activar exportación OCI en el runner desechable
         run: |
@@ -68,7 +68,7 @@ jobs:
           set -euo pipefail
           for service in control-plane coordinator relay; do
             docker build --provenance=false --sbom=false --build-arg "ATENEA_ONE_BUILD_COMMIT=$GITHUB_SHA" -t "atenea-one-release/$service:build" -f "deploy/images/$service/Dockerfile" .
-            test "$(docker run --rm --network none "atenea-one-release/$service:build" --version)" = "atenea-$service $ATENEA_ONE_VERSION ($GITHUB_SHA)"
+            test "$(docker run --rm --network none "atenea-one-release/$service:build" --version)" = "atenea-one-$service $ATENEA_ONE_VERSION ($GITHUB_SHA)"
           done
           # El entrypoint de postgres-backup exige un secreto montado: se comprueba pgBackRest con otro entrypoint.
           docker build --provenance=false --sbom=false --build-arg "ATENEA_ONE_BUILD_COMMIT=$GITHUB_SHA" -t atenea-one-release/postgres-backup:build -f deploy/backup/Dockerfile .
@@ -119,7 +119,7 @@ jobs:
           suffix=''
           if [ "$RUNNER_OS" = Windows ]; then suffix=.exe; fi
           case "$(uname -m)" in arm64 | aarch64 | x86_64 | AMD64) ;; *) echo 'Arquitectura no admitida' >&2; exit 2 ;; esac
-          for name in atenea atenea-agent; do
+          for name in atenea-one atenea-one-agent; do
             test "$(target/release/$name$suffix --version | tr -d '\r')" = "$name $ATENEA_ONE_VERSION ($GITHUB_SHA)"
             # Los binarios de macOS y Windows solo viajan dentro de su instalador (.pkg, .exe de NSIS).
             if [ "$RUNNER_OS" = macOS ]; then cp "target/release/$name" "dist/$name-$RUNNER_OS"; fi
@@ -129,7 +129,7 @@ jobs:
           extra=()
           if [ "$RUNNER_OS" = Windows ]; then extra=(--wintun packaging/windows/get-wintun.ps1); fi
           python3 scripts/release/sbom.py rust "$RUNNER_TEMP/native-metadata.json" "dist/rust-$RUNNER_OS.cdx.json" --version "$ATENEA_ONE_VERSION" --commit "$GITHUB_SHA" \
-            --target "$host" --root atenea-cli --root atenea-agent ${extra[@]+"${extra[@]}"}
+            --target "$host" --root atenea-one-cli --root atenea-one-agent ${extra[@]+"${extra[@]}"}
           python3 scripts/release/build-info.py > "dist/$RUNNER_OS.build-info.json"
       - name: Construir PKG sin firmar
         if: runner.os == 'macOS'
@@ -142,7 +142,7 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           mkdir parts
-          cp target/release/atenea.exe target/release/atenea-agent.exe parts/
+          cp target/release/atenea-one.exe target/release/atenea-one-agent.exe parts/
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: runner.os == 'Windows'
         with:

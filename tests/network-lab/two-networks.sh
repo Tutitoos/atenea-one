@@ -2,7 +2,7 @@
 # Copyright 2026 Tutitoos
 # SPDX-License-Identifier: Apache-2.0
 # ADR-013 fase 2 dentro del contenedor del laboratorio (ver run-two-networks.sh).
-# Un cliente (namespace "cli") unido con `atenea network join` a dos redes del mismo control plane
+# Un cliente (namespace "cli") unido con `atenea-one network join` a dos redes del mismo control plane
 # (A con código de token, B con código sin token y política con_solicitud) y un peer por red (pa, pb).
 set -uo pipefail
 
@@ -23,7 +23,7 @@ api()   { python3 "$CP" api "$@"; }
 section() { echo; echo "== $*"; }
 uuid_of() { python3 -c "import uuid,sys;print(uuid.UUID(sys.argv[1]))" "$1"; }
 
-# --- cliente (todo `atenea network` se ejecuta dentro del namespace cli) ---
+# --- cliente (todo `atenea-one network` se ejecuta dentro del namespace cli) ---
 cli() { ip netns exec cli env ATENEA_ONE_NETWORKS_DIR="$ROOT" ATENEA_ONE_RUN_DIR="$RUN" atenea "$@"; }
 # lj <red> <campo>: campo de `network list --json` para esa red
 lj() { cli network list --json | python3 -c 'import sys,json;r=[x for x in json.load(sys.stdin) if x["network_id"]==sys.argv[1]];print(r[0].get(sys.argv[2],"") if r else "")' "$1" "$2"; }
@@ -76,28 +76,28 @@ endping() {  # endping <pid> <salida> <descripción>: sin una sola pérdida y co
 }
 mknet() {  # mknet <org> <nombre> <v4> <v6>: red + raíz propia + certificado de emisor; deja NET_ID
   local org=$1 name=$2
-  atenea root-init --out $LAB/root-$name.key > $LAB/root-$name.pub
+  atenea-one root-init --out $LAB/root-$name.key > $LAB/root-$name.pub
   NET_ID=$(api POST /api/v1/orgs/$org/networks --json "{\"name\":\"$name\",\"ipv4_cidr\":\"$3\",\"ipv6_cidr\":\"$4\",\"root_anchor\":\"$(cat $LAB/root-$name.pub)\"}" --field id)
   [ -n "$NET_ID" ] || { bad "no se creó la red $name"; return 1; }
-  atenea issuer-cert --root $LAB/root-$name.key --issuer-key $LAB/issuer.key --network-id ${NET_ID//-/} --serial 1 --valid-days 30 --out $LAB/issuer-$name.cert
+  atenea-one issuer-cert --root $LAB/root-$name.key --issuer-key $LAB/issuer.key --network-id ${NET_ID//-/} --serial 1 --valid-days 30 --out $LAB/issuer-$name.cert
   api PUT /api/v1/networks/$NET_ID/issuer-cert --file $LAB/issuer-$name.cert >/dev/null && ok "red $name creada ($NET_ID, $3, raíz propia)" || bad "certificado de emisor de $name"
   for proto in 1 58; do api POST /api/v1/networks/$NET_ID/policies --json "{\"src\":{\"kind\":\"any\"},\"dst\":{\"kind\":\"any\"},\"proto\":$proto}" >/dev/null; done
 }
 peer() {  # peer <ns> <red> <ip> [rol]: enrola, aprueba, fija endpoint y arranca; deja P_DEV
   local n=$1 net=$2 role=${4:-device}
-  atenea device-init --dir $LAB/$n > $LAB/$n.info
+  atenea-one device-init --dir $LAB/$n > $LAB/$n.info
   api POST /api/v1/networks/$net/enrollment-tokens --json "{\"ttl_secs\":600,\"role\":\"$role\"}" > $LAB/$n.token.json
   python3 - "$LAB/$n.token.json" "$CP_URL" > $LAB/$n.join.json <<'PY'
 import json, sys
 j = json.load(open(sys.argv[1])); j["join"]["url"] = sys.argv[2]; print(json.dumps(j["join"]))
 PY
-  atenea enroll --url $CP_URL --token "$(python3 -c "import json;print(json.load(open('$LAB/$n.token.json'))['token'])")" --dir $LAB/$n --name host-$n --insecure-http > $LAB/$n.enroll.txt 2>&1
+  atenea-one enroll --url $CP_URL --token "$(python3 -c "import json;print(json.load(open('$LAB/$n.token.json'))['token'])")" --dir $LAB/$n --name host-$n --insecure-http > $LAB/$n.enroll.txt 2>&1
   P_DEV=$(uuid_of "$(sed -n 's/^device_id=//p' $LAB/$n.info)")
   api POST /api/v1/networks/$net/devices/$P_DEV/approve >/dev/null || bad "no se aprobó el peer $n"
   api PATCH /api/v1/networks/$net/devices/$P_DEV --json "{\"endpoints\":[\"192.0.2.$3:51820\"]}" >/dev/null
-  atenea agent-config --join "$(cat $LAB/$n.join.json)" --dir $LAB/$n --out $LAB/$n.toml --state-dir $LAB/$n.state --config-file $LAB/$n.cfg --ipc-socket $LAB/$n.sock --status-socket $LAB/$n.status.sock --insecure-http
+  atenea-one agent-config --join "$(cat $LAB/$n.join.json)" --dir $LAB/$n --out $LAB/$n.toml --state-dir $LAB/$n.state --config-file $LAB/$n.cfg --ipc-socket $LAB/$n.sock --status-socket $LAB/$n.status.sock --insecure-http
   echo "interval_secs = 10" >> $LAB/$n.toml
-  ip netns exec $n atenea up --config $LAB/$n.toml --log $LAB/$n.log >/dev/null || bad "arranque del peer $n"
+  ip netns exec $n atenea-one up --config $LAB/$n.toml --log $LAB/$n.log >/dev/null || bad "arranque del peer $n"
 }
 # client_join <código> <nombre> <red>: une el cliente, compara huella, aprueba, fija endpoint y arranca. Deja J_FP, J_DEV.
 client_join() {
@@ -151,10 +151,10 @@ export ATENEA_CP_ISSUER_KEY_FILE=$LAB/issuer.key
 export ATENEA_CP_CONFIG_VALIDITY_SECS=40
 export ATENEA_CP_DEV_INSECURE_COOKIES=true
 export ATENEA_CP_LISTEN=0.0.0.0:8080
-ATENEA_CP_DATABASE_URL=$ADMIN_URL ATENEA_CP_APPLICATION_ROLE=atenea_app atenea-control-plane --migrate > $LAB/migrate.log 2>&1
+ATENEA_CP_DATABASE_URL=$ADMIN_URL ATENEA_CP_APPLICATION_ROLE=atenea_app atenea-one-control-plane --migrate > $LAB/migrate.log 2>&1
 check "migraciones aplicadas con el rol de aplicación limitado" test $? -eq 0
 export ATENEA_CP_DATABASE_URL=postgres://atenea_app:app-pass@postgres/atenea
-start_cp() { atenea-control-plane > $LAB/cp.log 2>&1 & CPPID=$!; for _ in $(seq 1 30); do python3 -c "import urllib.request;urllib.request.urlopen('$CP_URL/healthz',timeout=2)" 2>/dev/null && break; sleep 1; done; }
+start_cp() { atenea-one-control-plane > $LAB/cp.log 2>&1 & CPPID=$!; for _ in $(seq 1 30); do python3 -c "import urllib.request;urllib.request.urlopen('$CP_URL/healthz',timeout=2)" 2>/dev/null && break; sleep 1; done; }
 start_cp
 check "control plane en /healthz" python3 -c "import urllib.request;urllib.request.urlopen('$CP_URL/healthz',timeout=2)"
 python3 "$CP" login admin@example.test password > $LAB/login.txt 2>&1
@@ -212,14 +212,14 @@ wait_metadata() {  # socket, peer esperado, rol, peers extra, validar server
   python3 - "$@" <<'PY'
 import json, re, subprocess, sys, time, uuid
 sock, peer, role, extra, server = sys.argv[1:]
-binary = subprocess.check_output(["atenea-control-plane", "--version"], text=True).strip()
+binary = subprocess.check_output(["atenea-one-control-plane", "--version"], text=True).strip()
 match = re.fullmatch(r"atenea-control-plane (\S+) \(([^()]+)\)", binary)
 assert match, binary
 deadline = time.monotonic() + 65
 state, error = None, None
 while time.monotonic() < deadline:
     try:
-        state = json.loads(subprocess.check_output(["atenea", "status", "--socket", sock], text=True))
+        state = json.loads(subprocess.check_output(["atenea-one", "status", "--socket", sock], text=True))
         peers = {str(uuid.UUID(bytes=bytes(p["device_id"]))): p for p in state["peers"]}
         assert peer in peers and peers[peer].get("role") == role, peers
         assert all(p.get("role") == "device" for key, p in peers.items() if key != peer), peers
@@ -460,7 +460,7 @@ start_coord() {  # start_coord with|without: ancla estática solo de la red A; w
   { echo 'listen = "0.0.0.0:8081"'; echo 'stun_bind = "0.0.0.0"'; echo "anchors = [\"$(cat $LAB/root-red-a.pub)\"]"
     if [ "$1" = with ]; then printf '[anchors_source]\nurl = "http://127.0.0.1:8082/internal/v1/root-anchors"\nsecret_file = "%s"\ninterval_secs = 5\n' $LAB/anchors-token; fi
   } > $LAB/coordinator.toml
-  RUST_LOG=info ATENEA_COORD_CONFIG=$LAB/coordinator.toml atenea-coordinator > $LAB/coord-$1.log 2>&1 & COORDPID=$!
+  RUST_LOG=info ATENEA_COORD_CONFIG=$LAB/coordinator.toml atenea-one-coordinator > $LAB/coord-$1.log 2>&1 & COORDPID=$!
   for _ in $(seq 1 20); do python3 -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8081/healthz',timeout=2)" 2>/dev/null && return 0; sleep 1; done; return 1
 }
 start_coord without
@@ -516,7 +516,7 @@ check "ping da → db por D, sin endpoints fijados a mano (solo por rendezvous)"
 check "ping db → da por D" ip netns exec db ping -c 3 -W 3 $IP_DA
 expect_eq "da ve a db en camino directo" "$(python3 - "$LAB/run-da/$(id8 $NET_D)/status.sock" <<'PY'
 import json, subprocess, sys
-s = json.loads(subprocess.check_output(['atenea', 'status', '--socket', sys.argv[1]]))
+s = json.loads(subprocess.check_output(['atenea-one', 'status', '--socket', sys.argv[1]]))
 print(sorted({p.get('path') for p in s.get('peers', [])}))
 PY
 )" "['direct']"
@@ -524,7 +524,7 @@ for n in da db; do dcli $n network down $NET_D >/dev/null 2>&1; done
 kill $COORDPID $PROXYPID 2>/dev/null; wait $COORDPID $PROXYPID 2>/dev/null
 section "Limpieza"
 cli network down $NET_A >/dev/null 2>&1; cli network down $NET_B >/dev/null 2>&1
-atenea down --socket $LAB/pa.sock >/dev/null 2>&1; atenea down --socket $LAB/pb.sock >/dev/null 2>&1; sleep 1
+atenea-one down --socket $LAB/pa.sock >/dev/null 2>&1; atenea-one down --socket $LAB/pb.sock >/dev/null 2>&1; sleep 1
 kill $CPPID 2>/dev/null
 echo
 echo "COMPROBACIONES: $CHECKS; pasan: $((CHECKS - FAILS)); fallan: $FAILS"

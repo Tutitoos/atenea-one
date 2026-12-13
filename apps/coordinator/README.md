@@ -64,7 +64,7 @@ STUN acepta únicamente Binding request bien formado y responde XOR-MAPPED-ADDRE
 chmod 400 /ruta/relay-signing.hex
 export ATENEA_ONE_COORD_RELAY_SIGNING_KEY_FILE=/ruta/relay-signing.hex
 export ATENEA_ONE_COORD_RELAYS='[{"relay_id":"11111111111111111111111111111111","name":"principal","udp":"relay.example:443","tls":"relay.example:443","tls_name":"relay.example"}]'
-atenea-coordinator --print-relay-key
+atenea-one-coordinator --print-relay-key
 ```
 
 La semilla debe generarse de forma segura y ser distinta de claves raíz, emisor y dispositivos. `--print-relay-key` imprime únicamente su clave pública hex y sale sin abrir sockets; entregar esa clave **pública**, nunca la semilla, al operador del relay para su lista `ATENEA_ONE_RELAY_COORDINATOR_KEYS`. El fichero TOML también permite `[[relays]]`; los endpoints admiten DNS, IPv4 e IPv6 entre corchetes y puertos 1–65535.

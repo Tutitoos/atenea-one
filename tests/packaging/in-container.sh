@@ -69,6 +69,11 @@ bash packaging/deb/build.sh /cache/target/release 0.7.0 "$(dpkg --print-architec
 dpkg-deb --info /tmp/atenea.deb
 dpkg-deb --contents /tmp/atenea.deb
 dpkg -i /tmp/atenea.deb
+# ADR-042: `atenea` es un alias de `atenea-one` (misma salida) y las unidades lanzan atenea-one-agent.
+[ "$(readlink /usr/bin/atenea)" = atenea-one ] || fail 'falta el alias /usr/bin/atenea'
+[ "$(atenea --version 2>/dev/null)" = "$(atenea-one --version)" ] || fail 'el alias imprime otra versión'
+atenea --version 2>&1 >/dev/null | grep -q 'obsoleto' || fail 'el alias no avisa'
+grep -q '^ExecStart=/usr/bin/atenea-one-agent ' /usr/lib/systemd/system/atenea-agent.service || fail 'la unidad no lanza atenea-one-agent'
 getent group atenea
 [ "$(systemctl show atenea-agent -p User --value)" = root ]
 if getent passwd atenea; then fail 'usuario atenea inesperado: el servicio debe usar root'; fi
@@ -81,10 +86,10 @@ systemd-analyze security --offline=yes /usr/lib/systemd/system/atenea-agent.serv
 # Claves sintéticas efímeras, generadas dentro del contenedor y nunca copiadas al repo.
 umask 077
 mkdir /tmp/authority
-atenea root-init --out /tmp/authority/root.key > /tmp/authority/root.pub
+atenea-one root-init --out /tmp/authority/root.key > /tmp/authority/root.pub
 net=00112233445566778899aabbccddeeff
-atenea issuer-init --root /tmp/authority/root.key --network-id "$net" --serial 1 --out-dir /tmp/authority/issuer
-atenea device-init --dir /var/lib/atenea/device > /tmp/device.info
+atenea-one issuer-init --root /tmp/authority/root.key --network-id "$net" --serial 1 --out-dir /tmp/authority/issuer
+atenea-one device-init --dir /var/lib/atenea/device > /tmp/device.info
 device=$(python3 -c 'from pathlib import Path; print(dict(line.split("=",1) for line in Path("/tmp/device.info").read_text().splitlines() if "=" in line)["device_id"])')
 cat > /tmp/spec.toml <<EOF
 network_id = "$net"
@@ -103,7 +108,7 @@ servers = ["10.77.0.1"]
 domains = ["lab.internal"]
 EOF
 issue_config() {
-    atenea issue --issuer-key /tmp/authority/issuer/issuer.key --issuer-cert /tmp/authority/issuer/issuer.cert --spec "$1" --out /var/lib/atenea/config.bin
+    atenea-one issue --issuer-key /tmp/authority/issuer/issuer.key --issuer-cert /tmp/authority/issuer/issuer.cert --spec "$1" --out /var/lib/atenea/config.bin
 }
 if [ "$no_dns" = 1 ]; then issue_config /tmp/spec-without-dns.toml; else issue_config /tmp/spec.toml; fi
 cat > /etc/atenea/agent.toml <<EOF
@@ -143,9 +148,9 @@ assert_mode /run/atenea/control.sock '600 root atenea'
 assert_mode /run/atenea/status.sock '660 root atenea'
 useradd --no-create-home --shell /bin/sh ajeno
 useradd --no-create-home --shell /bin/sh --groups atenea lector
-if runuser -u ajeno -- atenea status --socket /run/atenea/status.sock; then fail 'estado accesible fuera del grupo'; fi
-runuser -u lector -- atenea status --socket /run/atenea/status.sock
-if runuser -u lector -- atenea status --socket /run/atenea/control.sock; then fail 'control accesible al grupo'; fi
+if runuser -u ajeno -- atenea-one status --socket /run/atenea/status.sock; then fail 'estado accesible fuera del grupo'; fi
+runuser -u lector -- atenea-one status --socket /run/atenea/status.sock
+if runuser -u lector -- atenea-one status --socket /run/atenea/control.sock; then fail 'control accesible al grupo'; fi
 # El estado es atravesable sin root (para `network list`), pero ni se lista ni entrega claves o configuración.
 assert_mode /var/lib/atenea '711 root atenea'
 runuser -u ajeno -- test -x /var/lib/atenea || fail 'estado no atravesable sin root'
@@ -191,12 +196,12 @@ wait_active
 [ "$new_pid" != "$old_pid" ] || fail 'no reinició tras SIGKILL'
 [ "$(cat /sys/class/net/atenea0/ifindex)" != "$old_ifindex" ] || fail 'interfaz antigua persistente'
 if nft list chain inet atenea_atenea0 residuo 2>/dev/null; then fail 'tabla residual tras reinicio'; fi
-atenea status --socket /run/atenea/status.sock
+atenea-one status --socket /run/atenea/status.sock
 assert_dns
 echo 'SIGKILL: enlace retirado; reinicio por systemd reaplica configuración: OK'
 if [ "$no_dns" != 1 ]; then
 issue_config /tmp/spec-without-dns.toml
-atenea reload --socket /run/atenea/control.sock
+atenea-one reload --socket /run/atenea/control.sock
 wait_dns none
 resolvectl status atenea0
 resolvectl dns atenea0 | tee /tmp/resolved-without-dns

@@ -14,7 +14,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 if ($Version -notmatch '^(\d+)\.(\d+)\.(\d+)(?:[-+][0-9A-Za-z.-]+)?$') { throw "Versión inválida: $Version" }
 $numeric = "$($Matches[1]).$($Matches[2]).$($Matches[3]).0"
-foreach ($name in 'atenea.exe', 'atenea-agent.exe') {
+foreach ($name in 'atenea-one.exe', 'atenea-one-agent.exe') {
     if (-not (Test-Path -LiteralPath (Join-Path $BinDir $name) -PathType Leaf)) { throw "Falta $name en $BinDir" }
 }
 if (-not (Test-Path -LiteralPath $AppBinary -PathType Leaf)) { throw "Falta la aplicación $AppBinary" }

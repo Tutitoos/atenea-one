@@ -1,4 +1,4 @@
-# Solo ejemplo: generar valores propios con atenea device-init y agent-config.
+# Solo ejemplo: generar valores propios con atenea-one device-init y agent-config.
 # No instalar sin completar los identificadores y el ancla recibida por canal seguro.
 interface = "atenea0"
 listen = "0.0.0.0:51820"

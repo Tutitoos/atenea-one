@@ -1,7 +1,7 @@
 # Copyright 2026 Tutitoos
 # SPDX-License-Identifier: Apache-2.0
 #Requires -RunAsAdministrator
-# `atenea network up/down` (ADR-017 fase 2) con el cliente ya instalado. SOLO para la VM desechable de CI: crea y borra
+# `atenea-one network up/down` (ADR-017 fase 2) con el cliente ya instalado. SOLO para la VM desechable de CI: crea y borra
 # un servicio AteneaNetwork-<id8> y los directorios de una red de prueba en %ProgramData%\Atenea.
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Installer)
@@ -10,7 +10,7 @@ Set-StrictMode -Version Latest
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Solo se permite la VM desechable de GitHub Actions.' }
 $bin = Join-Path $env:ProgramFiles 'Atenea'
 $data = Join-Path $env:ProgramData 'Atenea'
-$cli = Join-Path $bin 'atenea.exe'
+$cli = Join-Path $bin 'atenea-one.exe'
 $netId = '00000000-0000-4000-8000-0000abcd1234'
 $short = 'abcd1234'
 $svc = "AteneaNetwork-$short"
@@ -123,7 +123,7 @@ trust_anchor = "$anchor"
     Assert-True ($null -ne $s) 'up no creó el servicio'
     Assert-True ($s.StartName -eq 'LocalSystem' -and $s.State -eq 'Running' -and $s.StartMode -eq 'Manual') "servicio: $($s.StartName)/$($s.State)/$($s.StartMode)"
     Assert-True ($s.DisplayName -eq "Atenea One ($short)") "nombre visible: $($s.DisplayName)"
-    $expected = "`"$bin\atenea-agent.exe`" run --service --config $config"
+    $expected = "`"$bin\atenea-one-agent.exe`" run --service --config $config"
     Assert-True ($s.PathName -ieq $expected) "línea de órdenes: $($s.PathName) (esperada: $expected)"
     Assert-True ((Get-Item "HKLM:\SYSTEM\CurrentControlSet\Services\$svc").GetValue('DelayedAutostart') -ne 1) 'quedó la marca de arranque automático retrasado'
     $trigger = & "$env:SystemRoot/System32/sc.exe" qtriggerinfo $svc | Out-String
@@ -331,7 +331,7 @@ trust_anchor = "$anchor"
     Assert-True (-not (Get-Service AteneaAgent -ErrorAction SilentlyContinue)) 'la actualización registró AteneaAgent'
     # /PURGE con redes unidas se rechaza antes de tocar nada.
     Assert-True ((Uninstall-Atenea @('/PURGE')) -eq 2) '/PURGE con redes unidas debía rechazarse'
-    Assert-True ((Test-Path (Join-Path $data "networks\$($nets[0].Id)\device")) -and (Test-Path (Join-Path $data "networks\$($nets[1].Id)\device")) -and (Test-Path (Join-Path $bin 'atenea.exe'))) 'el rechazo de /PURGE tocó datos o binarios'
+    Assert-True ((Test-Path (Join-Path $data "networks\$($nets[0].Id)\device")) -and (Test-Path (Join-Path $data "networks\$($nets[1].Id)\device")) -and (Test-Path (Join-Path $bin 'atenea-one.exe'))) 'el rechazo de /PURGE tocó datos o binarios'
     Assert-True ((Service-Info-Of $nets[0].Service).State -eq 'Running') 'el rechazo de /PURGE paró A'
     # Desinstalar sin /PURGE: servicios parados y deshabilitados, identidades conservadas.
     Assert-True ((Uninstall-Atenea @()) -eq 0) 'desinstalación con redes unidas'

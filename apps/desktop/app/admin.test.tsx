@@ -162,7 +162,7 @@ it('con permisos de lectura no ofrece escrituras y en Windows indica la CLI', as
   serve(admin(grant(all)), windows);
   open();
   await userEvent.click(await screen.findByRole('tab', { name: 'Permisos' }));
-  expect(await screen.findByText(/usa/)).toHaveTextContent('atenea network');
+  expect(await screen.findByText(/usa/)).toHaveTextContent('atenea-one network');
   await userEvent.click(screen.getByRole('tab', { name: 'Código de unión' }));
   expect(screen.getByRole('button', { name: 'Generar código' })).toBeDisabled();
 });
@@ -254,7 +254,7 @@ it('una concesión de un administrador se ve pero no se toca', async () => {
 it('en Windows no ofrece escrituras y remite a la CLI', async () => {
   serve(state(giver()), windows, undefined, [peerOf]);
   await openPeer();
-  expect(await screen.findByText(/atenea network grant/)).toBeVisible();
+  expect(await screen.findByText(/atenea-one network grant/)).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Guardar permisos' })).not.toBeInTheDocument();
 });
 

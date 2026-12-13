@@ -147,7 +147,7 @@ class SmokeSupportTests(unittest.TestCase):
 
     def test_service_requires_exactly_one_typed_record(self):
         service = {'State': 'Stopped', 'StartMode': 'Manual', 'StartName': 'LocalSystem',
-                   'PathName': '"C:\\Program Files\\Atenea\\atenea-agent.exe" run --service'}
+                   'PathName': '"C:\\Program Files\\Atenea\\atenea-one-agent.exe" run --service'}
         for value in [service, [service], {'value': [service], 'Count': 1},
                       {'Value': service, 'Count': 1}]:
             with self.subTest(value=value):

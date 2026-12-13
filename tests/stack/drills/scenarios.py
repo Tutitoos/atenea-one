@@ -19,7 +19,7 @@ def action(verb, *services):
 
 
 def status(name='a'):
-    return json.loads(subprocess.check_output(['atenea', 'status', '--socket', '/tmp/lab/'+name+'.sock'], text=True))
+    return json.loads(subprocess.check_output(['atenea-one', 'status', '--socket', '/tmp/lab/'+name+'.sock'], text=True))
 
 def peer_b(state):
     ident = next(d['id'].replace('-', '') for d in devices if d['name'] == 'host-b')

@@ -42,7 +42,7 @@ $dll = Join-Path $bin 'wintun.dll'
 $signature = Get-AuthenticodeSignature -FilePath $dll
 Assert-True ($signature.Status -eq 'Valid') "firma de wintun.dll: $($signature.Status)"
 Write-Output "wintun.dll SHA-256 $((Get-FileHash -Algorithm SHA256 $dll).Hash)"
-foreach ($f in 'atenea.exe', 'atenea-agent.exe', 'atenea-desktop.exe', 'WINTUN-LICENSE.txt', 'BUILD-INFO.json', 'uninstall.exe') {
+foreach ($f in 'atenea-one.exe', 'atenea-one-agent.exe', 'atenea.exe', 'atenea-agent.exe', 'atenea-desktop.exe', 'WINTUN-LICENSE.txt', 'BUILD-INFO.json', 'uninstall.exe') {
     Assert-True (Test-Path (Join-Path $bin $f)) "falta $f"
 }
 # Solo SYSTEM y Administradores controlan los datos (el SDDL de ADR-017/023).
@@ -58,7 +58,7 @@ $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
 Assert-True ($link.TargetPath -eq $appExe -and $link.Arguments -eq '--open') "acceso directo: $($link.TargetPath) $($link.Arguments)"
 $appHash = (Get-FileHash -Algorithm SHA256 $appExe).Hash
 Assert-True ((Get-ItemProperty $key).DisplayIcon -eq $appExe) 'la entrada de desinstalación no apunta al icono de la aplicación'
-Assert-True ((& (Join-Path $bin 'atenea.exe') network legacy --json) -match '"present":false') '`network legacy` veía una instalación heredada que no existe'
+Assert-True ((& (Join-Path $bin 'atenea-one.exe') network legacy --json) -match '"present":false') '`network legacy` veía una instalación heredada que no existe'
 # Una instalación anterior (que sí registraba AteneaAgent) se respeta en las actualizaciones: se simula registrándolo.
 & "$PSScriptRoot/register-legacy.ps1"
 $service = Get-CimInstance Win32_Service -Filter "Name='AteneaAgent'"
@@ -67,9 +67,9 @@ $failure = & "$env:SystemRoot/System32/sc.exe" qfailure AteneaAgent | Out-String
 Assert-True ($failure -match '5000' -and $failure -match '15000' -and $failure -match '60000') "recuperación SCM: $failure"
 Assert-True ((Get-ItemProperty $key).DisplayVersion -ne $null) 'falta la entrada de desinstalación'
 
-# `atenea network` (ADR-017): sin redes, `list` lo dice; con un índice público, lo lista como detenida (sin servicio);
+# `atenea-one network` (ADR-017): sin redes, `list` lo dice; con un índice público, lo lista como detenida (sin servicio);
 # el servicio AteneaAgent instalado cuenta como instalación heredada.
-$cli = Join-Path $bin 'atenea.exe'
+$cli = Join-Path $bin 'atenea-one.exe'
 Assert-True ((& $cli network list) -match 'No hay redes unidas') '`network list` sin redes'
 $public = Join-Path $data 'public'
 $netId = '00000000-0000-4000-8000-00001111aaaa'

@@ -44,7 +44,7 @@ integra las mismas comprobaciones y el build del panel con las de Rust.
 
 ```sh
 pnpm --filter @atenea-one/web build
-ATENEA_ONE_CP_WEB_DIR=/ruta/atenea-one/apps/web/build/client atenea-control-plane
+ATENEA_ONE_CP_WEB_DIR=/ruta/atenea-one/apps/web/build/client atenea-one-control-plane
 ```
 
 El control plane sirve `build/client`, devuelve `index.html` para rutas SPA y
@@ -76,7 +76,7 @@ Vitest cubre la frontera React, el índice `/` y la validación sin `eval`.
   de sesión caducada; 403 y 404 tienen mensajes explícitos, sin inferir acceso.
 - Selecciona organización y red; la URL conserva ese contexto y la sección.
   `owner` gestiona miembros; `owner` y `admin` operan la red; `member` lee.
-- Crea el ancla con `atenea root-init` en la estación offline. Crea o certifica
+- Crea el ancla con `atenea-one root-init` en la estación offline. Crea o certifica
   el emisor con la CLI offline; solo se sube `issuer.cert` público, nunca las
   claves privadas (ADR-005). El backend valida longitud, red, firma y vigencia.
 - El token de incorporación y el documento `join` solo viven en memoria de la

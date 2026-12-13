@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	winCLI   = `C:\Program Files\Atenea\atenea.exe`
+	winCLI   = `C:\Program Files\Atenea\atenea-one.exe`
 	winNonce = "0123456789abcdef0123456789abcdef"
 )
 
@@ -41,12 +41,12 @@ func TestWindowsScriptRejectsWhatCouldEscapeTheQuoting(t *testing.T) {
 		name, cli, network, code, nonce string
 		op                              Op
 	}{
-		{"CLI relativo", `atenea.exe`, testID, "", winNonce, OpUp},
-		{"CLI con comilla simple", `C:\a'b\atenea.exe`, testID, "", winNonce, OpUp},
-		{"CLI con comilla doble", `C:\a"b\atenea.exe`, testID, "", winNonce, OpUp},
+		{"CLI relativo", `atenea-one.exe`, testID, "", winNonce, OpUp},
+		{"CLI con comilla simple", `C:\a'b\atenea-one.exe`, testID, "", winNonce, OpUp},
+		{"CLI con comilla doble", `C:\a"b\atenea-one.exe`, testID, "", winNonce, OpUp},
 		{"CLI que no es un exe", `C:\Program Files\Atenea\atenea.cmd`, testID, "", winNonce, OpUp},
-		{"CLI con ..", `C:\Program Files\..\atenea.exe`, testID, "", winNonce, OpUp},
-		{"CLI con metacaracteres", `C:\a;b\atenea.exe`, testID, "", winNonce, OpUp},
+		{"CLI con ..", `C:\Program Files\..\atenea-one.exe`, testID, "", winNonce, OpUp},
+		{"CLI con metacaracteres", `C:\a;b\atenea-one.exe`, testID, "", winNonce, OpUp},
 		{"red con inyección", winCLI, testID + "; calc", "", winNonce, OpUp},
 		{"red en mayúsculas", winCLI, strings.ToUpper(testID), "", winNonce, OpDown},
 		{"nonce corto", winCLI, testID, "", "abc", OpUp},
@@ -101,12 +101,12 @@ func TestWindowsElevationRefusesAnythingThatIsNotAWindowsScript(t *testing.T) {
 	for _, script := range []string{
 		"", "x", winCLI + " network up " + testID, // sin comillas
 		`"` + winCLI + `"`, // sin argumentos
-		`"` + winCLI + `" network up ` + testID + `; calc`,           // encadena
-		`"` + winCLI + `" network up ` + testID + ` 'x'`,             // cierra la cita de PowerShell
-		`"` + winCLI + `" network up ` + testID + ` $(calc)`,         // subexpresión
-		`"relativo.exe" network up ` + testID,                        // ruta relativa
-		`"` + winCLI + `" network  up ` + testID,                     // doble espacio
-		`"C:\a'b\atenea.exe" network up ` + testID + ` --result abc`, // comilla simple en el exe
+		`"` + winCLI + `" network up ` + testID + `; calc`,               // encadena
+		`"` + winCLI + `" network up ` + testID + ` 'x'`,                 // cierra la cita de PowerShell
+		`"` + winCLI + `" network up ` + testID + ` $(calc)`,             // subexpresión
+		`"relativo.exe" network up ` + testID,                            // ruta relativa
+		`"` + winCLI + `" network  up ` + testID,                         // doble espacio
+		`"C:\a'b\atenea-one.exe" network up ` + testID + ` --result abc`, // comilla simple en el exe
 	} {
 		if _, _, err := ElevationCommand("windows", script, ""); err == nil {
 			t.Errorf("aceptado %q", script)

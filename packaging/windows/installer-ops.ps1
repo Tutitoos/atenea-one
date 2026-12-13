@@ -4,7 +4,7 @@
 # desde el directorio protegido de instalación, nunca desde %TEMP%.
 # Salida distinta de 0 = fallo; el motivo va a stderr/stdout y el instalador lo muestra.
 #
-# El instalador NO registra ningún servicio: cada red crea el suyo (`atenea network up`, AteneaNetwork-<id8>). Si ya
+# El instalador NO registra ningún servicio: cada red crea el suyo (`atenea-one network up`, AteneaNetwork-<id8>). Si ya
 # existe el servicio heredado `AteneaAgent` (instalaciones anteriores), se respeta.
 [CmdletBinding()]
 param(
@@ -89,7 +89,7 @@ function Stop-AteneaService($service) {
 function Invoke-AgentCleanup([string]$Config) {
     if (-not (Test-Path -LiteralPath $Config)) { return }
     $info = [Diagnostics.ProcessStartInfo]::new()
-    $info.FileName = Join-Path $Bin 'atenea-agent.exe'
+    $info.FileName = Join-Path $Bin 'atenea-one-agent.exe'
     $info.Arguments = 'cleanup --config "{0}"' -f $Config
     $info.UseShellExecute = $false
     $cleanup = [Diagnostics.Process]::Start($info)
@@ -151,7 +151,7 @@ switch ($Action) {
         if ($Purge -and -not $Force -and $networks.Count -gt 0) {
             $list = ($networks | ForEach-Object { "  $($_.Name) ($($_.Id))" }) -join [Environment]::NewLine
             throw ("Siguen unidas estas redes y /PURGE borraría sus identidades:$([Environment]::NewLine)$list$([Environment]::NewLine)" +
-                'Salga de cada una con `atenea network leave <red>` (revoca el dispositivo en el servidor) o repita con /PURGE /FORCE para borrarlas sin revocar.')
+                'Salga de cada una con `atenea-one network leave <red>` (revoca el dispositivo en el servidor) o repita con /PURGE /FORCE para borrarlas sin revocar.')
         }
         $legacyService = Get-Service -Name $legacy -ErrorAction SilentlyContinue
         Stop-App
@@ -162,7 +162,7 @@ switch ($Action) {
         foreach ($network in $networks) {
             if (Get-Service -Name $network.Service -ErrorAction SilentlyContinue) {
                 # Con /PURGE desaparecen las identidades y el servicio no tiene a qué volver; si no, queda parado y
-                # deshabilitado y `atenea network up` lo reactiva tras reinstalar.
+                # deshabilitado y `atenea-one network up` lo reactiva tras reinstalar.
                 if ($Purge) { Invoke-Sc "delete $($network.Service)" } else { Invoke-Sc "config $($network.Service) start= disabled" }
             }
         }

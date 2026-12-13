@@ -125,7 +125,7 @@ export function AdminSummary({ status, canWrite }: { status: Status; canWrite: b
     <Heading>Administración</Heading>
     <p className="text-sm text-gray-400">Un administrador concedió a este equipo permisos sobre la red. Alcance de las escrituras: {scopeText[scope.kind]}. Cada cambio pide la autorización de administrador del sistema y puede tardar hasta 30 s en verse.</p>
     <ul className="mt-1 text-sm" aria-label="Permisos concedidos">{scopes.map((s) => <li key={s}><code>{s}</code></li>)}</ul>
-    {!canWrite && <p className="mt-1 text-sm text-gray-400">En este sistema la aplicación no puede hacer cambios: usa <code>atenea network</code> en una terminal con privilegios.</p>}
+    {!canWrite && <p className="mt-1 text-sm text-gray-400">En este sistema la aplicación no puede hacer cambios: usa <code>atenea-one network</code> en una terminal con privilegios.</p>}
     {admin.last_error && <p className="mt-1 text-sm text-accent-200" role="status">La última lectura falló ({admin.last_error}); se muestra la anterior.</p>}
   </section>;
 }

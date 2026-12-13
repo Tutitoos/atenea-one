@@ -71,7 +71,7 @@ El agente aplica DNS por enlace con systemd-resolved, como `resolvectl dns atene
 resolvectl dns atenea0
 resolvectl domain atenea0
 resolvectl query servicio.lab.internal
-atenea status --socket /run/atenea/status.sock
+atenea-one status --socket /run/atenea/status.sock
 ```
 
 `dns: unsupported` significa que falta resolvectl o resolved no está activo; decidir con el administrador cómo habilitarlo, sin reemplazar automáticamente el DNS de la máquina. Al desaparecer `atenea0`, resolved elimina su configuración de enlace.

@@ -133,14 +133,14 @@ ATENEA_ONE_BIND_IP: ${ATENEA_ONE_BIND_IP:-${ATENEA_BIND_IP:-0.0.0.0}}
 
 ### Phase 4: binarios y comando `atenea-one`
 
-Los binarios instalados se llaman `atenea-one*`, `--version` imprime el nombre nuevo y el comando `atenea` queda como alias con aviso. Las carpetas de instalación todavía no cambian.
+La CLI, el agente y los servidores se llaman `atenea-one*`, `--version` imprime el nombre nuevo y el comando `atenea` queda como alias con aviso. Las carpetas de instalación todavía no cambian. El escritorio cambia de binario en la fase 8, junto con su arranque al iniciar sesión, que apunta a la ruta del binario.
 
 **Contracts**
 
 ```rust
 // crates/core/src/versions.rs
-impl Component { pub fn binary(self) -> &'static str } // "atenea-one-agent" | "atenea-one" | "atenea-one-desktop"
-// rutas fijas: /usr/bin/atenea-one, /usr/bin/atenea-one-desktop, /Library/Atenea/bin/atenea-one, %ProgramFiles%\Atenea\atenea-one.exe (las carpetas cambian en las fases 5-7)
+impl Component { pub fn binary(self) -> &'static str } // "atenea-one-agent" | "atenea-one" (el escritorio, en la fase 8)
+// rutas fijas: /usr/bin/atenea-one, /Library/Atenea/bin/atenea-one, %ProgramFiles%\Atenea\atenea-one.exe (las carpetas cambian en las fases 5-7)
 ```
 
 ```text
@@ -153,13 +153,17 @@ impl Component { pub fn binary(self) -> &'static str } // "atenea-one-agent" | "
 - `apps/cli/tests` (prueba de proceso): ejecutar el binario copiado como `atenea` y como `atenea-one` con `--version` y `status` da la misma salida estándar y código; solo el primero escribe el aviso.
 - `tests/packaging/in-container.sh`: tras instalar el `.deb`, `atenea-one --version`, `atenea --version` y el agente arrancan; las unidades apuntan a `/usr/bin/atenea-one-agent`.
 
-- [ ] Cambiar `[[bin]] name` y `print_version` de agente, CLI, control plane, coordinador y relay; el escritorio en `apps/desktop` y `.github/workflows/ci.yml`; los asertos de `.github/workflows/release.yml` y `scripts/release/build-local.sh`; `deploy/images/*/Dockerfile` (`/usr/local/bin/atenea-one-*`).
-- [ ] `crates/core/src/versions.rs`: binarios y rutas fijas nuevos. `apps/desktop/internal/backend/networks.go` y `paths_windows.go`: ruta por defecto de la CLI; `trust_windows.go`: ruta de confianza.
-- [ ] Alias: `packaging/deb/build.sh` (enlace `/usr/bin/atenea`), `packaging/macos/build-pkg.sh` (enlace), `packaging/windows/installer.nsi` (copia `atenea.exe`); aviso en `apps/cli/src/main.rs` sin `eprintln!` (el mecanismo de mensajes que ya usa la CLI).
-- [ ] Unidades systemd, `packaging/systemd/network-agent`, scripts launchd y `installer.nsi`/`installer-ops.ps1` apuntan a los binarios nuevos; `packaging/desktop` (`.desktop`, `nfpm.yaml`, `check-version.sh`); `apps/desktop/app/lib/wizard.ts` acepta `atenea-one-cli-*.deb` y `atenea-cli-*.deb`. Artefactos de release `atenea-one-cli-*` y `atenea-one-desktop-*` con el alias `atenea.deb`; `scripts/release/manifest.py` y `sbom.py`.
-- [ ] `tests/network-lab/*.sh`, `tests/packaging`, `tests/macos`, `tests/windows` con los nombres nuevos; documentación de instalación.
-- [ ] Verificar con `scripts/check.sh`, `tests/packaging/run.sh` y el job `desktop`/`windows`/`macos` de CI en la PR. Anotar lo que solo cubre CI.
-
+- [x] Cambiar `[[bin]] name` y `print_version` de agente, CLI, control plane, coordinador y relay; el escritorio en `apps/desktop` y `.github/workflows/ci.yml`; los asertos de `.github/workflows/release.yml` y `scripts/release/build-local.sh`; `deploy/images/*/Dockerfile` (`/usr/local/bin/atenea-one-*`).
+  - El escritorio pasa a la fase 8 (ver arriba). `release.yml` también corrige las raíces del SBOM, que la fase 2 dejó con los nombres de crate antiguos.
+- [x] `crates/core/src/versions.rs`: binarios y rutas fijas nuevos. `apps/desktop/internal/backend/networks.go` y `paths_windows.go`: ruta por defecto de la CLI; `trust_windows.go`: ruta de confianza.
+- [x] Alias: `packaging/deb/build.sh` (enlace `/usr/bin/atenea`), `packaging/macos/build-pkg.sh` (enlace), `packaging/windows/installer.nsi` (copia `atenea.exe`); aviso en `apps/cli/src/main.rs` sin `eprintln!` (el mecanismo de mensajes que ya usa la CLI).
+  - El mecanismo de mensajes de la CLI es `eprintln!` (permitido en todo el crate), así que el aviso lo usa. Windows instala además `atenea-agent.exe`: es el binario de los servicios de red ya creados hasta que la fase 7 los recree.
+- [x] Unidades systemd, `packaging/systemd/network-agent`, scripts launchd y `installer.nsi`/`installer-ops.ps1` apuntan a los binarios nuevos; `packaging/desktop` (`.desktop`, `nfpm.yaml`, `check-version.sh`); `apps/desktop/app/lib/wizard.ts` acepta `atenea-one-cli-*.deb` y `atenea-cli-*.deb`. Artefactos de release `atenea-one-cli-*` y `atenea-one-desktop-*` con el alias `atenea.deb`; `scripts/release/manifest.py` y `sbom.py`.
+  - `wizard.ts` enseña solo `atenea-one-cli-*.deb`: es lo que publica esta versión. `packaging/desktop` y `atenea-one-desktop-*` van con el binario del escritorio (fase 8). `manifest.py` y `sbom.py` no cambian: clasifican por sufijo. La parte interna del `.pkg` de macOS sigue llamándose `atenea-cli-*.pkg` (no se publica suelta).
+- [x] `tests/network-lab/*.sh`, `tests/packaging`, `tests/macos`, `tests/windows` con los nombres nuevos; documentación de instalación.
+  - También `tests/load` (los nombres de proceso, `comm`, se truncan a 15 caracteres: `atenea-one-agen`), `tests/backup`, `tests/infra` y `tests/stack`; los ensayos que compilan una revisión anterior (`rehearsal-images.sh`, `upgrade.sh`, `rollback-0045.sh`, `e2e-mixed.sh`) usan el nombre de cada época.
+- [x] Verificar con `scripts/check.sh`, `tests/packaging/run.sh` y el job `desktop`/`windows`/`macos` de CI en la PR. Anotar lo que solo cubre CI.
+  - `scripts/check.sh` en verde (835 pruebas Rust, panel, sitio, escritorio), `go test` del escritorio, `apps/cli/tests/alias.rs` (mutación de control: sin detección del alias falla) y `tests/packaging/run.sh` con el `.deb` real en systemd, que comprueba además el alias, su aviso y que la unidad lanza `atenea-one-agent`. Para correrlo aquí hubo que usar la toolchain instalada en `atenea-one-lab` (1.100.1, no la 1.99.1 fijada) y limitar ShellCheck a errores: la imagen nueva de `tests/packaging/Dockerfile` trae un ShellCheck que avisa en `network-agent`, `multi-network.sh` y `migrate-legacy.sh` sin relación con este cambio. Solo en CI: macOS (`.pkg` con el enlace), Windows (instalador con `atenea.exe` y `atenea-agent.exe`) y la release.
 ### Phase 5: Linux con rutas, unidades e interfaces nuevas
 
 Un Linux con 0.1.45 se actualiza a N y queda con `/etc/atenea-one`, `/var/lib/atenea-one`, `/run/atenea-one`, grupo `atenea-one`, `atenea-one-agent.service` y `atenea-one-network@<id>`, las mismas redes en marcha y las rutas antiguas como enlaces.
@@ -255,6 +259,7 @@ El escritorio actualizado conserva historial, nombres locales, última sección 
 - `apps/desktop/internal/autostart/autostart_test.go`: entrada que apunta a `atenea-desktop` → reescrita a `atenea-one-desktop`, una sola entrada.
 
 - [ ] Migración de claves de `localStorage` y `sessionStorage` (`apps/web/app/sharing.tsx`, `panel.tsx`: clave nueva, la antigua es efímera y no se migra).
+- [ ] Binario `atenea-one-desktop` (venía de la fase 4): `apps/desktop` (`buildinfo.Name`, `go build -o`), `crates/core/src/versions.rs` (`Component::Desktop` y sus rutas fijas), `packaging/desktop` (`nfpm.yaml`, `check-version.sh`, `.desktop`, icono), `installer.nsi` (acceso directo) y `release.yml`/`ci.yml`; el instalador de Windows y el paquete de macOS quitan `atenea-desktop.exe` y el ejecutable antiguo del `.app`.
 - [ ] Reescritura de la entrada de autoarranque; `.desktop` e icono `atenea-one-desktop` en `packaging/desktop/linux`.
 - [ ] Verificar con `scripts/check.sh` y el job `desktop` de CI; abrir el escritorio en Linux con un perfil que tenga las claves antiguas.
 

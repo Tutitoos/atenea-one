@@ -89,8 +89,8 @@ El código lleva la URL del servidor, el identificador de red, la **raíz de con
 El enrolamiento completo, en la línea de comandos, es:
 
 ```sh
-sudo atenea device-init --dir /var/lib/atenea/device
-sudo atenea enroll --url https://control.example.test --token "$TOKEN" --dir /var/lib/atenea/device
+sudo atenea-one device-init --dir /var/lib/atenea/device
+sudo atenea-one enroll --url https://control.example.test --token "$TOKEN" --dir /var/lib/atenea/device
 ```
 
 Después, un administrador compara la huella del dispositivo y lo aprueba. Un código sin token **no concede acceso**: solo permite enviar una solicitud de unión que alguien tiene que aprobar. Un código con token es una credencial de un uso y debe tratarse como secreto. Los pasos concretos están en [Instalación](/instalacion/).
@@ -116,7 +116,7 @@ En el laboratorio, un par que no se conocía tardó de media 5,13 s (máximo 5,3
 
 ### Qué ve el agente
 
-El estado de cada par se consulta con `atenea status`. Este fragmento es **ilustrativo**: los nombres de campo son los del contrato, y los valores están inventados.
+El estado de cada par se consulta con `atenea-one status`. Este fragmento es **ilustrativo**: los nombres de campo son los del contrato, y los valores están inventados.
 
 ```json
 {

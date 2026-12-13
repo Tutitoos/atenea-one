@@ -36,7 +36,7 @@ Los valores `<…>` se sustituyen con el inventario privado del operador. No cop
 2. **Emitir el certificado nuevo** con la raíz offline. El identificador de red va sin guiones y el serial es el vigente más uno:
 
    ```sh
-   atenea issuer-cert --root <ruta-raiz.key> --issuer-key "$T/issuer.key" \
+   atenea-one issuer-cert --root <ruta-raiz.key> --issuer-key "$T/issuer.key" \
      --network-id <uuid-red-sin-guiones> --serial <N+1> --valid-days 90 --out "$T/issuer.cert"
    ```
 

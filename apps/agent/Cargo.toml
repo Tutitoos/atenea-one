@@ -11,9 +11,8 @@ description = "Agente VPN de Atenea One: propietario de la TUN y de las claves d
 [lints]
 workspace = true
 
-# El binario instalado conserva su nombre hasta la fase 4 del cambio renombrar-a-atenea-one.
 [[bin]]
-name = "atenea-agent"
+name = "atenea-one-agent"
 path = "src/main.rs"
 
 [dependencies]

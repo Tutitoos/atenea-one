@@ -16,16 +16,16 @@
         "elapsed_s": 7
       },
       "process_count": {
-        "atenea-agent": 2,
-        "atenea-relay": 1
+        "atenea-one-agen": 2,
+        "atenea-one-rela": 1
       },
       "process_max": {
-        "atenea-agent": {
+        "atenea-one-agen": {
           "cpu_percent": 180,
           "rss_peak_kib": 16384,
           "cpu_percent_per_mbit_s": 0.18
         },
-        "atenea-relay": {
+        "atenea-one-rela": {
           "rss_peak_kib": 16384
         }
       }
@@ -45,16 +45,16 @@
         "elapsed_s": 240
       },
       "process_count": {
-        "atenea-agent": 2,
-        "atenea-relay": 1
+        "atenea-one-agen": 2,
+        "atenea-one-rela": 1
       },
       "process_max": {
-        "atenea-agent": {
+        "atenea-one-agen": {
           "cpu_percent": 15,
           "rss_peak_kib": 16384,
           "cpu_percent_per_mbit_s": 0.55
         },
-        "atenea-relay": {
+        "atenea-one-rela": {
           "cpu_percent": 10,
           "rss_peak_kib": 16384,
           "cpu_percent_per_mbit_s": 0.4
@@ -76,16 +76,16 @@
         "elapsed_s": 240
       },
       "process_count": {
-        "atenea-agent": 2,
-        "atenea-relay": 1
+        "atenea-one-agen": 2,
+        "atenea-one-rela": 1
       },
       "process_max": {
-        "atenea-agent": {
+        "atenea-one-agen": {
           "cpu_percent": 18,
           "rss_peak_kib": 16384,
           "cpu_percent_per_mbit_s": 0.7
         },
-        "atenea-relay": {
+        "atenea-one-rela": {
           "cpu_percent": 9,
           "rss_peak_kib": 16384,
           "cpu_percent_per_mbit_s": 0.35
@@ -154,15 +154,15 @@
         "loss_percent": 0.1
       },
       "process_count": {
-        "atenea-agent": 2,
-        "atenea-relay": 1
+        "atenea-one-agen": 2,
+        "atenea-one-rela": 1
       },
       "process_max": {
-        "atenea-agent": {
+        "atenea-one-agen": {
           "cpu_percent": 25,
           "rss_peak_kib": 16384
         },
-        "atenea-relay": {
+        "atenea-one-rela": {
           "cpu_percent": 15,
           "rss_peak_kib": 16384
         }
@@ -182,15 +182,15 @@
         "loss_percent": 0.1
       },
       "process_count": {
-        "atenea-agent": 2,
-        "atenea-relay": 1
+        "atenea-one-agen": 2,
+        "atenea-one-rela": 1
       },
       "process_max": {
-        "atenea-agent": {
+        "atenea-one-agen": {
           "cpu_percent": 25,
           "rss_peak_kib": 16384
         },
-        "atenea-relay": {
+        "atenea-one-rela": {
           "cpu_percent": 15,
           "rss_peak_kib": 16384
         }
@@ -210,15 +210,15 @@
         "loss_percent": 0.1
       },
       "process_count": {
-        "atenea-agent": 2,
-        "atenea-relay": 1
+        "atenea-one-agen": 2,
+        "atenea-one-rela": 1
       },
       "process_max": {
-        "atenea-agent": {
+        "atenea-one-agen": {
           "cpu_percent": 30,
           "rss_peak_kib": 16384
         },
-        "atenea-relay": {
+        "atenea-one-rela": {
           "cpu_percent": 15,
           "rss_peak_kib": 16384
         }
@@ -350,10 +350,10 @@
         "received_mbit_s": 30
       },
       "process_count": {
-        "atenea-relay": 2
+        "atenea-one-rela": 2
       },
       "process_max": {
-        "atenea-relay": {
+        "atenea-one-rela": {
           "cpu_percent": 150,
           "rss_peak_kib": 16384
         }

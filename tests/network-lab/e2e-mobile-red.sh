@@ -4,7 +4,7 @@
 # E2E de la fase 5 del móvil (ADR-036) dentro del contenedor del laboratorio (ver run-mobile-red.sh): el núcleo
 # móvil (`atenea-mobile`) con una configuración firmada recibe rutas aprobadas y DNS dividido de un router de
 # subred real, cede ante una LAN local solapada, retira las rutas con una configuración nueva y sigue en pie al
-# cambiar su dirección de origen. Sin control plane: la configuración la firma `atenea issue`, como en subnet/lab.sh.
+# cambiar su dirección de origen. Sin control plane: la configuración la firma `atenea-one issue`, como en subnet/lab.sh.
 # La orquesta la prueba ignorada `lab_routes_dns_conflict_and_roaming` (crates/mobile/src/ops.rs) con ficheros de señal.
 set -uo pipefail
 
@@ -46,11 +46,11 @@ ip netns exec r sysctl -qw net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1
 NET=00112233445566778899aabbccddeeff
 VALID=40; REFRESH=10
 M=$LAB/m.state
-atenea root-init --out $LAB/root.key > $LAB/root.pub
+atenea-one root-init --out $LAB/root.key > $LAB/root.pub
 ROOT_PUB=$(cat $LAB/root.pub)
-atenea issuer-init --root $LAB/root.key --network-id $NET --serial 1 --valid-days 30 --out-dir $LAB/issuer > /dev/null
-atenea device-init --dir $M > $LAB/m.info
-atenea device-init --dir $LAB/r > $LAB/r.info
+atenea-one issuer-init --root $LAB/root.key --network-id $NET --serial 1 --valid-days 30 --out-dir $LAB/issuer > /dev/null
+atenea-one device-init --dir $M > $LAB/m.info
+atenea-one device-init --dir $LAB/r > $LAB/r.info
 
 spec_mobile() { # spec_mobile [1 = con rutas y DNS | 0 = sin ellos]
   {
@@ -79,7 +79,7 @@ spec_router() {
   } > $LAB/r.spec.toml
 }
 issue() { # issue <spec> <out>
-  atenea issue --issuer-key $LAB/issuer/issuer.key --issuer-cert $LAB/issuer/issuer.cert --spec $LAB/$1.spec.toml --out $2 2>>$LAB/issue.err
+  atenea-one issue --issuer-key $LAB/issuer/issuer.key --issuer-cert $LAB/issuer/issuer.cert --spec $LAB/$1.spec.toml --out $2 2>>$LAB/issue.err
 }
 reissue_all() { issue m $M/config.bin; issue r $LAB/r.cfg; }
 spec_mobile 1; spec_router
@@ -99,7 +99,7 @@ EOF
 touch $LAB/issuing
 ( while [ -e $LAB/issuing ]; do reissue_all; sleep $REFRESH; done ) &
 ISSUER=$!
-ip netns exec r atenea up --config $LAB/r.toml --log $LAB/r.log > /dev/null && ok "router de subred arrancado" || { bad "arranque de r"; cat $LAB/r.log; exit 1; }
+ip netns exec r atenea-one up --config $LAB/r.toml --log $LAB/r.log > /dev/null && ok "router de subred arrancado" || { bad "arranque de r"; cat $LAB/r.log; exit 1; }
 
 section "Núcleo móvil: rutas, DNS, conflicto con la LAN local, cambio de red y retirada"
 export ATENEA_E2E_OUT=$OUT ATENEA_E2E_STATE=$M ATENEA_E2E_LAN_HOST=192.168.50.20 ATENEA_E2E_ROUTER=10.77.0.2
@@ -125,7 +125,7 @@ check "DNS dividido solo para lab.internal en el router (nunca '~.')" bash -c "g
 
 section "Limpieza"
 rm -f $LAB/issuing; kill $ISSUER 2>/dev/null
-atenea down --socket $LAB/r.sock >/dev/null 2>&1; sleep 1
+atenea-one down --socket $LAB/r.sock >/dev/null 2>&1; sleep 1
 echo
 if [ $FAILS -eq 0 ]; then echo "E2E MÓVIL (RED): TODO OK"; else echo "E2E MÓVIL (RED): $FAILS fallo(s)"; fi
 exit $FAILS

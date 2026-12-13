@@ -33,7 +33,7 @@ def emit(kind, **data):
 
 
 def status(name):
-    return json.loads(run('atenea', 'status', '--socket', str(LAB / (name + '.sock'))))
+    return json.loads(run('atenea-one', 'status', '--socket', str(LAB / (name + '.sock'))))
 
 
 def spawn(ns, binary, log, **env):
@@ -59,12 +59,12 @@ try:
         for name in names[2:]:
             run('ip', 'netns', 'exec', name, 'nft', '-f', '-', input=rules)
     net = '00112233445566778899aabbccddeeff'
-    root = run('atenea', 'root-init', '--out', '/tmp/lab/root.key')
-    run('atenea', 'issuer-init', '--root', '/tmp/lab/root.key', '--network-id', net,
+    root = run('atenea-one', 'root-init', '--out', '/tmp/lab/root.key')
+    run('atenea-one', 'issuer-init', '--root', '/tmp/lab/root.key', '--network-id', net,
         '--serial', '1', '--valid-days', '30', '--out-dir', '/tmp/lab/issuer')
     ids = {}
     for name in names:
-        info = run('atenea', 'device-init', '--dir', '/tmp/lab/' + name)
+        info = run('atenea-one', 'device-init', '--dir', '/tmp/lab/' + name)
         ids[name] = dict(line.split('=', 1) for line in info.splitlines())['device_id']
     run('bash', 'tests/network-lab/nat/gen-certs.sh', '/tmp/lab/certs')
     (LAB / 'signing').write_text(os.urandom(32).hex())
@@ -73,12 +73,12 @@ try:
     assert int(relay_id, 16) != 0
     (LAB / 'relay-id').write_text(relay_id)
     os.environ['ATENEA_COORD_RELAY_SIGNING_KEY_FILE'] = '/tmp/lab/signing'
-    pub = run('atenea-coordinator', '--print-relay-key')
-    spawn('inet', 'atenea-coordinator', 'coord.log', ATENEA_COORD_LISTEN='0.0.0.0:8081',
+    pub = run('atenea-one-coordinator', '--print-relay-key')
+    spawn('inet', 'atenea-one-coordinator', 'coord.log', ATENEA_COORD_LISTEN='0.0.0.0:8081',
           ATENEA_COORD_STUN_BIND='0.0.0.0', ATENEA_COORD_ANCHORS=json.dumps([root]),
           ATENEA_COORD_RELAYS=json.dumps([{'relay_id': relay_id, 'name':'lab', 'udp':'198.51.100.10:443',
                                          'tls':'198.51.100.10:443', 'tls_name':'relay.atenea.one'}]))
-    spawn('inet', 'atenea-relay', 'relay.log', ATENEA_RELAY_ID=relay_id, ATENEA_RELAY_UDP_LISTEN='0.0.0.0:443',
+    spawn('inet', 'atenea-one-relay', 'relay.log', ATENEA_RELAY_ID=relay_id, ATENEA_RELAY_UDP_LISTEN='0.0.0.0:443',
           ATENEA_RELAY_TCP_LISTEN='0.0.0.0:443', ATENEA_RELAY_COORDINATOR_KEYS=json.dumps([pub]),
           ATENEA_RELAY_TLS_CERT_FILE='/tmp/lab/certs/relay.pem',
           ATENEA_RELAY_TLS_KEY_FILE='/tmp/lab/certs/relay.key',
@@ -90,7 +90,7 @@ try:
                 spec += f'[[peer]]\nbundle = "/tmp/lab/{other}/bundle.bin"\naddrs = ["10.77.0.{j}"]\n'
         spec += '[[rule]]\nsrc = "any"\ndst = "any"\n'
         (LAB / (name + '.spec')).write_text(spec)
-        run('atenea', 'issue', '--issuer-key', '/tmp/lab/issuer/issuer.key', '--issuer-cert',
+        run('atenea-one', 'issue', '--issuer-key', '/tmp/lab/issuer/issuer.key', '--issuer-cert',
             '/tmp/lab/issuer/issuer.cert', '--spec', '/tmp/lab/' + name + '.spec', '--out', '/tmp/lab/' + name + '.cfg')
         (LAB / (name + '.toml')).write_text(f'''interface = "atenea0"
 listen = "0.0.0.0:51820"
@@ -108,7 +108,7 @@ insecure_http = true
 stun = ["198.51.100.10:3478", "198.51.100.10:3479"]
 relay_ca_file = "/tmp/lab/certs/ca.pem"
 ''')
-        run('ip', 'netns', 'exec', name, 'atenea', 'up', '--config', '/tmp/lab/' + name + '.toml', '--log', '/tmp/lab/' + name + '.log')
+        run('ip', 'netns', 'exec', name, 'atenea-one', 'up', '--config', '/tmp/lab/' + name + '.toml', '--log', '/tmp/lab/' + name + '.log')
     began = time.monotonic()
     pings = []
     for i, name in enumerate(names, 1):

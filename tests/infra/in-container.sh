@@ -29,7 +29,7 @@ p.chmod(0o400)
 PY
 unset DEX_HASH
 docker run --rm --pull never --network none --user 0 -v /runtime:/runtime "$(image tools)" root-init --out /runtime/offline/root.key > /runtime/config/root.pub
-RELAY_PUB=$(docker run --rm --pull never --network none --user 0 -v /runtime:/runtime:ro -e ATENEA_COORD_RELAY_SIGNING_KEY_FILE=/runtime/secrets/relay-signing.hex --entrypoint /usr/local/bin/atenea-coordinator "$(image tools)" --print-relay-key)
+RELAY_PUB=$(docker run --rm --pull never --network none --user 0 -v /runtime:/runtime:ro -e ATENEA_COORD_RELAY_SIGNING_KEY_FILE=/runtime/secrets/relay-signing.hex --entrypoint /usr/local/bin/atenea-one-coordinator "$(image tools)" --print-relay-key)
 export RELAY_PUB
 python3 /src/deploy/compose/prod/bootstrap.py config
 python3 - <<'PY'
@@ -192,7 +192,8 @@ if [ -f /tmp/infra-next-images ]; then
   fingerprint() { sql -c "SELECT md5(string_agg(id::text||oidc_subject||email, ',' ORDER BY id)) FROM users"; }
   roles() { sql -c "SELECT count(*) FROM information_schema.columns WHERE table_name IN ('devices','enrollment_tokens') AND column_name='role'"; }
   expect() { [ "$2" = "$3" ] || { echo "ERROR $1: esperado '$3', obtenido '$2'" >&2; exit 1; }; echo "PASS $1"; }
-  commit_of() { docker exec "$(stack ps -q "$1")" "/usr/local/bin/atenea-$1" --version; }
+  # Imágenes anteriores a ADR-042 tienen el binario con el nombre antiguo.
+  commit_of() { local c; c=$(stack ps -q "$1"); docker exec "$c" "/usr/local/bin/atenea-one-$1" --version 2>/dev/null || docker exec "$c" "/usr/local/bin/atenea-$1" --version; }
   inventory() { # fichero, control-plane, coordinator, relay
     python3 - "$@" <<'PY'
 import sys, yaml

@@ -82,4 +82,4 @@ Show-Diagnostic 'direcciones' { Get-NetIPAddress | Format-Table -AutoSize }
 Show-Diagnostic 'rutas' { Get-NetRoute | Format-Table -AutoSize }
 Show-Diagnostic 'NRPT' { Get-DnsClientNrptRule | Format-List * }
 Show-Diagnostic 'Event Log Service Control Manager' { Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Service Control Manager'; StartTime=(Get-Date).AddMinutes(-30)} -MaxEvents 50 -ErrorAction Stop | Format-List TimeCreated,Id,LevelDisplayName,Message }
-Show-Diagnostic 'Event Log Application Atenea' { Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-30)} -MaxEvents 100 -ErrorAction Stop | Where-Object {$_.ProviderName -match 'Atenea' -or $_.Message -match 'atenea-agent'} | Format-List TimeCreated,Id,ProviderName,Message }
+Show-Diagnostic 'Event Log Application Atenea' { Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-30)} -MaxEvents 100 -ErrorAction Stop | Where-Object {$_.ProviderName -match 'Atenea' -or $_.Message -match 'atenea-one-agent'} | Format-List TimeCreated,Id,ProviderName,Message }

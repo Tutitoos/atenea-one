@@ -11,11 +11,6 @@ description = "Relay de Atenea One: reenvío UDP y TLS/TCP de datagramas cifrado
 [lints]
 workspace = true
 
-# El binario instalado conserva su nombre hasta la fase 4 del cambio renombrar-a-atenea-one.
-[[bin]]
-name = "atenea-relay"
-path = "src/main.rs"
-
 [dependencies]
 atenea-one-observability.workspace = true
 atenea-one-identity.workspace = true

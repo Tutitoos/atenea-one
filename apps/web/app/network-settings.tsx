@@ -73,7 +73,7 @@ export function NetworkSettings({ net, network, canEdit, refresh }: SectionProps
         {data?.has_issuer_cert && <p>El serial debe ser mayor que el del certificado instalado (Auditoría, último evento «network.issuer_cert»). El servidor rechaza uno menor porque los agentes lo descartarían y perderían su configuración.</p>}
         <p>La clave pública del emisor de este servidor es <code>{issuer.data?.issuer_pubkey ?? '(no disponible: consulta al operador)'}</code>
           {issuer.data && <CopyButton value={issuer.data.issuer_pubkey} label="Copiar clave pública del emisor"/>}</p>
-        <pre>{`atenea issuer-cert --root raiz-offline --issuer-pub ${issuer.data?.issuer_pubkey ?? '<clave pública del emisor>'} --network-id ${net.replaceAll('-', '')} --serial ${data?.has_issuer_cert ? '<serial vigente + 1>' : 1} --valid-days ${data?.has_issuer_cert ? 90 : 30} --out issuer.cert`}</pre>
+        <pre>{`atenea-one issuer-cert --root raiz-offline --issuer-pub ${issuer.data?.issuer_pubkey ?? '<clave pública del emisor>'} --network-id ${net.replaceAll('-', '')} --serial ${data?.has_issuer_cert ? '<serial vigente + 1>' : 1} --valid-days ${data?.has_issuer_cert ? 90 : 30} --out issuer.cert`}</pre>
         <form className="incorporar-form" onSubmit={async event => {
           event.preventDefault(); setCertificateError(''); setMessage('');
           const form = event.currentTarget;

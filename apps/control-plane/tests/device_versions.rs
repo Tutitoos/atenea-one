@@ -301,7 +301,7 @@ async fn versiones_validacion_estricta_y_sin_efectos_si_falla() {
         json!([entry("agent", "1", "Unknown")]),
         json!([entry("agent", "1", "")]),
         // Campos de más, de menos o de otro tipo.
-        json!([{"component":"agent","version":"1","commit":COMMIT,"path":"/usr/bin/atenea"}]),
+        json!([{"component":"agent","version":"1","commit":COMMIT,"path":"/usr/bin/atenea-one"}]),
         json!([{"component":"agent","version":"1"}]),
         json!([{"component":"agent","version":1,"commit":COMMIT}]),
         json!({"component":"agent","version":"1","commit":COMMIT}),

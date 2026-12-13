@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # bash tests/load/stack.sh control | soak 30m | soak 2h (entero sin sufijo: minutos).
 # Prerrequisitos: imágenes locales, volumen atenea-one-lab-target RO y binarios nuevos
-# tests/load/results/bin/{atenea,atenea-agent,atenea-one-load-sign}; no instala/compila/descarga.
+# tests/load/results/bin/{atenea-one,atenea-one-agent,atenea-one-load-sign}; no instala/compila/descarga.
 # Contrato del runner (/src RO, /runtime RO, /results y /out RW, cwd /src):
 # EDGE_IP, CP_IP, COORD_IP; CP_URL=http://CP_IP:8080, COORD_URL=http://COORD_IP:8081;
 # DATABASE_URL=postgres://postgres:<secreto efímero>@postgres/atenea (solo laboratorio),
@@ -55,7 +55,7 @@ command -v python3 >/dev/null
   echo 'Faltan los workers de tests/load (control.sh, control.py, traffic.py)' >&2; exit 2;
 }
 RUNNER_OPTIONS=(--workdir /src -v "$ROOT/tests/load/results/bin:/load-bin:ro")
-for binary in atenea atenea-agent; do
+for binary in atenea-one atenea-one-agent; do
   [[ -x "tests/load/results/bin/$binary" ]] || { echo "Falta tests/load/results/bin/$binary compilado offline" >&2; exit 2; }
   # Los helpers anteponen /cache: el bind RO selecciona el binario nuevo sin escribir el volumen.
   RUNNER_OPTIONS+=(-v "$ROOT/tests/load/results/bin/$binary:/cache/target/release/$binary:ro")
@@ -69,7 +69,7 @@ files = subprocess.check_output(
     ["git", "-C", root, "ls-files", "-co", "--exclude-standard", "--", "apps", "crates", "Cargo.toml", "Cargo.lock"],
     text=True).split()
 newest = max(os.path.getmtime(os.path.join(root, f)) for f in files if os.path.exists(os.path.join(root, f)))
-for binary in ("atenea", "atenea-agent"):
+for binary in ("atenea-one", "atenea-one-agent"):
     path = os.path.join(root, "tests/load/results/bin", binary)
     if os.path.getmtime(path) < newest:
         sys.exit(f"{binary} es anterior a las fuentes: ejecute bash tests/load/build-helper.sh")
@@ -230,7 +230,7 @@ if [[ "$MODE" == control ]]; then
   SAMPLE_INTERVAL=2
   runner bash -euc 'command -v psql >/dev/null; command -v atenea-one-load-sign >/dev/null; exec bash /src/tests/load/control.sh' >"$RESULTS/control.log" 2>&1 &
 else
-  runner bash -euc 'command -v atenea >/dev/null; bash /src/tests/stack/lab.sh setup; exec python3 /src/tests/stack/api.py' >"$RESULTS/soak.log" 2>&1 &
+  runner bash -euc 'command -v atenea-one >/dev/null; bash /src/tests/stack/lab.sh setup; exec python3 /src/tests/stack/api.py' >"$RESULTS/soak.log" 2>&1 &
 fi
 LOAD_PID=$!
 SERVICE_IDS=()

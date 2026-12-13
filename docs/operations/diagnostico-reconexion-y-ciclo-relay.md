@@ -161,7 +161,7 @@ La regresión existente `real_coordinator_and_relay_renew_before_expiry_without_
 
 ### Resultado verificado: `atenea-load-74335`
 
-Evidencia existente no versionada: `tests/load/out/atenea-load-74335/` y `/tmp/g-soak.txt`. Ventana de **720 s, 72 muestras (12 min, no 72 h)**. El registro identifica SHA-256 del binario `atenea` `aa81fc739b9d3ad61e1e294a693f8aaf37f990aa9e59f527528a9eef71eed18e` y de `atenea-agent` `cefdd9e5cf2bf8b81d060f5de732af46228e075312a944ea606369a56053b327`. El soak anterior `atenea-load-44042` midió el binario antiguo montado desde `tests/load/results/bin`, no esta corrección; el stack ahora rechaza binarios anteriores a las fuentes y registra sus SHA-256.
+Evidencia existente no versionada: `tests/load/out/atenea-load-74335/` y `/tmp/g-soak.txt`. Ventana de **720 s, 72 muestras (12 min, no 72 h)**. El registro identifica SHA-256 del binario `atenea` `aa81fc739b9d3ad61e1e294a693f8aaf37f990aa9e59f527528a9eef71eed18e` y de `atenea-one-agent` `cefdd9e5cf2bf8b81d060f5de732af46228e075312a944ea606369a56053b327`. El soak anterior `atenea-load-44042` midió el binario antiguo montado desde `tests/load/results/bin`, no esta corrección; el stack ahora rechaza binarios anteriores a las fuentes y registra sus SHA-256.
 
 - En ambos agentes, `relay_down` y `relay_ready` permanecen sin cambios desde t≈5,4 s: **no se reproduce el ciclo de recreación cada ≈300 s**.
 - b renueva a t≈245,5/470/710 s; `relay_renewal_attempts` y `relay_renewal_ok` evolucionan 0→1→2→3, con `failed=0` y `throttled=0`. Junto al tráfico y la estabilidad de Ready/Down, esto verifica el refresco saludable en la ventana observada.

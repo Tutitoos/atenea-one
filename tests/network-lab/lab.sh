@@ -44,10 +44,10 @@ VALID=40       # validez de laboratorio de cada configuración (s); producción 
 REFRESH=10     # cadencia de reemisión de laboratorio (s); producción propuesta: 60
 
 # Jerarquía de confianza (ADR-005): raíz → emisor → configuraciones
-atenea root-init --out $LAB/root.key > $LAB/root.pub
+atenea-one root-init --out $LAB/root.key > $LAB/root.pub
 ROOT_PUB=$(cat $LAB/root.pub)
-atenea issuer-init --root $LAB/root.key --network-id $NET --serial 1 --valid-days 30 --out-dir $LAB/issuer > /dev/null
-for n in a b c; do atenea device-init --dir $LAB/$n > $LAB/$n.info; done
+atenea-one issuer-init --root $LAB/root.key --network-id $NET --serial 1 --valid-days 30 --out-dir $LAB/issuer > /dev/null
+for n in a b c; do atenea-one device-init --dir $LAB/$n > $LAB/$n.info; done
 devid() { sed -n 's/^device_id=//p' $LAB/$1.info; }
 
 # spec <ns> <idx> [peer_ns peer_idx peer_endpoint]...
@@ -84,7 +84,7 @@ spec() {
     fi
   } > $out
 }
-issue() { atenea issue --issuer-key $LAB/issuer/issuer.key --issuer-cert $LAB/issuer/issuer.cert --spec $LAB/$1.spec.toml --out $LAB/$1.cfg 2>/dev/null; }
+issue() { atenea-one issue --issuer-key $LAB/issuer/issuer.key --issuer-cert $LAB/issuer/issuer.cert --spec $LAB/$1.spec.toml --out $LAB/$1.cfg 2>/dev/null; }
 
 spec a 1 b 2 192.0.2.2
 spec b 2 a 1 192.0.2.1
@@ -108,8 +108,8 @@ EOF
 }
 agentcfg a; agentcfg b; agentcfg c
 
-up()   { ip netns exec $1 atenea up --config $LAB/$1.toml --log $LAB/$1.log; }
-down() { atenea down --socket $LAB/$1.sock; sleep 0.5; }
+up()   { ip netns exec $1 atenea-one up --config $LAB/$1.toml --log $LAB/$1.log; }
+down() { atenea-one down --socket $LAB/$1.sock; sleep 0.5; }
 
 # "Emisor": reemite A y B cada $REFRESH s mientras exista el fichero de control
 touch $LAB/issuing
@@ -119,7 +119,7 @@ ISSUER=$!
 tcpdump -i br0 -U -w $LAB/cap.pcap udp >/dev/null 2>&1 &
 TCPDUMP=$!
 sleep 1
-up a && up b && ok "agentes A y B arrancados con 'atenea up' y configuración firmada" || { bad "arranque"; cat $LAB/a.log $LAB/b.log 2>/dev/null; exit 1; }
+up a && up b && ok "agentes A y B arrancados con 'atenea-one up' y configuración firmada" || { bad "arranque"; cat $LAB/a.log $LAB/b.log 2>/dev/null; exit 1; }
 expect_eq "A: lease activo tras cargar la configuración" "$(field a config.lease_active)" true
 check "estado persistente con permisos 0600" bash -c "[ \"\$(stat -c %a $LAB/a.state/state.bin)\" = 600 ]"
 
@@ -223,17 +223,17 @@ expect_eq_err() { expect_eq "$1" "$(field b config.last_error)" "$2"; }
 cp $GOOD_B $LAB/b.cfg.t; T flip-last $LAB/b.cfg.t; mv $LAB/b.cfg.t $LAB/b.cfg; sleep 3
 expect_eq_err "firma alterada → bad_config_signature" bad_config_signature
 # 2. otro emisor/otra raíz
-atenea root-init --out $LAB/root2.key >/dev/null
-atenea issuer-init --root $LAB/root2.key --network-id $NET --serial 1 --valid-days 30 --out-dir $LAB/issuer2 >/dev/null
-atenea issue --issuer-key $LAB/issuer2/issuer.key --issuer-cert $LAB/issuer2/issuer.cert --spec $LAB/b.spec.toml --out $LAB/b.cfg.t 2>/dev/null && mv $LAB/b.cfg.t $LAB/b.cfg; sleep 3
+atenea-one root-init --out $LAB/root2.key >/dev/null
+atenea-one issuer-init --root $LAB/root2.key --network-id $NET --serial 1 --valid-days 30 --out-dir $LAB/issuer2 >/dev/null
+atenea-one issue --issuer-key $LAB/issuer2/issuer.key --issuer-cert $LAB/issuer2/issuer.cert --spec $LAB/b.spec.toml --out $LAB/b.cfg.t 2>/dev/null && mv $LAB/b.cfg.t $LAB/b.cfg; sleep 3
 expect_eq_err "emisor de otra raíz → unknown_root" unknown_root
 # 3. caducada
 sed "s/^validity_secs = .*/validity_secs = 100\nnot_before = $(( $(date +%s) - 1000 ))/" $LAB/b.spec.toml > $LAB/b.old.toml
-atenea issue --issuer-key $LAB/issuer/issuer.key --issuer-cert $LAB/issuer/issuer.cert --spec $LAB/b.old.toml --out $LAB/b.cfg.t 2>/dev/null && mv $LAB/b.cfg.t $LAB/b.cfg; sleep 3
+atenea-one issue --issuer-key $LAB/issuer/issuer.key --issuer-cert $LAB/issuer/issuer.cert --spec $LAB/b.old.toml --out $LAB/b.cfg.t 2>/dev/null && mv $LAB/b.cfg.t $LAB/b.cfg; sleep 3
 expect_eq_err "configuración caducada → expired" expired
 # 4. versión anterior (rollback): una versión vieja pero aún en ventana
 sed "s/^validity_secs = .*/validity_secs = 100\nconfig_version = 1/" $LAB/b.spec.toml > $LAB/b.old.toml
-atenea issue --issuer-key $LAB/issuer/issuer.key --issuer-cert $LAB/issuer/issuer.cert --spec $LAB/b.old.toml --out $LAB/b.cfg.t 2>/dev/null && mv $LAB/b.cfg.t $LAB/b.cfg; sleep 3
+atenea-one issue --issuer-key $LAB/issuer/issuer.key --issuer-cert $LAB/issuer/issuer.cert --spec $LAB/b.old.toml --out $LAB/b.cfg.t 2>/dev/null && mv $LAB/b.cfg.t $LAB/b.cfg; sleep 3
 expect_eq_err "versión anterior (rollback) → config_rollback" config_rollback
 # 5. basura
 head -c 300 /dev/urandom > $LAB/b.cfg.t; mv $LAB/b.cfg.t $LAB/b.cfg; sleep 3

@@ -16,7 +16,7 @@ import (
 // Los casos son los de las pruebas de apps/desktop/src/networks.rs: paridad demostrada, no supuesta.
 const (
 	testID  = "0199ab12-3456-7def-8abc-0123456789ab"
-	testCLI = "/Library/Atenea/bin/atenea"
+	testCLI = "/Library/Atenea/bin/atenea-one"
 )
 
 func TestUUIDMustBeCanonicalLowercase(t *testing.T) {

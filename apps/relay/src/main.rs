@@ -7,7 +7,7 @@ use atenea_one_relay::{Relay, config::Config};
 
 #[tokio::main]
 async fn main() {
-    if build_info::print_version("atenea-relay") {
+    if build_info::print_version("atenea-one-relay") {
         return;
     }
     if run().await.is_err() {

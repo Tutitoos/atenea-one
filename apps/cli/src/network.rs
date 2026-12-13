@@ -1,7 +1,7 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
-//! `atenea network`: varias redes por dispositivo, una instancia de agente y claves nuevas por red
-//! (ADR-013 fase 2). Solo Unix; el CLI no se eleva: se ejecuta como root (`sudo atenea network …`).
+//! `atenea-one network`: varias redes por dispositivo, una instancia de agente y claves nuevas por red
+//! (ADR-013 fase 2). Solo Unix; el CLI no se eleva: se ejecuta como root (`sudo atenea-one network …`).
 use clap::Subcommand;
 use std::path::PathBuf;
 
@@ -77,7 +77,7 @@ pub enum NetworkCmd {
     Admin(crate::admin::AdminCmd),
 }
 
-/// Valor de `atenea services publish`.
+/// Valor de `atenea-one services publish`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
 pub enum Switch {
     On,
@@ -98,7 +98,7 @@ pub enum ServicesCmd {
 
 #[cfg(not(unix))]
 pub fn services(_root: Option<PathBuf>, _cmd: ServicesCmd) -> Result<(), String> {
-    Err("`atenea services` no está soportado todavía en Windows".into())
+    Err("`atenea-one services` no está soportado todavía en Windows".into())
 }
 
 #[cfg(unix)]
@@ -134,7 +134,7 @@ pub fn run(
     #[cfg(not(windows))]
     {
         let _ = (result, cmd);
-        Err("`atenea network` no está soportado en esta plataforma".into())
+        Err("`atenea-one network` no está soportado en esta plataforma".into())
     }
 }
 
@@ -205,7 +205,7 @@ fn run_windows(cmd: NetworkCmd) -> Result<(), String> {
             )
         }
         NetworkCmd::MigrateLegacy { .. } => Err(
-            "Windows no migra la instalación heredada (ADR-017 §10): desinstálala, reinstala y únete con `atenea network join`".into(),
+            "Windows no migra la instalación heredada (ADR-017 §10): desinstálala, reinstala y únete con `atenea-one network join`".into(),
         ),
     }
 }
@@ -364,7 +364,7 @@ mod imp {
                 || {
                     Ok(std::env::current_exe()
                         .map_err(|e| e.to_string())?
-                        .with_file_name("atenea-agent"))
+                        .with_file_name("atenea-one-agent"))
                 },
                 Ok,
             )
@@ -764,7 +764,7 @@ mod imp {
                     up_locked(ctx, short(&id)).map_err(|e| {
                         format!(
                             "unido a la red (el servidor ya aceptó la solicitud), pero no se pudo arrancar: {e}. \
-                             Arráncala con `sudo atenea network up {}`",
+                             Arráncala con `sudo atenea-one network up {}`",
                             short(&id)
                         )
                     })?;
@@ -772,7 +772,7 @@ mod imp {
                         "Si el dispositivo está pendiente de aprobación, la red se conectará cuando un administrador apruebe su huella."
                     );
                 } else {
-                    println!("Siguiente paso: sudo atenea network up {}", short(&id));
+                    println!("Siguiente paso: sudo atenea-one network up {}", short(&id));
                 }
                 Ok(())
             }
@@ -782,7 +782,7 @@ mod imp {
             }
             Err(e) => Err(format!(
                 "{}. El servidor YA aceptó la solicitud: se conserva {} (claves nuevas del dispositivo); \
-                 si no puedes completarla, usa `atenea network leave {id}` para revocar el dispositivo",
+                 si no puedes completarla, usa `atenea-one network leave {id}` para revocar el dispositivo",
                 e.message,
                 net.display()
             )),
@@ -1053,7 +1053,7 @@ mod imp {
         result
     }
 
-    /// `atenea services publish on|off`: edita `[services] publish` de ESA red y, si el agente corre,
+    /// `atenea-one services publish on|off`: edita `[services] publish` de ESA red y, si el agente corre,
     /// le pide `services-reload` (sin cortar el túnel) y comprueba que lo aplicó; si no, deja el fichero como estaba.
     pub fn services_publish(ctx: &Ctx, query: &str, on: bool) -> Result<(), String> {
         let _lock = root_lock(ctx)?;
@@ -1077,7 +1077,7 @@ mod imp {
             let applied = crate::ask(&control, "services-reload")
                 .map_err(|e| {
                     if e.contains("orden desconocida") {
-                        "el agente en marcha es anterior a esta orden; reinicia la red (`atenea network down` y `up`) para aplicarlo".into()
+                        "el agente en marcha es anterior a esta orden; reinicia la red (`atenea-one network down` y `up`) para aplicarlo".into()
                     } else {
                         e
                     }
@@ -2218,7 +2218,7 @@ mod imp {
         fn si_up_falla_la_union_se_conserva_y_el_error_lo_explica() {
             let d = temp("conn-up-falla");
             let mut c = ctx(&d);
-            c.agent = Some(PathBuf::from("/no/existe/atenea-agent"));
+            c.agent = Some(PathBuf::from("/no/existe/atenea-one-agent"));
             let id = uuid(&[1; 16]);
             let (port, server) = serve_seq(vec![(201, created(1))]);
             let mut options = opts(code_text(port, None, 1), true);
@@ -2862,7 +2862,7 @@ mod imp {
         fn services_publish_parses_on_off_and_requires_network() {
             use clap::Parser;
             let ok = |args: &[&str]| {
-                crate::Cli::try_parse_from(["atenea", "services"].iter().chain(args))
+                crate::Cli::try_parse_from(["atenea-one", "services"].iter().chain(args))
             };
             assert!(ok(&["publish", "on", "--network", "casa"]).is_ok());
             assert!(ok(&["publish", "off", "--network", "casa"]).is_ok());

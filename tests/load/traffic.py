@@ -33,14 +33,15 @@ def ns(name, *args):
     return command('ip', 'netns', 'exec', name, *args)
 
 def state(name):
-    return json.loads(command('atenea', 'status', '--socket', '/tmp/lab/'+name+'.sock'))
+    return json.loads(command('atenea-one', 'status', '--socket', '/tmp/lab/'+name+'.sock'))
 
 def processes():
     found = {}
     for directory in Path('/proc').glob('[0-9]*'):
         try:
             comm = (directory / 'comm').read_text().strip()
-            if not comm.startswith(('atenea-agent', 'atenea-relay', 'atenea-coord')):
+            # comm se trunca a 15 caracteres (atenea-one-agent → atenea-one-agen).
+        if not comm.startswith(('atenea-one-agen', 'atenea-one-rela', 'atenea-one-coor')):
                 continue
             stat = (directory / 'stat').read_text().rsplit(')', 1)[1].split()
             status = (directory / 'status').read_text()

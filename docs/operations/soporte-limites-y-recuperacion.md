@@ -101,7 +101,7 @@ El repositorio pgBackRest por defecto está en el mismo nodo: no protege de perd
 ### Emisor y firma de tokens de relay
 
 - Pérdida accidental: detener control plane, descifrar copia mediante `keys-restore.sh COPIA.age IDENTITY DESTINO_NUEVO` en estación aislada y directorio nuevo. El runbook valida nombres/rutas, usa directorio 0700 y ficheros 0600; el montaje productivo usa propietario/mode del servicio (0400 en Compose). Reponer emisor solo al control plane; `relay-signing.hex` es semilla privada del **coordinator**, no una clave E2E del relay. Los relays reciben sus claves **públicas** de verificación y clave TLS propia.
-- Comprobar certificado original, ámbito, serial y vigencia; emitir con `atenea issue` y probar aceptación con ancla/estado existentes, después emisión por control plane. Eliminar material temporal y retirar identidad age; nunca guardarla junto a la copia ni en nodo.
+- Comprobar certificado original, ámbito, serial y vigencia; emitir con `atenea-one issue` y probar aceptación con ancla/estado existentes, después emisión por control plane. Eliminar material temporal y retirar identidad age; nunca guardarla junto a la copia ni en nodo.
 - Sospecha de compromiso del emisor: **no restaurar y reutilizar la misma clave**. Desde raíz offline emitir emisor nuevo con serial mayor, distribuirlo y comprobar aceptación. Un agente aislado que no vio el serial nuevo puede confiar en el anterior hasta su caducidad; revocar no es instantáneo.
 - Pérdida de semilla del coordinator: restaurar la copia en ese servicio y comprobar tokens de ambos relays. Si se comprometió, sustituirla y distribuir la clave pública nueva a los relays de forma coordinada; considerar aún válidos los tokens anteriores mientras se confíe en su clave/vigencia. No prometer revocación inmediata ni continuidad sin ensayo de la rotación. Conservar `relay_id` persistente, único y coincidente en relay/coordinator: no deriva del certificado, rotar TLS no lo cambia; cambiar audiencia exige tokens nuevos.
 
@@ -116,7 +116,7 @@ La rotación prevista usa dos anclas, actual y siguiente, distribuidas bajo la r
 Corregir reloj/NTP y comprobar la causa; parar el agente. Usar, con la ruta privada de configuración de la plataforma:
 
 ```sh
-atenea-agent reset-clock --config /etc/atenea/agent.toml
+atenea-one-agent reset-clock --config /etc/atenea/agent.toml
 ```
 
 [Semántica](../../apps/agent/README.md#transporte-estado-y-recuperación): borra **solo hora máxima observada**, conserva versión, serial y anclas. Reiniciar y comprobar configuración legítima vigente. No borrar `state.bin`, rebajar versión ni reemplazar trust anchors para eludir un rechazo. Si `state.bin` falta en un agente que ya había arrancado (junto a él queda `state.init`), el agente no arranca: restaurar la copia; solo si la pérdida es intencional, borrar `state.init` para empezar de cero. Un reloj fuera de tolerancia debe fallar cerrado, no habilitar tráfico indefinidamente.

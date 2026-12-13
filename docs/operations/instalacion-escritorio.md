@@ -11,7 +11,7 @@ cliente, la aplicación lo dice y no ofrece unirse.
 
 | Sistema | Paquete | Cómo se instala | Qué hace |
 | --- | --- | --- | --- |
-| Linux (Debian 13, Ubuntu 24.04 o posterior) | `atenea-desktop-<versión>-linux-<arq>.deb` | `sudo apt install ./atenea-cli-*-linux-*.deb ./atenea-desktop-*-linux-*.deb` | `/usr/bin/atenea-desktop`, entrada de menú e icono. Depende de `libgtk-4-1`, `libwebkitgtk-6.0-4` y de `atenea (= <misma versión>)` (el cliente, ADR-022): `apt` se niega a instalarlo sin el cliente o con otra versión. |
+| Linux (Debian 13, Ubuntu 24.04 o posterior) | `atenea-desktop-<versión>-linux-<arq>.deb` | `sudo apt install ./atenea-one-cli-*-linux-*.deb ./atenea-desktop-*-linux-*.deb` | `/usr/bin/atenea-desktop`, entrada de menú e icono. Depende de `libgtk-4-1`, `libwebkitgtk-6.0-4` y de `atenea (= <misma versión>)` (el cliente, ADR-022): `apt` se niega a instalarlo sin el cliente o con otra versión. |
 | Linux (Fedora y derivadas) | `atenea-desktop-<versión>-linux-<arq>.rpm` | `sudo dnf install ./atenea-desktop-*-linux-*.rpm` | Lo mismo; depende de `gtk4` y `webkitgtk6.0`. |
 | macOS 11 o posterior | `atenea-one-<versión>-macos-<arq>.pkg` (**recomendado**: cliente y aplicación) | `sudo installer -pkg atenea-one-*-macos-*.pkg -target /` o doble clic | Instala el cliente (`/Library/Atenea/bin`) **y** `Atenea One.app` en `/Applications` como propiedad de root (ADR-022), con una sola autorización. Vive en la barra de menús (sin icono en el Dock). |
 | macOS (solo la aplicación) | `atenea-desktop-<versión>-macos-<arq>.dmg` | Abrir el DMG y arrastrar «Atenea One» a Aplicaciones | `Atenea One.app` con firma **ad hoc**; el cliente se instala aparte. |
@@ -26,7 +26,7 @@ La primera vez que se abre la aplicación (el fichero `first-run.json` de su car
 muestra la ventana con el asistente de **Primeros pasos** ([ADR-021](../architecture/ADR-021-asistente-de-primera-ejecucion.md)):
 
 1. **Sistema y cliente.** Si falta el cliente (`atenea`), el asistente enseña la orden de instalación para copiar
-   (`sudo apt install ./atenea-cli-*-linux-*.deb ./atenea-desktop-*-linux-*.deb` o `sudo installer -pkg atenea-one-*-macos-*.pkg -target /`) y «Comprobar de
+   (`sudo apt install ./atenea-one-cli-*-linux-*.deb ./atenea-desktop-*-linux-*.deb` o `sudo installer -pkg atenea-one-*-macos-*.pkg -target /`) y «Comprobar de
    nuevo». **No lo instala ni lo descarga, y no abre enlaces.** En Windows une y gestiona con UAC (ver «Windows: unir y gestionar con UAC»).
 2. **Instalación heredada**, si la hay: ofrece importarla antes de unirse a otra red.
 3. **Unirse:** pegar el código, revisar a qué red te unes (nombre, servidor, huella de la raíz, conectividad) y confirmar; el
@@ -50,13 +50,13 @@ Se puede volver a abrir desde «Sin redes» o en `/welcome`; no guarda nada: el 
   rodeo en los paquetes: desactivar el sandbox de WebKit o relajar ese ajuste es una decisión de seguridad del usuario.
 - La aplicación guarda sus preferencias en la carpeta de configuración del usuario (`one.atenea.desktop`); desinstalar el paquete
   **no** las borra.
-- **Versión instalada** (ADR-025, fase 2): `atenea-desktop --version` (o `-V`, como único argumento) imprime `atenea-desktop <versión> (<commit>)` y sale **sin abrir ventana, bandeja ni servicio** y sin necesitar pantalla. Es la misma forma que `atenea --version`; el agente del equipo la ejecutará desde una ruta fija para informar qué versión de la aplicación hay instalada (fases siguientes). La versión y el commit se incrustan al compilar con `packaging/desktop/build-binary.sh`; un binario compilado a mano sin ellos imprime `atenea-desktop 0.0.0-dev (unknown)`. En Windows el binario es del subsistema gráfico: `packaging/desktop/check-version.sh` comprueba en la CI que aun así escribe en una tubería.
+- **Versión instalada** (ADR-025, fase 2): `atenea-desktop --version` (o `-V`, como único argumento) imprime `atenea-desktop <versión> (<commit>)` y sale **sin abrir ventana, bandeja ni servicio** y sin necesitar pantalla. Es la misma forma que `atenea-one --version`; el agente del equipo la ejecutará desde una ruta fija para informar qué versión de la aplicación hay instalada (fases siguientes). La versión y el commit se incrustan al compilar con `packaging/desktop/build-binary.sh`; un binario compilado a mano sin ellos imprime `atenea-desktop 0.0.0-dev (unknown)`. En Windows el binario es del subsistema gráfico: `packaging/desktop/check-version.sh` comprueba en la CI que aun así escribe en una tubería.
 
 ### Windows: unir y gestionar con UAC
 
-En Windows la aplicación **une y gestiona redes** como en macOS y Linux (ADR-017 fase 3). Sin privilegios lee el estado: la lista sale de `atenea network list --json` y el estado de cada red, de su tubería `\\.\pipe\atenea-<id8>-status` (legible por el grupo Users). Unirse, conectar, desconectar y salir se ejecutan con el **diálogo de UAC**: la aplicación lanza `powershell.exe`, que arranca el CLI con `[Diagnostics.Process]::Start` y `Verb = runas` (sin FFI) y ejecuta una sola llamada (`atenea network join <código> --yes --up`, `up`, `down` o `leave`; no hay shell que encadene órdenes). La ventana de UAC la pone Windows y nombra el programa, no el texto de Atenea: la confirmación previa (red, servidor, huella) es la de la aplicación.
+En Windows la aplicación **une y gestiona redes** como en macOS y Linux (ADR-017 fase 3). Sin privilegios lee el estado: la lista sale de `atenea-one network list --json` y el estado de cada red, de su tubería `\\.\pipe\atenea-<id8>-status` (legible por el grupo Users). Unirse, conectar, desconectar y salir se ejecutan con el **diálogo de UAC**: la aplicación lanza `powershell.exe`, que arranca el CLI con `[Diagnostics.Process]::Start` y `Verb = runas` (sin FFI) y ejecuta una sola llamada (`atenea-one network join <código> --yes --up`, `up`, `down` o `leave`; no hay shell que encadene órdenes). La ventana de UAC la pone Windows y nombra el programa, no el texto de Atenea: la confirmación previa (red, servidor, huella) es la de la aplicación.
 
-- **El CLI que se eleva es siempre `%ProgramFiles%\Atenea\atenea.exe`**, la carpeta que protege el instalador. La ruta sale de la carpeta conocida del sistema, no de una variable de entorno; `ATENEA_ONE_CLI` no sirve para una operación elevada, y un enlace se rechaza. **No lee la DACL del fichero** (exigiría FFI de seguridad en la aplicación): confía en la que fija el instalador, que comprueba la CI; si alguien relaja esa carpeta, la elevación lo hereda.
+- **El CLI que se eleva es siempre `%ProgramFiles%\Atenea\atenea-one.exe`**, la carpeta que protege el instalador. La ruta sale de la carpeta conocida del sistema, no de una variable de entorno; `ATENEA_ONE_CLI` no sirve para una operación elevada, y un enlace se rechaza. **No lee la DACL del fichero** (exigiría FFI de seguridad en la aplicación): confía en la que fija el instalador, que comprueba la CI; si alguien relaja esa carpeta, la elevación lo hereda.
 - **El resultado viaja por un fichero, no por la salida.** La salida de una orden elevada con UAC no se puede capturar y el proceso elevado nunca escribe en una ruta que controle el usuario. La aplicación elige un identificador de 128 bits aleatorios (`--result <nonce>`) y el CLI elevado crea `%ProgramData%\Atenea\ui-results\<nonce>\result.json` (escritura solo para SYSTEM y Administradores, lectura para `Users`; hasta 4 KiB, sin caracteres de control) con `{"ok":…,"message":…}`. Solo aporta el mensaje de un fallo: el estado se vuelve a leer con `network list`, que es la fuente de verdad. El CLI retira los resultados de hace más de un día.
 - **Cancelar el diálogo no cambia nada:** `powershell` sale con 126 (error 1223 de Windows) y la aplicación muestra «Cancelado».
 - **No hay migración de la instalación heredada** (`AteneaAgent`, ADR-017 §10): la aplicación no la ofrece; hay que desinstalarla, reinstalar y unirse con un código. Tampoco se pueden publicar servicios de este equipo todavía (ADR-024 en Windows).
@@ -82,7 +82,7 @@ visto la interfaz pintada ni se ha ejecutado el diálogo de privilegios real**.
   El estado local del agente no expone los prefijos de la red: la dirección sale de las del propio par, que el agente solo acepta
   dentro de ellos, y se descartan bucle local, multicast y enlace local.
 - **Publicar los propios.** En **Diagnóstico → Servicios**, el interruptor «Publicar mis servicios en esta red» (por red, apagado por
-  defecto) ejecuta `atenea services publish on|off --network <id>` con el diálogo de administrador del sistema (`osascript` en
+  defecto) ejecuta `atenea-one services publish on|off --network <id>` con el diálogo de administrador del sistema (`osascript` en
   macOS, `pkexec` en Linux); cancelar no cambia nada. Debajo se listan, en solo lectura, los servicios que detecta el equipo.
 - **Límites.** En Windows no se ofrece el interruptor (como unirse, ADR-017): la publicación se configura con `[services] publish`
   en `agent.toml`. Solo TCP; las etiquetas y el esquema se fijan en `agent.toml`, no desde la aplicación.
@@ -113,7 +113,7 @@ notarización y sin actualizador (ADR-019, decisión 9).
 
 **Ruta del CLI en las operaciones con privilegios.** Unirse, conectar, desconectar, salir, importar la instalación heredada y
 publicar servicios ejecutan el CLI con `osascript` o `pkexec`. Antes de pedir la autorización, la aplicación exige que esa
-ruta (`/Library/Atenea/bin/atenea` o `/usr/bin/atenea`) no pueda sustituirla un usuario sin privilegios: un fichero regular
+ruta (`/Library/Atenea/bin/atenea-one` o `/usr/bin/atenea-one`) no pueda sustituirla un usuario sin privilegios: un fichero regular
 de root, sin enlaces simbólicos y sin escritura de grupo ni de otros, y lo mismo para cada directorio hasta `/` (la regla de
 `network_service::trusted` del CLI). Si no se cumple, la operación falla sin abrir el diálogo. `ATENEA_ONE_CLI` (desarrollo y
 pruebas) sigue sustituyendo la ruta en las lecturas (`list`, `inspect`, `legacy` y el estado del cliente), pero en una

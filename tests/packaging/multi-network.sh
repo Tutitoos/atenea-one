@@ -60,8 +60,8 @@ fixture() {
     local peer="$lab/$name" idx
     case "$name" in legacy) idx=2 ;; a) idx=3 ;; b) idx=4 ;; esac
     mkdir -p "$peer"
-    atenea issuer-init --root /tmp/authority/root.key --network-id "$network" --serial 1 --out-dir "$peer/issuer"
-    atenea device-init --dir "$peer/device" > "$peer/device.info"
+    atenea-one issuer-init --root /tmp/authority/root.key --network-id "$network" --serial 1 --out-dir "$peer/issuer"
+    atenea-one device-init --dir "$peer/device" > "$peer/device.info"
     ip netns add "pkg-$name"
     ip link add "pkg-$name-host" type veth peer name "pkg-$name-peer"
     ip link set "pkg-$name-peer" netns "pkg-$name"
@@ -94,7 +94,7 @@ src = "any"
 dst = "any"
 proto = "tcp"
 EOF
-        atenea issue --issuer-key "$peer/issuer/issuer.key" --issuer-cert "$peer/issuer/issuer.cert" --spec "$peer/$side.spec.toml" --out "$out"
+        atenea-one issue --issuer-key "$peer/issuer/issuer.key" --issuer-cert "$peer/issuer/issuer.cert" --spec "$peer/$side.spec.toml" --out "$out"
     done
     local device
     device=$(python3 -c 'from pathlib import Path; import sys; print(dict(x.split("=",1) for x in Path(sys.argv[1]).read_text().splitlines() if "=" in x)["device_id"])' "$peer/device.info")
@@ -110,7 +110,7 @@ network_id = "$network"
 device_id = "$device"
 trust_anchor = "$(cat /tmp/authority/root.pub)"
 EOF
-    systemd-run --unit="packaging-peer-$name" -- ip netns exec "pkg-$name" /usr/bin/atenea-agent run --config "$peer/agent.toml"
+    systemd-run --unit="packaging-peer-$name" -- ip netns exec "pkg-$name" /usr/bin/atenea-one-agent run --config "$peer/agent.toml"
     local ready=no
     for ((attempt=0; attempt<50; attempt++)); do
         if ip -n "pkg-$name" -o addr show dev atenea0 2>/dev/null | grep -F "$peer_ip/" | grep -qv ' tentative '; then ready=yes; break; fi
@@ -124,7 +124,7 @@ network_fixture() {
     local root=$1 uuid=$2 name=$3 iface=$4 port=$5 local_ip=$6 peer_ip=$7 prefix=$8
     local device="$root/$uuid/device" id
     metadata "$root" "$uuid" "$iface" "$port"
-    atenea device-init --dir "$device" > "$lab/$name.info"
+    atenea-one device-init --dir "$device" > "$lab/$name.info"
     id=$(python3 -c 'from pathlib import Path; import sys; print(dict(x.split("=",1) for x in Path(sys.argv[1]).read_text().splitlines() if "=" in x)["device_id"])' "$lab/$name.info")
     fixture "$name" "${uuid//-/}" "$device" "$device/config.bin" "$local_ip" "$peer_ip" "$prefix" "$port"
     cat > "$device/agent.toml" <<EOF
@@ -143,11 +143,11 @@ trust_anchor = "$(cat /tmp/authority/root.pub)"
 EOF
 }
 fixture legacy "$net" /var/lib/atenea/device /var/lib/atenea/config.bin 10.77.0.1 10.77.0.2 10.77.0.0/24 51820
-atenea reload --socket /run/atenea/control.sock
+atenea-one reload --socket /run/atenea/control.sock
 network_fixture "$root_a" "$net_a" a atenea1 51821 fd77::10:1 fd77::10:2 fd77::10:0/112
 network_fixture "$root_b" "$net_b" b atenea2 51822 fd77::20:1 fd77::20:2 fd77::20:0/112
-atenea network --backend system --root "$root_a" up "$net_a"
-atenea network --backend system --root "$root_b" up "$net_b"
+atenea-one network --backend system --root "$root_a" up "$net_a"
+atenea-one network --backend system --root "$root_b" up "$net_b"
 probe() { python3 tests/packaging/traffic.py probe "$1" >/dev/null; }
 wait_traffic() {
     for ((attempt=0; attempt<40; attempt++)); do
@@ -177,10 +177,10 @@ legacy_ifindex=$(cat /sys/class/net/atenea0/ifindex)
 b_ifindex=$(cat /sys/class/net/atenea2/ifindex)
 python3 tests/packaging/traffic.py watch 10.77.0.2 > "$lab/legacy.traffic" 2> "$lab/legacy.error" & watch_legacy=$!
 python3 tests/packaging/traffic.py watch fd77::20:2 > "$lab/b.traffic" 2> "$lab/b.error" & watch_b=$!
-atenea network --backend system --root "$root_a" down "$net_a"
+atenea-one network --backend system --root "$root_a" down "$net_a"
 [ ! -e /sys/class/net/atenea1 ] || fail 'down dejó interfaz A'
 [ ! -S /run/atenea/00000001/control.sock ] || fail 'down dejó socket A'
-atenea network --backend system --root "$root_a" up "$net_a"
+atenea-one network --backend system --root "$root_a" up "$net_a"
 wait_traffic fd77::10:2
 systemctl restart "$unit_a"
 wait_traffic fd77::10:2
@@ -217,7 +217,7 @@ if systemctl is-active --quiet "$unit_a"; then fail 'upgrade arrancó red inacti
 [ "$old_legacy" != "$(systemctl show atenea-agent -p MainPID --value)" ] || fail 'upgrade no reinició legacy'
 [ "$old_b" != "$(systemctl show "$unit_b" -p MainPID --value)" ] || fail 'upgrade no reinició B'
 # Las dos activas y legacy también se recuperan en la siguiente actualización.
-atenea network --backend system --root "$root_a" up "$net_a"
+atenea-one network --backend system --root "$root_a" up "$net_a"
 all_traffic
 old_a=$(systemctl show "$unit_a" -p MainPID --value)
 old_b=$(systemctl show "$unit_b" -p MainPID --value)

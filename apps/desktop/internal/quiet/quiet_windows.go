@@ -5,7 +5,7 @@
 
 // Package quiet evita que los procesos auxiliares abran una ventana de consola. La aplicación se enlaza como
 // subsistema gráfico (`-H=windowsgui`) y no tiene consola: sin esta marca, cada ejecutable de consola que lanza (el CLI
-// `atenea.exe`, `ping.exe`, `powershell.exe`) crea una consola nueva que se ve parpadear. La bandeja y las pantallas
+// `atenea-one.exe`, `ping.exe`, `powershell.exe`) crea una consola nueva que se ve parpadear. La bandeja y las pantallas
 // sondean el CLI cada pocos segundos, así que parpadearía sin parar.
 package quiet
 

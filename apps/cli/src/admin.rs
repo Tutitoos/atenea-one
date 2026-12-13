@@ -1,6 +1,6 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
-//! Administración delegada desde la CLI (ADR-026, fase 4): órdenes bajo `atenea network` que ejercen, con la
+//! Administración delegada desde la CLI (ADR-026, fase 4): órdenes bajo `atenea-one network` que ejercen, con la
 //! identidad de este dispositivo, los permisos que un administrador le concedió en una red. Solo hablan con
 //! `/api/v1/device/admin/`; el servidor decide permisos y alcance, aquí solo se traducen sus respuestas.
 pub use atenea_one_enroll::admin::Target;
@@ -267,7 +267,7 @@ pub fn run(
             line(out, code.to_owned())?;
             line(
                 out,
-                "El equipo entrará pendiente: apruébalo con `atenea network approve <huella>`."
+                "El equipo entrará pendiente: apruébalo con `atenea-one network approve <huella>`."
                     .into(),
             )
         }

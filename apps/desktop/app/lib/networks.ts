@@ -7,7 +7,7 @@ import type { Tone } from './format';
 export const netState = z.enum(['detenida', 'iniciada_sin_configuracion', 'conectada', 'conflicto', 'desconocida']);
 export type NetState = z.infer<typeof netState>;
 
-/** Lo que imprime `atenea network list --json` (solo los campos que usa la pantalla). */
+/** Lo que imprime `atenea-one network list --json` (solo los campos que usa la pantalla). */
 export const network = z.object({
   network_id: z.string(),
   name: z.string(),
@@ -21,7 +21,7 @@ export const network = z.object({
 });
 export type Network = z.infer<typeof network>;
 
-/** Lo que imprime `atenea network inspect --json`: nunca incluye el token del código. */
+/** Lo que imprime `atenea-one network inspect --json`: nunca incluye el token del código. */
 export const codeInfo = z.object({
   name: z.string(),
   server: z.string(),

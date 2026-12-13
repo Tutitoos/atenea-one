@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Copyright 2026 Tutitoos
 # SPDX-License-Identifier: Apache-2.0
-# ADR-013 fase 2: un cliente en dos redes (CLI `atenea network`) contra control plane real + PostgreSQL 17 + Dex.
+# ADR-013 fase 2: un cliente en dos redes (CLI `atenea-one network`) contra control plane real + PostgreSQL 17 + Dex.
 # Todo en contenedores desechables; no toca la red del host. Requiere Docker.
 set -euo pipefail
 cd "$(dirname "$0")/../.."

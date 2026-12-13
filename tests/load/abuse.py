@@ -29,7 +29,7 @@ def stop(name):
             if config in args and b'run' in args:pids.append(path.parent)
         except FileNotFoundError:pass
     began=time.monotonic()
-    command('atenea','down','--socket',str(ROOT/(name+'.sock')))
+    command('atenea-one','down','--socket',str(ROOT/(name+'.sock')))
     deadline=time.monotonic()+10
     def alive():
         for pid in pids:
@@ -44,7 +44,7 @@ def stop(name):
 
 def start(name):
     try:
-        command('ip','netns','exec',name,'atenea','up','--config',str(ROOT/(name+'.toml')),'--log',str(ROOT/(name+'.log')))
+        command('ip','netns','exec',name,'atenea-one','up','--config',str(ROOT/(name+'.toml')),'--log',str(ROOT/(name+'.log')))
     except subprocess.CalledProcessError:
         print((ROOT/(name+'.log')).read_text()[-4000:],file=sys.stderr)
         raise
@@ -104,14 +104,14 @@ def worker(mode):
 
 def handshake():
     command('bash','-ec','source tests/network-lab/nat/lib.sh; ip netns add c; ip -n c link set lo up; _topo_host c 1 22')
-    command('atenea','device-init','--dir',str(ROOT/'c'))
+    command('atenea-one','device-init','--dir',str(ROOT/'c'))
     spec=(ROOT/'a.spec.toml').read_text().replace('/a/bundle.bin','/c/bundle.bin').replace('10.77.0.1','10.77.0.3').replace('fd77::1','fd77::3')
     (ROOT/'c.spec.toml').write_text(spec+'\n[[peer]]\nbundle = "/tmp/lab/a/bundle.bin"\naddrs = ["10.77.0.1", "fd77::1"]\n')
     for name in ('a','b'):
         with (ROOT/(name+'.spec.toml')).open('a') as file:
             file.write('\n[[peer]]\nbundle = "/tmp/lab/c/bundle.bin"\naddrs = ["10.77.0.3", "fd77::3"]\n')
     for name in ('a','b','c'):
-        command('atenea','issue','--issuer-key',str(ROOT/'issuer/issuer.key'),'--issuer-cert',str(ROOT/'issuer/issuer.cert'),'--spec',str(ROOT/(name+'.spec.toml')),'--out',str(ROOT/(name+'.cfg')))
+        command('atenea-one','issue','--issuer-key',str(ROOT/'issuer/issuer.key'),'--issuer-cert',str(ROOT/'issuer/issuer.cert'),'--spec',str(ROOT/(name+'.spec.toml')),'--out',str(ROOT/(name+'.cfg')))
     conf=(ROOT/'a.toml').read_text().replace('/a','/c').replace((ROOT/'a/bundle.bin').read_bytes()[2:18].hex(),(ROOT/'c/bundle.bin').read_bytes()[2:18].hex())
     (ROOT/'c.toml').write_text(conf)
     stop('b')

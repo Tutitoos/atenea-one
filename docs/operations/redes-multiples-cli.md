@@ -2,7 +2,7 @@
 
 - **Estado:** fases 2 y 3 probadas en laboratorios Docker (Linux) y en la CI de macOS (runner desechable: instancia heredada + dos redes por `launchd`, commit `b81af18`); **nunca ejecutadas en el equipo del piloto**. Todos los valores de los ejemplos son sintéticos.
 - **Referencias:** [ADR-013](../architecture/ADR-013-redes-multiples-y-union-por-codigo.md), [código de red v1](../protocol/join-code-v1.md), instalación en [Linux](instalacion-linux.md) y [macOS](instalacion-macos.md).
-- **Alcance:** CLI Unix (Linux y macOS), sin interfaz gráfica. **Windows está aplazado**: `atenea network …` sigue devolviendo «no está soportado todavía en Windows»; servicio por red y adaptador Wintun por red requieren una fase propia con pruebas elevadas. El flujo de [instalación Windows](instalacion-windows.md) continúa con una sola red.
+- **Alcance:** CLI Unix (Linux y macOS), sin interfaz gráfica. **Windows está aplazado**: `atenea-one network …` sigue devolviendo «no está soportado todavía en Windows»; servicio por red y adaptador Wintun por red requieren una fase propia con pruebas elevadas. El flujo de [instalación Windows](instalacion-windows.md) continúa con una sola red.
 
 ## Comandos
 
@@ -10,15 +10,15 @@ Todos aceptan `--root <dir>` (también `ATENEA_ONE_NETWORKS_DIR`). `join`, `up`,
 El indicador global `--backend auto|process|system` selecciona el gestor. `auto` usa systemd en Linux si es PID 1 y launchd en macOS; sin systemd conserva el arranque como proceso. `process` fuerza ese modo (laboratorios) y `system` fuerza el gestor nativo. Se conserva la selección en `network.json` (`service_backend`) y `list` la muestra como `backend`. Antes de cambiar de gestor hay que parar la instancia con su gestor actual.
 
 ```sh
-atenea network inspect "ATENEA1-…" [--json]
-sudo atenea network join "ATENEA1-…" [--name EQUIPO] [--yes] [--up] [--status-gid GID] [--stun-host HOST [--relay-ca RUTA]] [--insecure-http]
-atenea network list [--json]
-sudo atenea network up    <id|prefijo|sufijo|nombre>
-sudo atenea network down  <id|prefijo|sufijo|nombre>
-sudo atenea network leave <id|prefijo|sufijo|nombre> [--yes] [--offline]
-sudo atenea network up <uuid> --backend system    # habilita el servicio para el siguiente arranque
-sudo atenea network up <uuid> --backend process   # laboratorio: proceso, sin servicio
-sudo atenea services publish <on|off> --network <id|prefijo|sufijo|nombre>   # ADR-024
+atenea-one network inspect "ATENEA1-…" [--json]
+sudo atenea-one network join "ATENEA1-…" [--name EQUIPO] [--yes] [--up] [--status-gid GID] [--stun-host HOST [--relay-ca RUTA]] [--insecure-http]
+atenea-one network list [--json]
+sudo atenea-one network up    <id|prefijo|sufijo|nombre>
+sudo atenea-one network down  <id|prefijo|sufijo|nombre>
+sudo atenea-one network leave <id|prefijo|sufijo|nombre> [--yes] [--offline]
+sudo atenea-one network up <uuid> --backend system    # habilita el servicio para el siguiente arranque
+sudo atenea-one network up <uuid> --backend process   # laboratorio: proceso, sin servicio
+sudo atenea-one services publish <on|off> --network <id|prefijo|sufijo|nombre>   # ADR-024
 ```
 
 - **`inspect <código>`**: decodifica y muestra nombre, servidor, UUID, huella de la raíz y si lleva token; no requiere root, no toca el disco ni usa la red. Nunca muestra el token. Con `--json` imprime una sola línea con este formato (valores del vector sintético de [código de red v1](../protocol/join-code-v1.md)): `{"name":"Red de ejemplo","server":"control.example.test","network_id":"01020304-0506-0708-090a-0b0c0d0e0f10","root_fingerprint":"6c4b-fd0b-2585-9aae-61ad-9159-3650-be21","has_token":false}`. Un código inválido termina con error `código no válido: …`, salida distinta de cero y sin nada en stdout.
@@ -29,7 +29,7 @@ sudo atenea services publish <on|off> --network <id|prefijo|sufijo|nombre>   # A
   **`--up`** arranca la red al terminar (`network up`); no espera a la aprobación. Si el servidor ya aceptó la solicitud pero `up` falla, la unión se conserva y el error indica `network up`. Sin `--up` no se arranca nada.
 - **`list`**: nombre, id corto, servidor, interfaz, puerto y estado: `detenida`, `iniciada, sin configuración` (pendiente de aprobación o sin sincronizar), `conectada`, `conflicto: …` (la configuración solapa con otra interfaz o ruta, ver límites) o `desconocida` (sin permiso para atravesar el directorio de ejecución o leer el socket de estado, o agente que no contesta a tiempo). `--json` es estable para la app: array de objetos con los campos de `network.json` más `state` (`detenida`, `iniciada_sin_configuracion`, `conectada`, `conflicto`, `desconocida`) y `detail`. Las redes se sondean a la vez: tarda lo que la más lenta, no la suma de todas.
 - **`up` / `down`**: arrancan o paran la instancia de esa red con su configuración; son idempotentes. La red se identifica por id completo, prefijo o sufijo único (≥ 4 caracteres) o nombre único; si es ambiguo se listan las candidatas.
-- **`leave`**: confirma y **revoca el dispositivo en el servidor mediante una petición firmada con las claves de esa red**, también si la solicitud está pendiente de aprobación. Solo después para la instancia, ejecuta `atenea-agent cleanup` de esa red y **borra su directorio, claves incluidas** (irreversible). No toca ninguna otra red. Si el servidor no responde o rechaza, falla sin parar ni borrar nada; reintenta cuando esté disponible. Si la revocación ya se completó y falla la limpieza local, el error lo indica: el dispositivo **ya está revocado**, aunque queden ficheros locales. Repetir la revocación es seguro.
+- **`leave`**: confirma y **revoca el dispositivo en el servidor mediante una petición firmada con las claves de esa red**, también si la solicitud está pendiente de aprobación. Solo después para la instancia, ejecuta `atenea-one-agent cleanup` de esa red y **borra su directorio, claves incluidas** (irreversible). No toca ninguna otra red. Si el servidor no responde o rechaza, falla sin parar ni borrar nada; reintenta cuando esté disponible. Si la revocación ya se completó y falla la limpieza local, el error lo indica: el dispositivo **ya está revocado**, aunque queden ficheros locales. Repetir la revocación es seguro.
 - **`leave --offline`**: salida de emergencia sin contactar con el servidor; conserva la confirmación y `--yes`, limpia y borra solo lo local. Emite un aviso explícito: el dispositivo **SIGUE registrado en el servidor** y un administrador debe revocarlo por la huella y el id mostrados. Sin las claves borradas ya no podrás firmar su retirada. La aplicación no ofrece esta opción: si el servidor falla, muestra el error del CLI.
 - **`services publish <on|off> --network <red>`** (ADR-024, fase 5): fija `[services] publish` en el `agent.toml` de esa red, conservando el resto del fichero (comentarios, orden y espacios; solo cambia esa clave, o añade la sección `[services]` si no existe), con escritura atómica y el mismo modo, propietario y grupo que el original. Si el agente de la red está en marcha, le envía la orden `services-reload` y **no corta el túnel**: el agente relee solo `[services]` y la publicación empieza o se detiene en el siguiente informe (≤ 15 s). El comando espera a ver `services_publish` con el valor pedido en el estado; si el agente no lo adopta (por ejemplo, `[services]` inválido) o es anterior a esta orden, **restaura el fichero** y falla con un error. Con la red parada solo edita el fichero y avisa. Es idempotente; un fichero inválido no se toca; imprime como última línea `publish=on` o `publish=off`. Solo Unix: en Windows devuelve «no está soportado todavía».
 
@@ -40,17 +40,17 @@ sudo atenea services publish <on|off> --network <id|prefijo|sufijo|nombre>   # A
 Si un administrador concedió permisos a este dispositivo en una red, estas órdenes los ejercen con la clave de identidad de esa red. **Solo existen en esta CLI: ninguna concede permisos** (eso es del panel). Todas llevan `--network <id|prefijo|sufijo|nombre>` y `--json` (imprime la respuesta del servidor tal cual), se ejecutan con los mismos privilegios que `join` (root en Linux y macOS; consola elevada en Windows) y necesitan un control plane con las rutas `/api/v1/device/admin/`; con uno anterior responden «el servidor no admite administración delegada».
 
 ```sh
-sudo atenea network permissions --network RED
-sudo atenea network devices     --network RED
-sudo atenea network join-code   --network RED [--ttl 600]
-sudo atenea network approve HUELLA --network RED
-sudo atenea network revoke  DISPOSITIVO --network RED [--yes]
-sudo atenea network policy list   --network RED
-sudo atenea network policy add    --network RED --from A --to B [--proto tcp --ports 22]
-sudo atenea network policy remove ID --network RED [--yes]
-sudo atenea network grants     --network RED
-sudo atenea network grant DISPOSITIVO --network RED --permission read:devices[,…] [--scope devices --devices A,B]
-sudo atenea network ungrant DISPOSITIVO --network RED [--yes]
+sudo atenea-one network permissions --network RED
+sudo atenea-one network devices     --network RED
+sudo atenea-one network join-code   --network RED [--ttl 600]
+sudo atenea-one network approve HUELLA --network RED
+sudo atenea-one network revoke  DISPOSITIVO --network RED [--yes]
+sudo atenea-one network policy list   --network RED
+sudo atenea-one network policy add    --network RED --from A --to B [--proto tcp --ports 22]
+sudo atenea-one network policy remove ID --network RED [--yes]
+sudo atenea-one network grants     --network RED
+sudo atenea-one network grant DISPOSITIVO --network RED --permission read:devices[,…] [--scope devices --devices A,B]
+sudo atenea-one network ungrant DISPOSITIVO --network RED [--yes]
 ```
 
 - **`permissions`**: los permisos y el alcance de las escrituras de este dispositivo. **`devices`** y **`policy list`** muestran toda la red (permisos `read:devices` y `read:policies`); `devices` marca con `*` lo que está dentro del alcance.
@@ -110,8 +110,8 @@ El desinstalador retira servicios/plists y limpia cada red sin borrar sus claves
 Una red = una instancia. La instalación heredada (un único `agent.toml`) se importa como una red más; sin redes unidas el equipo no está conectado a nada. Todos los valores de los ejemplos son sintéticos.
 
 ```sh
-atenea network legacy [--json]                      # sin root: {"present": true|false}
-sudo atenea network migrate-legacy [--name EQUIPO] [--yes]
+atenea-one network legacy [--json]                      # sin root: {"present": true|false}
+sudo atenea-one network migrate-legacy [--name EQUIPO] [--yes]
 ```
 
 - **`legacy`** solo comprueba con `Path::exists` si existe el `agent.toml` heredado (`/etc/atenea/agent.toml` o `/Library/Application Support/Atenea/agent.toml`) y que su red no esté ya importada. Texto: «Hay una instalación heredada pendiente de importar» / «No hay instalación heredada».
@@ -122,11 +122,11 @@ sudo atenea network migrate-legacy [--name EQUIPO] [--yes]
 
 ### Reversión manual
 
-Con la red ya importada (`<id>` = su UUID): `sudo atenea network down <id>`; `sudo atenea network leave` **no** (borraría las claves). En su lugar: mover `<raíz>/<id>/device/{noise.key,identity.key,bundle.bin,config.bin,state}` a las rutas de `legacy-agent.toml.bak`, copiar ese fichero a la ruta heredada con el modo original (0640 root:atenea en Linux), quitar el drop-in/plist de la red (`/etc/systemd/system/atenea-network@<id>.service.d` o `/Library/LaunchDaemons/one.atenea.network.<id8>.plist`), borrar `<raíz>/<id>` y arrancar la heredada (`systemctl enable --now atenea-agent` / `launchctl enable system/one.atenea.agent` + `bootstrap`). Hazlo con el equipo sin tráfico crítico.
+Con la red ya importada (`<id>` = su UUID): `sudo atenea-one network down <id>`; `sudo atenea-one network leave` **no** (borraría las claves). En su lugar: mover `<raíz>/<id>/device/{noise.key,identity.key,bundle.bin,config.bin,state}` a las rutas de `legacy-agent.toml.bak`, copiar ese fichero a la ruta heredada con el modo original (0640 root:atenea en Linux), quitar el drop-in/plist de la red (`/etc/systemd/system/atenea-network@<id>.service.d` o `/Library/LaunchDaemons/one.atenea.network.<id8>.plist`), borrar `<raíz>/<id>` y arrancar la heredada (`systemctl enable --now atenea-agent` / `launchctl enable system/one.atenea.agent` + `bootstrap`). Hazlo con el equipo sin tráfico crítico.
 
 ### Herramientas que cambian de ruta
 
-El socket de estado heredado `/var/run/atenea/status.sock` (macOS) o `/run/atenea/status.sock` (Linux) **deja de existir**; el nuevo es `<run>/<id8>/status.sock` (el `<id8>` son los 8 últimos hex del UUID). Hay que actualizar: los scripts de soak del propietario, `atenea status --socket …` y `ATENEA_STATUS_SOCKET` de la aplicación (que lee el estado de las redes por `network list --json`). Los sockets de control pasan igual a `<run>/<id8>/control.sock`; `journalctl -u atenea-agent` pasa a `journalctl -u atenea-network@<UUID>`; en macOS el registro pasa de `/var/log/atenea-agent.log` a `<raíz>/<uuid>/device/agent.log`.
+El socket de estado heredado `/var/run/atenea/status.sock` (macOS) o `/run/atenea/status.sock` (Linux) **deja de existir**; el nuevo es `<run>/<id8>/status.sock` (el `<id8>` son los 8 últimos hex del UUID). Hay que actualizar: los scripts de soak del propietario, `atenea-one status --socket …` y `ATENEA_STATUS_SOCKET` de la aplicación (que lee el estado de las redes por `network list --json`). Los sockets de control pasan igual a `<run>/<id8>/control.sock`; `journalctl -u atenea-agent` pasa a `journalctl -u atenea-network@<UUID>`; en macOS el registro pasa de `/var/log/atenea-agent.log` a `<raíz>/<uuid>/device/agent.log`.
 
 ## Aplicación de escritorio
 
@@ -162,7 +162,7 @@ La CLI **no se autoeleva** (opción A de ADR-013 §3.4): se ejecuta como root o 
 tests/network-lab/run-two-networks.sh   # requiere Docker y la imagen atenea-one-lab ya construida
 ```
 
-Control plane real, PostgreSQL 17, Dex y un cliente unido con `atenea network join` a dos redes (A con código de token, B con código de solicitud aprobado comparando la huella) más un peer por red, y una tercera red de CIDR solapado. Comprueba: claves distintas, interfaz/puerto/sockets propios, ping en ambas, aislamiento (ni el cliente ni los pares cruzan A↔B, con captura), `leave` de A sin pérdida en B ni cambios en sus ficheros y recursos, revocación de B sin afectar a A, código manipulado rechazado sin tocar disco y red solapada en `conflicto`. Detalles y límites en `tests/network-lab/README.md`. Usa contenedores privilegiados; no ejecutarlo en una máquina con cargas de producción.
+Control plane real, PostgreSQL 17, Dex y un cliente unido con `atenea-one network join` a dos redes (A con código de token, B con código de solicitud aprobado comparando la huella) más un peer por red, y una tercera red de CIDR solapado. Comprueba: claves distintas, interfaz/puerto/sockets propios, ping en ambas, aislamiento (ni el cliente ni los pares cruzan A↔B, con captura), `leave` de A sin pérdida en B ni cambios en sus ficheros y recursos, revocación de B sin afectar a A, código manipulado rechazado sin tocar disco y red solapada en `conflicto`. Detalles y límites en `tests/network-lab/README.md`. Usa contenedores privilegiados; no ejecutarlo en una máquina con cargas de producción.
 
 El ensayo de servicios Linux se ejecuta con `ATENEA_ONE_PACKAGING_IMAGE=atenea-one-infra:local ATENEA_ONE_PACKAGING_NO_DNS=1 tests/packaging/run.sh`: systemd PID 1, instalación/actualización/retirada del `.deb`, legacy más dos redes, TCP real, habilitación y `daemon-reexec`, conservando claves tras remove/purge. Se reutiliza una imagen existente sin red ni descargas. **No se ejercita DNS dividido con systemd-resolved ni shellcheck en este modo**; el ensayo completo por defecto sigue requiriendo la imagen de `tests/packaging/Dockerfile`, reservada a CI o preaprovisionamiento autorizado.
 

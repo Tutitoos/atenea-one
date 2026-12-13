@@ -1193,7 +1193,7 @@ fn relay_config_validation_key_permissions_and_print_command() {
     assert!(config.validate().is_err());
     config.relay_token_ttl_secs = 0;
     assert!(config.validate().is_err());
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_atenea-coordinator"))
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_atenea-one-coordinator"))
         .arg("--print-relay-key")
         .env_remove("ATENEA_COORD_CONFIG")
         .env("ATENEA_COORD_RELAY_SIGNING_KEY_FILE", &key.0)
@@ -1218,7 +1218,7 @@ fn relay_config_validation_key_permissions_and_print_command() {
         r#"[{"relay_id":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","name":"lab","udp":"host:443"}]"#,
         "not json",
     ] {
-        let output = std::process::Command::new(env!("CARGO_BIN_EXE_atenea-coordinator"))
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_atenea-one-coordinator"))
             .env_remove("ATENEA_COORD_CONFIG")
             .env(
                 "ATENEA_COORD_ANCHORS",

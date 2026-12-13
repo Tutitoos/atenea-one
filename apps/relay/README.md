@@ -7,7 +7,7 @@ No termina Noise, no recibe claves de sesión y no elige destinos suministrados 
 
 Construir con `cargo build -p atenea-one-relay --release`. Preparar una clave de firma
 exclusiva para relay en el coordinator (no reutilizar claves de identidad/anclas):
-`atenea-coordinator --print-relay-key` imprime su clave pública, que se configura
+`atenea-one-coordinator --print-relay-key` imprime su clave pública, que se configura
 como `COORDINATOR_KEYS` en este proceso. La semilla privada permanece en el coordinator.
 
 En el equipo del coordinator, con el directorio `/etc/atenea` preparado:
@@ -16,7 +16,7 @@ En el equipo del coordinator, con el directorio `/etc/atenea` preparado:
 umask 077
 openssl rand -hex 32 > /etc/atenea/relay-signing-key.hex
 ATENEA_ONE_COORD_RELAY_SIGNING_KEY_FILE=/etc/atenea/relay-signing-key.hex \
-  atenea-coordinator --print-relay-key
+  atenea-one-coordinator --print-relay-key
 ```
 
 Configurar esa misma ruta en el servicio del coordinator y su lista `RELAYS`
@@ -56,7 +56,7 @@ status_socket = "/run/atenea/relay.sock"
 proxy_protocol = true
 ```
 
-`ATENEA_ONE_RELAY_CONFIG=/etc/atenea/relay.toml atenea-relay` carga valores por defecto,
+`ATENEA_ONE_RELAY_CONFIG=/etc/atenea/relay.toml atenea-one-relay` carga valores por defecto,
 TOML y entorno, en ese orden. Crear previamente el directorio del socket de estado
 con permisos de acceso apropiados. Una ruta de socket preexistente impide arrancar:
 no se borra automáticamente un socket de otro proceso. SIGINT/SIGTERM detienen

@@ -197,4 +197,4 @@ Resoluciones tomadas al implementar donde el texto era ambiguo (revisar en la re
 - Un fichero idéntico al último aplicado (mismo hash y versión) es `noop`, pero pasa igualmente los pasos 12 a 14 (una configuración caducada se rechaza aunque ya estuviera aplicada) y solo actualiza la hora máxima observada.
 - El estado persistente solo se protege contra corrupción estructural: el contrato no define una autenticación del fichero de estado, así que alguien con escritura en el directorio de estado (root local) puede retrocederlo.
 - Las reglas de puertos usan el puerto de destino (ver la aclaración de §2.3). Los permisos son sin estado: las respuestas necesitan su propia regla (por ejemplo, TCP de vuelta con puertos de destino altos).
-- `config_version` por defecto en `atenea issue`: milisegundos Unix, creciente en cada reemisión de un mismo emisor. Dos emisores que escriban a la vez para el mismo dispositivo no están soportados.
+- `config_version` por defecto en `atenea-one issue`: milisegundos Unix, creciente en cada reemisión de un mismo emisor. Dos emisores que escriban a la vez para el mismo dispositivo no están soportados.
