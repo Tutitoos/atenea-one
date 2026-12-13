@@ -156,7 +156,7 @@ Section "Instalar"
     ${TrimNewLines} "$0" $Running
     ; También sin entrada de desinstalación: una 0.1.45 desinstalada sin /PURGE deja datos y servicios que migrar.
     !insertmacro Ops Migrate ""
-    !insertmacro Ops Prepare """"
+    !insertmacro Ops Prepare ""
     SetOutPath "$INSTDIR"
     File "/oname=atenea-one.exe" "${BINDIR}\atenea-one.exe"
     File "/oname=atenea-one-agent.exe" "${BINDIR}\atenea-one-agent.exe"
