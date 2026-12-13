@@ -7,7 +7,9 @@ if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Solo se permite la VM desechable de
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $installer = (Get-ChildItem (Join-Path $repo 'target/windows-installer/atenea-one-*-windows-amd64.exe')).FullName
 $older = (Get-ChildItem (Join-Path $repo 'target/windows-installer-older/atenea-one-*-windows-amd64.exe')).FullName
-$stage = Join-Path $env:ProgramFiles 'Atenea'
+$stage = Join-Path $env:ProgramFiles 'Atenea One'
+# ADR-042: la migración parte del instalador 0.1.45 publicado, comprobado contra el SHA256SUMS de la misma versión.
+$release0145 = Join-Path $repo 'target/windows-installer-0145/atenea-one-0.1.45-windows-amd64.exe'
 $windowsPS = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
 $failure = $null
 $cleanupFailures = @()
@@ -34,18 +36,26 @@ function Invoke-Bounded([string]$Command, [int]$Seconds) {
     } finally { $process.Dispose() }
 }
 function Show-FinalDiagnostics {
-    Write-Output "Registro del agente: $env:ProgramData/Atenea/agent.log"
+    Write-Output "Registro del agente: $env:ProgramData/Atenea One/agent.log"
     try { Invoke-Bounded "& '$PSScriptRoot/diagnostics.ps1'" 25 }
     catch { Write-Warning "Falló la recogida de diagnóstico: $_" }
 }
-if (Test-Path -LiteralPath $stage) {
+if ((Test-Path -LiteralPath $stage) -or (Test-Path -LiteralPath (Join-Path $env:ProgramFiles 'Atenea'))) {
     Show-FinalDiagnostics
     throw 'Atenea ya está instalado en el runner.'
 }
 try {
+    $base = 'https://github.com/Tutitoos/atenea-one/releases/download/v0.1.45'
+    New-Item -ItemType Directory -Force -Path (Split-Path $release0145) | Out-Null
+    Invoke-WebRequest -UseBasicParsing -Uri "$base/atenea-one-0.1.45-windows-amd64.exe" -OutFile $release0145
+    $sums = (Invoke-WebRequest -UseBasicParsing -Uri "$base/SHA256SUMS").Content
+    $sums = if ($sums -is [byte[]]) { [Text.Encoding]::UTF8.GetString($sums) } else { [string]$sums }
+    $want = $null
+    foreach ($line in $sums -split "`n") { if ($line -match '^([0-9a-f]{64})\s+\*?atenea-one-0\.1\.45-windows-amd64\.exe\s*$') { $want = $Matches[1] } }
+    if (-not $want -or (Get-FileHash -Algorithm SHA256 $release0145).Hash -ne $want.ToUpperInvariant()) { throw 'El instalador 0.1.45 no coincide con su SHA256SUMS.' }
     # Un solo plazo cubre la recogida PS5.1 real y todos los lectores, antes de instalar.
     Invoke-Bounded "& '$PSScriptRoot/json-fixtures.ps1' -Out '$repo/target/windows-json-fixtures.json'; & python -u '$PSScriptRoot/check_ps51_fixtures.py' '$repo/target/windows-json-fixtures.json'; if (`$LASTEXITCODE -ne 0) {exit `$LASTEXITCODE}" 30
-    Invoke-Bounded "& '$PSScriptRoot/installer-checks.ps1' -Installer '$installer' -OlderInstaller '$older'" 300
+    Invoke-Bounded "& '$PSScriptRoot/installer-checks.ps1' -Installer '$installer' -OlderInstaller '$older' -Release0145 '$release0145'" 600
     Invoke-Bounded "& '$PSScriptRoot/network-checks.ps1' -Installer '$installer'" 1500
     Invoke-Bounded "& python -u '$PSScriptRoot/smoke.py'; if (`$LASTEXITCODE -ne 0) {exit `$LASTEXITCODE}" 360
 } catch {
@@ -71,5 +81,7 @@ try {
 if ($failure) { throw $failure }
 if (@($cleanupFailures).Count -gt 0) { throw ('Falló la limpieza: ' + ($cleanupFailures -join '; ')) }
 if (Get-Service AteneaAgent -ErrorAction SilentlyContinue) { throw 'Quedó registrado el servicio.' }
-if (Test-Path -LiteralPath (Join-Path $env:ProgramFiles 'Atenea')) { throw 'Quedaron binarios instalados.' }
-if (Test-Path -LiteralPath (Join-Path $env:ProgramData 'Atenea')) { throw 'Quedaron claves, configuración o estado tras -Purge.' }
+foreach ($name in 'Atenea One', 'Atenea') {
+    if (Test-Path -LiteralPath (Join-Path $env:ProgramFiles $name)) { throw "Quedaron binarios instalados ($name)." }
+    if (Test-Path -LiteralPath (Join-Path $env:ProgramData $name)) { throw "Quedaron claves, configuración o estado tras -Purge ($name)." }
+}

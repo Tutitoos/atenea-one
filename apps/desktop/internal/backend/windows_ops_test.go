@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	winCLI   = `C:\Program Files\Atenea\atenea-one.exe`
+	winCLI   = `C:\Program Files\Atenea One\atenea-one.exe`
 	winNonce = "0123456789abcdef0123456789abcdef"
 )
 
@@ -181,7 +181,7 @@ func stubElevate(t *testing.T, result string, runErr error) *[]string {
 		scripts = append(scripts, script)
 		if result != "" {
 			nonce := script[strings.LastIndex(script, " ")+1:]
-			writeResult(t, filepath.Join(programData, "Atenea", "ui-results"), nonce, result)
+			writeResult(t, filepath.Join(programData, "Atenea One", "ui-results"), nonce, result)
 		}
 		return "", runErr
 	}

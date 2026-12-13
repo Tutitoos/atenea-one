@@ -1,7 +1,7 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
 //! `atenea-one network` en Windows (ADR-017 §2): `list` y `legacy` leen sin privilegios el índice público
-//! `%ProgramData%\Atenea\public\<UUID>.json`, que el árbol privado de las redes no expone.
+//! `%ProgramData%\Atenea One\public\<UUID>.json`, que el árbol privado de las redes no expone.
 use crate::network_common::{Meta, is_uuid_name};
 use std::path::Path;
 
@@ -118,11 +118,11 @@ mod system {
     const LEGACY_SERVICE: &str = "AteneaAgent";
 
     pub struct Ctx {
-        /// `%ProgramData%\Atenea`: configuración y claves del cliente, solo SYSTEM y Administradores.
+        /// `%ProgramData%\Atenea One`: configuración y claves del cliente, solo SYSTEM y Administradores.
         data: PathBuf,
-        /// `%ProgramData%\Atenea\public`: metadatos no secretos de cada red, legibles por los usuarios.
+        /// `%ProgramData%\Atenea One\public`: metadatos no secretos de cada red, legibles por los usuarios.
         public: PathBuf,
-        /// `%ProgramData%\Atenea\networks`: claves y configuración por red, solo SYSTEM y Administradores.
+        /// `%ProgramData%\Atenea One\networks`: claves y configuración por red, solo SYSTEM y Administradores.
         networks: PathBuf,
     }
 
@@ -134,7 +134,7 @@ mod system {
             let data = PathBuf::from(
                 std::env::var_os("ProgramData").ok_or("falta la variable ProgramData")?,
             )
-            .join("Atenea");
+            .join("Atenea One");
             Ok(Self {
                 public: data.join("public"),
                 networks: data.join("networks"),
@@ -157,7 +157,7 @@ mod system {
                 .and_then(|text| legacy_port(&text))
         }
 
-        /// El servicio de una red, con el binario fijo `%ProgramFiles%\Atenea\atenea-one-agent.exe` (ADR-017 §7).
+        /// El servicio de una red, con el binario fijo `%ProgramFiles%\Atenea One\atenea-one-agent.exe` (ADR-017 §7).
         fn service_spec_unchecked(&self, m: &Meta) -> Result<NetworkService, String> {
             let program_files =
                 std::env::var_os("ProgramFiles").ok_or("falta la variable ProgramFiles")?;
@@ -165,7 +165,7 @@ mod system {
                 name: service_name(&m.network_id),
                 display_name: format!("Atenea One ({})", short(&m.network_id)),
                 executable: PathBuf::from(program_files)
-                    .join("Atenea")
+                    .join("Atenea One")
                     .join("atenea-one-agent.exe"),
                 config: self.device_dir(&m.network_id).join("agent.toml"),
             })
@@ -247,7 +247,7 @@ mod system {
     }
 
     fn pipe(id: &str, kind: &str) -> PathBuf {
-        PathBuf::from(format!(r"\\.\pipe\atenea-{}-{kind}", short(id)))
+        PathBuf::from(format!(r"\\.\pipe\atenea-one-{}-{kind}", short(id)))
     }
 
     /// Escribe el índice público: SYSTEM y Administradores escriben, los usuarios solo leen (ADR-017 §2).
@@ -599,9 +599,9 @@ mod system {
         Ok(())
     }
 
-    /// `AteneaNetwork-<id8>`: el nombre de la red (entrada no confiable) nunca entra en él.
+    /// `AteneaOneNetwork-<id8>`: el nombre de la red (entrada no confiable) nunca entra en él.
     fn service_name(id: &str) -> String {
-        format!("AteneaNetwork-{}", short(id))
+        format!("AteneaOneNetwork-{}", short(id))
     }
 
     /// El SCM dice si el servicio corre; solo entonces se pregunta a su tubería de estado.
@@ -655,7 +655,7 @@ mod system {
         Ok(())
     }
 
-    /// Deja `result.json` para la aplicación en `%ProgramData%\Atenea\ui-results\<nonce>\` (ADR-017 §8). Lo crea el
+    /// Deja `result.json` para la aplicación en `%ProgramData%\Atenea One\ui-results\<nonce>\` (ADR-017 §8). Lo crea el
     /// lado elevado, con escritura solo para SYSTEM y Administradores y lectura para `Users`; nunca se escribe en una
     /// ruta que controle el usuario. Retira de paso los resultados de hace más de un día.
     pub fn record_result(nonce: &str, outcome: &Result<(), String>) -> Result<(), String> {
@@ -664,7 +664,7 @@ mod system {
         }
         let base =
             PathBuf::from(std::env::var_os("ProgramData").ok_or("falta la variable ProgramData")?)
-                .join("Atenea")
+                .join("Atenea One")
                 .join("ui-results");
         create_public_dir(&base).map_err(|e| format!("{}: {e}", base.display()))?;
         purge_old_results(&base);

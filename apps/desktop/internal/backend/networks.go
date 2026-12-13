@@ -88,7 +88,7 @@ func NetworkSocket(id string) (string, error) {
 		return "", errors.New("identificador de red no válido")
 	}
 	if runtime.GOOS == "windows" {
-		return `\\.\pipe\atenea-` + ShortID(id) + `-status`, nil
+		return `\\.\pipe\atenea-one-` + ShortID(id) + `-status`, nil
 	}
 	return filepath.Join(RunDir(), ShortID(id), "status.sock"), nil
 }

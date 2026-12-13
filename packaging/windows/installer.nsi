@@ -3,6 +3,8 @@
 ; Instalador único de Windows (ADR-023): agente, CLI, aplicación de escritorio y Wintun, por equipo (administrador). No
 ; registra ningún servicio ni configura nada: cada red crea el suyo con `atenea-one network join/up` (ADR-017). Un servicio
 ; heredado `AteneaAgent` de una instalación anterior se respeta. Las comprobaciones privilegiadas están en installer-ops.ps1.
+; ADR-042: sobre una instalación con los nombres anteriores (`%ProgramFiles%\Atenea`, `%ProgramData%\Atenea`,
+; `AteneaNetwork-<id8>`) la acción Migrate lo traslada todo a «Atenea One» y deja uniones en las rutas antiguas.
 ;
 ; Variables de compilación (/D): VERSION, VIVERSION (a.b.c.d), BINDIR (atenea-one.exe y atenea-one-agent.exe), APPBIN
 ; (atenea-desktop.exe), WINTUNDIR (wintun.dll y WINTUN-LICENSE.txt de get-wintun.ps1), BUILDINFO, OUTFILE.
@@ -13,7 +15,7 @@ Unicode true
 !include "FileFunc.nsh"
 !include "TextFunc.nsh"
 
-!define APP_NAME "Atenea"
+!define APP_NAME "Atenea One"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\AteneaOne"
 !define APP_SHORTCUT "Atenea One"
 ; Identificador del runtime «Evergreen» de WebView2 en EdgeUpdate.
@@ -23,7 +25,7 @@ Unicode true
 
 Name "${APP_NAME}"
 OutFile "${OUTFILE}"
-InstallDir "$PROGRAMFILES64\Atenea"
+InstallDir "$PROGRAMFILES64\Atenea One"
 RequestExecutionLevel admin
 SetCompressor /SOLID lzma
 BrandingText "${APP_NAME} ${VERSION}"
@@ -61,7 +63,7 @@ Var Existing
 
 ; Ejecuta una acción de installer-ops.ps1; en fallo, muestra su salida y se detiene. Deja la salida en $0.
 !macro Ops action extra
-    nsExec::ExecToStack '${PS} -Action ${action} -Bin "$INSTDIR" -Data "$APPDATA\Atenea" ${extra}'
+    nsExec::ExecToStack '${PS} -Action ${action} -Bin "$INSTDIR" -Data "$APPDATA\Atenea One" ${extra}'
     Pop $1
     Pop $0
     ${If} $1 != 0
@@ -87,6 +89,10 @@ Function .onInit
     ReadRegStr $Existing HKLM "${UNINST_KEY}" "DisplayVersion"
     ${If} $Existing != ""
         ReadRegStr $INSTDIR HKLM "${UNINST_KEY}" "InstallLocation"
+        ; La carpeta anterior a ADR-042 pasa a «Atenea One» (Migrate); otra elegida con /D se respeta.
+        ${If} $INSTDIR == "$PROGRAMFILES64\Atenea"
+            StrCpy $INSTDIR "$PROGRAMFILES64\Atenea One"
+        ${EndIf}
     ${EndIf}
     nsExec::Exec '"$SYSDIR\sc.exe" query AteneaAgent'
     Pop $1
@@ -94,6 +100,7 @@ Function .onInit
         ; Un servicio o una carpeta que este instalador no creó (install.ps1 antiguo): no se adopta.
         ${If} $1 == 0
         ${OrIf} ${FileExists} "$INSTDIR\*.*"
+        ${OrIf} ${FileExists} "$PROGRAMFILES64\Atenea\*.*"
             !insertmacro Fail "Hay una instalación anterior hecha con install.ps1. Ejecute su uninstall.ps1 (sin -Purge conserva la identidad) y vuelva a lanzar este instalador."
         ${EndIf}
     ${Else}
@@ -129,8 +136,9 @@ Section "Instalar"
     SetRegView 64
     SetShellVarContext all
     ; El asistente no se extrae a %TEMP% (un usuario podría sustituirlo antes de ejecutarse elevado): se crea el directorio
-    ; con la DACL protegida y se ejecuta desde allí. En una actualización el directorio ya es protegido.
-    ${If} $Existing == ""
+    ; con la DACL protegida y se ejecuta desde allí. En una actualización el directorio ya es protegido, salvo la primera
+    ; tras ADR-042, que instala en «Atenea One».
+    ${IfNot} ${FileExists} "$INSTDIR\*.*"
         CreateDirectory "$INSTDIR"
         nsExec::ExecToStack '"$SYSDIR\icacls.exe" "$INSTDIR" /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F'
         Pop $1
@@ -144,18 +152,16 @@ Section "Instalar"
     File "/oname=installer-ops.ps1" "installer-ops.ps1"
     !insertmacro Ops Check ""
     StrCpy $Running ""
-    ${If} $Existing != ""
-        !insertmacro Ops Stop ""
-        ${TrimNewLines} "$0" $Running
-    ${EndIf}
-    !insertmacro Ops Prepare ""
+    !insertmacro Ops Stop ""
+    ${TrimNewLines} "$0" $Running
+    ; También sin entrada de desinstalación: una 0.1.45 desinstalada sin /PURGE deja datos y servicios que migrar.
+    !insertmacro Ops Migrate ""
+    !insertmacro Ops Prepare """"
     SetOutPath "$INSTDIR"
     File "/oname=atenea-one.exe" "${BINDIR}\atenea-one.exe"
     File "/oname=atenea-one-agent.exe" "${BINDIR}\atenea-one-agent.exe"
-    ; ADR-042, versión de transición: `atenea.exe` es el alias de la CLI (un enlace exige privilegios) y
-    ; `atenea-agent.exe` sigue siendo el binario de los servicios de red ya creados hasta que se migren.
+    ; ADR-042, versión de transición: `atenea.exe` es el alias de la CLI (un enlace exige privilegios).
     File "/oname=atenea.exe" "${BINDIR}\atenea-one.exe"
-    File "/oname=atenea-agent.exe" "${BINDIR}\atenea-one-agent.exe"
     File "/oname=atenea-desktop.exe" "${APPBIN}"
     File "/oname=wintun.dll" "${WINTUNDIR}\wintun.dll"
     File "/oname=WINTUN-LICENSE.txt" "${WINTUNDIR}\WINTUN-LICENSE.txt"
@@ -186,7 +192,7 @@ Function un.onInit
     !insertmacro ResetModulePath
 FunctionEnd
 
-; Sin /PURGE se conservan los datos (identidades, claves, configuración) de %ProgramData%\Atenea. Los servicios de las
+; Sin /PURGE se conservan los datos (identidades, claves, configuración) de %ProgramData%\Atenea One. Los servicios de las
 ; redes quedan parados y deshabilitados. /PURGE borra los datos y rechaza hacerlo si siguen unidas redes, salvo /FORCE.
 Section "Uninstall"
     ${un.GetParameters} $2
@@ -201,7 +207,7 @@ Section "Uninstall"
         StrCpy $4 "$4 -Force"
     ${EndIf}
     ClearErrors
-    nsExec::ExecToStack '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$INSTDIR\installer-ops.ps1" -Action Remove -Bin "$INSTDIR" -Data "$APPDATA\Atenea" $4'
+    nsExec::ExecToStack '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$INSTDIR\installer-ops.ps1" -Action Remove -Bin "$INSTDIR" -Data "$APPDATA\Atenea One" $4'
     Pop $1
     Pop $0
     ${If} $1 != 0

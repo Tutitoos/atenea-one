@@ -58,7 +58,7 @@ sin argumentos, ni afirma haberlo repetido.
 
 **No se fabrican `.pkg` ni el instalador de Windows en local.** Esos instaladores se
 construyen en sus runners. El `.pkg` contiene
-`/usr/local/share/atenea/BUILD-INFO.json`; el `.exe` de Windows lleva `BUILD-INFO.json` en `%ProgramFiles%\Atenea`.
+`/usr/local/share/atenea/BUILD-INFO.json`; el `.exe` de Windows lleva `BUILD-INFO.json` en `%ProgramFiles%\Atenea One`.
 Los runners comprueban `--version` antes de empaquetar y adjuntan binarios,
 metadatos y SBOM de cada plataforma. Es posible aportar esos ficheros a `dist/`
 antes de generar el manifiesto. No copiar paquetes de otro commit ni añadir

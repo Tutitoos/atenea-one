@@ -6,13 +6,17 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Installer,
-    [Parameter(Mandatory)][string]$OlderInstaller
+    [Parameter(Mandatory)][string]$OlderInstaller,
+    # Instalador 0.1.45 publicado (run.ps1 lo descarga y comprueba): punto de partida de la migración de ADR-042.
+    [Parameter(Mandatory)][string]$Release0145
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Solo se permite la VM desechable de GitHub Actions.' }
-$bin = Join-Path $env:ProgramFiles 'Atenea'
-$data = Join-Path $env:ProgramData 'Atenea'
+$bin = Join-Path $env:ProgramFiles 'Atenea One'
+$data = Join-Path $env:ProgramData 'Atenea One'
+$oldBin = Join-Path $env:ProgramFiles 'Atenea'
+$oldData = Join-Path $env:ProgramData 'Atenea'
 $key = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\AteneaOne'
 $appExe = Join-Path $bin 'atenea-desktop.exe'
 $shortcut = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Atenea One.lnk'
@@ -28,7 +32,88 @@ function Assert-True($Condition, [string]$Message) { if (-not $Condition) { thro
 function Install([string]$Path) { Invoke-Setup $Path @('/S') }
 function Uninstall([string[]]$Extra) { Invoke-Setup (Join-Path $bin 'uninstall.exe') (@('/S') + $Extra + @("_?=$bin")) }
 
-Assert-True (-not (Test-Path $bin) -and -not (Test-Path $data) -and -not (Get-Service AteneaAgent -ErrorAction SilentlyContinue)) 'el runner no está limpio'
+Assert-True (-not (Test-Path $bin) -and -not (Test-Path $data) -and -not (Test-Path $oldBin) -and -not (Test-Path $oldData) -and -not (Get-Service AteneaAgent -ErrorAction SilentlyContinue)) 'el runner no está limpio'
+
+# ---- ADR-042: actualizar desde la 0.1.45 publicada, con la heredada y dos redes (A en marcha, B detenida) ----
+function Test-Junction([string]$Path, [string]$Target) {
+    $item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
+    return ($null -ne $item) -and [bool]($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -and (@($item.Target)[0] -eq $Target)
+}
+function Invoke-Native([string]$Exe) {
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { $out = & $Exe @args 2>&1 | Out-String; $code = $LASTEXITCODE } finally { $ErrorActionPreference = $previous }
+    if ($code) { throw "$Exe $args salió con ${code}: $out" }
+    return $out
+}
+function Wait-Pipe([string]$Cli, [string]$Pipe) {
+    $deadline = (Get-Date).AddSeconds(120)
+    while ((Get-Date) -lt $deadline) {
+        try { Invoke-Native $Cli status --socket $Pipe | Out-Null; return $true } catch { Start-Sleep -Milliseconds 300 }
+    }
+    return $false
+}
+Assert-True ((Install $Release0145) -eq 0) 'instalación de la 0.1.45'
+$cli0145 = Join-Path $oldBin 'atenea.exe'
+$rootKey = Join-Path $env:RUNNER_TEMP 'migracion-root.key'
+$anchor = (Invoke-Native $cli0145 root-init --out $rootKey).Trim()
+$migrated = @(
+    @{ Id = '00000000-0000-4000-8000-0000cccc3333'; Short = 'cccc3333'; Port = 51897 },
+    @{ Id = '00000000-0000-4000-8000-0000dddd4444'; Short = 'dddd4444'; Port = 51898 })
+foreach ($n in $migrated) {
+    $device = Join-Path $oldData "networks\$($n.Id)\device"
+    New-Item -ItemType Directory -Force -Path $device, (Join-Path $oldData 'public') | Out-Null
+    $deviceId = [regex]::Match((Invoke-Native $cli0145 device-init --dir $device), 'device_id=([0-9a-f]+)').Groups[1].Value
+    $n.DeviceId = $deviceId
+    $slash = $device.Replace('\', '/')
+    # Como las escribía la 0.1.45: rutas con barras y tuberías `atenea-<id8>-*`.
+    $text = "interface = `"atn_$($n.Short)`"`nlisten = `"127.0.0.1:$($n.Port)`"`nipc_socket = '\\.\pipe\atenea-$($n.Short)-control'`nstatus_socket = '\\.\pipe\atenea-$($n.Short)-status'`nstatus_gid = 545`nnoise_key_file = `"$slash/noise.key`"`nidentity_key_file = `"$slash/identity.key`"`nconfig_file = `"$slash/config.bin`"`nstate_dir = `"$slash/state`"`nnetwork_id = `"$($n.Id.Replace('-', ''))`"`ndevice_id = `"$deviceId`"`ntrust_anchor = `"$anchor`"`n"
+    $config = Join-Path $device 'agent.toml'
+    [IO.File]::WriteAllText($config, $text, [Text.UTF8Encoding]::new($false))
+    icacls $config /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' | Out-Null
+    $index = @{ network_id = $n.Id; name = "migrada-$($n.Short)"; server = 'control.example.test'; url = 'https://control.example.test'; root_anchor_fingerprint = 'f'; device_id = $deviceId; device_fingerprint = 'p'; interface = "atn_$($n.Short)"; listen_port = $n.Port; created = 1; join_status = 'aprobada' } | ConvertTo-Json
+    [IO.File]::WriteAllText((Join-Path $oldData "public\$($n.Id).json"), $index, [Text.UTF8Encoding]::new($false))
+    Invoke-Native $cli0145 network up $n.Short | Out-Null
+}
+Invoke-Native $cli0145 network down $migrated[1].Short | Out-Null
+$a = Get-CimInstance Win32_Service -Filter "Name='AteneaNetwork-$($migrated[0].Short)'"
+Assert-True ($null -ne $a -and $a.State -eq 'Running') "0.1.45: la red A no está en marcha ($($a | Out-String))"
+# La heredada, registrada como la dejaban las instalaciones anteriores (parada).
+New-Service -Name AteneaAgent -DisplayName 'Atenea Client' -StartupType Manual -BinaryPathName ('"{0}" run --service --config "{1}"' -f (Join-Path $oldBin 'atenea-agent.exe'), (Join-Path $oldData 'agent.toml')) | Out-Null
+
+function Assert-Migrated([string]$When) {
+    Assert-True ((Test-Junction $oldBin $bin) -and (Test-Junction $oldData $data)) "${When}: faltan las uniones de las carpetas anteriores"
+    Assert-True (@(Get-Service 'AteneaNetwork-*' -ErrorAction SilentlyContinue).Count -eq 0) "${When}: quedan servicios AteneaNetwork-*"
+    $cli = Join-Path $bin 'atenea-one.exe'
+    foreach ($n in $migrated) {
+        $s = Get-CimInstance Win32_Service -Filter "Name='AteneaOneNetwork-$($n.Short)'"
+        $config = Join-Path $data "networks\$($n.Id)\device\agent.toml"
+        Assert-True ($null -ne $s -and $s.PathName -ieq "`"$bin\atenea-one-agent.exe`" run --service --config `"$config`"") "${When}: servicio de $($n.Short): $($s | Out-String)"
+        $text = [IO.File]::ReadAllText($config)
+        Assert-True ($text -match 'ProgramData/Atenea One/' -and $text -match "atenea-one-$($n.Short)-status" -and $text -notmatch "pipe\\atenea-$($n.Short)") "${When}: agent.toml de $($n.Short): $text"
+        Assert-True ($text -match $n.DeviceId) "${When}: cambió la identidad de $($n.Short)"
+    }
+    $a = Get-CimInstance Win32_Service -Filter "Name='AteneaOneNetwork-$($migrated[0].Short)'"
+    $b = Get-CimInstance Win32_Service -Filter "Name='AteneaOneNetwork-$($migrated[1].Short)'"
+    Assert-True ($a.State -eq 'Running' -and $a.StartMode -eq 'Manual' -and $b.State -eq 'Stopped' -and $b.StartMode -eq 'Disabled') "${When}: A $($a.State)/$($a.StartMode), B $($b.State)/$($b.StartMode)"
+    $trigger = & "$env:SystemRoot/System32/sc.exe" qtriggerinfo $a.Name | Out-String
+    Assert-True ($trigger -match '4f27f2de-14e2-430b-a549-7cd48cbc8245') "${When}: A sin el disparador de primera IP: $trigger"
+    Assert-True (Wait-Pipe $cli "\\.\pipe\atenea-one-$($migrated[0].Short)-status") "${When}: A no responde por su tubería nueva"
+    $legacyPath = (Get-CimInstance Win32_Service -Filter "Name='AteneaAgent'").PathName
+    Assert-True ($legacyPath -ieq ('"{0}" run --service --config "{1}"' -f (Join-Path $bin 'atenea-one-agent.exe'), (Join-Path $data 'agent.toml'))) "${When}: AteneaAgent: $legacyPath"
+}
+Assert-True ((Install $Installer) -eq 0) 'actualización desde la 0.1.45'
+Assert-Migrated 'tras actualizar'
+Assert-True (-not (Test-Path (Join-Path $bin 'atenea-agent.exe'))) 'quedó atenea-agent.exe'
+Assert-True ((Install $Installer) -eq 0) 'segunda instalación tras migrar'
+Assert-Migrated 'tras repetir'
+# Desinstalar con /PURGE /FORCE limpia los dos nombres: servicios, uniones y datos.
+Assert-True ((Uninstall @('/PURGE', '/FORCE')) -eq 0) 'desinstalación tras migrar'
+Remove-Item (Join-Path $bin 'uninstall.exe') -ErrorAction SilentlyContinue
+Remove-Item $bin -Recurse -Force -ErrorAction SilentlyContinue
+Assert-True (@(Get-Service 'AteneaNetwork-*', 'AteneaOneNetwork-*', 'AteneaAgent' -ErrorAction SilentlyContinue).Count -eq 0) 'la desinstalación dejó servicios'
+Assert-True (-not (Test-Path $oldBin) -and -not (Test-Path $oldData) -and -not (Test-Path $data)) 'la desinstalación dejó uniones o datos'
+Write-Output 'MIGRACION DESDE 0.1.45: OK'
 
 # Negativo: una carpeta que este instalador no creó (instalación antigua con install.ps1) no se adopta.
 New-Item -ItemType Directory -Path $bin | Out-Null
@@ -42,7 +127,7 @@ $dll = Join-Path $bin 'wintun.dll'
 $signature = Get-AuthenticodeSignature -FilePath $dll
 Assert-True ($signature.Status -eq 'Valid') "firma de wintun.dll: $($signature.Status)"
 Write-Output "wintun.dll SHA-256 $((Get-FileHash -Algorithm SHA256 $dll).Hash)"
-foreach ($f in 'atenea-one.exe', 'atenea-one-agent.exe', 'atenea.exe', 'atenea-agent.exe', 'atenea-desktop.exe', 'WINTUN-LICENSE.txt', 'BUILD-INFO.json', 'uninstall.exe') {
+foreach ($f in 'atenea-one.exe', 'atenea-one-agent.exe', 'atenea.exe', 'atenea-desktop.exe', 'WINTUN-LICENSE.txt', 'BUILD-INFO.json', 'uninstall.exe') {
     Assert-True (Test-Path (Join-Path $bin $f)) "falta $f"
 }
 # Solo SYSTEM y Administradores controlan los datos (el SDDL de ADR-017/023).
@@ -50,7 +135,7 @@ $sddl = (Get-Acl -LiteralPath $data).GetSecurityDescriptorSddlForm('Owner,Group,
 Assert-True ($sddl -match '^O:BAG:BAD:P(AI)?\(A;OICI;FA;;;SY\)\(A;OICI;FA;;;BA\)$') "DACL de ProgramData: $sddl"
 # El instalador ya no registra ningún servicio (ADR-017 §9) y los usuarios pueden ejecutar la CLI, no sustituirla.
 Assert-True (-not (Get-Service AteneaAgent -ErrorAction SilentlyContinue)) 'el instalador registró AteneaAgent'
-Assert-True (-not (Get-Service 'AteneaNetwork-*' -ErrorAction SilentlyContinue)) 'el instalador registró un servicio de red'
+Assert-True (-not (Get-Service 'AteneaOneNetwork-*', 'AteneaNetwork-*' -ErrorAction SilentlyContinue)) 'el instalador registró un servicio de red'
 Assert-True ((Get-Acl -LiteralPath $bin).Sddl -match 'D:P.*\(A;[^)]*;;;BU\)') "DACL de Archivos de programa: $((Get-Acl -LiteralPath $bin).Sddl)"
 # La aplicación: ejecutable en la carpeta protegida, acceso directo para todos los usuarios y el mismo inventario.
 Assert-True (Test-Path $shortcut) 'falta el acceso directo del menú Inicio'

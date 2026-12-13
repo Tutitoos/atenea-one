@@ -139,7 +139,7 @@ enum Cmd {
         #[arg(long, global = true, value_enum, default_value = "auto")]
         backend: network_service::Backend,
         /// Solo Windows (la usa la aplicación): deja el resultado en
-        /// `%ProgramData%\Atenea\ui-results\<nonce>\result.json`, porque la salida de una orden elevada con UAC no se
+        /// `%ProgramData%\Atenea One\ui-results\<nonce>\result.json`, porque la salida de una orden elevada con UAC no se
         /// puede capturar (ADR-017 §8). El nonce son 32 dígitos hex en minúsculas.
         #[arg(long, global = true, hide = true)]
         result: Option<String>,

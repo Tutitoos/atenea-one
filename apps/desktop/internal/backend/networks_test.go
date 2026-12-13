@@ -313,7 +313,7 @@ func TestNetworkSocketIsTheCLISocketPath(t *testing.T) {
 	got, err := NetworkSocket(testID)
 	want := "/tmp/run/456789ab/status.sock"
 	if runtime.GOOS == "windows" {
-		want = `\\.\pipe\atenea-456789ab-status` // una tubería por red, con el id corto del UUID (ADR-017 §5)
+		want = `\\.\pipe\atenea-one-456789ab-status` // una tubería por red, con el id corto del UUID (ADR-017 §5)
 	}
 	if err != nil || got != want {
 		t.Fatalf("NetworkSocket = %q, %v", got, err)
