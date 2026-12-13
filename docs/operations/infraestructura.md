@@ -46,7 +46,7 @@ Las mediciones de infraestructura publicadas abajo son anteriores al cutover wir
    Habilitar y ensayar las copias antes de una actualización.
 
 El controlador Ansible también se ejecuta en contenedor: construir
-`docker build -t atenea-infra-tools tests/infra`, montar el repo, inventario,
+`docker build -t atenea-one-infra-tools tests/infra`, montar el repo, inventario,
 `known_hosts`, clave SSH y clave age como ficheros privados de solo lectura, y
 establecer `SOPS_AGE_KEY_FILE` a su ruta **dentro del contenedor**. No montar el
 socket Docker del Mac. Las herramientas instaladas en nodos son paquetes Debian;
@@ -231,7 +231,7 @@ el ensayo Ansible usa imágenes locales y no prueba un release publicado.
 
 ## Ensayo reproducible y límites
 
-Ejecutar `bash tests/infra/run.sh` con `atenea-infra:local` ya preaprovisionada
+Ejecutar `bash tests/infra/run.sh` con `atenea-one-infra:local` ya preaprovisionada
 (o `INFRA_IMAGE` apuntando a otra imagen local construida con
 `tests/infra/Dockerfile`). El runner no construye ni descarga herramientas:
 si falta la imagen falla antes de arrancar el nodo. Construirla puede requerir
@@ -242,11 +242,11 @@ de índices APT (`atenea_apt_update_cache=false`). Producción mantiene esa
 actualización activada por defecto.
 Las imágenes deben corresponder a las fuentes actuales, incluido el healthcheck
 Rust del relay. `INFRA_RELAY_IMAGE` permite cargar una imagen local alternativa
-para comprobarlo sin modificar la etiqueta protegida `atenea/relay:local`.
-Los alias `atenea-infra-pin/haproxy:pinned` y `atenea-infra-pin/caddy:pinned` deben
+para comprobarlo sin modificar la etiqueta protegida `atenea-one/relay:local`.
+Los alias `atenea-one-infra-pin/haproxy:pinned` y `atenea-one-infra-pin/caddy:pinned` deben
 estar preaprovisionados: el runner ya no crea ni cambia etiquetas del host.
 
-`bash tests/infra/preparar-imagenes.sh` deja listo todo eso en el Docker local: construye `atenea-infra:local`, las tres imágenes propias y `atenea/tools:local` desde el árbol actual y descarga las de terceros por los digests de `deploy/compose/prod/compose.yaml`, poniéndoles los alias y etiquetas que usa `run.sh`. **Sustituye** las etiquetas `atenea/*:local`, `atenea-infra:local` y `postgres:17` del Docker donde se ejecuta, y necesita red y tiempo de compilación (~5 min en un runner de 4 núcleos). Es lo que ejecuta el job `infra` de la [CI](ci.md) (2026-11-16: ensayo completo en ~15 min más ~5 min de imágenes); `run.sh` monta `/var/lib/docker` del nodo en un volumen anónimo para que el Docker anidado no dependa del sistema de ficheros del contenedor.
+`bash tests/infra/preparar-imagenes.sh` deja listo todo eso en el Docker local: construye `atenea-one-infra:local`, las tres imágenes propias y `atenea-one/tools:local` desde el árbol actual y descarga las de terceros por los digests de `deploy/compose/prod/compose.yaml`, poniéndoles los alias y etiquetas que usa `run.sh`. **Sustituye** las etiquetas `atenea-one/*:local`, `atenea-one-infra:local` y `postgres:17` del Docker donde se ejecuta, y necesita red y tiempo de compilación (~5 min en un runner de 4 núcleos). Es lo que ejecuta el job `infra` de la [CI](ci.md) (2026-11-16: ensayo completo en ~15 min más ~5 min de imágenes); `run.sh` monta `/var/lib/docker` del nodo en un volumen anónimo para que el Docker anidado no dependa del sistema de ficheros del contenedor.
 
 Usa un único Debian 13 con systemd, privilegios y cgroup v2, `--network none`,
 sin socket del anfitrión. Transfiere imágenes **locales** mediante
@@ -280,7 +280,7 @@ Si se cargan imágenes de dos revisiones, el laboratorio añade una fase tras el
 upgrade/rollback anterior. Sin esas variables el comportamiento no cambia.
 
 1. `bash tests/infra/rehearsal-images.sh <worktree> <etiqueta>` construye sin red
-   `atenea-rehearsal/{control-plane,coordinator,relay}:<etiqueta>` de **una** revisión
+   `atenea-one-rehearsal/{control-plane,coordinator,relay}:<etiqueta>` de **una** revisión
    (compila con la caché local y solo sustituye binarios e identidad sobre las bases
    `atenea/<servicio>:local`, como `scripts/release/build-local.sh`, pero sin su
    `cargo metadata`, que pide fuentes de otras plataformas ausentes de la caché). Se
@@ -315,7 +315,7 @@ no usar esa opción como almacenamiento de secretos o copias.
 ### Resultado real (2026-10-25)
 
 Una ejecución completa de
-`KEEP_INFRA=1 INFRA_IMAGE=atenea-infra:local bash tests/infra/run.sh`
+`KEEP_INFRA=1 INFRA_IMAGE=atenea-one-infra:local bash tests/infra/run.sh`
 terminó con código **0** en **182,82 s** de pared (183 s en el contador del
 script); la primera convergencia real consumió **44 s**, incluidas migraciones.
 Se usó la imagen de herramientas preaprovisionada con autorización previa;
@@ -353,7 +353,7 @@ ahora esos permisos explícitamente, sin relajar los secretos.
 **Descargas durante esta ejecución: ninguna.** El nodo exterior tiene
 `--network none`, los procesos auxiliares offline también y Compose prohíbe pull.
 La imagen de herramientas (1,15 GB locales) y las etiquetas
-`atenea-infra-pin/haproxy:pinned`, `atenea-infra-pin/caddy:pinned` se conservan
+`atenea-one-infra-pin/haproxy:pinned`, `atenea-one-infra-pin/caddy:pinned` se conservan
 para repetir el ensayo; no son despliegues. Los dos contenedores propios usados
 para diagnóstico y ejecución final se eliminaron; no quedan sus redes, volúmenes
 ni contenedores anidados.
@@ -367,7 +367,7 @@ Esta evidencia es de laboratorio: no tocó infraestructura real ni publicó imá
 ### Revalidación tras gestionar el ciclo Docker (2026-10-25)
 
 Dos ejecuciones completas **consecutivas y secuenciales** de
-`INFRA_RELAY_IMAGE=atenea-stack-relay-health:local INFRA_IMAGE=atenea-infra:local bash tests/infra/run.sh`
+`INFRA_RELAY_IMAGE=atenea-one-stack-relay-health:local INFRA_IMAGE=atenea-one-infra:local bash tests/infra/run.sh`
 terminaron con **código 0**, en **487 s / 476 s** según el runner
 (488,57 / 476,16 s de pared exterior). Convergencia inicial: **57 / 55 s**.
 Ambas segundas convergencias del principal y relay devolvieron

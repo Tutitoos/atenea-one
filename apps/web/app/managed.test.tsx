@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, expect, it, vi } from 'vitest';
-import { api, ApiError, type Model } from '@atenea/api-client';
+import { api, ApiError, type Model } from '@atenea-one/api-client';
 import { Organizations } from './organizations';
 import { QuickStart } from './quick-start';
 import { NetworkSettings } from './network-settings';

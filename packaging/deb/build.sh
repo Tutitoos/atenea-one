@@ -10,7 +10,7 @@ fi
 bin=$(cd "$1" && pwd)
 version=$2
 arch=$3
-commit=${ATENEA_BUILD_COMMIT:-unknown}
+commit=${ATENEA_ONE_BUILD_COMMIT:-unknown}
 [[ "$commit" =~ ^([0-9a-f]{40}|unknown)$ ]] || { echo 'Commit inválido' >&2; exit 2; }
 output=$4
 case "$arch" in amd64|arm64) ;; *) echo 'Arquitectura no admitida' >&2; exit 2 ;; esac

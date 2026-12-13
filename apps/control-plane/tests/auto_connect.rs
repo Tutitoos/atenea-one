@@ -4,7 +4,7 @@
 //! ADR-031: conexiones automáticas por aprobación, orden de aprobación, excepciones y capacidad config_v3.
 mod common;
 
-use atenea_identity::{
+use atenea_one_identity::{
     AgentState, LocalKeys, SigningKey, generate_seed, signing_key, verify_config,
 };
 use axum::{
@@ -608,7 +608,7 @@ async fn capacidad_config_v3_llega_por_alta_union_y_consulta_firmada() {
     assert!(!capability(&t, &legacy).await);
     // Una firma hecha sin consulta no autoriza una consulta añadida.
     let body = b"{\"paths\":[]}".to_vec();
-    let auth = atenea_identity::api_auth::sign_request(
+    let auth = atenea_one_identity::api_auth::sign_request(
         &legacy.key,
         *legacy.id.as_bytes(),
         "POST",

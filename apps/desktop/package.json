@@ -1,5 +1,5 @@
 {
-  "name": "@atenea/desktop",
+  "name": "@atenea-one/desktop",
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
@@ -11,7 +11,7 @@
     "build": "react-router build && node scripts/csp.mjs"
   },
   "dependencies": {
-    "@atenea/ui-tokens": "workspace:*",
+    "@atenea-one/ui-tokens": "workspace:*",
     "@tanstack/react-query": "5.108.4",
     "@wailsio/runtime": "3.0.0",
     "react": "19.3.1",

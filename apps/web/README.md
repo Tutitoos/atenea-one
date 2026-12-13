@@ -1,7 +1,7 @@
 # Panel web de Atenea One
 
 SPA estática de React Router en modo framework (`ssr: false`), Vite y TypeScript
-estricto. Interfaz en español con la misma identidad visual que el sitio (Geist y Geist Mono de `@atenea/ui-tokens`, oro, radios 0), solo oscura; los desplegables usan el `Select` común de `app/ui.tsx`.
+estricto. Interfaz en español con la misma identidad visual que el sitio (Geist y Geist Mono de `@atenea-one/ui-tokens`, oro, radios 0), solo oscura; los desplegables usan el `Select` común de `app/ui.tsx`.
 No genera claves, no implementa identidad ni sustituye las autorizaciones del
 control plane.
 
@@ -11,7 +11,7 @@ Requisitos: Node >=24 y pnpm 11.23.0 (fijado en `packageManager` de la raíz).
 
 ```sh
 pnpm install
-pnpm --filter @atenea/web dev
+pnpm --filter @atenea-one/web dev
 ```
 
 Vite redirige `/api` (incluido WebSocket) y `/auth` al control plane de desarrollo
@@ -25,7 +25,7 @@ la opción explícita de desarrollo del backend.
 `packages/api-client` genera sus tipos con `openapi-typescript` desde
 `docs/api/openapi.json`. Los tipos no se versionan: `pnpm install` los genera
 mediante `postinstall`, y el build vuelve a generarlos. No ejecutes install con
-`--ignore-scripts` sin ejecutar después `pnpm --filter @atenea/api-client generate`.
+`--ignore-scripts` sin ejecutar después `pnpm --filter @atenea-one/api-client generate`.
 El panel importa exclusivamente modelos generados, nunca modelos de respuesta
 redefinidos a mano. Toda llamada REST está verificada estáticamente contra las
 rutas del contrato. Los errores HTTP conservan código y mensaje tipados.
@@ -43,7 +43,7 @@ integra las mismas comprobaciones y el build del panel con las de Rust.
 ## Build y servicio del mismo origen
 
 ```sh
-pnpm --filter @atenea/web build
+pnpm --filter @atenea-one/web build
 ATENEA_CP_WEB_DIR=/ruta/atenea-one/apps/web/build/client atenea-control-plane
 ```
 

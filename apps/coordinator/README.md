@@ -6,7 +6,7 @@ Servicio sin base de datos: presencia, rendezvous autorizado mutuamente y dos pu
 
 ```sh
 ATENEA_COORD_ANCHORS='["<clave pública raíz: 64 caracteres hex>"]' \
-  cargo run -p atenea-coordinator
+  cargo run -p atenea-one-coordinator
 ```
 
 Preparar el ancla con la **clave pública** de la raíz que firmó el certificado de emisor; no usar la clave de identidad del dispositivo ni la del emisor. Codificar sus 32 bytes públicos en hexadecimal; nunca copiar el fichero de clave privada. Se admiten varias raíces explícitas; el coordinator no aprende `next_anchor` de los anuncios. Una lista vacía o claves débiles/incorrectas impiden arrancar. HTTP escucha por defecto solo en loopback; para exposición pública usar un proxy HTTPS de confianza sin registrar Authorization ni cuerpos. `observed_ip` es la dirección del peer TCP inmediato (la del proxy cuando lo hay), no una dirección obtenida de `X-Forwarded-For`; es informativa, no autoriza candidatos.
@@ -42,7 +42,7 @@ Todas las peticiones firmadas comparten además cubos por dispositivo (1/s, ráf
 
 ## API pública
 
-Todas las rutas `/v1` requieren `Authorization: AtDevice v1 device=<hex16>, ts=<unix>, nonce=<hex16>, sig=<hex64>`, construido con `atenea_identity::api_auth::sign_request`. Firma sobre método, ruta **y query exacta**, timestamp, nonce y hash del cuerpo. Ventana inclusiva ±60 s; nonce de un solo uso durante 120 s por dispositivo. JSON estricto sin campos desconocidos.
+Todas las rutas `/v1` requieren `Authorization: AtDevice v1 device=<hex16>, ts=<unix>, nonce=<hex16>, sig=<hex64>`, construido con `atenea_one_identity::api_auth::sign_request`. Firma sobre método, ruta **y query exacta**, timestamp, nonce y hash del cuerpo. Ventana inclusiva ±60 s; nonce de un solo uso durante 120 s por dispositivo. JSON estricto sin campos desconocidos.
 
 - `POST /v1/announce`: `{"config":"<base64 estándar de SignedConfig>","candidates":["192.0.2.1:51820","[2001:db8::1]:51820"]}`. Respuesta `{"ttl_secs":60,"observed_ip":"192.0.2.10"}`; TTL puede ser menor por el lease. Verifica cadena sin antirrollback; device de cabecera debe coincidir. Sustituye presencia y vacía eventos anteriores.
 - `POST /v1/rendezvous`: `{"peer":"<32 caracteres hex>"}`. Respuesta `{"peer":"<hex>","candidates":["192.0.2.1:51820"]}`. Solo misma red y listas de pares mutuas. Encola al destino `{"kind":"connect","peer":"<hex del solicitante>","candidates":["..."],"seq":1}`. Secuencia global creciente del proceso.
@@ -95,6 +95,6 @@ Sin clave o sin relays, las peticiones autenticadas a `/v1/relay` reciben 503 `r
 - `relay_config_validation_key_permissions_and_print_command`: ID obligatorio, tamaño/codificación estrictos/no cero, duplicados de ID/nombre, nombre vacío y quinta entrada rechazados antes de escuchar; cuatro relays válidos, endpoints inválidos, TTL 0 y >600, clave malformada/permisos abiertos, lectura JSON de RELAYS y salida pública de `--print-relay-key`.
 
 ```sh
-cargo test -p atenea-identity -p atenea-coordinator
-cargo clippy -p atenea-identity -p atenea-coordinator --all-targets -- -D warnings
+cargo test -p atenea-one-identity -p atenea-one-coordinator
+cargo clippy -p atenea-one-identity -p atenea-one-coordinator --all-targets -- -D warnings
 ```

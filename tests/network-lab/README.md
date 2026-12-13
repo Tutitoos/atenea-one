@@ -60,17 +60,17 @@ Al final de `two-networks.sh`, una sección crea una red nueva (D) **después** 
 
 ```sh
 # Reutiliza una imagen systemd previamente disponible; no la construye ni descarga.
-ATENEA_PACKAGING_IMAGE=atenea-packaging tests/packaging/run.sh
+ATENEA_ONE_PACKAGING_IMAGE=atenea-one-packaging tests/packaging/run.sh
 # Sin descargas y sin modificar la imagen de infraestructura ya disponible:
-ATENEA_PACKAGING_IMAGE=atenea-infra:local ATENEA_PACKAGING_NO_DNS=1 tests/packaging/run.sh
+ATENEA_ONE_PACKAGING_IMAGE=atenea-one-infra:local ATENEA_ONE_PACKAGING_NO_DNS=1 tests/packaging/run.sh
 ```
 
-Requiere Docker Linux con cgroup v2, las imágenes locales `atenea-lab` y la indicada
-por `ATENEA_PACKAGING_IMAGE`, y los volúmenes de compilación/caché ya preparados.
+Requiere Docker Linux con cgroup v2, las imágenes locales `atenea-one-lab` y la indicada
+por `ATENEA_ONE_PACKAGING_IMAGE`, y los volúmenes de compilación/caché ya preparados.
 La imagen de empaquetado debe contener las herramientas de
 `tests/packaging/Dockerfile`; no se reconstruye ni se elimina. La compilación de
 los dos binarios usa `--locked --offline`: si falta la caché, falla sin descargar.
-El modo explícito `ATENEA_PACKAGING_NO_DNS=1` permite reutilizar `atenea-infra:local`
+El modo explícito `ATENEA_ONE_PACKAGING_NO_DNS=1` permite reutilizar `atenea-one-infra:local`
 sin instalar nada: omite los ensayos de DNS dividido con `systemd-resolved` y
 anuncia la ausencia de `shellcheck`. El resto (systemd real, `.deb`, redes,
 tráfico, actualización y retirada) es el mismo. Todas las invocaciones Docker
@@ -89,7 +89,7 @@ reinicia solo las previamente activas, `daemon-reexec` con habilitaciones intact
 y remove/purge sin recursos de red residuales ni cambios en claves/configuración.
 También para legacy y comprueba que las otras redes siguen comunicándose.
 
-Ejecutado localmente en modo offline con `atenea-infra:local`: todas las pruebas
+Ejecutado localmente en modo offline con `atenea-one-infra:local`: todas las pruebas
 de servicio, tráfico firmado y conservación tras remove/purge terminaron en verde.
 DNS dividido con systemd-resolved y shellcheck **no comprobados** en esa imagen;
 siguen incluidos en el modo completo por defecto para CI. No prueba macOS, reinicio

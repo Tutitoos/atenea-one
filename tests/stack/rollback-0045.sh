@@ -7,7 +7,7 @@
 # dejó sin token CSRF no escriben (hay que iniciar sesión de nuevo) pero un inicio de sesión real en la 0.1.44 vuelve a
 # escribir; que `--migrate` de la 0.1.44 rechaza la base sin tocarla; y que al volver a subir todo sigue usable.
 #
-# N es el tag v0.1.44 y N+1 una revisión con la 0022–0025 (`ATENEA_NEXT_REF`, por defecto HEAD). Compila los dos control
+# N es el tag v0.1.44 y N+1 una revisión con la 0022–0025 (`ATENEA_ONE_NEXT_REF`, por defecto HEAD). Compila los dos control
 # plane en el anfitrión y usa solo PostgreSQL 17 en Docker, con datos sintéticos y los binarios reales.
 # Requiere docker, cargo, python3 y un openssl con Ed25519.
 set -euo pipefail
@@ -16,13 +16,13 @@ cd "$ROOT"
 umask 077
 START=$SECONDS
 RUN="atenea-rollback-0045-$$"
-PREVIOUS_TAG=${ATENEA_PREVIOUS_TAG:-v0.1.44}
-NEXT_REF=${ATENEA_NEXT_REF:-HEAD}
+PREVIOUS_TAG=${ATENEA_ONE_PREVIOUS_TAG:-v0.1.44}
+NEXT_REF=${ATENEA_ONE_NEXT_REF:-HEAD}
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/atenea-rollback-0045.XXXXXX")
 TMP=$(cd "$TMP" && pwd -P)
 PG=$RUN-pg
-PORT=${ATENEA_ROLLBACK_PG_PORT:-54182}
-CP_PORT=${ATENEA_ROLLBACK_CP_PORT:-54183}
+PORT=${ATENEA_ONE_ROLLBACK_PG_PORT:-54182}
+CP_PORT=${ATENEA_ONE_ROLLBACK_CP_PORT:-54183}
 TARGET=${CARGO_TARGET_DIR:-$ROOT/target}
 POSTGRES_IMAGE=postgres:17@sha256:b8faeff7712663c2773a190181e1246e37e364b887611c04658c28b44e2408fe
 CP_PID=
@@ -58,12 +58,14 @@ printf 'N %s commit=%s; N+1 %s commit=%s\n' "$PREVIOUS_TAG" "$PREVIOUS" "$NEXT_R
 # Un directorio de compilación por revisión (ver rollback-0019.sh).
 mkdir -p "$TMP/bin"
 build() {
-  local out=$TARGET/rollback-0045/$(basename "$1")
-  (cd "$1" && CARGO_TARGET_DIR=$out nice -n 19 cargo build --locked -j 2 -p atenea-control-plane "${@:3}")
+  local out=$TARGET/rollback-0045/$(basename "$1") p=atenea-one-
+  # Las revisiones anteriores al renombrado (ADR-042) llaman a sus paquetes atenea-*.
+  grep -q '^name = "atenea-one-control-plane"' "$1/apps/control-plane/Cargo.toml" || p=atenea-
+  (cd "$1" && CARGO_TARGET_DIR=$out nice -n 19 cargo build --locked -j 2 -p "${p}control-plane" "${@:3}")
   cp "$out/debug/atenea-control-plane" "$2"
 }
 build "$TMP/previous" "$TMP/bin/n"
-build "$TMP/next" "$TMP/bin/n1" -p atenea-cli
+build "$TMP/next" "$TMP/bin/n1" -p atenea-one-cli # NEXT es el árbol actual, ya renombrado
 cp "$TARGET/rollback-0045/next/debug/atenea" "$TMP/bin/atenea"
 cmp -s "$TMP/bin/n" "$TMP/bin/n1" && { echo 'N y N+1 son el mismo binario' >&2; exit 1; }
 printf 'N sha256=%s\nN+1 sha256=%s\n' "$(shasum -a 256 "$TMP/bin/n" | cut -c1-64)" "$(shasum -a 256 "$TMP/bin/n1" | cut -c1-64)"
@@ -86,7 +88,7 @@ sql() { docker exec -i "$PG" psql -X -U postgres -d atenea -v ON_ERROR_STOP=1 -A
 cp_vars=(ATENEA_CP_ISSUER_KEY_FILE="$TMP/issuer.key" ATENEA_CP_LISTEN="127.0.0.1:$CP_PORT"
   ATENEA_CP_PUBLIC_URL=https://control.example.invalid ATENEA_CP_APPLICATION_ROLE=atenea_app
   ATENEA_CP_ROOT_WRAP_KEY_FILE="$TMP/wrap.key" ATENEA_CP_REGISTRATION_OPEN=true
-  RUST_LOG=atenea_control_plane=info)
+  RUST_LOG=atenea_one_control_plane=info)
 migrate() { env "${cp_vars[@]}" ATENEA_CP_DATABASE_URL="postgres://postgres:$PG_PASSWORD@127.0.0.1:$PORT/atenea" "$1" --migrate; }
 start() {
   env "${cp_vars[@]}" ATENEA_CP_DATABASE_URL="postgres://atenea_app:$APP_PASSWORD@127.0.0.1:$PORT/atenea" "$1" > "$TMP/cp.log" 2>&1 &

@@ -6,9 +6,9 @@
 
 use crate::config::CoordinatorConfig;
 use crate::relay::RelayEndpoint;
-use atenea_identity::{DeviceId, Prefix, SigningKey, api_auth::sign_request};
-use atenea_nat_traversal::{MAX_CANDIDATES, candidate_ok, sanitize_candidates};
-use atenea_policies::prefix_contains;
+use atenea_one_identity::{DeviceId, Prefix, SigningKey, api_auth::sign_request};
+use atenea_one_nat_traversal::{MAX_CANDIDATES, candidate_ok, sanitize_candidates};
+use atenea_one_policies::prefix_contains;
 use base64::Engine as _;
 use serde::Deserialize;
 use std::io::Read;
@@ -72,7 +72,7 @@ fn grant(relays: Vec<RelayEndpoint>) -> Option<RelayGrant> {
         let bytes = base64::engine::general_purpose::STANDARD
             .decode(&relay.token)
             .ok()?;
-        let token = atenea_relay_core::RelayToken::parse(&bytes).ok()?;
+        let token = atenea_one_relay_core::RelayToken::parse(&bytes).ok()?;
         if relay.relay_id == [0; 16]
             || token.relay_id != relay.relay_id
             || relays[..i].iter().any(|r| r.relay_id == relay.relay_id)
@@ -144,7 +144,7 @@ fn target(cfg: &CoordinatorConfig, path: &str) -> Result<(String, String), &'sta
 
 fn nonce() -> [u8; 16] {
     let mut n = [0u8; 16];
-    n.copy_from_slice(&atenea_identity::generate_seed()[..16]);
+    n.copy_from_slice(&atenea_one_identity::generate_seed()[..16]);
     n
 }
 
@@ -266,7 +266,7 @@ pub fn rendezvous(
     ts: u64,
 ) -> Result<Vec<SocketAddr>, &'static str> {
     let (url, pq) = target(cfg, "/v1/rendezvous")?;
-    let body = serde_json::json!({ "peer": atenea_crypto::hex::encode(&peer) })
+    let body = serde_json::json!({ "peer": atenea_one_crypto::hex::encode(&peer) })
         .to_string()
         .into_bytes();
     let auth = sign_request(key, device, "POST", &pq, &body, ts, nonce());
@@ -297,7 +297,7 @@ pub fn relay(
     ts: u64,
 ) -> Result<RelayGrant, RequestError> {
     let (url, pq) = target(cfg, "/v1/relay")?;
-    let body = serde_json::json!({ "peer": atenea_crypto::hex::encode(&peer) })
+    let body = serde_json::json!({ "peer": atenea_one_crypto::hex::encode(&peer) })
         .to_string()
         .into_bytes();
     let auth = sign_request(key, device, "POST", &pq, &body, ts, nonce());
@@ -342,7 +342,7 @@ pub fn events(
                 .events
                 .iter()
                 .filter_map(|e| {
-                    let peer = atenea_crypto::hex::decode::<16>(&e.peer)?;
+                    let peer = atenea_one_crypto::hex::decode::<16>(&e.peer)?;
                     match e.kind.as_str() {
                         "connect" => Some(Event::Connect {
                             peer,
@@ -458,7 +458,7 @@ mod tests {
 
     #[test]
     fn rendezvous_parses_candidates_and_ignores_garbage() {
-        let key = atenea_identity::signing_key([1; 32]);
+        let key = atenea_one_identity::signing_key([1; 32]);
         let (url, h) = serve(
             "200 OK",
             r#"{"peer":"00","candidates":["192.0.2.1:5","basura","[2001:db8::1]:9"]}"#,
@@ -481,7 +481,7 @@ mod tests {
 
     #[test]
     fn events_only_connect_kind_with_valid_peers() {
-        let key = atenea_identity::signing_key([1; 32]);
+        let key = atenea_one_identity::signing_key([1; 32]);
         let peer = "03".repeat(16);
         let body = format!(
             r#"{{"events":[{{"kind":"connect","peer":"{peer}","candidates":["192.0.2.7:1"],"seq":1}},{{"kind":"otra","peer":"{peer}","candidates":[]}},{{"kind":"connect","peer":"zz","candidates":[]}}]}}"#
@@ -500,8 +500,8 @@ mod tests {
 
     #[test]
     fn relay_grant_and_relay_events() {
-        let key = atenea_identity::signing_key([1; 32]);
-        let token = atenea_relay_core::RelayToken::issue(
+        let key = atenea_one_identity::signing_key([1; 32]);
+        let token = atenea_one_relay_core::RelayToken::issue(
             &key,
             [1; 16],
             [7; 16],
@@ -562,7 +562,7 @@ mod tests {
     }
     #[test]
     fn announce_and_relay_preserve_bounded_retry_after_seconds() {
-        let key = atenea_identity::signing_key([1; 32]);
+        let key = atenea_one_identity::signing_key([1; 32]);
         for (header, expected) in [
             ("7", Some(Duration::from_secs(7))),
             ("0", Some(Duration::ZERO)),
@@ -589,7 +589,7 @@ mod tests {
 
     #[test]
     fn announce_sends_base64_config_and_maps_errors() {
-        let key = atenea_identity::signing_key([1; 32]);
+        let key = atenea_one_identity::signing_key([1; 32]);
         let (url, h) = serve("200 OK", "{}");
         announce(
             &cfg(&url),

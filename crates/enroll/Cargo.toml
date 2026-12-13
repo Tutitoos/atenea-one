@@ -1,5 +1,5 @@
 [package]
-name = "atenea-enroll"
+name = "atenea-one-enroll"
 version = "0.1.45"
 publish = false
 edition.workspace = true
@@ -12,8 +12,8 @@ description = "Alta del dispositivo en una red de Atenea One: claves, código de
 workspace = true
 
 [dependencies]
-atenea-crypto.workspace = true
-atenea-identity.workspace = true
+atenea-one-crypto.workspace = true
+atenea-one-identity.workspace = true
 zeroize.workspace = true
 serde.workspace = true
 toml.workspace = true
@@ -25,4 +25,4 @@ base64 = "0.23"
 ureq = { version = "3.1", default-features = false, features = ["rustls"] }
 
 [target.'cfg(windows)'.dependencies]
-atenea-windows.workspace = true
+atenea-one-windows.workspace = true

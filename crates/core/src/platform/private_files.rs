@@ -56,7 +56,7 @@ impl PrivateFiles {
 
         let mut bytes = Vec::new();
         Self::open_private(path)?.read_to_end(&mut bytes)?;
-        atenea_crypto::vault::open(&Self::name(path), bytes).map_err(io::Error::other)
+        atenea_one_crypto::vault::open(&Self::name(path), bytes).map_err(io::Error::other)
     }
 
     pub(crate) fn read_secret(path: &Path) -> Result<Zeroizing<String>, String> {
@@ -86,9 +86,9 @@ impl PrivateFiles {
     fn replace_at(path: &Path, prefix: &str, body: &[u8]) -> io::Result<()> {
         use std::io::Write;
 
-        let suffix = atenea_crypto::hex::encode(&atenea_identity::generate_seed()[..16]);
+        let suffix = atenea_one_crypto::hex::encode(&atenea_one_identity::generate_seed()[..16]);
         let tmp = path.with_file_name(format!("{prefix}{suffix}.tmp"));
-        let body = atenea_crypto::vault::seal(&Self::name(path), body);
+        let body = atenea_one_crypto::vault::seal(&Self::name(path), body);
         let mut file = Self::create_new(&tmp)?;
         let result = (|| {
             file.write_all(&body)?;
@@ -127,7 +127,7 @@ impl PrivateFiles {
 #[cfg(windows)]
 impl PrivateFiles {
     pub(crate) fn read(path: &Path) -> io::Result<Vec<u8>> {
-        atenea_windows::read_private(path)
+        atenea_one_windows::read_private(path)
     }
     pub(crate) fn read_secret(path: &Path) -> Result<Zeroizing<String>, String> {
         Self::read(path)
@@ -136,14 +136,15 @@ impl PrivateFiles {
             .map_err(|e| format!("{}: {e}", path.display()))
     }
     pub(crate) fn create_new(path: &Path) -> io::Result<File> {
-        atenea_windows::create_private(path)
+        atenea_one_windows::create_private(path)
     }
     pub(crate) fn replace_state(dir: &Path, body: &[u8]) -> io::Result<()> {
         std::fs::create_dir_all(dir)?;
-        atenea_windows::replace_private(&dir.join("state.bin"), body)
+        atenea_one_windows::replace_private(&dir.join("state.bin"), body)
     }
     pub(crate) fn replace(path: &Path, body: &[u8]) -> Result<(), &'static str> {
-        atenea_windows::replace_private(path, body).map_err(|_| "no se pudo guardar config_file")
+        atenea_one_windows::replace_private(path, body)
+            .map_err(|_| "no se pudo guardar config_file")
     }
 }
 
@@ -190,7 +191,7 @@ mod tests {
 
     #[test]
     fn private_creation_never_overwrites_and_replacements_are_private() {
-        let suffix = atenea_crypto::hex::encode(&atenea_identity::generate_seed()[..16]);
+        let suffix = atenea_one_crypto::hex::encode(&atenea_one_identity::generate_seed()[..16]);
         let dir = std::env::temp_dir().join(format!("atenea-private-{suffix}"));
         std::fs::create_dir(&dir).unwrap();
         let path = dir.join("secret");
@@ -230,7 +231,7 @@ mod tests {
     }
 
     fn scratch() -> std::path::PathBuf {
-        let suffix = atenea_crypto::hex::encode(&atenea_identity::generate_seed()[..16]);
+        let suffix = atenea_one_crypto::hex::encode(&atenea_one_identity::generate_seed()[..16]);
         let dir = std::env::temp_dir().join(format!("atenea-private-{suffix}"));
         std::fs::create_dir(&dir).unwrap();
         dir
@@ -282,7 +283,7 @@ mod windows_tests {
 
     #[test]
     fn private_wrappers_replace_or_reject_unelevated_access() {
-        let suffix = atenea_crypto::hex::encode(&atenea_identity::generate_seed()[..16]);
+        let suffix = atenea_one_crypto::hex::encode(&atenea_one_identity::generate_seed()[..16]);
         let dir = std::env::temp_dir().join(format!("atenea-private-{suffix}"));
         std::fs::create_dir(&dir).unwrap();
         let path = dir.join("secret");

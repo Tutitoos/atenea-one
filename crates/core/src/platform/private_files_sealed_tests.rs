@@ -5,7 +5,7 @@
 //! test) para no romper a los demás tests, que escriben y leen en claro.
 use super::private_files::PrivateFiles;
 
-const CHILD: &str = "ATENEA_SEALED_TEST_CHILD";
+const CHILD: &str = "ATENEA_ONE_SEALED_TEST_CHILD";
 
 #[test]
 fn with_a_storage_key_files_are_sealed_and_plaintext_is_rejected() {
@@ -31,14 +31,14 @@ fn with_a_storage_key_files_are_sealed_and_plaintext_is_rejected() {
     }
 
     // Proceso hijo: aquí sí se instala la clave.
-    atenea_crypto::vault::install(&[9; 32]).unwrap();
-    let suffix = atenea_crypto::hex::encode(&atenea_identity::generate_seed()[..16]);
+    atenea_one_crypto::vault::install(&[9; 32]).unwrap();
+    let suffix = atenea_one_crypto::hex::encode(&atenea_one_identity::generate_seed()[..16]);
     let dir = std::env::temp_dir().join(format!("atenea-sealed-{suffix}"));
     std::fs::create_dir(&dir).unwrap();
 
     PrivateFiles::replace_state(&dir, b"estado secreto").unwrap();
     let raw = std::fs::read(dir.join("state.bin")).unwrap();
-    assert!(atenea_crypto::vault::is_sealed(&raw));
+    assert!(atenea_one_crypto::vault::is_sealed(&raw));
     assert!(!raw.windows(6).any(|w| w == b"estado"));
     assert_eq!(
         PrivateFiles::read(&dir.join("state.bin")).unwrap(),
@@ -46,7 +46,7 @@ fn with_a_storage_key_files_are_sealed_and_plaintext_is_rejected() {
     );
     // La configuración firmada se reemplaza por la misma vía.
     PrivateFiles::replace(&dir.join("config.bin"), b"AOCFtest").unwrap();
-    assert!(atenea_crypto::vault::is_sealed(
+    assert!(atenea_one_crypto::vault::is_sealed(
         &std::fs::read(dir.join("config.bin")).unwrap()
     ));
     assert_eq!(

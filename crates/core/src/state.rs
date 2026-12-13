@@ -3,7 +3,7 @@
 //! Persistencia atómica del estado anti-rollback (contrato §3, "Estado persistente").
 
 use crate::platform::private_files::PrivateFiles;
-use atenea_identity::AgentState;
+use atenea_one_identity::AgentState;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -208,7 +208,7 @@ mod tests {
         new.max_config_version = 5;
         new.max_issuer_serial = 3;
         new.anchors = vec![
-            atenea_identity::signing_key([7; 32])
+            atenea_one_identity::signing_key([7; 32])
                 .verifying_key()
                 .to_bytes(),
         ];

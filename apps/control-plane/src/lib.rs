@@ -48,7 +48,7 @@ pub const MAX_NETWORK_NONCES: usize = MAX_ENTRIES / 4;
 pub struct AppState {
     pub pool: sqlx::PgPool,
     pub config: config::Config,
-    pub issuer: atenea_identity::SigningKey,
+    pub issuer: atenea_one_identity::SigningKey,
     pub nonces: NonceCache,
     pub rate: Rates<IpAddr>,
     pub login_rate: Rates<IpAddr>,
@@ -61,7 +61,7 @@ pub struct AppState {
     pub admin_rate: Rates<Uuid>,
     pub session_rate: Rates<([u8; 32], &'static str)>,
     pub panel: Arc<panel::Live>,
-    pub metrics: atenea_observability::Metrics,
+    pub metrics: atenea_one_observability::Metrics,
     /// Conectividad que anuncia el código de unión (ADR-018); `None` = como la v0.1.8.
     pub connectivity: Option<Arc<connectivity::Connectivity>>,
     /// Clave que cifra las raíces de las redes gestionadas (ADR-029); `None` = no se crean redes gestionadas.
@@ -71,7 +71,7 @@ impl AppState {
     pub fn new(
         pool: sqlx::PgPool,
         config: config::Config,
-        issuer: atenea_identity::SigningKey,
+        issuer: atenea_one_identity::SigningKey,
     ) -> Self {
         Self {
             pool,

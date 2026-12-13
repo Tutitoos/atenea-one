@@ -3,7 +3,7 @@
 //! Descarga acotada: solo `poll_config` decide si la configuración es de confianza.
 use crate::config::SyncConfig;
 use crate::platform::private_files::PrivateFiles;
-use atenea_identity::{DeviceId, MAX_V3_BODY_LEN, SigningKey, api_auth::sign_request};
+use atenea_one_identity::{DeviceId, MAX_V3_BODY_LEN, SigningKey, api_auth::sign_request};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::io::Read;
@@ -100,7 +100,7 @@ pub fn fetch(
     verify: Verify,
 ) -> Result<bool, &'static str> {
     let mut nonce = [0; 16];
-    nonce.copy_from_slice(&atenea_identity::generate_seed()[..16]);
+    nonce.copy_from_slice(&atenea_one_identity::generate_seed()[..16]);
     let (url, authorization) = request(cfg, key, device, ts, nonce)?;
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_connect(Some(Duration::from_secs(5)))
@@ -214,7 +214,7 @@ pub fn build_report(
             .peers
             .iter()
             .map(|peer| {
-                let id = atenea_crypto::hex::encode(&peer.device_id);
+                let id = atenea_one_crypto::hex::encode(&peer.device_id);
                 ReportPath {
                     peer: format!(
                         "{}-{}-{}-{}-{}",
@@ -306,7 +306,7 @@ pub(crate) fn get_metadata(
     let uri: ureq::http::Uri = url.parse().map_err(|_| "URL inválida")?;
     let path = uri.path_and_query().ok_or("URL inválida")?.as_str();
     let mut nonce = [0; 16];
-    nonce.copy_from_slice(&atenea_identity::generate_seed()[..16]);
+    nonce.copy_from_slice(&atenea_one_identity::generate_seed()[..16]);
     let authorization = sign_request(key, device, "GET", path, &[], ts, nonce);
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_connect(Some(Duration::from_secs(5)))
@@ -360,7 +360,7 @@ fn parse_peer_metadata(body: &[u8]) -> Result<PeerMetadata, &'static str> {
     let entries: Vec<Entry> = serde_json::from_slice(body).map_err(|_| "nombres inválidos")?;
     let mut metadata = PeerMetadata::default();
     for e in entries {
-        let Some(id) = atenea_crypto::hex::decode::<16>(&e.device_id.replace('-', "")) else {
+        let Some(id) = atenea_one_crypto::hex::decode::<16>(&e.device_id.replace('-', "")) else {
             continue;
         };
         if let Some(name) = crate::names::accept(&e.name) {
@@ -484,7 +484,7 @@ fn post_json(
     let uri: ureq::http::Uri = url.parse().map_err(|_| "URL inválida")?;
     let path = uri.path_and_query().ok_or("URL inválida")?.as_str();
     let mut nonce = [0; 16];
-    nonce.copy_from_slice(&atenea_identity::generate_seed()[..16]);
+    nonce.copy_from_slice(&atenea_one_identity::generate_seed()[..16]);
     let authorization = sign_request(key, device, "POST", path, &body, ts, nonce);
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_connect(Some(Duration::from_secs(5)))
@@ -1017,7 +1017,7 @@ label = "no escucha"
         let names = parse_peer_metadata(body.as_bytes()).unwrap().names;
         assert_eq!(names.len(), 2);
         assert_eq!(names[&[0xab; 16]], "portátil de Ana");
-        let id = atenea_crypto::hex::decode::<16>("12345678123412341234123456789abc").unwrap();
+        let id = atenea_one_crypto::hex::decode::<16>("12345678123412341234123456789abc").unwrap();
         assert_eq!(names[&id], "servidor");
         assert!(parse_peer_metadata(br#"{"device_id":"x"}"#).is_err());
         assert!(parse_peer_metadata(&vec![b' '; METADATA_LIMIT + 1]).is_err());
@@ -1033,14 +1033,14 @@ label = "no escucha"
     fn temp() -> std::path::PathBuf {
         let path = std::env::temp_dir().join(format!(
             "atenea-sync-{}",
-            atenea_crypto::hex::encode(&atenea_identity::generate_seed())
+            atenea_one_crypto::hex::encode(&atenea_one_identity::generate_seed())
         ));
         fs::create_dir(&path).unwrap();
         path
     }
     #[test]
     fn signed_request_and_body_limits() {
-        let key = atenea_identity::signing_key([1; 32]);
+        let key = atenea_one_identity::signing_key([1; 32]);
         let (url, auth) = request(
             &cfg("https://example.test/prefix/"),
             &key,
@@ -1127,7 +1127,7 @@ label = "no escucha"
         });
         let dir = temp();
         let path = dir.join("config.bin");
-        let key = atenea_identity::signing_key([1; 32]);
+        let key = atenea_one_identity::signing_key([1; 32]);
         let mut status = Status::default();
         for _ in 0..3 {
             status.record(
@@ -1149,7 +1149,7 @@ label = "no escucha"
     fn peer_metadata_http_keeps_roles_and_accepts_old_servers() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
-        let key = atenea_identity::signing_key([1; 32]);
+        let key = atenea_one_identity::signing_key([1; 32]);
         let public = key.verifying_key().to_bytes();
         let body = serde_json::json!([
             {"device_id": "02".repeat(16), "name": "equipo", "role": "server"},
@@ -1178,8 +1178,8 @@ label = "no escucha"
                             .then_some(value.trim())
                     })
                     .unwrap();
-                let signed = atenea_identity::api_auth::parse_authorization(auth).unwrap();
-                atenea_identity::api_auth::verify_request(
+                let signed = atenea_one_identity::api_auth::parse_authorization(auth).unwrap();
+                atenea_one_identity::api_auth::verify_request(
                     &signed,
                     &public,
                     "GET",

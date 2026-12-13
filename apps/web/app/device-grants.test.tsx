@@ -7,7 +7,7 @@ import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { axe } from 'vitest-axe';
 import { afterEach, expect, it, vi } from 'vitest';
-import { api, type Model } from '@atenea/api-client';
+import { api, type Model } from '@atenea-one/api-client';
 import { device } from './device.fixture';
 import { Devices } from './devices';
 import { Policies } from './policies';

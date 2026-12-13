@@ -18,7 +18,7 @@ import time
 
 HERE = str(Path(__file__).resolve())
 RESULTS = Path('/results')
-PEER_IP = os.environ.get('ATENEA_LOAD_PEER_IP', '10.77.0.2')
+PEER_IP = os.environ.get('ATENEA_ONE_LOAD_PEER_IP', '10.77.0.2')
 
 def emit(kind, **values):
     row = dict(kind=kind, wall_unix=time.time(), **values)
@@ -136,10 +136,10 @@ def udp():
 
 def tunnel():
     # Comparador subyacente: ida/vuelta a inet, no un trayecto idéntico al P2P.
-    if os.environ.get('ATENEA_LOAD_BASELINE','1') == '1':
+    if os.environ.get('ATENEA_ONE_LOAD_BASELINE','1') == '1':
         for repetition in (1,2):
             emit('baseline',repetition=repetition,target='198.51.100.10',**pings('198.51.100.10'))
-    for mode in os.environ.get('ATENEA_LOAD_PATHS','direct relay-udp relay-tls').split():
+    for mode in os.environ.get('ATENEA_ONE_LOAD_PATHS','direct relay-udp relay-tls').split():
         path(mode)
         for repetition in (1,2):
             emit('tcp',path=mode,repetition=repetition,**transfer())

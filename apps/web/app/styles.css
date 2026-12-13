@@ -1,8 +1,8 @@
 @import 'tailwindcss';
-@import '@atenea/ui-tokens/theme.css';
-@import '@atenea/ui-tokens/base.css';
+@import '@atenea-one/ui-tokens/theme.css';
+@import '@atenea-one/ui-tokens/base.css';
 
-/* Alias del panel sobre los tokens compartidos (`@atenea/ui-tokens`): las vistas
+/* Alias del panel sobre los tokens compartidos (`@atenea-one/ui-tokens`): las vistas
    leen estos nombres. Una sola piel, oscura. */
 :root {
   --bg: var(--color-shell);

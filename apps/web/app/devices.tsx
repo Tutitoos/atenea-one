@@ -1,7 +1,7 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
 import { Fragment, useState } from 'react';
-import { api, ApiError, type Model } from '@atenea/api-client';
+import { api, ApiError, type Model } from '@atenea-one/api-client';
 import {
   Button, Card, ConfirmDialog, CopyButton, Dialog, EmptyState, Field, RunButton, Select, StatusBadge,
 } from './ui';

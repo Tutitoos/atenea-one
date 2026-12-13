@@ -63,7 +63,7 @@ Los agentes se autentican con la clave de identidad Ed25519 del dispositivo (ya 
 Authorization: AtDevice v1 device=<hex 16 bytes>, ts=<unix s>, nonce=<hex 16 bytes>, sig=<hex 64 bytes>
 ```
 
-`sig = Ed25519(identity_sk, "atenea-one/api-auth/v1\0" ‖ METHOD ‖ "\n" ‖ PATH_Y_QUERY ‖ "\n" ‖ ts ‖ "\n" ‖ nonce ‖ "\n" ‖ BLAKE2s-256(cuerpo))` (`METHOD` en mayúsculas; `ts` y `nonce` en el mismo texto que la cabecera). El servidor exige `|now − ts| ≤ 60 s`, rechaza un `nonce` repetido dentro de 120 s (caché en memoria; con varias instancias, tabla con TTL), busca el dispositivo y verifica con `verify_strict`. Un dispositivo `revoked` o `pending` autenticado recibe `403 device_not_approved` (no se emite configuración). Fallos de firma, desfase de reloj o repetición: `401 invalid_signature` (misma respuesta, sin distinguir la causa). La construcción y verificación viven en `atenea-identity` (`api_auth`), compartida por servidor y agente.
+`sig = Ed25519(identity_sk, "atenea-one/api-auth/v1\0" ‖ METHOD ‖ "\n" ‖ PATH_Y_QUERY ‖ "\n" ‖ ts ‖ "\n" ‖ nonce ‖ "\n" ‖ BLAKE2s-256(cuerpo))` (`METHOD` en mayúsculas; `ts` y `nonce` en el mismo texto que la cabecera). El servidor exige `|now − ts| ≤ 60 s`, rechaza un `nonce` repetido dentro de 120 s (caché en memoria; con varias instancias, tabla con TTL), busca el dispositivo y verifica con `verify_strict`. Un dispositivo `revoked` o `pending` autenticado recibe `403 device_not_approved` (no se emite configuración). Fallos de firma, desfase de reloj o repetición: `401 invalid_signature` (misma respuesta, sin distinguir la causa). La construcción y verificación viven en `atenea-one-identity` (`api_auth`), compartida por servidor y agente.
 
 Excepción de estado para la retirada propia: `POST /api/v1/device/leave` admite `pending`, `approved` y `revoked` con idéntica autenticación, tolerancia temporal y anti-replay (§14). No entrega configuración ni eleva permisos.
 
@@ -175,7 +175,7 @@ Contra un PostgreSQL real (contenedor), sin simular la base:
 - Token: caducado, ya usado, inexistente y **consumido en paralelo por N peticiones concurrentes** (exactamente una gana).
 - IPAM: N aprobaciones concurrentes no duplican direcciones (restricción única comprobada y resultado sin repetidos); liberar al revocar; red llena.
 - Enrolamiento con bundle de prueba de posesión inválida, clave repetida (token no consumido) y `device_id` repetido.
-- Emisión: la configuración devuelta **la acepta `verify_config`** de `atenea-identity` con el estado y las claves del dispositivo; `config_version` estrictamente creciente; no incluye a dispositivos revocados ni pendientes; respeta las políticas y sus reglas inversas; red sin certificado de emisor: `503`; dispositivo revocado/pendiente: `403`; firma de petición inválida, `ts` fuera de ventana y `nonce` repetido: `401`.
+- Emisión: la configuración devuelta **la acepta `verify_config`** de `atenea-one-identity` con el estado y las claves del dispositivo; `config_version` estrictamente creciente; no incluye a dispositivos revocados ni pendientes; respeta las políticas y sus reglas inversas; red sin certificado de emisor: `503`; dispositivo revocado/pendiente: `403`; firma de petición inválida, `ts` fuera de ventana y `nonce` repetido: `401`.
 - CSRF y sesión: sin cabecera CSRF `403`; sesión caducada `401`.
 - OIDC: validación de `iss`, `aud`, `nonce` y `state`, y reutilización del flujo, contra el proveedor de desarrollo.
 - Auditoría: cada escritura deja su evento; la tabla no admite `UPDATE`/`DELETE` desde la aplicación.
@@ -296,7 +296,7 @@ Los nombres son **metadatos de visualización no firmados**: ni identidad, ni au
 
 Desplegar primero el control plane y aplicar sus migraciones; después, clientes compatibles. Los clientes anteriores omiten los campos nuevos. Un cliente nuevo frente a un servidor anterior recibe `404` en `peers` y continúa sin nombres. Este cambio de servidor no instala ni modifica agentes, CLI o escritorio, ni autoriza un despliegue.
 
-El contrato se exporta desde la raíz con `cargo run -p atenea-control-plane -- --openapi > docs/api/openapi.json`; a continuación se regenera el cliente con `pnpm --filter @atenea/api-client generate`. No editar los tipos generados a mano.
+El contrato se exporta desde la raíz con `cargo run -p atenea-one-control-plane -- --openapi > docs/api/openapi.json`; a continuación se regenera el cliente con `pnpm --filter @atenea-one/api-client generate`. No editar los tipos generados a mano.
 
 ## 13. Unión por código de red (ADR-013, fase 1)
 
@@ -349,7 +349,7 @@ El inventario de administración y cada elemento de `/device/peers` incluyen `ro
 }
 ```
 
-Ejemplo sintético. Versión y commit se obtienen de la misma compilación que `--version` (`CARGO_PKG_VERSION` y `ATENEA_BUILD_COMMIT`; `unknown` si una compilación de desarrollo no lo incorpora). `issuer_cert_not_after_unix` es `not_after` del certificado de **la red del firmante** y `null` si aún no existe. No emite configuraciones ni exige que exista certificado para responder. No entrega información de otras redes u organizaciones. `server_time_unix` se toma al construir la respuesta; el agente estima el desfase como hora del servidor menos hora local de recepción, sin compensar RTT.
+Ejemplo sintético. Versión y commit se obtienen de la misma compilación que `--version` (`CARGO_PKG_VERSION` y `ATENEA_ONE_BUILD_COMMIT`; `unknown` si una compilación de desarrollo no lo incorpora). `issuer_cert_not_after_unix` es `not_after` del certificado de **la red del firmante** y `null` si aún no existe. No emite configuraciones ni exige que exista certificado para responder. No entrega información de otras redes u organizaciones. `server_time_unix` se toma al construir la respuesta; el agente estima el desfase como hora del servidor menos hora local de recepción, sin compensar RTT.
 
 **Límite real:** se omiten `coordinator` y `relay`: el control plane no tiene configuración ni cliente para consultar sus versiones. Los informes de caminos de dispositivos y `/healthz` (comprobación de PostgreSQL) no acreditan sus versiones; no se infieren de la versión del control plane.
 
@@ -396,7 +396,7 @@ El nombre viaja en el código: uno ya emitido conserva el nombre anterior **solo
 {"control_plane":{"version":"0.1.5","commit":"unknown"},"server_time":"2026-10-28T12:00:00+00:00"}
 ```
 
-`control_plane.version: string` es `CARGO_PKG_VERSION`; `control_plane.commit: string` es `ATENEA_BUILD_COMMIT` incrustado al compilar o `unknown`; `server_time: string(date-time)` es la hora UTC del control plane. `401 invalid_session` sin sesión válida; `403 forbidden` sin membresías; cubo por sesión independiente del alta por correo, ráfaga 60 y reposición 60/minuto (`429 rate_limited`).
+`control_plane.version: string` es `CARGO_PKG_VERSION`; `control_plane.commit: string` es `ATENEA_ONE_BUILD_COMMIT` incrustado al compilar o `unknown`; `server_time: string(date-time)` es la hora UTC del control plane. `401 invalid_session` sin sesión válida; `403 forbidden` sin membresías; cubo por sesión independiente del alta por correo, ráfaga 60 y reposición 60/minuto (`429 rate_limited`).
 
 **Límite real:** no devuelve versiones de coordinator ni relay: el control plane no tiene canal para conocerlas. No se inventan a partir de la versión propia. `/api/v1/server/info` conserva su contrato y autenticación firmada de dispositivo (§15).
 

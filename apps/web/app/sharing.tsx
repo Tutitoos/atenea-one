@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
-import { api, ApiError, result, type Model } from '@atenea/api-client';
+import { api, ApiError, result, type Model } from '@atenea-one/api-client';
 import { Button, Card, ConfirmDialog, CopyButton, EmptyState, PageHeader, RunButton, Select, Status, StatusBadge } from './ui';
 import { ranges, errorText } from './domain';
 

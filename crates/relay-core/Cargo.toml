@@ -1,5 +1,5 @@
 [package]
-name = "atenea-relay-core"
+name = "atenea-one-relay-core"
 version = "0.1.0"
 publish = false
 edition.workspace = true
@@ -12,8 +12,8 @@ description = "Protocolo del relay v2: mensajes, tokens de asignación, cookies 
 workspace = true
 
 [dependencies]
-atenea-identity.workspace = true
-atenea-protocol.workspace = true
+atenea-one-identity.workspace = true
+atenea-one-protocol.workspace = true
 blake2 = "0.11.0"
 ed25519-dalek = "3.0.0"
 zeroize.workspace = true

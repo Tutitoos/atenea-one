@@ -1,6 +1,6 @@
 # Entradas crate/Cargo.toml:dep anteriores a la regla (check-workspace-deps.py). Solo puede encogerse:
 # para migrar una, usa `dep.workspace = true` y bórrala de aquí.
-apps/cli/Cargo.toml:atenea-windows
+apps/cli/Cargo.toml:atenea-one-windows
 apps/cli/Cargo.toml:serde_json
 apps/control-plane/Cargo.toml:serde
 apps/control-plane/Cargo.toml:serde_json

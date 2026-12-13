@@ -1,6 +1,6 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
-use atenea_identity::{DeviceId, NetworkId, PublicKey};
+use atenea_one_identity::{DeviceId, NetworkId, PublicKey};
 use serde::Serialize;
 use std::{
     collections::{HashMap, VecDeque},

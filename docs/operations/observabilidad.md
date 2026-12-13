@@ -53,7 +53,7 @@ respaldar por separado su volumen si se permiten cambios operativos locales.
 
 ## Métricas y cardinalidad
 
-`atenea-observability` reutiliza Axum/Tokio; no añade SDK ni librerías externas de
+`atenea-one-observability` reutiliza Axum/Tokio; no añade SDK ni librerías externas de
 métricas. Contadores en memoria: reiniciar un proceso los reinicia; usar `rate` e
 `increase`, no diferencias manuales entre muestras que crucen reinicios.
 
@@ -149,7 +149,7 @@ no hace falta instalar plugins ni importar recursos externos.
 tests/observability/run.sh
 ```
 
-Exige Docker y la imagen local `atenea-lab`; no instala nada en macOS. Monta el
+Exige Docker y la imagen local `atenea-one-lab`; no instala nada en macOS. Monta el
 repo de solo lectura, usa la caché existente sin borrarla y crea una red/volumen
 propios que elimina al terminar. Levanta PostgreSQL y Dex reales, los tres
 servicios y dos agentes con TUN/namespaces mediante el laboratorio de fase 6;

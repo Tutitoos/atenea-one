@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # ADR-035: Cliente móvil (Android e iPhone)
 
-- **Estado:** **Aceptado** el 2026-12-02 por el responsable. Fases 0 a 2 implementadas (núcleo `atenea-core`, `atenea-mobile` con UniFFI y dos apps de spike); la UI (fase 4) pasó a [ADR-036](ADR-036-ui-movil-multiplataforma.md) y las claves a [ADR-037](ADR-037-clave-de-almacenamiento-movil.md), ambos implementados en parte. Se acepta la dirección (apps nativas sobre `atenea-core`). El spike de la fase 2 se midió con huecos (ver «Resultado del spike»); la puerta de decisión se cerró con datos parciales y condiciones para la fase 3, y la de iOS sigue abierta.
+- **Estado:** **Aceptado** el 2026-12-02 por el responsable. Fases 0 a 2 implementadas (núcleo `atenea-one-core`, `atenea-mobile` con UniFFI y dos apps de spike); la UI (fase 4) pasó a [ADR-036](ADR-036-ui-movil-multiplataforma.md) y las claves a [ADR-037](ADR-037-clave-de-almacenamiento-movil.md), ambos implementados en parte. Se acepta la dirección (apps nativas sobre `atenea-one-core`). El spike de la fase 2 se midió con huecos (ver «Resultado del spike»); la puerta de decisión se cerró con datos parciales y condiciones para la fase 3, y la de iOS sigue abierta.
 - **Relacionados:** [ADR-008](ADR-008-clientes-windows-macos.md) (cinco fronteras de plataforma, solo cliente), [ADR-018](ADR-018-union-solo-con-el-codigo.md) (alta con el código), [ADR-030](ADR-030-cambio-de-red-y-despertar.md) (cambio de red y despertar), [ADR-031](ADR-031-conexiones-automaticas-por-aprobacion.md) (quién se conecta con quién). Diseño y plan: `docs/superpowers/specs/2026-12-02-movil-design.md` y `docs/superpowers/plans/2026-12-02-movil-fases-0-a-2.md`.
 
 ## Contexto
@@ -21,7 +21,7 @@ Hechos leídos en el repositorio:
 
 ### 1. Aplicaciones nativas sobre un núcleo Rust compartido
 
-Swift en iOS (SwiftUI y una extensión de túnel `NEPacketTunnelProvider`) y Kotlin en Android (Compose y un `VpnService`). El núcleo es un crate de librería `atenea-core`, resultado de mover los módulos del agente sin refactorizar el motor. `atenea-agent` pasa a ser un binario fino. Los bindings de Swift y Kotlin los genera UniFFI desde un crate `atenea-mobile`.
+Swift en iOS (SwiftUI y una extensión de túnel `NEPacketTunnelProvider`) y Kotlin en Android (Compose y un `VpnService`). El núcleo es un crate de librería `atenea-one-core`, resultado de mover los módulos del agente sin refactorizar el motor. `atenea-agent` pasa a ser un binario fino. Los bindings de Swift y Kotlin los genera UniFFI desde un crate `atenea-mobile`.
 
 Se descartaron Flutter y otras interfaces multiplataforma bajo la premisa de que la UI era de unas cinco pantallas. **Esa premisa cambió el 2026-12-03:** el responsable pidió que la app móvil tenga todo lo que tiene la de escritorio (spec, objetivo 6) y una UI multiplataforma. El túnel y el núcleo siguen siendo nativos, como aquí se decide; la interfaz pasa a ser la SPA de escritorio en un WebView, según [ADR-036](ADR-036-ui-movil-multiplataforma.md), que sustituye la parte de este apartado sobre SwiftUI y Compose.
 
@@ -90,7 +90,7 @@ Si alguna de ellas falla en iOS, se vuelve a la puerta de decisión original: (1
 ## Consecuencias
 
 - Una plataforma nueva sigue siendo un backend de las fronteras de ADR-008, no una bifurcación del agente.
-- Extraer `atenea-core` toca el agente de escritorio. El criterio de salida es que sus tests pasen sin cambiar ninguna aserción, en Linux, macOS y Windows.
+- Extraer `atenea-one-core` toca el agente de escritorio. El criterio de salida es que sus tests pasen sin cambiar ninguna aserción, en Linux, macOS y Windows.
 - Una sola base de interfaz, la SPA de `apps/desktop` en un WebView (ADR-036), y código nativo solo para el túnel y el puente de plugins.
 - Sin cambios de protocolo, de formato firmado ni de servidor. Los pares 0.1.43 y los clientes móviles hablan igual.
 - El alta con el código de unión vive hoy en `apps/cli` y habrá que llevarla a una librería compartida. Es trabajo de la fase 4.

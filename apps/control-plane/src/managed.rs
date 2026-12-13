@@ -5,7 +5,7 @@
 //! de emisor. La raíz solo existe en claro en memoria durante la firma y se borra después. No se cambia ningún formato
 //! firmado: el certificado es el de ADR-005 y los agentes lo aceptan igual que uno firmado a mano.
 use crate::{AppState, api::ApiError, audit};
-use atenea_identity::{IssuerCert, generate_seed, signing_key};
+use atenea_one_identity::{IssuerCert, generate_seed, signing_key};
 use chacha20poly1305::{
     KeyInit, XChaCha20Poly1305, XNonce,
     aead::{Aead, Payload},

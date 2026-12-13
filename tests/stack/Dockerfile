@@ -1,1 +1,1 @@
-FROM atenea-panel-lab:latest
+FROM atenea-one-panel-lab:latest

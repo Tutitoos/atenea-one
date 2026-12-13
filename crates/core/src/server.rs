@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Información de presentación del servidor de esta red, sin efectos sobre autorización ni rutas.
 
-use atenea_identity::{DeviceId, SigningKey};
+use atenea_one_identity::{DeviceId, SigningKey};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -108,11 +108,11 @@ mod tests {
     #[test]
     #[cfg(unix)]
     fn server_http_is_signed_bounded_and_backward_compatible() {
-        use atenea_identity::api_auth::{parse_authorization, verify_request};
+        use atenea_one_identity::api_auth::{parse_authorization, verify_request};
         use std::io::{Read, Write};
         use std::net::TcpListener;
         use std::time::Duration;
-        let key = atenea_identity::signing_key([1; 32]);
+        let key = atenea_one_identity::signing_key([1; 32]);
         let public = key.verifying_key().to_bytes();
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let cfg = crate::config::SyncConfig {

@@ -4,7 +4,7 @@
 use super::HostNetwork;
 #[cfg(all(test, unix))]
 use crate::testutil::output;
-use atenea_identity::{AdvertisedRoute, DnsConfig, Prefix};
+use atenea_one_identity::{AdvertisedRoute, DnsConfig, Prefix};
 use serde::Deserialize;
 use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
@@ -176,7 +176,7 @@ fn parse_addrs(bytes: &[u8], port: u16) -> Result<Vec<SocketAddr>, String> {
         };
         if entry.interface_index != snapshot.interface_index && entry.address_state == "Preferred" {
             let addr = SocketAddr::new(ip, port);
-            if atenea_nat_traversal::candidate_ok(&addr) && !out.contains(&addr) {
+            if atenea_one_nat_traversal::candidate_ok(&addr) && !out.contains(&addr) {
                 out.push(addr);
             }
         }

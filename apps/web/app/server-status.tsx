@@ -1,7 +1,7 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
 import { useQuery } from '@tanstack/react-query';
-import { api, result } from '@atenea/api-client';
+import { api, result } from '@atenea-one/api-client';
 import { Card, StatusBadge } from './ui';
 
 export function certificateExpiry(expires: string | null | undefined, now = Date.now()) {

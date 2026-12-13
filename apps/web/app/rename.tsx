@@ -1,6 +1,6 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
-import { ApiError } from '@atenea/api-client';
+import { ApiError } from '@atenea-one/api-client';
 import { ActionForm, Dialog } from './ui';
 import { nameSchema } from './domain';
 

@@ -1,6 +1,6 @@
-# Laboratorio del E2E del panel: imagen `atenea-lab` (netns, nftables, HAProxy, Rust) más Node y Chromium
+# Laboratorio del E2E del panel: imagen `atenea-one-lab` (netns, nftables, HAProxy, Rust) más Node y Chromium
 # de Playwright. Solo para pruebas; no es una imagen de producción.
-FROM atenea-lab
+FROM atenea-one-lab
 ARG NODE_VERSION=24.11.0
 # Debe coincidir con `@playwright/test` de apps/web/package.json, o el navegador instalado no es el que busca.
 ARG PLAYWRIGHT_VERSION=1.65.1

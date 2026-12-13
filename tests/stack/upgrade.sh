@@ -15,10 +15,10 @@ TMP=$(cd "$TMP" && pwd -P)
 NET=$RUN
 PG=$RUN-pg
 CP=$RUN-cp
-OLD_IMAGE=atenea/control-plane:upgrade-n-$$
-NEW_IMAGE=atenea/control-plane:upgrade-next-$$
+OLD_IMAGE=atenea-one/control-plane:upgrade-n-$$
+NEW_IMAGE=atenea-one/control-plane:upgrade-next-$$
 POSTGRES_IMAGE=postgres:17@sha256:b8faeff7712663c2773a190181e1246e37e364b887611c04658c28b44e2408fe
-PROBE_IMAGE=${UPGRADE_PROBE_IMAGE:-atenea-panel-lab:latest}
+PROBE_IMAGE=${UPGRADE_PROBE_IMAGE:-atenea-one-panel-lab:latest}
 cleanup() {
   local rc=$?
   trap - EXIT
@@ -51,7 +51,7 @@ test -f apps/control-plane/migrations/0003_routes_dns.sql
 printf 'N commit=%s; N+1 working-tree HEAD=%s\n' "$PREVIOUS" "$(git rev-parse HEAD)"
 
 # Compilación sin red con las cachés de laboratorio existentes; rustup no interviene.
-BUILDER_IMAGE=${UPGRADE_BUILDER_IMAGE:-atenea-lab:latest}
+BUILDER_IMAGE=${UPGRADE_BUILDER_IMAGE:-atenea-one-lab:latest}
 RUNTIME_IMAGE=${UPGRADE_RUNTIME_IMAGE:-gcr.io/distroless/cc-debian13:nonroot@sha256:3ee00291cf386ec52a552e6a858d555debd74776eb4bfa53fa3df2cd6677515e}
 docker image inspect "$BUILDER_IMAGE" "$RUNTIME_IMAGE" "$POSTGRES_IMAGE" "$PROBE_IMAGE" >/dev/null
 cat > "$TMP/Dockerfile" <<'DOCKERFILE'
@@ -65,7 +65,7 @@ build() {
   local source=$1 image=$2
   docker run --rm --network none -e RUSTUP_TOOLCHAIN=1.99.1 -e CARGO_BUILD_JOBS=2 -e CARGO_TARGET_DIR=/cache/target \
     -v "$source:/src:ro" -v "$TMP:/out" \
-    -v atenea-cargo-registry:/usr/local/cargo/registry -v atenea-lab-target:/cache \
+    -v atenea-one-cargo-registry:/usr/local/cargo/registry -v atenea-one-lab-target:/cache \
     "$BUILDER_IMAGE" bash -euc '
       mkdir -p /tmp/build/apps
       cp /src/Cargo.toml /src/Cargo.lock /tmp/build/
@@ -74,7 +74,9 @@ build() {
       cd /tmp/build
       # Cargo usa mtimes: N y N+1 no deben reutilizar artefactos locales de la otra revisión.
       find crates apps -name "*.rs" -exec touch {} +
-      cargo build --release --locked --offline -p atenea-control-plane
+      # Las revisiones anteriores al renombrado (ADR-042) llaman a sus paquetes atenea-*.
+      p=atenea-one-control-plane; grep -q "^name = \"$p\"" apps/control-plane/Cargo.toml || p=atenea-control-plane
+      cargo build --release --locked --offline -p "$p"
       cp /cache/target/release/atenea-control-plane /out/atenea-control-plane
     '
   docker build --network none --pull=false --progress=plain \
@@ -111,7 +113,7 @@ printf '%s\n' "$ISSUER_SEED" | docker run --rm -i -v "$RUN-key:/key" --entrypoin
 
 sql() { docker exec -i "$PG" psql -X -U postgres -d atenea -v ON_ERROR_STOP=1 -At "$@"; }
 cp_args=(--network "$NET" -v "$RUN-key:/key:ro"
-  -e RUST_LOG=atenea_control_plane=info
+  -e RUST_LOG=atenea_one_control_plane=info
   -e ATENEA_CP_ISSUER_KEY_FILE=/key/issuer.key
   -e ATENEA_CP_LISTEN=0.0.0.0:8080
   -e ATENEA_CP_PUBLIC_URL=http://control-plane:8080)

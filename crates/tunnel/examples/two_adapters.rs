@@ -5,7 +5,7 @@
 //! simultáneos con GUID propio (el UUID de cada red) y sin tocar nada más. Exige `ATENEA_WINTUN_DLL`.
 #[cfg(windows)]
 fn main() {
-    use atenea_tunnel::Tun;
+    use atenea_one_tunnel::Tun;
     use std::process::Command;
     assert_eq!(
         std::env::var("GITHUB_ACTIONS").as_deref(),

@@ -11,14 +11,14 @@
 //! del motor. Esa misma carpeta es el `state_dir` de [`crate::start`].
 
 use crate::{MobileConfig, MobileError, SOCKET_NAME, health};
-use atenea_crypto::hex;
-use atenea_enroll::{
+use atenea_one_crypto::hex;
+use atenea_one_enroll::{
     Coordinator, State, code_info, device_create, fetch_relay_ca, insert_coordinator, leave,
     parse_join, register, render, seal_existing, server_of, state_from_status, uuid, write_new,
     write_secret,
 };
-use atenea_identity::anchor_fingerprint;
-use atenea_identity::join_code::JoinCode;
+use atenea_one_identity::anchor_fingerprint;
+use atenea_one_identity::join_code::JoinCode;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
@@ -35,7 +35,8 @@ const SEALED_MARK: &str = ".sealed";
 /// En Android e iOS ninguna operación que toque claves corre sin la clave de almacenamiento del sistema:
 /// sin ella los ficheros quedarían en claro. En el resto (laboratorio, tests) no hay nada que custodiar.
 pub(crate) fn vault_ready() -> Res<()> {
-    if cfg!(any(target_os = "android", target_os = "ios")) && !atenea_crypto::vault::installed() {
+    if cfg!(any(target_os = "android", target_os = "ios")) && !atenea_one_crypto::vault::installed()
+    {
         return fail("el almacén de claves del sistema no está inicializado");
     }
     Ok(())
@@ -49,7 +50,7 @@ pub(crate) fn vault_ready() -> Res<()> {
 pub fn install_storage_key(root: String, key: Vec<u8>) -> Res<()> {
     let root = Path::new(&root);
     refuse_other_key(root, &key)?;
-    atenea_crypto::vault::install(&key).or_else(|e| fail(e.to_string()))?;
+    atenea_one_crypto::vault::install(&key).or_else(|e| fail(e.to_string()))?;
     for meta in read_metas(root) {
         let dir = net_dir(root, &meta.network_id);
         let mark = dir.join(SEALED_MARK);
@@ -83,11 +84,11 @@ fn refuse_other_key(root: &Path, key: &[u8]) -> Res<()> {
             let Ok(blob) = std::fs::read(dir.join(name)) else {
                 continue;
             };
-            if !atenea_crypto::vault::is_sealed(&blob) {
+            if !atenea_one_crypto::vault::is_sealed(&blob) {
                 continue;
             }
             sealed += 1;
-            if atenea_crypto::vault::opens_with(key, name, &blob)
+            if atenea_one_crypto::vault::opens_with(key, name, &blob)
                 .or_else(|e| fail(e.to_string()))?
             {
                 return Ok(());
@@ -117,7 +118,7 @@ fn refuse_plaintext(path: &Path) -> Res<()> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
         Err(e) => return fail(format!("{}: {e}", path.display())),
     }
-    if atenea_crypto::vault::is_sealed(&head) {
+    if atenea_one_crypto::vault::is_sealed(&head) {
         return Ok(());
     }
     fail(format!(
@@ -431,12 +432,12 @@ fn provision(
         false,
     )
     .map_err(before)?;
-    let bundle = atenea_enroll::bundle(dir).map_err(before)?;
-    let params = atenea_enroll::ConfigParams {
+    let bundle = atenea_one_enroll::bundle(dir).map_err(before)?;
+    let params = atenea_one_enroll::ConfigParams {
         dir: dir.to_path_buf(),
         interface: "atenea0".into(),
         listen: std::net::SocketAddr::from(([0, 0, 0, 0], 0)),
-        handshake_cookie_threshold_per_second: atenea_enroll::DEFAULT_COOKIE_THRESHOLD,
+        handshake_cookie_threshold_per_second: atenea_one_enroll::DEFAULT_COOKIE_THRESHOLD,
         state_dir: None,
         config_file: None,
         ipc_socket: None,
@@ -544,7 +545,7 @@ pub fn network_panel_url(root: String, network: String, device_id: Option<String
     let root = Path::new(&root);
     let metas = read_metas(root);
     let meta = resolve(&metas, &network)?;
-    atenea_enroll::panel_url(
+    atenea_one_enroll::panel_url(
         &meta.url,
         &meta.network_id,
         device_id.as_deref().unwrap_or(""),
@@ -566,7 +567,7 @@ pub fn network_service_url(
     let meta = resolve(&metas, &network)?;
     let text = ask(&net_dir(root, &meta.network_id).join(SOCKET_NAME), "status").or_else(fail)?;
     let status: Value = serde_json::from_str(&text).or_else(|e| fail(e.to_string()))?;
-    atenea_enroll::service_url(&status, &device_id, port).or_else(fail)
+    atenea_one_enroll::service_url(&status, &device_id, port).or_else(fail)
 }
 
 /// Sustituye un fichero de configuración de forma duradera: temporal nuevo (0600 en Unix), `sync_all`, renombrar
@@ -616,7 +617,7 @@ pub fn services_publish_set(root: String, network: String, on: bool) -> Res<()> 
             Err(e) if name == "agent.toml" && e.kind() == std::io::ErrorKind::NotFound => continue,
             Err(e) => return fail(format!("{name}: {e}")),
         };
-        if let Some(new) = atenea_enroll::set_publish(&text, on).or_else(fail)? {
+        if let Some(new) = atenea_one_enroll::set_publish(&text, on).or_else(fail)? {
             replace_text(&path, &new)?;
             changed.push((path, text));
         }
@@ -651,14 +652,14 @@ pub fn admin_apply(root: String, network: String, op: String, params: String) ->
     let root = Path::new(&root);
     let metas = read_metas(root);
     let meta = resolve(&metas, &network)?;
-    let params: atenea_enroll::admin::Params =
+    let params: atenea_one_enroll::admin::Params =
         serde_json::from_str(&params).or_else(|_| fail("parámetros no válidos"))?;
-    let target = atenea_enroll::admin::Target {
+    let target = atenea_one_enroll::admin::Target {
         url: meta.url.clone(),
         device_id: meta.device_id.clone(),
         dir: net_dir(root, &meta.network_id),
     };
-    atenea_enroll::admin::apply(&op, &target, &params).or_else(fail)
+    atenea_one_enroll::admin::apply(&op, &target, &params).or_else(fail)
 }
 
 const NOTIFICATIONS_FILE: &str = "notifications.json";
@@ -690,7 +691,7 @@ pub fn notifications_set(root: String, on: bool) -> Res<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use atenea_identity::{generate_seed, signing_key};
+    use atenea_one_identity::{generate_seed, signing_key};
     use std::io::{Read, Write};
     use std::net::TcpListener;
     use std::sync::atomic::{AtomicU32, Ordering};

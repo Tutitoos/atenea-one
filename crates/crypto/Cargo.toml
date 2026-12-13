@@ -1,5 +1,5 @@
 [package]
-name = "atenea-crypto"
+name = "atenea-one-crypto"
 version = "0.1.0"
 publish = false
 edition.workspace = true
@@ -12,7 +12,7 @@ description = "Handshake Noise IK, sesiones, antirreplay y rekey (ADR-001, ADR-0
 workspace = true
 
 [dependencies]
-atenea-protocol.workspace = true
+atenea-one-protocol.workspace = true
 snow = "0.10"
 x25519-dalek = { version = "3", features = ["static_secrets"] }
 getrandom = "0.4"

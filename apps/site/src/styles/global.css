@@ -3,11 +3,11 @@
 @import "@astrojs/starlight-tailwind";
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
-@import "@atenea/ui-tokens/theme.css";
+@import "@atenea-one/ui-tokens/theme.css";
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
 
-/* Paleta, fuentes y superficies viven en `@atenea/ui-tokens` y las comparten el
+/* Paleta, fuentes y superficies viven en `@atenea-one/ui-tokens` y las comparten el
    sitio, el panel y la app. Aquí solo queda lo que lee únicamente la piel de la
    documentación. */
 @theme {

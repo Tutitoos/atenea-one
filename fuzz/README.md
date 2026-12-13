@@ -9,7 +9,7 @@ fuzz/run.sh 60 hex_decode  # un objetivo
 ```
 
 El código de salida es ≠ 0 si algún objetivo encuentra un fallo o si una regresión versionada vuelve a
-romperse. El `target` se cachea en el volumen Docker `atenea-fuzz-target`. El corpus generado
+romperse. El `target` se cachea en el volumen Docker `atenea-one-fuzz-target`. El corpus generado
 (`fuzz/corpus/`) y los fallos (`fuzz/artifacts/`) no se commitean; solo se versionan semillas pequeñas en
 `fuzz/seeds/<objetivo>/` (se copian al corpus al ejecutar) y reproductores mínimos de fallos ya corregidos
 en `fuzz/regressions/<objetivo>/` (procedimiento en `fuzz/regressions/README.md`).
@@ -61,7 +61,7 @@ Cada entrada tiene 25 s de tiempo y el proceso 2 GiB de memoria (`-timeout=25 -r
   y entradas inválidas (truncadas, un carácter alterado, prefijo incorrecto, más de 512 caracteres, solo
   prefijo, vacía, no ASCII). Ejecución corta del objetivo nuevo, sin tocar los demás:
   `fuzz/run.sh 30 join_code_parse` (Docker, sin red; el script copia las semillas y exige la caché de
-  dependencias ya presente). Pasada real de 60 s (2026-10-28, 11,6 M ejecuciones, sin fallos) hecha sin `run.sh`, con `docker run --rm` sobre una copia del repositorio para no tocar la imagen ni los volúmenes `atenea-fuzz*`.
+  dependencias ya presente). Pasada real de 60 s (2026-10-28, 11,6 M ejecuciones, sin fallos) hecha sin `run.sh`, con `docker run --rm` sobre una copia del repositorio para no tocar la imagen ni los volúmenes `atenea-one-fuzz*`.
 
 ## Última ejecución completa
 
@@ -84,7 +84,7 @@ primera vez que se dispare a mano.
 ## Reproducir un fallo
 
 ```sh
-docker run --rm -v "$PWD":/work -v atenea-fuzz-target:/work/fuzz/target atenea-fuzz \
+docker run --rm -v "$PWD":/work -v atenea-one-fuzz-target:/work/fuzz/target atenea-one-fuzz \
   cargo +nightly fuzz run <objetivo> regressions/<objetivo>/<fichero>
 ```
 

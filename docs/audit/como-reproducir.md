@@ -42,17 +42,17 @@ pnpm install --frozen-lockfile
 pnpm -r --if-present run lint
 pnpm -r --if-present run typecheck
 pnpm -r --if-present run test
-pnpm --filter @atenea/web run build
-pnpm --filter @atenea/desktop run build
+pnpm --filter @atenea-one/web run build
+pnpm --filter @atenea-one/desktop run build
 ```
 
-Control plane con PostgreSQL real (CI `check`; requiere Docker o `ATENEA_TEST_DATABASE_URL`, usa contenedor `postgres:17`):
+Control plane con PostgreSQL real (CI `check`; requiere Docker o `ATENEA_ONE_TEST_DATABASE_URL`, usa contenedor `postgres:17`):
 
 ```sh
 apps/control-plane/tests/run.sh
 ```
 
-Estos comandos pueden **descargar dependencias** (cargo/pnpm) la primera vez. Los clientes macOS/Windows en CI usan subconjuntos de paquetes (`atenea-tunnel atenea-agent atenea-cli atenea-testpeer`, más `atenea-windows`); ver [ci.yml](../../.github/workflows/ci.yml).
+Estos comandos pueden **descargar dependencias** (cargo/pnpm) la primera vez. Los clientes macOS/Windows en CI usan subconjuntos de paquetes (`atenea-one-tunnel atenea-agent atenea-cli atenea-one-testpeer`, más `atenea-one-windows`); ver [ci.yml](../../.github/workflows/ci.yml).
 
 ### 2.1 Escritorio Wails v3 (Go): módulo separado
 
@@ -91,9 +91,9 @@ cargo test --workspace --offline --locked
 
 Equivalente normal (con red; deja que cargo resuelva la caché): `cargo build --workspace --locked`.
 
-Nota: `release.md` solo atribuye ese resultado a «los cinco paquetes» (los de release: `atenea-cli atenea-agent atenea-control-plane atenea-coordinator atenea-relay`), no al workspace completo; el test del control plane sin PostgreSQL puede requerir `ATENEA_TEST_DATABASE_URL`. **SIN COMPROBAR** aquí.
+Nota: `release.md` solo atribuye ese resultado a «los cinco paquetes» (los de release: `atenea-cli atenea-agent atenea-control-plane atenea-coordinator atenea-relay`), no al workspace completo; el test del control plane sin PostgreSQL puede requerir `ATENEA_ONE_TEST_DATABASE_URL`. **SIN COMPROBAR** aquí.
 
-Los workflows de release construyen con `cargo build --offline --locked --release -p atenea-cli -p atenea-agent -p atenea-control-plane -p atenea-coordinator -p atenea-relay` y `CARGO_BUILD_JOBS: 2` tras `cargo fetch --locked` ([release.yml](../../.github/workflows/release.yml), VERIFICADO).
+Los workflows de release construyen con `cargo build --offline --locked --release -p atenea-one-cli -p atenea-one-agent -p atenea-one-control-plane -p atenea-one-coordinator -p atenea-one-relay` y `CARGO_BUILD_JOBS: 2` tras `cargo fetch --locked` ([release.yml](../../.github/workflows/release.yml), VERIFICADO).
 
 ## 4. Vectores wire-v2 y relay-v2
 
@@ -101,9 +101,9 @@ Pruebas concretas (existencia VERIFICADA; ejecución wire-v2 informada al final 
 
 | Contrato | Prueba | Normal | macOS sin red |
 | --- | --- | --- | --- |
-| [wire-v2 §7](../protocol/wire-v2.md) vectores 1–4 (MAC1/MAC2/cookie/COOKIE_REPLY) | `independent_vectors_1_to_4` en [`crates/crypto/src/cookie/tests.rs`](../../crates/crypto/src/cookie/tests.rs); constantes en [`vectors.rs`](../../crates/crypto/src/cookie/vectors.rs) | `cargo test -p atenea-crypto --locked independent_vectors_1_to_4` | `CARGO_BUILD_JOBS=2 cargo test -p atenea-crypto --offline --locked independent_vectors_1_to_4` |
-| wire-v2 vector 5 (Noise real y transporte bidireccional) | `independent_real_noise_vector_and_bidirectional_transport` (mismo `tests.rs`) | `cargo test -p atenea-crypto --locked independent_real_noise_vector_and_bidirectional_transport` | `CARGO_BUILD_JOBS=2 cargo test -p atenea-crypto --offline --locked independent_real_noise_vector_and_bidirectional_transport` |
-| [relay-v2 §9](../protocol/relay-v2.md) hex (ALLOC, tramas TCP300, cookie relay) | `published_vectors_match_independent_python` en [`crates/relay-core/src/lib.rs`](../../crates/relay-core/src/lib.rs) (lee la tabla de `relay-v2.md` con `include_str!`) | `cargo test -p atenea-relay-core --locked published_vectors_match_independent_python` | `CARGO_BUILD_JOBS=2 cargo test -p atenea-relay-core --offline --locked published_vectors_match_independent_python` |
+| [wire-v2 §7](../protocol/wire-v2.md) vectores 1–4 (MAC1/MAC2/cookie/COOKIE_REPLY) | `independent_vectors_1_to_4` en [`crates/crypto/src/cookie/tests.rs`](../../crates/crypto/src/cookie/tests.rs); constantes en [`vectors.rs`](../../crates/crypto/src/cookie/vectors.rs) | `cargo test -p atenea-one-crypto --locked independent_vectors_1_to_4` | `CARGO_BUILD_JOBS=2 cargo test -p atenea-one-crypto --offline --locked independent_vectors_1_to_4` |
+| wire-v2 vector 5 (Noise real y transporte bidireccional) | `independent_real_noise_vector_and_bidirectional_transport` (mismo `tests.rs`) | `cargo test -p atenea-one-crypto --locked independent_real_noise_vector_and_bidirectional_transport` | `CARGO_BUILD_JOBS=2 cargo test -p atenea-one-crypto --offline --locked independent_real_noise_vector_and_bidirectional_transport` |
+| [relay-v2 §9](../protocol/relay-v2.md) hex (ALLOC, tramas TCP300, cookie relay) | `published_vectors_match_independent_python` en [`crates/relay-core/src/lib.rs`](../../crates/relay-core/src/lib.rs) (lee la tabla de `relay-v2.md` con `include_str!`) | `cargo test -p atenea-one-relay-core --locked published_vectors_match_independent_python` | `CARGO_BUILD_JOBS=2 cargo test -p atenea-one-relay-core --offline --locked published_vectors_match_independent_python` |
 
 La columna «macOS sin red» exige la caché de cargo ya poblada (ver apartado 3).
 
@@ -131,7 +131,7 @@ no cero. No copia las salidas de la documentación para generarlas.
 **Ejecutado el 2026-10-26, macOS sin red:** wire-v2 **28 salidas hex coinciden**
 y relay-v2 **15 salidas hex coinciden**, sin cambiar las tablas publicadas.
 En la verificación Rust de esta integración, el comando
-`CARGO_BUILD_JOBS=2 cargo test -p atenea-protocol -p atenea-crypto --offline --locked`
+`CARGO_BUILD_JOBS=2 cargo test -p atenea-one-protocol -p atenea-one-crypto --offline --locked`
 aprobó **32 pruebas** (crypto25, protocol7), incluidas
 `independent_vectors_1_to_4` e
 `independent_real_noise_vector_and_bidirectional_transport`: confirman
@@ -151,7 +151,7 @@ fuzz/run.sh 60 hex_decode    # un objetivo
 
 Objetivos en [`fuzz/fuzz_targets/`](../../fuzz/fuzz_targets) (17 ficheros, **VERIFICADO — lectura**): `agent_engine`, `cert_bundle_state_parse`, `config_v2_parse`, `datagram_parse`, `device_config_parse`, `handshake_init`, `hex_decode`, `ip_classify`, **`join_code_parse`**, `relay_parse`, `replay_window`, `session_decrypt`, `signed_config_verify`, `stun_parse`, **`authorization_parse`**, **`proxy_v2_parse`**, **`relay_state`**. Los tres últimos son posteriores a la auditoría de 2026-11-13 (cabecera `Authorization`, PROXY v2 y máquina de estados del relay). `join_code_parse` cubre decodificación del código de unión en identity; es nuevo desde a0f8ac7. El README conserva antecedentes de campañas de 13 objetivos, no resultados del inventario actual.
 
-- Requiere Docker; nightly + `cargo-fuzz` dentro de la imagen `atenea-fuzz`. `run.sh` construye la imagen (el `Dockerfile` hace `FROM rust:1.99-bookworm` y `cargo install cargo-fuzz`: **ese paso necesita red**, INFERIDO) y ejecuta los objetivos con `--network none` y `CARGO_NET_OFFLINE=true`, dependiendo de los volúmenes `atenea-fuzz-target` y `atenea-fuzz-cargo`. El repositorio no documenta cómo se llena `atenea-fuzz-cargo`; sin esa caché el arranque offline falla (INFERIDO de «falla en vez de descargar»).
+- Requiere Docker; nightly + `cargo-fuzz` dentro de la imagen `atenea-one-fuzz`. `run.sh` construye la imagen (el `Dockerfile` hace `FROM rust:1.99-bookworm` y `cargo install cargo-fuzz`: **ese paso necesita red**, INFERIDO) y ejecuta los objetivos con `--network none` y `CARGO_NET_OFFLINE=true`, dependiendo de los volúmenes `atenea-fuzz-target` y `atenea-fuzz-cargo`. El repositorio no documenta cómo se llena `atenea-fuzz-cargo`; sin esa caché el arranque offline falla (INFERIDO de «falla en vez de descargar»).
 - Salida ≠ 0 si falla un objetivo o regresión versionada. Semillas en `fuzz/seeds/`; `fuzz/regressions/` contiene su README, no reproductores versionados. Ejecución de los 14 objetivos anteriores: **SIN COMPROBAR**; los tres nuevos tuvieron una pasada corta el 2026-11-14 sin fallos (`fuzz/README.md`).
 - Reproducir un fallo: comando del README (`cargo +nightly fuzz run <objetivo> regressions/<objetivo>/<fichero>`).
 - Estado: la última ejecución completa informada (90 s × 13, Docker Mac arm64, 0 fallos) es **histórica y anterior al cutover wire-v2/relay-v2**; el propio README dice que no verifica los objetivos/semillas v2 y que no se ejecutó fuzzing en esa integración. Para v2: **SIN COMPROBAR**. No hay campaña de horas/días con corpus persistente (corpus no versionado).
@@ -169,14 +169,14 @@ Todos exigen Docker; casi todos usan `--privileged` (namespaces, nftables, TUN, 
 | Stack producción | `tests/stack/run.sh`; `tests/stack/upgrade.sh`; `tests/stack/drills/run.sh lab\|pilot` | Compose de ocho servicios con OIDC/HAProxy/relays; upgrade N→N+1 y rollback; caídas de componentes y expiración de lease | runner `--privileged` en bridge propio; sin puertos de host |
 | Panel Playwright | `tests/e2e-panel/run.sh` | Flujo del panel con control plane, PostgreSQL, Dex y dos agentes tras NAT | `--privileged` |
 | Empaquetado `.deb` | `tests/packaging/run.sh` | Instalación del `.deb` en Debian con systemd/resolved, servicio, reinicio y retirada | `--privileged --cgroupns=host`, cgroup rw |
-| Infraestructura | `bash tests/infra/run.sh` (imagen `atenea-infra:local` preexistente) | Convergencia de roles Ansible/OpenTofu en un nodo sin red externa | `--privileged --cgroupns=host`, `--network none` |
+| Infraestructura | `bash tests/infra/run.sh` (imagen `atenea-one-infra:local` preexistente) | Convergencia de roles Ansible/OpenTofu en un nodo sin red externa | `--privileged --cgroupns=host`, `--network none` |
 | Backup/restore | `tests/backup/run.sh` | Copia/restauración PostgreSQL (WAL/PITR) y claves cifradas, medición de RTO/RPO | `--privileged` en el laboratorio |
 | Observabilidad | `tests/observability/run.sh` | Métricas, alertas y logs con Prometheus/Loki/Alloy/Grafana | `--privileged` |
 | Carga | `bash tests/load/run.sh tunnel\|handshake\|relay`, `bash tests/load/stack.sh control`, `bash tests/load/soak.sh 0.34` ([rendimiento](../operations/rendimiento-y-presupuestos.md#reproducción-segura)) | Throughput/latencia del túnel, abuso de handshake, capacidad del relay, control plane/coordinator y soak | `--privileged --network none` (datos) |
 | macOS utun | `tests/macos/run.sh` | Servicio/IPC/rutas/DNS en utun con limpieza | solo root en VM macOS de GitHub Actions (el script se niega fuera de ella) |
 | Windows Wintun | `tests/windows/run.ps1` | Instalación ZIP, servicio, desinstalación con `-Purge` sin residuos | exige administrador y `GITHUB_ACTIONS=true` (se niega fuera de la VM desechable) |
 
-Varios necesitan imágenes y volúmenes locales previos (`atenea-lab`, `atenea-lab-target`, `atenea-cargo-registry`, `atenea-panel-lab`, `atenea/*:local`); los scripts usan `--pull never` y no construyen todo. Cómo prepararlos desde cero offline no está resumido en un único paso: ver [stack](../operations/stack-produccion.md), [infraestructura](../operations/infraestructura.md), [carga de control](../operations/carga-control-metodologia.md).
+Varios necesitan imágenes y volúmenes locales previos (`atenea-one-lab`, `atenea-one-lab-target`, `atenea-one-cargo-registry`, `atenea-one-panel-lab`, `atenea-one/*:local`); los scripts usan `--pull never` y no construyen todo. Cómo prepararlos desde cero offline no está resumido en un único paso: ver [stack](../operations/stack-produccion.md), [infraestructura](../operations/infraestructura.md), [carga de control](../operations/carga-control-metodologia.md).
 
 **Evidencia de laboratorio frente a CI** (detalle y estado por caso en [evidencia.md](evidencia.md)):
 
@@ -189,15 +189,15 @@ Varios necesitan imágenes y volúmenes locales previos (`atenea-lab`, `atenea-l
 
 | Ensayo / comando exacto desde la raíz | Prerrequisitos y efectos | Qué demuestra si termina correctamente |
 | --- | --- | --- |
-| `bash tests/network-lab/run-two-networks.sh` ([script](../../tests/network-lab/run-two-networks.sh), [arnés](../../tests/network-lab/two-networks.sh)) | Docker; imágenes locales `atenea-lab`, `postgres:17`, Dex `v2.41.1`; volúmenes `atenea-lab-target` y `atenea-cargo-registry` poblados. Runner `--privileged`, PostgreSQL y Dex reales. No reconstruye ni retaguea `atenea-lab`. | CLI multirred con identidades/estado separados, unión/servicio/conflicto/salida; incluye rol servidor y `/server/info`. El registro de cambios informa 127/127 en una ejecución anterior; no se certifica ese resultado para HEAD. |
-| `bash tests/network-lab/run-e2e.sh` ([script](../../tests/network-lab/run-e2e.sh), [arnés](../../tests/network-lab/e2e-cp.sh)) | Mismas imágenes/cachés, Docker y runner `--privileged`; `CARGO_NET_OFFLINE=true`. Tampoco reconstruye `atenea-lab`. | Control plane/PostgreSQL/Dex reales y agentes TUN; políticas TCP/UDP, aislamiento de dispositivo nuevo y comportamiento de la regla inversa. Esta no equivale a firewall de seguimiento de conexiones: el arnés comprueba también tráfico inverso no limitado por puerto. |
+| `bash tests/network-lab/run-two-networks.sh` ([script](../../tests/network-lab/run-two-networks.sh), [arnés](../../tests/network-lab/two-networks.sh)) | Docker; imágenes locales `atenea-one-lab`, `postgres:17`, Dex `v2.41.1`; volúmenes `atenea-one-lab-target` y `atenea-one-cargo-registry` poblados. Runner `--privileged`, PostgreSQL y Dex reales. No reconstruye ni retaguea `atenea-one-lab`. | CLI multirred con identidades/estado separados, unión/servicio/conflicto/salida; incluye rol servidor y `/server/info`. El registro de cambios informa 127/127 en una ejecución anterior; no se certifica ese resultado para HEAD. |
+| `bash tests/network-lab/run-e2e.sh` ([script](../../tests/network-lab/run-e2e.sh), [arnés](../../tests/network-lab/e2e-cp.sh)) | Mismas imágenes/cachés, Docker y runner `--privileged`; `CARGO_NET_OFFLINE=true`. Tampoco reconstruye `atenea-one-lab`. | Control plane/PostgreSQL/Dex reales y agentes TUN; políticas TCP/UDP, aislamiento de dispositivo nuevo y comportamiento de la regla inversa. Esta no equivale a firewall de seguimiento de conexiones: el arnés comprueba también tráfico inverso no limitado por puerto. |
 | `bash tests/network-lab/run-e2e.sh issuer-renewal.sh` ([script](../../tests/network-lab/issuer-renewal.sh), [runbook](../operations/renovacion-certificado-emisor.md)) | Los mismos que el E2E anterior. Genera una **raíz y un emisor desechables**: no usa ninguna clave real. | Renovación del certificado de emisor (serial 1 a 2, 30 a 90 días) con un agente real sin caída de lease; rechazo de certificados de otra red, raíz o emisor; el serial **menor**: el control plane de `main` lo rechaza con `409 serial_rollback`, y si llegara por otra vía (restauración de copia) el agente lo rechaza (`issuer_rollback`) y pierde el lease hasta que se sube el mayor; y renovación (serial 3) con el agente **apagado** más tiempo que la validez de la configuración, tras la cual recupera el lease solo. 35 comprobaciones el 2026-11-02 en una ejecución del operador; no se certifica para HEAD. |
-| `bash tests/stack/rollback-0010.sh`, `bash tests/stack/rollback-0012.sh`, `bash tests/stack/rollback-0013.sh`, `bash tests/stack/rollback-0014.sh` y `bash tests/stack/rollback-0018.sh` ([0010](../../tests/stack/rollback-0010.sh), [0012](../../tests/stack/rollback-0012.sh), [0013](../../tests/stack/rollback-0013.sh), [0014](../../tests/stack/rollback-0014.sh), [0018](../../tests/stack/rollback-0018.sh)) | Git con los tags de N y N+1 (`v0.1.16` y `v0.1.22` en el de 0010; `v0.1.31` y `v0.1.32` en el de 0012; `v0.1.32` y `v0.1.33` en el de 0013; `v0.1.33` y `v0.1.34` en el de 0014, con `ATENEA_NEXT_REF` para otra revisión), Docker con PostgreSQL 17 por digest fijado, cargo, Python 3 y un `openssl` con Ed25519. Compilan N y N+1 en el anfitrión (perfil dev, un solo `CARGO_TARGET_DIR`) y crean/retiran worktrees temporales; no necesitan imágenes de laboratorio. | Arranque normal de N sobre el esquema ampliado con datos nuevos, integridad de historial y filas, operaciones HTTP y negativo de `N --migrate` sin cambiar la base, sin down migration. 2026-11-16: 52/52 (0010) y 54/54 (0012), locales, no repetidos aquí. 2026-11-17: 69/69 (0013), que además ejercita la administración delegada con peticiones firmadas reales. 2026-11-18: 68/68 (0014; con N+1 = `main` en `e296365` y de nuevo con el tag `v0.1.34`), con concesiones delegadas reales y el comportamiento del binario anterior. Los equivalentes de 0008 (58/58) y 0009 (68/68) se retiraron: véase [v0.1.6](../operations/v0.1.6.md) y [v0.1.12](../operations/v0.1.12.md). |
-| `bash tests/e2e-panel/run.sh` ([script](../../tests/e2e-panel/run.sh)) | Docker, pnpm/Node; ejecuta `pnpm install --frozen-lockfile`, build web y **reconstruye** `atenea-lab`/`atenea-panel-lab` (puede necesitar red). PostgreSQL 17/Dex y cachés Cargo/pnpm; runner `--privileged`. Escribe `apps/web/test-results`. | Chromium/Playwright contra panel real, OIDC, CP y dos agentes tras NAT; flujos administrativos bloques A/B. [Informe](../operations/v0.1.6.md): 3/3 anterior, no repetido aquí. |
+| `bash tests/stack/rollback-0010.sh`, `bash tests/stack/rollback-0012.sh`, `bash tests/stack/rollback-0013.sh`, `bash tests/stack/rollback-0014.sh` y `bash tests/stack/rollback-0018.sh` ([0010](../../tests/stack/rollback-0010.sh), [0012](../../tests/stack/rollback-0012.sh), [0013](../../tests/stack/rollback-0013.sh), [0014](../../tests/stack/rollback-0014.sh), [0018](../../tests/stack/rollback-0018.sh)) | Git con los tags de N y N+1 (`v0.1.16` y `v0.1.22` en el de 0010; `v0.1.31` y `v0.1.32` en el de 0012; `v0.1.32` y `v0.1.33` en el de 0013; `v0.1.33` y `v0.1.34` en el de 0014, con `ATENEA_ONE_NEXT_REF` para otra revisión), Docker con PostgreSQL 17 por digest fijado, cargo, Python 3 y un `openssl` con Ed25519. Compilan N y N+1 en el anfitrión (perfil dev, un solo `CARGO_TARGET_DIR`) y crean/retiran worktrees temporales; no necesitan imágenes de laboratorio. | Arranque normal de N sobre el esquema ampliado con datos nuevos, integridad de historial y filas, operaciones HTTP y negativo de `N --migrate` sin cambiar la base, sin down migration. 2026-11-16: 52/52 (0010) y 54/54 (0012), locales, no repetidos aquí. 2026-11-17: 69/69 (0013), que además ejercita la administración delegada con peticiones firmadas reales. 2026-11-18: 68/68 (0014; con N+1 = `main` en `e296365` y de nuevo con el tag `v0.1.34`), con concesiones delegadas reales y el comportamiento del binario anterior. Los equivalentes de 0008 (58/58) y 0009 (68/68) se retiraron: véase [v0.1.6](../operations/v0.1.6.md) y [v0.1.12](../operations/v0.1.12.md). |
+| `bash tests/e2e-panel/run.sh` ([script](../../tests/e2e-panel/run.sh)) | Docker, pnpm/Node; ejecuta `pnpm install --frozen-lockfile`, build web y **reconstruye** `atenea-one-lab`/`atenea-one-panel-lab` (puede necesitar red). PostgreSQL 17/Dex y cachés Cargo/pnpm; runner `--privileged`. Escribe `apps/web/test-results`. | Chromium/Playwright contra panel real, OIDC, CP y dos agentes tras NAT; flujos administrativos bloques A/B. [Informe](../operations/v0.1.6.md): 3/3 anterior, no repetido aquí. |
 
 ### 6.2 Infraestructura: N → fallo tras 0008 → rescue → N+1
 
-Fuentes **VERIFICADO — lectura**: [`rehearsal-images.sh`](../../tests/infra/rehearsal-images.sh), [`run.sh`](../../tests/infra/run.sh), [`in-container.sh`](../../tests/infra/in-container.sh). Se necesita Docker con **cgroup v2**, systemd/Docker anidado, imagen de herramientas `atenea-infra:local`, imágenes base locales de los tres servicios, `atenea/tools:local`, `postgres:17`, `atenea-infra-pin/haproxy:pinned`, `atenea-infra-pin/caddy:pinned`, Dex `v2.41.1`, `atenea-lab` y cachés Cargo del laboratorio ya pobladas. El preparador usa `/private/tmp`: esa ruta debe existir y poder montarse en Docker (implementación orientada al anfitrión macOS). No descarga bases; compila binarios release offline y crea etiquetas de ensayo.
+Fuentes **VERIFICADO — lectura**: [`rehearsal-images.sh`](../../tests/infra/rehearsal-images.sh), [`run.sh`](../../tests/infra/run.sh), [`in-container.sh`](../../tests/infra/in-container.sh). Se necesita Docker con **cgroup v2**, systemd/Docker anidado, imagen de herramientas `atenea-one-infra:local`, imágenes base locales de los tres servicios, `atenea-one/tools:local`, `postgres:17`, `atenea-one-infra-pin/haproxy:pinned`, `atenea-one-infra-pin/caddy:pinned`, Dex `v2.41.1`, `atenea-one-lab` y cachés Cargo del laboratorio ya pobladas. El preparador usa `/private/tmp`: esa ruta debe existir y poder montarse en Docker (implementación orientada al anfitrión macOS). No descarga bases; compila binarios release offline y crea etiquetas de ensayo.
 
 Ejemplo **INFERIDO** de composición de las interfaces reales: prepare primero un worktree de N (aquí v0.1.5) y use el árbol actual como N+1:
 
@@ -205,12 +205,12 @@ Ejemplo **INFERIDO** de composición de las interfaces reales: prepare primero u
 git worktree add --detach /tmp/atenea-audit-n v0.1.5
 bash tests/infra/rehearsal-images.sh /tmp/atenea-audit-n audit-n
 bash tests/infra/rehearsal-images.sh . audit-next
-INFRA_CONTROL_PLANE_IMAGE=atenea-rehearsal/control-plane:audit-n \
-INFRA_COORDINATOR_IMAGE=atenea-rehearsal/coordinator:audit-n \
-INFRA_RELAY_IMAGE=atenea-rehearsal/relay:audit-n \
-INFRA_NEXT_CONTROL_PLANE_IMAGE=atenea-rehearsal/control-plane:audit-next \
-INFRA_NEXT_COORDINATOR_IMAGE=atenea-rehearsal/coordinator:audit-next \
-INFRA_NEXT_RELAY_IMAGE=atenea-rehearsal/relay:audit-next \
+INFRA_CONTROL_PLANE_IMAGE=atenea-one-rehearsal/control-plane:audit-n \
+INFRA_COORDINATOR_IMAGE=atenea-one-rehearsal/coordinator:audit-n \
+INFRA_RELAY_IMAGE=atenea-one-rehearsal/relay:audit-n \
+INFRA_NEXT_CONTROL_PLANE_IMAGE=atenea-one-rehearsal/control-plane:audit-next \
+INFRA_NEXT_COORDINATOR_IMAGE=atenea-one-rehearsal/coordinator:audit-next \
+INFRA_NEXT_RELAY_IMAGE=atenea-one-rehearsal/relay:audit-next \
 INFRA_N_COMMIT="$(git rev-parse v0.1.5)" \
 INFRA_NEXT_COMMIT="$(git rev-parse HEAD)" \
 bash tests/infra/run.sh
@@ -246,9 +246,9 @@ Internamente (VERIFICADO en [`tests/release/run.sh`](../../tests/release/run.sh)
 Verificación **exacta** de un release con clave aportada ([release.md](../operations/release.md#firmar-y-verificar-con-clave-aportada)):
 
 ```sh
-export ATENEA_BUILD_COMMIT=$(git rev-parse HEAD)
+export ATENEA_ONE_BUILD_COMMIT=$(git rev-parse HEAD)
 export SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)
-bash scripts/release/verify.sh dist /ruta/confiable/release.pub "$ATENEA_BUILD_COMMIT" 0.1.5
+bash scripts/release/verify.sh dist /ruta/confiable/release.pub "$ATENEA_ONE_BUILD_COMMIT" 0.1.5
 ```
 
 (`0.1.5` es la versión actual de `apps/cli/Cargo.toml`; el auditor debe ajustar commit/versión al artefacto concreto, no al HEAD arbitrario.) Aporte la clave pública **obtenida por un canal independiente**, commit y versión esperados. El verificador recibe exactamente cuatro argumentos; comprueba firma/manifiesto, no confianza en el origen de la clave. La documentación de [release](../operations/release.md) y la historia registran publicaciones v0.1.0–v0.1.5; ya no se afirma ausencia de releases. **SIN COMPROBAR aquí:** descarga de artefactos publicados, firmas de esas publicaciones, `gh attestation verify` y correspondencia con el piloto. Firma de manifiesto Ed25519 no equivale a firma nativa ni notarización de `.pkg`/ZIP.

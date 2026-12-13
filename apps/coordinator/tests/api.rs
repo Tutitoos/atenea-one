@@ -1,8 +1,8 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
 #![allow(clippy::unwrap_used, clippy::print_stdout, clippy::print_stderr)] // soporte de pruebas
-use atenea_coordinator::{Coordinator, config::Config, router};
-use atenea_identity::{api_auth::sign_request, *};
+use atenea_one_coordinator::{Coordinator, config::Config, router};
+use atenea_one_identity::{api_auth::sign_request, *};
 use axum::{
     Router,
     body::Body,
@@ -136,7 +136,7 @@ fn announcement(id: u8, peers: &[u8], root: u8, network: u8, end: u64, candidate
             .collect(),
         rules: vec![],
         advertised: vec![],
-        dns: atenea_identity::DnsConfig::default(),
+        dns: atenea_one_identity::DnsConfig::default(),
     };
     json!({"config":STANDARD.encode(issue_config(&issuer,&cert,&cfg).unwrap()),"candidates":[candidate,"127.0.0.1:3",candidate]})
 }
@@ -880,11 +880,11 @@ fn checked_token(
     src: u8,
     dst: u8,
     now: u64,
-) -> atenea_relay_core::RelayToken {
+) -> atenea_one_relay_core::RelayToken {
     assert_eq!(value["relay_id"], hex::encode([relay; 16]));
     let bytes = STANDARD.decode(value["token"].as_str().unwrap()).unwrap();
     assert_eq!(bytes.len(), 189);
-    let token = atenea_relay_core::RelayToken::parse(&bytes).unwrap();
+    let token = atenea_one_relay_core::RelayToken::parse(&bytes).unwrap();
     token
         .verify(&[signing_key([90; 32]).verifying_key().to_bytes()], now)
         .unwrap();
@@ -1151,7 +1151,7 @@ fn relay_config_validation_key_permissions_and_print_command() {
     let valid = json!({"relay_id":hex::encode([1; 16]),"name":"lab","udp":"host:443"});
     let mut missing_id = valid.clone();
     missing_id.as_object_mut().unwrap().remove("relay_id");
-    assert!(serde_json::from_value::<atenea_coordinator::config::Relay>(missing_id).is_err());
+    assert!(serde_json::from_value::<atenea_one_coordinator::config::Relay>(missing_id).is_err());
     for id in [
         "",
         "1",
@@ -1164,7 +1164,7 @@ fn relay_config_validation_key_permissions_and_print_command() {
         let mut relay = valid.clone();
         relay["relay_id"] = json!(id);
         assert!(
-            serde_json::from_value::<Vec<atenea_coordinator::config::Relay>>(json!([relay]))
+            serde_json::from_value::<Vec<atenea_one_coordinator::config::Relay>>(json!([relay]))
                 .is_err()
         );
     }
@@ -1277,7 +1277,7 @@ fn anchors_lab(port: u16, secret: &str) -> (Lab, std::path::PathBuf) {
     std::fs::write(&file, secret).unwrap();
     std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600)).unwrap();
     let config = Config {
-        anchors_source: Some(atenea_coordinator::config::AnchorsSource {
+        anchors_source: Some(atenea_one_coordinator::config::AnchorsSource {
             url: format!("http://127.0.0.1:{port}/internal/v1/root-anchors"),
             secret_file: file,
             interval_secs: 60,
@@ -1440,7 +1440,7 @@ async fn anchors_source_config_is_validated_and_off_by_default() {
     let check = |url: &str, interval: u64, file: &std::path::Path| {
         Config {
             anchors: vec![root_hex(1)],
-            anchors_source: Some(atenea_coordinator::config::AnchorsSource {
+            anchors_source: Some(atenea_one_coordinator::config::AnchorsSource {
                 url: url.into(),
                 secret_file: file.to_path_buf(),
                 interval_secs: interval,

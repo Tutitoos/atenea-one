@@ -8,7 +8,7 @@
 //! Diseño de la entrada: 57 bytes de control (serie, validez del certificado, versiones y reloj del
 //! estado, `now`, banderas) + cuerpo crudo. Las claves son fijas y públicas: solo para fuzzing.
 #![no_main]
-use atenea_identity::{AgentState, IssuerCert, LocalKeys, SigningKey, signing_key, verify_config};
+use atenea_one_identity::{AgentState, IssuerCert, LocalKeys, SigningKey, signing_key, verify_config};
 use ed25519_dalek::Signer;
 use libfuzzer_sys::fuzz_target;
 
@@ -60,7 +60,7 @@ fuzz_target!(|data: &[u8]| {
     let now = u64_at(data, 48);
     let local = LocalKeys { noise_pub: [6; 32], identity_pub: identity };
     // Los pasos previos a la firma (tamaños, cabecera y versión) reciben los bytes crudos, no la envoltura válida.
-    let _ = atenea_identity::claimed_network(data);
+    let _ = atenea_one_identity::claimed_network(data);
     let _ = verify_config(data, &local, &state, now);
 
     let signed = file(&issuer, &cert, &data[CONTROL..]);

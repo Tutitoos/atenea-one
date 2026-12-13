@@ -6,7 +6,7 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-description = "Puente UniFFI entre las apps móviles de Atenea One y el motor atenea-core"
+description = "Puente UniFFI entre las apps móviles de Atenea One y el motor atenea-one-core"
 
 # `[lints] workspace = true` no sirve aquí: UniFFI genera código `unsafe` (FFI) y el workspace prohíbe `unsafe_code`.
 # Todo el código escrito a mano es seguro (ADR-035). Por eso solo se repiten las reglas de clippy de
@@ -25,10 +25,10 @@ panic = "deny"
 crate-type = ["lib", "cdylib", "staticlib"]
 
 [dependencies]
-atenea-core.workspace = true
-atenea-crypto.workspace = true
-atenea-enroll.workspace = true
-atenea-identity.workspace = true
+atenea-one-core.workspace = true
+atenea-one-crypto.workspace = true
+atenea-one-enroll.workspace = true
+atenea-one-identity.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true

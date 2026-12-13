@@ -2,8 +2,8 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
 
-use atenea_control_plane::{AppState, config::Config, connectivity::Connectivity, router};
-use atenea_identity::{DeviceBundle, SigningKey, generate_seed, signing_key};
+use atenea_one_control_plane::{AppState, config::Config, connectivity::Connectivity, router};
+use atenea_one_identity::{DeviceBundle, SigningKey, generate_seed, signing_key};
 use axum::{
     Router,
     body::{Body, to_bytes},
@@ -54,7 +54,7 @@ impl TestApp {
         Self::build(
             config,
             None,
-            Some(atenea_control_plane::managed::Wrap::new(&key)),
+            Some(atenea_one_control_plane::managed::Wrap::new(&key)),
         )
         .await
     }
@@ -62,11 +62,11 @@ impl TestApp {
     async fn build(
         config: Config,
         connectivity: Option<Connectivity>,
-        wrap: Option<atenea_control_plane::managed::Wrap>,
+        wrap: Option<atenea_one_control_plane::managed::Wrap>,
     ) -> Option<Self> {
-        let Ok(url) = std::env::var("ATENEA_TEST_DATABASE_URL") else {
+        let Ok(url) = std::env::var("ATENEA_ONE_TEST_DATABASE_URL") else {
             eprintln!(
-                "OMITIDA integración PostgreSQL: falta ATENEA_TEST_DATABASE_URL; ejecute apps/control-plane/tests/run.sh para exigir una base real."
+                "OMITIDA integración PostgreSQL: falta ATENEA_ONE_TEST_DATABASE_URL; ejecute apps/control-plane/tests/run.sh para exigir una base real."
             );
             return None;
         };
@@ -82,7 +82,7 @@ impl TestApp {
         let pool = PgPool::connect_with(options.database(&database))
             .await
             .unwrap();
-        atenea_control_plane::db::migrate(&pool, None)
+        atenea_one_control_plane::db::migrate(&pool, None)
             .await
             .unwrap();
         let issuer = signing_key(generate_seed());
@@ -113,7 +113,7 @@ impl TestApp {
     pub async fn user(&self) -> Session {
         let user = Uuid::new_v4();
         let token = Uuid::new_v4().to_string();
-        let csrf = atenea_control_plane::auth::csrf_for(&token);
+        let csrf = atenea_one_control_plane::auth::csrf_for(&token);
         sqlx::query("INSERT INTO users (id,oidc_issuer,oidc_subject,email,display_name) VALUES ($1,'https://oidc.example.test',$2,'test@example.test','Prueba')")
             .bind(user).bind(user.to_string()).execute(&self.pool).await.unwrap();
         sqlx::query("INSERT INTO sessions (id,user_id,created_at,expires_at,last_seen_at) VALUES ($1,$2,now(),now()+interval '8 hours',now())")
@@ -238,7 +238,7 @@ impl TestApp {
     }
 
     pub async fn config(&self, device: &Device, ts: u64, nonce: [u8; 16]) -> Reply {
-        let header = atenea_identity::api_auth::sign_request(
+        let header = atenea_one_identity::api_auth::sign_request(
             &device.key,
             *device.id.as_bytes(),
             "GET",
@@ -258,7 +258,7 @@ impl TestApp {
     }
 
     pub async fn certificate(&self, session: &Session, net: Uuid, root: &SigningKey) {
-        let cert = atenea_identity::IssuerCert::issue(
+        let cert = atenea_one_identity::IssuerCert::issue(
             root,
             *net.as_bytes(),
             1,
@@ -334,7 +334,7 @@ pub async fn connection(pool: &PgPool) -> PgConnection {
 /// Informe firmado para `path`; la consulta forma parte de la firma, como en el agente.
 pub async fn report_at(t: &TestApp, device: &Device, path: &str, value: Value) -> Reply {
     let body = serde_json::to_vec(&value).unwrap();
-    let auth = atenea_identity::api_auth::sign_request(
+    let auth = atenea_one_identity::api_auth::sign_request(
         &device.key,
         *device.id.as_bytes(),
         "POST",

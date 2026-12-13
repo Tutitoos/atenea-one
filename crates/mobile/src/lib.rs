@@ -6,7 +6,7 @@
 //! [`start`]. El motor corre en un hilo propio con su runtime de Tokio; la app solo lee estado
 //! con [`Session::status`] y [`Session::network_state`], y aplica la red que el motor pide.
 
-use atenea_core::{CHANNEL_DEPTH, MobileNetwork, NetworkState, TunDevice, run};
+use atenea_one_core::{CHANNEL_DEPTH, MobileNetwork, NetworkState, TunDevice, run};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -345,11 +345,12 @@ fn toml_string(path: &Path) -> String {
     format!("\"{s}\"")
 }
 
-fn parse_prefix(text: &str) -> Option<atenea_identity::Prefix> {
+fn parse_prefix(text: &str) -> Option<atenea_one_identity::Prefix> {
     let (addr, len) = text.split_once('/')?;
     let addr: std::net::IpAddr = addr.parse().ok()?;
     let len: u8 = len.parse().ok()?;
-    (len <= if addr.is_ipv4() { 32 } else { 128 }).then_some(atenea_identity::Prefix { addr, len })
+    (len <= if addr.is_ipv4() { 32 } else { 128 })
+        .then_some(atenea_one_identity::Prefix { addr, len })
 }
 
 #[uniffi::export]

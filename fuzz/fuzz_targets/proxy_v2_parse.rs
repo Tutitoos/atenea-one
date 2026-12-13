@@ -6,7 +6,7 @@
 //! 36 (sin TLV, LOCAL ni UNSPEC); la IP devuelta es la del cuerpo y se consumen exactamente 16 + longitud bytes.
 //! Un rechazo por origen no loopback no lee nada.
 #![no_main]
-use atenea_relay::proxy_v2;
+use atenea_one_relay::proxy_v2;
 use libfuzzer_sys::fuzz_target;
 use std::{
     future::Future,

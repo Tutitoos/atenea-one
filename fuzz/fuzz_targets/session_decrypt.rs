@@ -3,8 +3,8 @@
 //! Datagrama DATA v2 arbitrario contra sesión establecida; antirreplay sin cambios.
 //! Nunca pánico; un fallo no avanza la ventana (un paquete válido posterior sigue aceptándose).
 #![no_main]
-use atenea_crypto::{Error, Session, StaticKeypair, initiate, read_init};
-use atenea_protocol::{Packet, parse};
+use atenea_one_crypto::{Error, Session, StaticKeypair, initiate, read_init};
+use atenea_one_protocol::{Packet, parse};
 use libfuzzer_sys::fuzz_target;
 use std::time::Instant;
 

@@ -3,8 +3,8 @@
 #![allow(clippy::unwrap_used, clippy::print_stdout, clippy::print_stderr)] // soporte de pruebas
 //! ADR-028 fase 2b: miembros por red, invitaciones por enlace y cuotas de las organizaciones personales.
 mod common;
-use atenea_control_plane::{accounts, config::Config};
-use atenea_identity::{generate_seed, signing_key};
+use atenea_one_control_plane::{accounts, config::Config};
+use atenea_one_identity::{generate_seed, signing_key};
 use axum::http::StatusCode;
 use common::{Device, Reply, Session, TestApp};
 use serde_json::json;

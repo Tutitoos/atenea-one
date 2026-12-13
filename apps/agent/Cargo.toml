@@ -1,5 +1,5 @@
 [package]
-name = "atenea-agent"
+name = "atenea-one-agent"
 version = "0.1.45"
 publish = false
 edition.workspace = true
@@ -11,9 +11,10 @@ description = "Agente VPN de Atenea One: propietario de la TUN y de las claves d
 [lints]
 workspace = true
 
+# El binario instalado conserva su nombre hasta la fase 4 del cambio renombrar-a-atenea-one.
 [[bin]]
 name = "atenea-agent"
 path = "src/main.rs"
 
 [dependencies]
-atenea-core.workspace = true
+atenea-one-core.workspace = true

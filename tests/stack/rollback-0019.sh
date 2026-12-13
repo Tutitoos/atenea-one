@@ -8,7 +8,7 @@
 # migración, y al volver a subir se conecta con los aprobados después con el ajuste activo) y no entiende `?config_v3` ni
 # el campo `config_v3` (los ignora sin romper la petición).
 #
-# N es el tag v0.1.35 y N+1 el tag v0.1.36 (la primera versión con la 0019); `ATENEA_NEXT_REF` admite cualquier revisión.
+# N es el tag v0.1.35 y N+1 el tag v0.1.36 (la primera versión con la 0019); `ATENEA_ONE_NEXT_REF` admite cualquier revisión.
 # Como rollback-0018.sh, compila los dos control plane en el anfitrión y usa solo PostgreSQL 17 en Docker, con datos
 # sintéticos y los binarios reales. Requiere docker, cargo, python3 y un openssl con Ed25519.
 set -euo pipefail
@@ -17,13 +17,13 @@ cd "$ROOT"
 umask 077
 START=$SECONDS
 RUN="atenea-rollback-0019-$$"
-PREVIOUS_TAG=${ATENEA_PREVIOUS_TAG:-v0.1.35}
-NEXT_REF=${ATENEA_NEXT_REF:-v0.1.36}
+PREVIOUS_TAG=${ATENEA_ONE_PREVIOUS_TAG:-v0.1.35}
+NEXT_REF=${ATENEA_ONE_NEXT_REF:-v0.1.36}
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/atenea-rollback-0019.XXXXXX")
 TMP=$(cd "$TMP" && pwd -P)
 PG=$RUN-pg
-PORT=${ATENEA_ROLLBACK_PG_PORT:-54178}
-CP_PORT=${ATENEA_ROLLBACK_CP_PORT:-54179}
+PORT=${ATENEA_ONE_ROLLBACK_PG_PORT:-54178}
+CP_PORT=${ATENEA_ONE_ROLLBACK_CP_PORT:-54179}
 TARGET=${CARGO_TARGET_DIR:-$ROOT/target}
 POSTGRES_IMAGE=postgres:17@sha256:b8faeff7712663c2773a190181e1246e37e364b887611c04658c28b44e2408fe
 CP_PID=
@@ -94,7 +94,7 @@ sql() { docker exec -i "$PG" psql -X -U postgres -d atenea -v ON_ERROR_STOP=1 -A
 cp_vars=(ATENEA_CP_ISSUER_KEY_FILE="$TMP/issuer.key" ATENEA_CP_LISTEN="127.0.0.1:$CP_PORT"
   ATENEA_CP_PUBLIC_URL=https://control.example.invalid ATENEA_CP_APPLICATION_ROLE=atenea_app
   ATENEA_CP_ROOT_WRAP_KEY_FILE="$TMP/wrap.key" ATENEA_CP_REGISTRATION_OPEN=true
-  RUST_LOG=atenea_control_plane=info)
+  RUST_LOG=atenea_one_control_plane=info)
 migrate() { env "${cp_vars[@]}" ATENEA_CP_DATABASE_URL="postgres://postgres:$PG_PASSWORD@127.0.0.1:$PORT/atenea" "$1" --migrate; }
 # `env` ejecuta el binario con exec: $! es su PID y stop lo termina de verdad (un puerto ocupado por un N antiguo falsearía la prueba).
 start() {

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Cliente de relay del agente (docs/protocol/relay-v2.md §6).
 
-use atenea_identity::{DeviceId, SigningKey};
-use atenea_relay_core as wire;
+use atenea_one_identity::{DeviceId, SigningKey};
+use atenea_one_relay_core as wire;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, HashMap},
@@ -49,13 +49,13 @@ mod relay_id_hex {
     use serde::{Deserialize, Deserializer, Serializer};
 
     pub fn serialize<S: Serializer>(id: &[u8; 16], s: S) -> Result<S::Ok, S::Error> {
-        s.serialize_str(&atenea_crypto::hex::encode(id))
+        s.serialize_str(&atenea_one_crypto::hex::encode(id))
     }
 
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<[u8; 16], D::Error> {
         let text = String::deserialize(d)?;
-        let id = atenea_crypto::hex::decode::<16>(&text)
-            .filter(|id| *id != [0; 16] && atenea_crypto::hex::encode(id) == text)
+        let id = atenea_one_crypto::hex::decode::<16>(&text)
+            .filter(|id| *id != [0; 16] && atenea_one_crypto::hex::encode(id) == text)
             .ok_or_else(|| serde::de::Error::custom("relay_id inválido"))?;
         Ok(id)
     }
@@ -367,7 +367,7 @@ impl RelayClient {
         let (grants_tx, grants_rx) = watch::channel(grants);
         let (out, rx) = mpsc::channel(QUEUE);
         let status = Arc::new(Mutex::new(AllocationStatus {
-            peer: atenea_crypto::hex::encode(&peer),
+            peer: atenea_one_crypto::hex::encode(&peer),
             transport: RelayKind::Udp,
             relay: String::new(),
             relay_id: String::new(),
@@ -424,10 +424,10 @@ impl RelayClient {
             Some("oversized")
         } else if s.state != "ready"
             || s.transport != kind
-            || s.relay_id != atenea_crypto::hex::encode(&relay_id)
+            || s.relay_id != atenea_one_crypto::hex::encode(&relay_id)
         {
             Some("not_ready")
-        } else if atenea_protocol::parse(&datagram).is_err() {
+        } else if atenea_one_protocol::parse(&datagram).is_err() {
             Some("invalid_datagram")
         } else if entry.out.try_send((relay_id, kind, datagram)).is_err() {
             Some("queue_full")
@@ -823,7 +823,7 @@ impl Worker {
             {
                 let mut status = self.status.lock().unwrap_or_else(PoisonError::into_inner);
                 status.relay = endpoint.name.clone();
-                status.relay_id = atenea_crypto::hex::encode(&self.relay_id);
+                status.relay_id = atenea_one_crypto::hex::encode(&self.relay_id);
                 status.state = "connecting".into();
             }
             if let Some(addr) = &endpoint.udp {
@@ -1191,9 +1191,9 @@ mod tests {
     }
 
     fn datagram_bytes() -> Vec<u8> {
-        let mut bytes = vec![0; atenea_protocol::DATA_OVERHEAD];
-        bytes[0] = atenea_protocol::VERSION;
-        bytes[1] = atenea_protocol::TYPE_DATA;
+        let mut bytes = vec![0; atenea_one_protocol::DATA_OVERHEAD];
+        bytes[0] = atenea_one_protocol::VERSION;
+        bytes[1] = atenea_one_protocol::TYPE_DATA;
         bytes
     }
 

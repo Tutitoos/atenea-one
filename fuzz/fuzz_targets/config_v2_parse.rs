@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Configuración v2 y dominios DNS: parseo estricto y representación única.
 #![no_main]
-use atenea_identity::{DeviceConfig, valid_domain};
+use atenea_one_identity::{DeviceConfig, valid_domain};
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {

@@ -97,7 +97,7 @@ mod tests {
         probe("http", &address.to_string()).unwrap();
         server.join().unwrap();
         let path =
-            std::env::temp_dir().join(format!("atenea-healthcheck-{}.sock", std::process::id()));
+            std::env::temp_dir().join(format!("atenea-one-healthcheck-{}.sock", std::process::id()));
         let unix_listener = std::os::unix::net::UnixListener::bind(&path).unwrap();
         probe("unix", path.to_str().unwrap()).unwrap();
         assert!(probe("unknown", "unused").is_err());

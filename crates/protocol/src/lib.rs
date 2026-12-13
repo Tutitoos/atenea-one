@@ -185,7 +185,7 @@ pub fn encode_resp(
     Ok(v)
 }
 
-/// Construye la respuesta de cookie; el cifrado pertenece a `atenea-crypto`.
+/// Construye la respuesta de cookie; el cifrado pertenece a `atenea-one-crypto`.
 pub fn encode_cookie_reply(
     receiver_index: u32,
     nonce: &[u8; 24],

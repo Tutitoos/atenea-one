@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import { afterEach, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { api, ApiError } from '@atenea/api-client';
+import { api, ApiError } from '@atenea-one/api-client';
 import { Devices } from './devices';
 import { device } from './device.fixture';
 import { choose } from './test-setup';

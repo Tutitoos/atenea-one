@@ -90,8 +90,8 @@ visto la interfaz pintada ni se ha ejecutado el diálogo de privilegios real**.
 ## Construir en local
 
 ```sh
-pnpm install --frozen-lockfile && pnpm --filter @atenea/desktop run build   # interfaz embebida
-export ATENEA_VERSION=0.1.12 ATENEA_BUILD_COMMIT=$(git rev-parse HEAD)
+pnpm install --frozen-lockfile && pnpm --filter @atenea-one/desktop run build   # interfaz embebida
+export ATENEA_ONE_VERSION=0.1.12 ATENEA_ONE_BUILD_COMMIT=$(git rev-parse HEAD)
 packaging/desktop/build.sh dist          # paquete del sistema donde se ejecuta
 packaging/desktop/check-package.sh dist  # SOLO en un equipo de pruebas: instala, arranca y desinstala
 ```

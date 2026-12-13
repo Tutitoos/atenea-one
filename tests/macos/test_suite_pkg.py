@@ -34,7 +34,7 @@ class SuitePackage(unittest.TestCase):
         for name in ('atenea', 'atenea-agent'):
             (bins / name).write_text('#!/bin/sh\nexit 0\n')
             (bins / name).chmod(0o755)
-        env = {**os.environ, 'ATENEA_BIN_DIR': str(bins), 'ATENEA_VERSION': VERSION}
+        env = {**os.environ, 'ATENEA_ONE_BIN_DIR': str(bins), 'ATENEA_ONE_VERSION': VERSION}
         out = run(str(REPO / 'packaging/macos/build-pkg.sh'), env=env).stdout.strip().splitlines()[-1]
         cls.client = Path(out)
         cls.app = cls.make_app(cls.tmp / 'app', VERSION)

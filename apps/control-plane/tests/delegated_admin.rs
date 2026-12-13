@@ -4,7 +4,7 @@
 //! ADR-026, fase 3: un dispositivo ejerce su concesión con peticiones firmadas, dentro de su alcance.
 mod common;
 
-use atenea_identity::{generate_seed, signing_key};
+use atenea_one_identity::{generate_seed, signing_key};
 use axum::{
     body::Body,
     http::{Request, StatusCode},
@@ -63,7 +63,7 @@ async fn signed(
     let body = value
         .map(|v| serde_json::to_vec(&v).unwrap())
         .unwrap_or_default();
-    let auth = atenea_identity::api_auth::sign_request(
+    let auth = atenea_one_identity::api_auth::sign_request(
         &device.key,
         *device.id.as_bytes(),
         method,

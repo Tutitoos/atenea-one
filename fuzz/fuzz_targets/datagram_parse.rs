@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `parse` nunca entra en pánico y todo lo aceptado se recodifica byte a byte igual.
 #![no_main]
-use atenea_protocol::{Packet, data_header, encode_init, encode_resp, encode_cookie_reply, parse};
+use atenea_one_protocol::{Packet, data_header, encode_init, encode_resp, encode_cookie_reply, parse};
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|buf: &[u8]| {

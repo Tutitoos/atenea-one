@@ -3,7 +3,7 @@
 //! Secuencia arbitraria de contadores contra un modelo exacto (aceptado ⇔ no visto y dentro de ventana).
 #![no_main]
 use arbitrary::Unstructured;
-use atenea_crypto::replay::{ReplayWindow, WINDOW};
+use atenea_one_crypto::replay::{ReplayWindow, WINDOW};
 use libfuzzer_sys::fuzz_target;
 use std::collections::BTreeSet;
 

@@ -3,7 +3,7 @@
 #![allow(clippy::unwrap_used, clippy::print_stdout, clippy::print_stderr)] // soporte de pruebas
 mod common;
 
-use atenea_control_plane::{AppState, config::Config, panel};
+use atenea_one_control_plane::{AppState, config::Config, panel};
 use axum::{
     body::Body,
     http::{Request, StatusCode},
@@ -29,7 +29,7 @@ async fn foreign_network(t: &TestApp, user: &Session) -> (Uuid, Uuid) {
 
 async fn network_at(t: &TestApp, user: &Session, v4: &str, v6: &str) -> (Uuid, Uuid) {
     let org = t.org(user).await;
-    let root = atenea_identity::signing_key(atenea_identity::generate_seed());
+    let root = atenea_one_identity::signing_key(atenea_one_identity::generate_seed());
     let net = t.network(user, org, &root, v4, v6).await;
     (org, net)
 }
@@ -123,7 +123,7 @@ async fn inventory_reports_validation_and_device_authentication() {
         .error(StatusCode::UNAUTHORIZED, "invalid_signature");
     for (key, timestamp) in [(&peer.key, now()), (&approved.key, now() - 120)] {
         let bytes = b"{\"paths\":[]}";
-        let auth = atenea_identity::api_auth::sign_request(
+        let auth = atenea_one_identity::api_auth::sign_request(
             key,
             *approved.id.as_bytes(),
             "POST",

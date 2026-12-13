@@ -4,9 +4,9 @@
 # build.sh fija las variables y ejecuta `wails3` desde el directorio de preparación: nfpm no expande variables en
 # `src`, así que las rutas de origen son relativas a ese directorio.
 name: atenea-desktop
-arch: ${ATENEA_ARCH}
+arch: ${ATENEA_ONE_ARCH}
 platform: linux
-version: ${ATENEA_VERSION}
+version: ${ATENEA_ONE_VERSION}
 section: net
 priority: optional
 maintainer: Equipo Atenea One <maintainers@example.invalid>
@@ -31,7 +31,7 @@ contents:
 depends:
   - libgtk-4-1
   - libwebkitgtk-6.0-4
-  - atenea (= ${ATENEA_VERSION})
+  - atenea (= ${ATENEA_ONE_VERSION})
 overrides:
   rpm:
     depends:
@@ -39,4 +39,4 @@ overrides:
       - webkitgtk6.0
 deb:
   fields:
-    X-Atenea-Commit: ${ATENEA_BUILD_COMMIT}
+    X-Atenea-Commit: ${ATENEA_ONE_BUILD_COMMIT}

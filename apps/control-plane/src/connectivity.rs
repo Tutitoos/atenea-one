@@ -89,7 +89,7 @@ pub struct Connectivity {
 
 impl Connectivity {
     pub fn new(stun_host: &str, relay_ca: Option<RelayCa>) -> Result<Self, &'static str> {
-        if !atenea_identity::join_code::valid_stun_host(stun_host) {
+        if !atenea_one_identity::join_code::valid_stun_host(stun_host) {
             return Err(
                 "stun_host: se espera un nombre o una IPv4 sin puerto (1..=100 caracteres)",
             );

@@ -3,7 +3,7 @@
 #![allow(clippy::print_stdout, clippy::print_stderr)] // salida de CLI/arranque intencionada
 #[path = "../../../crates/core/src/build_info.rs"]
 mod build_info;
-use atenea_control_plane::{AppState, config::Config};
+use atenea_one_control_plane::{AppState, config::Config};
 #[tokio::main]
 async fn main() {
     if build_info::print_version("atenea-control-plane") {
@@ -21,7 +21,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     if std::env::args().any(|a| a == "--openapi") {
         println!(
             "{}",
-            serde_json::to_string_pretty(&atenea_control_plane::openapi())?
+            serde_json::to_string_pretty(&atenea_one_control_plane::openapi())?
         );
         return Ok(());
     }
@@ -46,9 +46,9 @@ async fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     }
     // Una configuración de conectividad a medias o ilegible impide arrancar (ADR-018): nunca se anuncia algo que
     // no se puede cumplir.
-    let connectivity = atenea_control_plane::connectivity::Connectivity::load(&config)?;
+    let connectivity = atenea_one_control_plane::connectivity::Connectivity::load(&config)?;
     // Igual: o el listener interno y su secreto están completos, o no arranca.
-    let internal = atenea_control_plane::internal::Access::load(&config)?;
+    let internal = atenea_one_control_plane::internal::Access::load(&config)?;
     if connectivity.is_some() {
         tracing::info!(
             "Conectividad del código de unión activada (STUN y, si se configuró, hash de la CA)"
@@ -73,9 +73,9 @@ async fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     seed.zeroize();
     let migrate = std::env::args().any(|a| a == "--migrate");
     let options: sqlx::postgres::PgConnectOptions = config.database_url.parse()?;
-    let pool = atenea_control_plane::db::pool(options, !migrate).await?;
+    let pool = atenea_one_control_plane::db::pool(options, !migrate).await?;
     if migrate {
-        atenea_control_plane::db::migrate(&pool, config.application_role.as_deref()).await?;
+        atenea_one_control_plane::db::migrate(&pool, config.application_role.as_deref()).await?;
         return Ok(());
     }
     let writable:bool=sqlx::query_scalar("SELECT has_table_privilege(current_user,'audit_events','UPDATE') OR has_table_privilege(current_user,'audit_events','DELETE') OR has_table_privilege(current_user,'audit_events','TRUNCATE')").fetch_one(&pool).await?;
@@ -94,9 +94,9 @@ async fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let wrap = config
         .root_wrap_key_file
         .as_deref()
-        .map(atenea_control_plane::managed::Wrap::load)
+        .map(atenea_one_control_plane::managed::Wrap::load)
         .transpose()?;
-    let state = AppState::new(pool, config, atenea_identity::signing_key(bytes))
+    let state = AppState::new(pool, config, atenea_one_identity::signing_key(bytes))
         .with_connectivity(connectivity)
         .with_wrap(wrap);
     let internal_task = internal_listener.zip(internal).map(|(listener, access)| {
@@ -105,13 +105,13 @@ async fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         tokio::spawn(
             axum::serve(
                 listener,
-                atenea_control_plane::internal::router(state.clone(), &access.secret),
+                atenea_one_control_plane::internal::router(state.clone(), &access.secret),
             )
             .into_future(),
         )
     });
     let metrics_state = state.clone();
-    let metrics_task = atenea_observability::serve(
+    let metrics_task = atenea_one_observability::serve(
         &state.config.metrics_listen,
         std::sync::Arc::new(move || {
             format!(
@@ -123,17 +123,17 @@ async fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     )
     .await?;
     let (stop_tx, stop_rx) = tokio::sync::watch::channel(false);
-    let sampler = tokio::spawn(atenea_control_plane::panel::sampler(
+    let sampler = tokio::spawn(atenea_one_control_plane::panel::sampler(
         state.clone(),
         stop_rx.clone(),
     ));
-    let renewer = tokio::spawn(atenea_control_plane::managed::renewer(
+    let renewer = tokio::spawn(atenea_one_control_plane::managed::renewer(
         state.clone(),
         stop_rx,
     ));
     axum::serve(
         listener,
-        atenea_control_plane::router(state)
+        atenea_one_control_plane::router(state)
             .into_make_service_with_connect_info::<std::net::SocketAddr>(),
     )
     .with_graceful_shutdown(async {
@@ -158,7 +158,7 @@ async fn rotate_wrap_key(
     config: &Config,
     args: &[String],
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    use atenea_control_plane::managed::{Wrap, rewrap_all};
+    use atenea_one_control_plane::managed::{Wrap, rewrap_all};
     let (mut old, mut new, mut dry_run) = (None, None, false);
     let mut it = args.iter();
     while let Some(arg) = it.next() {
@@ -178,7 +178,7 @@ async fn rotate_wrap_key(
     }
     let (old, new) = (Wrap::load(&old)?, Wrap::load(&new)?);
     let options: sqlx::postgres::PgConnectOptions = config.database_url.parse()?;
-    let pool = atenea_control_plane::db::pool(options, false).await?;
+    let pool = atenea_one_control_plane::db::pool(options, false).await?;
     let count = rewrap_all(&pool, &old, &new, dry_run).await?;
     if dry_run {
         println!(

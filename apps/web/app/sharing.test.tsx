@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useSearchParams } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { api, ApiError, type Model } from '@atenea/api-client';
+import { api, ApiError, type Model } from '@atenea-one/api-client';
 import { device } from './device.fixture';
 import { Devices } from './devices';
 import { AcceptInvitation, Sharing, SharedNetworks, useInvitationToken } from './sharing';

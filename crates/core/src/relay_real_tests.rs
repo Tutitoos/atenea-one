@@ -4,7 +4,7 @@
 //! Integración local: HTTP firmado real, tokens reales y relay UDP real.
 use super::*;
 use crate::{coord, run::RelayRequests};
-use atenea_identity::{DeviceConfig, IssuerCert, Peer, Prefix, issue_config, signing_key};
+use atenea_one_identity::{DeviceConfig, IssuerCert, Peer, Prefix, issue_config, signing_key};
 use base64::Engine as _;
 use std::sync::atomic::{AtomicU64, Ordering};
 use tokio::io::AsyncReadExt;
@@ -190,7 +190,7 @@ async fn real_coordinator_and_relay_renew_before_expiry_without_down() {
     let _ = rustls::crypto::ring::default_provider().install_default();
     let dir = TestDir(std::env::temp_dir().join(format!(
         "ar-{}",
-        atenea_crypto::hex::encode(&atenea_identity::generate_seed()[..4])
+        atenea_one_crypto::hex::encode(&atenea_one_identity::generate_seed()[..4])
     )));
     std::fs::create_dir(&dir.0).unwrap();
     let signer_path = dir.0.join("signer");
@@ -200,21 +200,21 @@ async fn real_coordinator_and_relay_renew_before_expiry_without_down() {
         .mode(0o600)
         .open(&signer_path)
         .unwrap();
-    writeln!(signer, "{}", atenea_crypto::hex::encode(&[3; 32])).unwrap();
+    writeln!(signer, "{}", atenea_one_crypto::hex::encode(&[3; 32])).unwrap();
     let cert = rcgen::generate_simple_self_signed(vec!["localhost".into()]).unwrap();
     std::fs::write(dir.0.join("cert"), cert.cert.pem()).unwrap();
     std::fs::write(dir.0.join("key"), cert.signing_key.serialize_pem()).unwrap();
     let clock = Arc::new(AtomicU64::new(1000));
     let relay_clock = clock.clone();
     let status_path = dir.0.join("status").display().to_string();
-    let relay = atenea_relay::Relay::bind_with_clock(
-        atenea_relay::config::Config {
+    let relay = atenea_one_relay::Relay::bind_with_clock(
+        atenea_one_relay::config::Config {
             relay_id: "06".repeat(16),
             // Reservar la familia de los hubs evita colisiones efímeras dual-stack en macOS.
             udp_listen: "[::]:0".parse().unwrap(),
             tcp_listen: "127.0.0.1:0".parse().unwrap(),
             metrics_listen: "127.0.0.1:0".into(),
-            coordinator_keys: vec![atenea_crypto::hex::encode(
+            coordinator_keys: vec![atenea_one_crypto::hex::encode(
                 &signing_key([3; 32]).verifying_key().to_bytes(),
             )],
             tls_cert_file: dir.0.join("cert").display().to_string(),
@@ -232,14 +232,14 @@ async fn real_coordinator_and_relay_renew_before_expiry_without_down() {
         relay.run(stopped).await.unwrap();
     }));
     let coord_clock = clock.clone();
-    let coordinator = atenea_coordinator::Coordinator::with_clock(
-        atenea_coordinator::config::Config {
-            anchors: vec![atenea_crypto::hex::encode(
+    let coordinator = atenea_one_coordinator::Coordinator::with_clock(
+        atenea_one_coordinator::config::Config {
+            anchors: vec![atenea_one_crypto::hex::encode(
                 &signing_key([1; 32]).verifying_key().to_bytes(),
             )],
             relay_signing_key_file: Some(signer_path),
-            relays: vec![atenea_coordinator::config::Relay {
-                relay_id: atenea_coordinator::config::RelayId([0x06; 16]),
+            relays: vec![atenea_one_coordinator::config::Relay {
+                relay_id: atenea_one_coordinator::config::RelayId([0x06; 16]),
                 name: "real".into(),
                 udp: Some(relay_addr.clone()),
                 tls: None,
@@ -261,7 +261,7 @@ async fn real_coordinator_and_relay_renew_before_expiry_without_down() {
     let _coordinator_task = TestTask(tokio::spawn(async move {
         axum::serve(
             listener,
-            atenea_coordinator::router(coordinator)
+            atenea_one_coordinator::router(coordinator)
                 .into_make_service_with_connect_info::<SocketAddr>(),
         )
         .await
@@ -387,9 +387,9 @@ async fn real_coordinator_and_relay_renew_before_expiry_without_down() {
             .await
             .unwrap();
         }
-        let mut payload = vec![0; atenea_protocol::DATA_OVERHEAD + 8];
-        payload[0] = atenea_protocol::VERSION;
-        payload[1] = atenea_protocol::TYPE_DATA;
+        let mut payload = vec![0; atenea_one_protocol::DATA_OVERHEAD + 8];
+        payload[0] = atenea_one_protocol::VERSION;
+        payload[1] = atenea_one_protocol::TYPE_DATA;
         payload[14..22].copy_from_slice(&unix.to_be_bytes());
         for i in 0..2 {
             clients[i].send([ids[1 - i]; 16], [6; 16], RelayKind::Udp, payload.clone());

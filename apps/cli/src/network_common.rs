@@ -3,8 +3,8 @@
 //! Lo que `atenea network` comparte entre Unix y Windows: metadatos públicos de una red, resolución por
 //! prefijo o nombre, confirmación interactiva y el examen de un código de unión (sin disco ni red).
 use crate::network_service::Service;
-use atenea_enroll::{CodeInfo, code_info};
-use atenea_identity::join_code::JoinCode;
+use atenea_one_enroll::{CodeInfo, code_info};
+use atenea_one_identity::join_code::JoinCode;
 use serde::{Deserialize, Serialize};
 use std::io::{BufRead, Write};
 use std::time::{SystemTime, UNIX_EPOCH};

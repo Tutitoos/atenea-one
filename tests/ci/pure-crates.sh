@@ -6,8 +6,8 @@
 set -eu
 cd "$(dirname "$0")/../.."
 python3 scripts/check-pure-crates.py
-if python3 scripts/check-pure-crates.py --pure atenea-observability >/dev/null 2>&1; then
-  echo "check-pure-crates.py no detecta tokio en atenea-observability" >&2
+if python3 scripts/check-pure-crates.py --pure atenea-one-observability >/dev/null 2>&1; then
+  echo "check-pure-crates.py no detecta tokio en atenea-one-observability" >&2
   exit 1
 fi
 echo "pure-crates: ok"

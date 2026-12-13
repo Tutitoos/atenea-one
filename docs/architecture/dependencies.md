@@ -58,12 +58,12 @@ Requisitos directos de `apps/control-plane/Cargo.toml` (versiones exactas resuel
 | `url` | 2 | MIT OR Apache-2.0 | URLs del proveedor de pruebas |
 
 Reutiliza `serde`, `serde_json`, `tokio`, `tracing`, `tracing-subscriber`, `zeroize`
-y `atenea-identity`. Sin dependencias operativas del panel, coordinator ni relays.
+y `atenea-one-identity`. Sin dependencias operativas del panel, coordinator ni relays.
 
 ### Coordinator (fase 4)
 
-`apps/coordinator` reutiliza `atenea-identity` (inspección sin estado y firmas de
-petición) y `atenea-nat-traversal` (STUN y saneamiento de candidatos), sin nuevas
+`apps/coordinator` reutiliza `atenea-one-identity` (inspección sin estado y firmas de
+petición) y `atenea-one-nat-traversal` (STUN y saneamiento de candidatos), sin nuevas
 dependencias criptográficas ni servicios externos. Requisitos directos:
 
 | Crate | Requisito | Licencia | Uso |
@@ -83,11 +83,11 @@ Todos estos crates ya se usan en el workspace; versiones resueltas en
 ### Herramienta de carga (fase 11, solo pruebas)
 
 `crates/testpeer` (`publish = false`) añade como dependencia directa
-`ed25519-dalek = "3.0.0"` para el binario auxiliar `atenea-load-sign`: genera
+`ed25519-dalek = "3.0.0"` para el binario auxiliar `atenea-one-load-sign`: genera
 fixtures sintéticas verificadas y firmas de carga. Reutiliza la versión y
-checksum ya fijados; `Cargo.lock` solo añade esa arista a `atenea-testpeer`,
-sin paquetes nuevos. Reutiliza `atenea-identity`, `atenea-crypto` y
-`atenea-protocol`; no introduce primitivas alternativas ni librerías Python.
+checksum ya fijados; `Cargo.lock` solo añade esa arista a `atenea-one-testpeer`,
+sin paquetes nuevos. Reutiliza `atenea-one-identity`, `atenea-one-crypto` y
+`atenea-one-protocol`; no introduce primitivas alternativas ni librerías Python.
 `scripts/release/build-local.sh` construye y copia una lista explícita de los
 cinco binarios de producto; Debian, macOS y Windows empaquetan exclusivamente
 `atenea` y `atenea-agent`. El helper no se distribuye en esos artefactos.
@@ -125,18 +125,18 @@ Android (Gradle) e iOS (SwiftPM), revisados el 2026-12-03: 68 módulos en el cla
 
 - Avisos: el [`NOTICE`](../../NOTICE) del repositorio declara `Copyright 2026 Tutitoos` (2026-10-26) y remite a este documento para los avisos de terceros; el instalador de Windows conserva `WINTUN-LICENSE.txt` de WireGuard LLC.
 - Wintun: excepción de controlador aceptada por el responsable el 2026-10-25; licencia de binarios oficiales revisada, véase fase 8 Windows abajo. `utoipa` 5.5.0 declara MIT OR Apache-2.0 en su manifiesto descargado.
-- `tun` (WTFPL) **no se adoptó**: `atenea-tunnel` usa `/dev/net/tun` directamente con `libc` (código `unsafe` acotado y comentado).
+- `tun` (WTFPL) **no se adoptó**: `atenea-one-tunnel` usa `/dev/net/tun` directamente con `libc` (código `unsafe` acotado y comentado).
 - Escaneo de dependencias en CI (job `supply-chain`, también semanal): `cargo deny check advisories bans licenses sources` con `deny.toml` (solo grafo de producción; licencias permitidas: Apache-2.0, MIT, ISC, BSD-2/3-Clause, Unicode-3.0, Zlib, CDLA-Permissive-2.0, BSL-1.0, Unlicense; fuentes solo crates.io) y `pnpm audit --prod`. El módulo Go de la aplicación de escritorio no pasa por `cargo deny`: el job `desktop` ejecuta `go mod verify` y, en Linux, `govulncheck` (ADR-019, decisión 5; no hay lista de licencias para Go). Dependabot propone actualizaciones de cargo, npm, gomod (`apps/desktop`), GitHub Actions y Docker. Las excepciones requieren razón, responsable y fecha de revisión (véase abajo). Wintun no es un crate: su licencia y hash se revisan aparte y figuran en el SBOM de Windows. La auditoría usa el toolchain de `rust-toolchain.toml` tanto para instalarlo como para seleccionarlo dentro del contenedor de la acción. Todos los paquetes internos declaran `publish = false`: admiten dependencias por ruta sin versión sin permitir comodines externos.
 - pnpm se instala con `scripts/install-pnpm.sh`, que verifica el SHA-512 del tarball de npm de la versión fijada (CI y Dockerfile del control plane); al subir de versión hay que actualizar el script y `packageManager`.
-- **`ring` 0.17.14 llega a través de `snow` 0.10.0** con las características por defecto (visible con `cargo tree -p atenea-crypto -e features -i ring`). Su licencia es propia (mezcla ISC/OpenSSL). **Aceptado por el responsable "por ahora" (2026-10-24)**; se revisará el texto de la licencia antes del primer release.
+- **`ring` 0.17.14 llega a través de `snow` 0.10.0** con las características por defecto (visible con `cargo tree -p atenea-one-crypto -e features -i ring`). Su licencia es propia (mezcla ISC/OpenSSL). **Aceptado por el responsable "por ahora" (2026-10-24)**; se revisará el texto de la licencia antes del primer release.
 - Resueltas y en uso (versiones del `Cargo.lock`): `snow` 0.10.0, `x25519-dalek` 3.0.0, `ed25519-dalek` 3.0.0, `blake2` 0.11.0 (identity) y 0.10 (dentro de snow), `getrandom` 0.3, `zeroize`, `tokio` 1.54, `clap` 4.6, `serde`/`serde_json`/`toml` 0.9, `tracing`, `proptest` 1, `libc` 0.2. No se han leído las licencias de las dependencias transitivas.
 - `toml_edit` 0.25 (MIT OR Apache-2.0) pasa a ser dependencia directa de `apps/cli` para `atenea services publish` (ADR-024, decisión 8): edita `[services] publish` de un `agent.toml` conservando comentarios, orden y espacios, que `toml` (solo serialización de un mapa) no garantiza. **No añade ningún paquete al `Cargo.lock`**: ya estaba en el árbol por `proc-macro-crate`; solo entra además `toml_writer`, que ya usa `toml` 0.9. `deny.toml` no necesita cambios (licencias ya permitidas; `multiple-versions` solo avisa y la 0.22 ya coexistía).
 
 ### Fase 5 — Coordinator relay
 
-`apps/coordinator` añade únicamente `atenea-relay-core` (crate interna, Apache-2.0)
+`apps/coordinator` añade únicamente `atenea-one-relay-core` (crate interna, Apache-2.0)
 para emitir tokens; reutiliza Ed25519 y el RNG del sistema a través de
-`atenea-identity`, y las dependencias Figment/serde/hex/base64 existentes.
+`atenea-one-identity`, y las dependencias Figment/serde/hex/base64 existentes.
 Sin nuevas dependencias externas, TLS ni certificados en este componente.
 
 ### Fase 5 — Cliente relay del agente
@@ -149,7 +149,7 @@ Sin nuevas dependencias externas, TLS ni certificados en este componente.
 | `socket2` | 0.6 | MIT OR Apache-2.0 | Un socket UDP dual-stack por cliente, separado del socket de datos |
 | `rcgen` | 0.14 | MIT OR Apache-2.0 | Solo pruebas: certificados y claves efímeros generados en ejecución |
 
-Reutiliza `atenea-relay-core`, Tokio y serde. Colas de entrada, salida y eventos
+Reutiliza `atenea-one-relay-core`, Tokio y serde. Colas de entrada, salida y eventos
 acotadas a 256 mensajes; los descartes se contabilizan sin registrar secretos.
 
 ### Fase 5 — Servidor relay
@@ -166,13 +166,13 @@ acotadas a 256 mensajes; los descartes se contabilizan sin registrar secretos.
 | `tracing`, `tracing-subscriber` | 0.1, 0.3 | MIT (tracing también Apache-2.0) | Registro sin secretos |
 | `rcgen` | 0.14 | MIT OR Apache-2.0 | Solo pruebas: certificados y claves efímeros |
 
-Reutiliza `atenea-identity` y `atenea-relay-core` (Apache-2.0). El proveedor
+Reutiliza `atenea-one-identity` y `atenea-one-relay-core` (Apache-2.0). El proveedor
 `ring` conserva la aceptación indicada arriba; no se añade `aws-lc-rs`.
 
 ### Fase 6 — Control plane y estado del agente
 
 Versiones fijadas en manifiesto y `Cargo.lock`; sin nuevos servicios externos.
-El agente reutiliza su cliente `ureq`, Tokio, serde y `atenea-identity`.
+El agente reutiliza su cliente `ureq`, Tokio, serde y `atenea-one-identity`.
 Los estáticos usan Tokio y Axum existentes, sin otro servidor de ficheros.
 
 | Crate | Versión fijada | Licencia | Motivo |
@@ -253,7 +253,7 @@ Servidor MCP stdio de solo lectura (ADR-020). Versiones exactas en el manifiesto
 
 ### Fase 8 — Cliente macOS
 
-Sin dependencias externas nuevas. `atenea-tunnel` reutiliza `libc` 0.2 y Tokio ya resueltos en `Cargo.lock` (MIT OR Apache-2.0 y MIT, respectivamente), ahora también en macOS. El único código unsafe permanece en ese crate: socket de control utun, ioctl, connect, getsockopt, fcntl y readv/writev; sin copia ni asignación por paquete. El agente reutiliza permisos, credenciales Unix y persistencia existentes.
+Sin dependencias externas nuevas. `atenea-one-tunnel` reutiliza `libc` 0.2 y Tokio ya resueltos en `Cargo.lock` (MIT OR Apache-2.0 y MIT, respectivamente), ahora también en macOS. El único código unsafe permanece en ese crate: socket de control utun, ioctl, connect, getsockopt, fcntl y readv/writev; sin copia ni asignación por paquete. El agente reutiliza permisos, credenciales Unix y persistencia existentes.
 
 Integración mediante herramientas incluidas en macOS (`ifconfig`, `route`, `netstat`, launchd, `pkgbuild`, `productbuild`, `pkgutil`); no se redistribuyen. Las pruebas privilegiadas usan Python 3 del runner y el par Rust del workspace, no bibliotecas Python externas. Firma/notarización Apple Developer ID pendiente de decisión del responsable.
 
@@ -264,7 +264,7 @@ Integración mediante herramientas incluidas en macOS (`ifconfig`, `route`, `net
 | `windows-sys` | 0.61.2 | MIT OR Apache-2.0 | DACL, canalizaciones, eventos Wintun y API Win32, solo Windows |
 | `windows-service` | 0.8.0 | MIT OR Apache-2.0 | Integración SCM y notificaciones de parada/apagado |
 | `libloading` | 0.8.9 | ISC | Carga de la API de Wintun en ejecución |
-| `atenea-windows` | workspace | Apache-2.0 del proyecto | Frontera Win32 con `unsafe` acotado para permisos/IPC |
+| `atenea-one-windows` | workspace | Apache-2.0 del proyecto | Frontera Win32 con `unsafe` acotado para permisos/IPC |
 | Wintun, DLL oficial | 0.14.1 | **Prebuilt Binaries License**, propia de WireGuard LLC | Única excepción de controlador aceptada por el responsable el 2026-10-25 |
 
 Fuentes de las licencias Rust: metadatos oficiales de
@@ -336,7 +336,7 @@ Digests reales consultados con `docker buildx imagetools inspect`; PostgreSQL 17
 
 ### Fase 9 — observabilidad
 
-El crate local `atenea-observability` reutiliza Axum 0.8.9 (MIT) y Tokio 1
+El crate local `atenea-one-observability` reutiliza Axum 0.8.9 (MIT) y Tokio 1
 (MIT), ya presentes en el workspace. No se incorpora SDK OpenTelemetry ni otro
 registro Prometheus: son contadores enteros, un histograma de seis límites
 constantes y texto Prometheus 0.0.4, contrastado por un scrape de Prometheus real.
@@ -423,7 +423,7 @@ vuelve a señalar este ID, la causa es una dependencia de producción nueva.
 secreto de cookies al destruirlo, y `subtle` 2.6.1 (BSD-3-Clause, ya transitiva de
 dalek) para comparar cookies en tiempo constante. No se añade ningún paquete,
 versión ni checksum al lock; solo listas de dependencias. Conserva
-`atenea-protocol` para reutilizar las constantes normativas de wire-v2 sin deriva.
+`atenea-one-protocol` para reutilizar las constantes normativas de wire-v2 sin deriva.
 
 
 ### Aplicación de escritorio (ADR-011)
@@ -435,7 +435,7 @@ versión ni checksum al lock; solo listas de dependencias. Conserva
 | `tauri` | 2.12.5 | Apache-2.0 OR MIT | Ventana, webview del sistema, bandeja (`tray-icon`) e imagen PNG (`image-png`) |
 | `tauri-build` | 2.x (lock) | Apache-2.0 OR MIT | Script de compilación y esquemas de permisos |
 | `serde_json` | 1.x (lock) | MIT OR Apache-2.0 | Validar y leer la respuesta de estado |
-| `atenea-windows` | ruta local | Apache-2.0 | Canalización con nombre (solo Windows) |
+| `atenea-one-windows` | ruta local | Apache-2.0 | Canalización con nombre (solo Windows) |
 
 Licencias: todo el árbol está en la lista permitida **salvo cinco crates con MPL-2.0** (`cssparser`, `cssparser-macros`, `selectors`, `dtoa-short`, `option-ext`), admitidos como excepciones por crate en `deny.toml` (ADR-011 §5). La comprobación local con un script sobre `cargo tree` **no vio** una licencia más: `target-lexicon` (`Apache-2.0 WITH LLVM-exception`, solo en el árbol de Linux, vía `system-deps` de las GTK), que `cargo-deny` rechazó en la primera ejecución de CI (los avisos de seguridad, los `bans` y las fuentes pasaron). Esa licencia es Apache-2.0 con permisos adicionales y se añadió a la lista permitida de `deny.toml`. Las excepciones MPL-2.0 funcionaron.
 

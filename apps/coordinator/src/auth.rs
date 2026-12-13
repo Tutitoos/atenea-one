@@ -1,7 +1,7 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
 use crate::ApiError;
-use atenea_identity::{
+use atenea_one_identity::{
     DeviceId, NetworkId, PublicKey,
     api_auth::{self, SignedRequest},
 };
@@ -112,7 +112,7 @@ mod tests {
 
     #[test]
     fn live_nonces_are_preserved_at_capacity_and_expired_nonces_are_reclaimed() {
-        let key = atenea_identity::signing_key([3; 32]);
+        let key = atenea_one_identity::signing_key([3; 32]);
         let public = key.verifying_key().to_bytes();
         let mut nonces = Nonces::new(8);
         let method = Method::GET;

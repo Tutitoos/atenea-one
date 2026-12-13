@@ -8,20 +8,20 @@
 # que se añade una migración (el árbol actual tiene más; el paso a 0012 lo cubre rollback-0012.sh). Como rollback-0012.sh,
 # compila los dos control plane en el anfitrión (perfil dev, un solo CARGO_TARGET_DIR) y usa solo PostgreSQL 17 sintético en
 # Docker. Requiere docker, cargo, python3 y un openssl con Ed25519 (`pkeyutl -rawin`).
-# ATENEA_PREVIOUS_TAG y ATENEA_NEXT_TAG cambian N y N+1.
+# ATENEA_ONE_PREVIOUS_TAG y ATENEA_ONE_NEXT_TAG cambian N y N+1.
 set -euo pipefail
 ROOT=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 cd "$ROOT"
 umask 077
 START=$SECONDS
 RUN="atenea-rollback-0010-$$"
-PREVIOUS_TAG=${ATENEA_PREVIOUS_TAG:-v0.1.16}
-NEXT_TAG=${ATENEA_NEXT_TAG:-v0.1.22}
+PREVIOUS_TAG=${ATENEA_ONE_PREVIOUS_TAG:-v0.1.16}
+NEXT_TAG=${ATENEA_ONE_NEXT_TAG:-v0.1.22}
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/atenea-rollback-0010.XXXXXX")
 TMP=$(cd "$TMP" && pwd -P)
 PG=$RUN-pg
-PORT=${ATENEA_ROLLBACK_PG_PORT:-54174}
-CP_PORT=${ATENEA_ROLLBACK_CP_PORT:-54175}
+PORT=${ATENEA_ONE_ROLLBACK_PG_PORT:-54174}
+CP_PORT=${ATENEA_ONE_ROLLBACK_CP_PORT:-54175}
 TARGET=${CARGO_TARGET_DIR:-$ROOT/target}
 POSTGRES_IMAGE=postgres:17@sha256:b8faeff7712663c2773a190181e1246e37e364b887611c04658c28b44e2408fe
 CP_PID=
@@ -83,7 +83,7 @@ printf '%s\n' "$ISSUER_SEED" > "$TMP/issuer.key"
 sql() { docker exec -i "$PG" psql -X -U postgres -d atenea -v ON_ERROR_STOP=1 -At "$@"; }
 cp_vars=(ATENEA_CP_ISSUER_KEY_FILE="$TMP/issuer.key" ATENEA_CP_LISTEN="127.0.0.1:$CP_PORT"
   ATENEA_CP_PUBLIC_URL=https://control.example.invalid ATENEA_CP_APPLICATION_ROLE=atenea_app
-  RUST_LOG=atenea_control_plane=info)
+  RUST_LOG=atenea_one_control_plane=info)
 migrate() { env "${cp_vars[@]}" ATENEA_CP_DATABASE_URL="postgres://postgres:$PG_PASSWORD@127.0.0.1:$PORT/atenea" "$1" --migrate; }
 # `env` ejecuta el binario con exec: $! es su PID y stop lo termina de verdad (un puerto ocupado por un N antiguo falsearía la prueba).
 start() {

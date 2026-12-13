@@ -11,12 +11,12 @@
 
 use crate::packet::parse_ip;
 use crate::relay::RelayKind;
-use atenea_crypto::cookie::{self, CachedCookie, CookieSecrets, LoadWindow, PreDh, Source};
-use atenea_crypto::{self as crypto, PendingInit, Session, StaticKeypair};
-use atenea_identity::{CLOCK_TOLERANCE_SECS, DeviceConfig, DeviceId, NetworkId, Prefix};
-use atenea_nat_traversal::{MAX_CANDIDATES, sanitize_candidates};
-use atenea_policies::{Policy, classify, prefix_contains};
-use atenea_protocol::{self as proto, Packet, ParseError};
+use atenea_one_crypto::cookie::{self, CachedCookie, CookieSecrets, LoadWindow, PreDh, Source};
+use atenea_one_crypto::{self as crypto, PendingInit, Session, StaticKeypair};
+use atenea_one_identity::{CLOCK_TOLERANCE_SECS, DeviceConfig, DeviceId, NetworkId, Prefix};
+use atenea_one_nat_traversal::{MAX_CANDIDATES, sanitize_candidates};
+use atenea_one_policies::{Policy, classify, prefix_contains};
+use atenea_one_protocol::{self as proto, Packet, ParseError};
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap};
 use std::net::{IpAddr, SocketAddr};
@@ -2316,7 +2316,7 @@ mod tests {
         );
     }
 
-    use atenea_identity::{AdvertisedRoute, DnsConfig, Peer as CfgPeer, Rule, Selector};
+    use atenea_one_identity::{AdvertisedRoute, DnsConfig, Peer as CfgPeer, Rule, Selector};
 
     const NET: NetworkId = [7; 16];
     const NOT_BEFORE: u64 = 999_000;
@@ -3483,7 +3483,7 @@ mod tests {
         cands.extend(many);
         let out = l.a.on_peer_candidates(&[2; 16], cands, l.now, l.unix);
         let sent = udp_of(&out);
-        assert_eq!(sent.len(), atenea_nat_traversal::MAX_CANDIDATES);
+        assert_eq!(sent.len(), atenea_one_nat_traversal::MAX_CANDIDATES);
         assert!(
             sent.iter()
                 .all(|(a, _)| a.ip().to_string().starts_with("198.51.100."))
@@ -3785,7 +3785,7 @@ mod tests {
     #[tokio::test]
     async fn initial_udp_timeout_is_retried_by_engine_and_recovers() {
         use crate::relay::{RelayClient, RelayEndpoint, RelayEvent};
-        use atenea_relay_core as wire;
+        use atenea_one_relay_core as wire;
         use base64::Engine as _;
         use std::sync::{
             Arc,
@@ -3830,7 +3830,7 @@ mod tests {
                         let parsed = wire::RelayToken::parse(token).unwrap();
                         parsed
                             .verify(
-                                &[atenea_identity::signing_key([3; 32])
+                                &[atenea_one_identity::signing_key([3; 32])
                                     .verifying_key()
                                     .to_bytes()],
                                 unix_now(),
@@ -3865,9 +3865,9 @@ mod tests {
         l.now += SUSPECT_AFTER;
         l.a.on_tick(l.now, l.unix);
         assert_eq!(l.a.take_relay_requests(l.now), vec![[2; 16]]);
-        let identity = atenea_identity::signing_key([42; 32]);
+        let identity = atenea_one_identity::signing_key([42; 32]);
         let token = wire::RelayToken::issue(
-            &atenea_identity::signing_key([3; 32]),
+            &atenea_one_identity::signing_key([3; 32]),
             [17; 16],
             NET,
             [1; 16],
@@ -4778,7 +4778,7 @@ mod tests {
         assert!(secs <= 10.0, "pasó al relay a los {secs} s");
     }
 
-    use atenea_identity::{
+    use atenea_one_identity::{
         AgentState, IssuerCert, LocalKeys, MAX_V3_BODY_LEN, MAX_V3_PEERS, MAX_V3_RULES, SigningKey,
         issue_config, signing_key, verify_config,
     };
@@ -5069,7 +5069,7 @@ mod tests {
         quinientos.canonicalize();
         assert_eq!(
             quinientos.encode(),
-            Err(atenea_identity::Error::InvalidStructure)
+            Err(atenea_one_identity::Error::InvalidStructure)
         );
         quinientos.peers.pop();
         assert!(quinientos.encode().is_ok(), "499 pares sí se emiten");
@@ -5086,7 +5086,7 @@ mod tests {
         assert_eq!(demasiadas.rules.len(), MAX_V3_RULES + 1);
         assert_eq!(
             demasiadas.encode(),
-            Err(atenea_identity::Error::InvalidStructure)
+            Err(atenea_one_identity::Error::InvalidStructure)
         );
         demasiadas.rules.pop();
         assert!(demasiadas.encode().is_ok(), "1536 reglas sí se emiten");

@@ -89,7 +89,7 @@ async fn migracion_indice_asignaciones_cubre_emision_y_listado_e_idempotencia() 
         )
         .await
         .unwrap();
-    atenea_control_plane::db::migrate(&t.pool, None)
+    atenea_one_control_plane::db::migrate(&t.pool, None)
         .await
         .unwrap();
     let preserved: i64 = sqlx::query_scalar(
@@ -100,7 +100,7 @@ async fn migracion_indice_asignaciones_cubre_emision_y_listado_e_idempotencia() 
     .unwrap();
     assert_eq!(preserved, 10000);
     // TestApp ya ha migrado: una segunda pasada conserva índice, datos e historial.
-    atenea_control_plane::db::migrate(&t.pool, None)
+    atenea_one_control_plane::db::migrate(&t.pool, None)
         .await
         .unwrap();
     let versions: Vec<i64> =
@@ -117,7 +117,7 @@ async fn migracion_indice_asignaciones_cubre_emision_y_listado_e_idempotencia() 
         )
         .await
         .unwrap();
-    atenea_control_plane::db::migrate(&t.pool, None)
+    atenea_one_control_plane::db::migrate(&t.pool, None)
         .await
         .unwrap();
     let (networks, devices): (i64, i64) = (
@@ -144,7 +144,7 @@ async fn migracion_indice_asignaciones_cubre_emision_y_listado_e_idempotencia() 
         )
         .await
         .unwrap();
-    atenea_control_plane::db::migrate(&t.pool, None)
+    atenea_one_control_plane::db::migrate(&t.pool, None)
         .await
         .unwrap();
     let empty: i64 = sqlx::query_scalar(

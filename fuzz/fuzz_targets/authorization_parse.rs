@@ -5,7 +5,7 @@
 //! `ts` sin ceros a la izquierda ni signo, hex de longitud exacta) y, salvo las mayúsculas del hex, el texto de
 //! entrada ES esa representación. Lo canónico vuelve a parsearse al mismo valor.
 #![no_main]
-use atenea_identity::api_auth::parse_authorization;
+use atenea_one_identity::api_auth::parse_authorization;
 use libfuzzer_sys::fuzz_target;
 
 fn hex(b: &[u8]) -> String {

@@ -8,7 +8,7 @@
 //! del motor antes de llamar `seal_reply`; no asigna sesión ni consume cuota DH.
 //! `CachedCookie` pertenece a un candidato pendiente: el motor conserva el mismo
 //! INIT/Noise, limita reintentos y descarta la entrada al retirar clave/lease/par.
-use atenea_protocol as proto;
+use atenea_one_protocol as proto;
 use blake2::{
     Blake2s256, Blake2sMac, Digest,
     digest::{Mac, consts::U16},

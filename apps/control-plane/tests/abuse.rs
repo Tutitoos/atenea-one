@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 #![allow(clippy::unwrap_used, clippy::print_stdout, clippy::print_stderr)] // soporte de pruebas
 mod common;
-use atenea_control_plane::{AppState, config::Config, router};
-use atenea_identity::{generate_seed, signing_key};
+use atenea_one_control_plane::{AppState, config::Config, router};
+use atenea_one_identity::{generate_seed, signing_key};
 use axum::{
     body::Body,
     http::{Request, StatusCode},
@@ -159,7 +159,9 @@ async fn purga_flujos_y_sesiones_caducados() {
         .execute(&t.pool)
         .await
         .unwrap();
-    atenea_control_plane::auth::purge(&t.pool).await.unwrap();
+    atenea_one_control_plane::auth::purge(&t.pool)
+        .await
+        .unwrap();
     let flows: i64 = sqlx::query_scalar("SELECT count(*) FROM oidc_flows")
         .fetch_one(&t.pool)
         .await
@@ -302,7 +304,7 @@ async fn estado_con_firma_invalida_no_bloquea_la_fila_del_dispositivo() {
         .await
         .unwrap();
     let other = Device::new();
-    let header = atenea_identity::api_auth::sign_request(
+    let header = atenea_one_identity::api_auth::sign_request(
         &other.key,
         *d.id.as_bytes(),
         "POST",
@@ -386,7 +388,7 @@ async fn endpoints_fijados_se_sanean() {
         .await
         .unwrap();
     let mut connection = t.pool.acquire().await.unwrap();
-    let devices = atenea_control_plane::issue::load_devices(&mut connection, net)
+    let devices = atenea_one_control_plane::issue::load_devices(&mut connection, net)
         .await
         .unwrap();
     assert_eq!(
@@ -505,7 +507,7 @@ async fn tope_de_flujos_oidc_expulsa_los_mas_antiguos_sin_rechazar() {
         .map(|i| {
             let pool = t.pool.clone();
             tokio::spawn(async move {
-                atenea_control_plane::auth::insert_flow(&pool, &i.to_be_bytes(), "v", "n")
+                atenea_one_control_plane::auth::insert_flow(&pool, &i.to_be_bytes(), "v", "n")
                     .await
                     .is_ok()
             })
@@ -529,10 +531,10 @@ async fn tope_de_flujos_oidc_expulsa_los_mas_antiguos_sin_rechazar() {
 
 fn leave_request(
     device: &Device,
-    key: &atenea_identity::SigningKey,
+    key: &atenea_one_identity::SigningKey,
     nonce: [u8; 16],
 ) -> Request<Body> {
-    let auth = atenea_identity::api_auth::sign_request(
+    let auth = atenea_one_identity::api_auth::sign_request(
         key,
         *device.id.as_bytes(),
         "POST",
@@ -555,7 +557,7 @@ async fn salida_con_cuerpo_invalido_no_consume_el_nonce() {
         return;
     };
     let (_, _, d) = approved(&t).await;
-    let auth = atenea_identity::api_auth::sign_request(
+    let auth = atenea_one_identity::api_auth::sign_request(
         &d.key,
         *d.id.as_bytes(),
         "POST",
@@ -642,7 +644,7 @@ async fn salida_firmada_revoca_solo_al_propietario_y_es_idempotente() {
     sqlx::query("INSERT INTO device_routes(id,network_id,device_id,prefix,status,snat) VALUES($1,$2,$3,'192.168.50.0/24','approved',true)").bind(Uuid::new_v4()).bind(net).bind(d.id).execute(&t.pool).await.unwrap();
     // ±65 s: fuera de la ventana de 60 s aunque el reloj avance un par de segundos entre esta lectura y la del servidor.
     for timestamp in [now() - 65, now() + 65] {
-        let auth = atenea_identity::api_auth::sign_request(
+        let auth = atenea_one_identity::api_auth::sign_request(
             &d.key,
             *d.id.as_bytes(),
             "POST",
@@ -662,7 +664,7 @@ async fn salida_firmada_revoca_solo_al_propietario_y_es_idempotente() {
         .await
         .error(StatusCode::UNAUTHORIZED, "invalid_signature");
     }
-    let auth = atenea_identity::api_auth::sign_request(
+    let auth = atenea_one_identity::api_auth::sign_request(
         &d.key,
         *d.id.as_bytes(),
         "GET",
@@ -682,7 +684,7 @@ async fn salida_firmada_revoca_solo_al_propietario_y_es_idempotente() {
     .await
     .error(StatusCode::UNAUTHORIZED, "invalid_signature");
     let body = json!({"device_id":other.id,"network_id":other_net}).to_string();
-    let auth = atenea_identity::api_auth::sign_request(
+    let auth = atenea_one_identity::api_auth::sign_request(
         &d.key,
         *d.id.as_bytes(),
         "POST",
@@ -812,7 +814,7 @@ async fn pool_del_servicio_acota_espera_y_bloqueo_pero_no_las_migraciones() {
         return;
     };
     let options = (*t.pool.connect_options()).clone();
-    let service = atenea_control_plane::db::pool(options.clone(), true)
+    let service = atenea_one_control_plane::db::pool(options.clone(), true)
         .await
         .unwrap();
     assert_eq!(
@@ -822,7 +824,7 @@ async fn pool_del_servicio_acota_espera_y_bloqueo_pero_no_las_migraciones() {
     assert_eq!(setting(&service, "lock_timeout").await, "5s");
     assert_eq!(setting(&service, "statement_timeout").await, "30s");
     // Una migración (p. ej. un índice en una tabla grande) puede superar cualquier plazo.
-    let migrator = atenea_control_plane::db::pool(options, false)
+    let migrator = atenea_one_control_plane::db::pool(options, false)
         .await
         .unwrap();
     assert_eq!(
@@ -840,7 +842,7 @@ async fn bloqueo_de_red_vence_por_lock_timeout_y_responde_500() {
         return;
     };
     let (_, net, d) = approved(&t).await;
-    let service = atenea_control_plane::db::pool((*t.pool.connect_options()).clone(), true)
+    let service = atenea_one_control_plane::db::pool((*t.pool.connect_options()).clone(), true)
         .await
         .unwrap();
     let app = router(AppState::new(
@@ -856,7 +858,7 @@ async fn bloqueo_de_red_vence_por_lock_timeout_y_responde_500() {
         .execute(&mut c)
         .await
         .unwrap();
-    let auth = atenea_identity::api_auth::sign_request(
+    let auth = atenea_one_identity::api_auth::sign_request(
         &d.key,
         *d.id.as_bytes(),
         "GET",

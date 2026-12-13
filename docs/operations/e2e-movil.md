@@ -1,7 +1,7 @@
 # E2E del núcleo móvil (fase 4, tarea 6 parcial)
 
 - **Entorno:** laboratorio de la fase 3B (`tests/network-lab/run-e2e.sh e2e-mobile.sh`): PostgreSQL 17, Dex, control plane real y un agente real (A) con TUN en un espacio de red. El cliente es `atenea-mobile` (el mismo código que llevarán las apps) con el TUN sustituido por canales, tal como en el móvil.
-- **Reproducir:** `tests/network-lab/run-e2e.sh e2e-mobile.sh > registro.txt` (salida distinta de cero si falla un caso). La imagen `atenea-lab` y el volumen del registro de Cargo deben existir (README del laboratorio). Después, `ATENEA_E2E_LOG=registro.txt pnpm --filter @atenea/desktop test` valida con los esquemas zod de la SPA la salida del núcleo.
+- **Reproducir:** `tests/network-lab/run-e2e.sh e2e-mobile.sh > registro.txt` (salida distinta de cero si falla un caso). La imagen `atenea-one-lab` y el volumen del registro de Cargo deben existir (README del laboratorio). Después, `ATENEA_E2E_LOG=registro.txt pnpm --filter @atenea-one/desktop test` valida con los esquemas zod de la SPA la salida del núcleo.
 
 ## Resultados (última ejecución)
 
@@ -17,7 +17,7 @@
 
 ## Qué no demuestra
 
-- **El código de unión real.** Exige `https://`; el laboratorio sirve HTTP. La prueba construye el `JoinCode` a mano con URL loopback (el único `http` que acepta el núcleo móvil). La decodificación del código se prueba aparte (pruebas unitarias de `atenea-identity`).
+- **El código de unión real.** Exige `https://`; el laboratorio sirve HTTP. La prueba construye el `JoinCode` a mano con URL loopback (el único `http` que acepta el núcleo móvil). La decodificación del código se prueba aparte (pruebas unitarias de `atenea-one-identity`).
 - **El TUN del sistema** (Android `VpnService`, iOS `NEPacketTunnelProvider`) ni la SPA dentro del WebView: eso sigue siendo prueba con dispositivo (fase 3).
 - **Tráfico más allá de un eco ICMP**, IPv6, NAT, relay ni datos móviles.
 - **El socket del motor entre app y extensión en iOS** (primer riesgo de ADR-036): solo se probó el socket local en Linux.

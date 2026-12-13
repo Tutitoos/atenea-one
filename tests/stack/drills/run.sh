@@ -20,7 +20,7 @@ cleanup() {
     if ((rc)); then "${COMPOSE[@]}" logs --no-color; fi
     "${COMPOSE[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
   fi
-  docker run --pull=never --rm --network none -v "$ATENEA_RUNTIME_DIR:/runtime" atenea-panel-lab bash -c 'rm -rf /runtime/*' >/dev/null 2>&1 || true
+  docker run --pull=never --rm --network none -v "$ATENEA_RUNTIME_DIR:/runtime" atenea-one-panel-lab bash -c 'rm -rf /runtime/*' >/dev/null 2>&1 || true
   rmdir "$ATENEA_RUNTIME_DIR" 2>/dev/null || true
   docker ps -a
   docker network ls
@@ -33,7 +33,7 @@ trap cleanup EXIT
 docker ps -a
 docker network ls
 # Todas las imágenes del bootstrap y de Compose deben existir antes de crear recursos.
-for image in atenea-panel-lab atenea/tools:local atenea/stack-runner:local atenea/control-plane:local atenea/coordinator:local atenea/relay:local \
+for image in atenea-one-panel-lab atenea-one/tools:local atenea/stack-runner:local atenea-one/control-plane:local atenea-one/coordinator:local atenea-one/relay:local \
   'postgres:17@sha256:b8faeff7712663c2773a190181e1246e37e364b887611c04658c28b44e2408fe' \
   'haproxy:3.2-alpine@sha256:5893840576071e6217cd52ebdcc14f454c6f7a631056fa6f4e0f40d3cac4215b' \
   'caddy:2.10-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d' \
@@ -41,7 +41,7 @@ for image in atenea-panel-lab atenea/tools:local atenea/stack-runner:local atene
   docker image inspect "$image" --format '{{.Id}}' >/dev/null
 done
 bash deploy/compose/prod/bootstrap.sh
-docker run --pull=never --rm --network none --user 0 -v "$ATENEA_RUNTIME_DIR:/runtime" -v "$ROOT:/src:ro" atenea-panel-lab python3 /src/tests/stack/drills/prepare.py
+docker run --pull=never --rm --network none --user 0 -v "$ATENEA_RUNTIME_DIR:/runtime" -v "$ROOT:/src:ro" atenea-one-panel-lab python3 /src/tests/stack/drills/prepare.py
 "${COMPOSE[@]}" up --pull never -d --wait postgres
 export COMPOSE_PROJECT_NAME="$PROJECT"
 bash deploy/compose/prod/migrate.sh "$ENV_FILE"
@@ -55,12 +55,12 @@ RELAY2_IP=$(getip relay2)
 export EDGE_IP CP_IP COORD_IP
 docker run --pull=never -d --rm --name "$PROJECT-run" --privileged --network "$EDGE_NETWORK" \
   --add-host "panel.stack.test:$EDGE_IP" --add-host "relay.stack.test:$EDGE_IP" --add-host "relay2:$RELAY2_IP" \
-  -e EDGE_IP -e CP_IP -e COORD_IP -e DRILL_PROFILE -e DRILL_LEASE -e DRILL_REISSUE -e LAB_ROOT=/src -e ATENEA_STACK_DRILLS=1 \
-  -v "$ROOT:/src:ro" -v "$ATENEA_RUNTIME_DIR:/runtime:ro" -v atenea-lab-target:/cache \
+  -e EDGE_IP -e CP_IP -e COORD_IP -e DRILL_PROFILE -e DRILL_LEASE -e DRILL_REISSUE -e LAB_ROOT=/src -e ATENEA_ONE_STACK_DRILLS=1 \
+  -v "$ROOT:/src:ro" -v "$ATENEA_RUNTIME_DIR:/runtime:ro" -v atenea-one-lab-target:/cache \
   atenea/stack-runner:local sleep infinity >/dev/null
 RUNNER_IP=$(docker inspect "$PROJECT-run" --format "{{(index .NetworkSettings.Networks \"$EDGE_NETWORK\").IPAddress}}")
 for service in coordinator netns relay2; do
-  docker run --pull=never --rm --privileged --network "container:$("${COMPOSE[@]}" ps -q "$service")" atenea-panel-lab ip route add 198.51.100.0/24 via "$RUNNER_IP"
+  docker run --pull=never --rm --privileged --network "container:$("${COMPOSE[@]}" ps -q "$service")" atenea-one-panel-lab ip route add 198.51.100.0/24 via "$RUNNER_IP"
 done
 docker exec "$PROJECT-run" bash /src/tests/stack/lab.sh setup
 python3 tests/stack/drills/drive.py "$PROJECT-run" "${COMPOSE[@]}"

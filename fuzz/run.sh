@@ -9,7 +9,7 @@ SECS="${1:-60}"
 ONLY="${2:-}"
 DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(dirname "$DIR")"
-IMAGE=atenea-fuzz
+IMAGE=atenea-one-fuzz
 
 docker build -q -t "$IMAGE" -f "$DIR/Dockerfile" "$DIR" >/dev/null
 
@@ -37,6 +37,6 @@ exit $rc
 docker run --rm --network none -e CARGO_NET_OFFLINE=true \
   -e SECS="$SECS" -e TARGET="$ONLY" \
   -v "$ROOT":/work \
-  -v atenea-fuzz-target:/work/fuzz/target \
-  -v atenea-fuzz-cargo:/usr/local/cargo/registry \
+  -v atenea-one-fuzz-target:/work/fuzz/target \
+  -v atenea-one-fuzz-cargo:/usr/local/cargo/registry \
   "$IMAGE" bash -c "$INNER"

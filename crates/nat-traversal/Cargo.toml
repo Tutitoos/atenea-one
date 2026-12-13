@@ -1,5 +1,5 @@
 [package]
-name = "atenea-nat-traversal"
+name = "atenea-one-nat-traversal"
 version = "0.1.0"
 publish = false
 edition.workspace = true

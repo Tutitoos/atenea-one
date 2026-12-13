@@ -3,7 +3,7 @@
 //! Administración delegada (ADR-026, fase 6): lecturas de la concesión de este dispositivo y de lo que le permite
 //! ver. Son datos de presentación para la aplicación de escritorio, que no tiene la clave de identidad: el agente
 //! solo hace GET firmados y no ejecuta ninguna escritura delegada. Nada de esto autoriza ni enruta.
-use atenea_identity::{DeviceId, SigningKey};
+use atenea_one_identity::{DeviceId, SigningKey};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
@@ -195,11 +195,11 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn reads_only_what_the_grant_allows_with_signed_gets() {
-        use atenea_identity::api_auth::{parse_authorization, verify_request};
+        use atenea_one_identity::api_auth::{parse_authorization, verify_request};
         use std::io::{Read, Write};
         use std::net::TcpListener;
         use std::time::Duration;
-        let key = atenea_identity::signing_key([1; 32]);
+        let key = atenea_one_identity::signing_key([1; 32]);
         let public = key.verifying_key().to_bytes();
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let cfg = crate::config::SyncConfig {

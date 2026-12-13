@@ -4,7 +4,7 @@
 use super::HostNetwork;
 #[cfg(all(test, unix))]
 use crate::testutil::output;
-use atenea_identity::{AdvertisedRoute, DnsConfig, Prefix};
+use atenea_one_identity::{AdvertisedRoute, DnsConfig, Prefix};
 use std::io::{Read, Write};
 use std::net::{IpAddr, SocketAddr};
 use std::os::unix::fs::OpenOptionsExt;
@@ -164,7 +164,7 @@ fn parse_addrs(text: &str, skip: &str, port: u16) -> Vec<SocketAddr> {
         }
         if let Ok(ip) = words[1].parse::<IpAddr>() {
             let addr = SocketAddr::new(ip, port);
-            if atenea_nat_traversal::candidate_ok(&addr) && !out.contains(&addr) {
+            if atenea_one_nat_traversal::candidate_ok(&addr) && !out.contains(&addr) {
                 out.push(addr);
             }
         }

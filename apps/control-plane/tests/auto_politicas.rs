@@ -4,7 +4,7 @@
 //! ADR-031: quitar una conexión automática no toca la política manual coincidente, y la excepción es simétrica.
 mod common;
 
-use atenea_identity::{
+use atenea_one_identity::{
     AgentState, DeviceConfig, LocalKeys, Selector, SigningKey, generate_seed, signing_key,
     verify_config,
 };

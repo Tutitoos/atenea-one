@@ -17,7 +17,7 @@ import (
 // TestServiceSurface y exige revisión.
 type AteneaService struct {
 	core *app.App
-	// onCall es la salida de la prueba de humo (ATENEA_SMOKE=1); en producción es nil.
+	// onCall es la salida de la prueba de humo (ATENEA_ONE_SMOKE=1); en producción es nil.
 	onCall func(method string)
 }
 

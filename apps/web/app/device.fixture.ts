@@ -1,6 +1,6 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
-import type { Model } from '@atenea/api-client';
+import type { Model } from '@atenea-one/api-client';
 
 export const device: Model<'Device'> = {
   id: '11111111-1111-4111-8111-111111111111',

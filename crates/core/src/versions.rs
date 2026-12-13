@@ -215,7 +215,7 @@ fn is_trusted(path: &Path) -> bool {
 
 #[cfg(windows)]
 fn is_trusted(path: &Path) -> bool {
-    atenea_windows::check_trusted_binary(path).is_ok()
+    atenea_one_windows::check_trusted_binary(path).is_ok()
 }
 
 /// Ruta absoluta fija de cada componente por sistema (ADR-025). `None` para el agente (se conoce a sí mismo).

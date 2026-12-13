@@ -1,9 +1,9 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
 #![allow(clippy::unwrap_used, clippy::print_stdout, clippy::print_stderr)] // soporte de pruebas
-use atenea_identity::SigningKey;
-use atenea_relay::{Relay, config::Config};
-use atenea_relay_core::{self as w, Message, RelayToken};
+use atenea_one_identity::SigningKey;
+use atenea_one_relay::{Relay, config::Config};
+use atenea_one_relay_core::{self as w, Message, RelayToken};
 use rustls::pki_types::{CertificateDer, pem::PemObject};
 use std::{
     net::SocketAddr,

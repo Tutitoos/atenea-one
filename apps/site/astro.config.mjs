@@ -15,7 +15,7 @@ import {
   SOCIAL_LINKS,
 } from "./src/site.mjs";
 
-const base = process.env.ATENEA_SITE_BASE ?? BASE_PATH;
+const base = process.env.ATENEA_ONE_SITE_BASE ?? BASE_PATH;
 
 // Astro antepone la base a sus propios enlaces, pero no a los que se escriben a
 // mano en Markdown y MDX (`[instalación](/instalacion/)`): sin esto apuntarían
@@ -46,9 +46,9 @@ function rehypeBaseLinks() {
 // Sitio estático: no hay nada dinámico y el despliegue es solo servir `dist/`.
 // `site` se hornea en el build y de él salen canónicas, sitemap y `og:url`, así
 // que el respaldo es el origen real y desarrollo lo sustituye con
-// `ATENEA_SITE_URL`.
+// `ATENEA_ONE_SITE_URL`.
 export default defineConfig({
-  site: process.env.ATENEA_SITE_URL ?? PRODUCTION_ORIGIN,
+  site: process.env.ATENEA_ONE_SITE_URL ?? PRODUCTION_ORIGIN,
   base,
   trailingSlash: "always",
   server: { port: 6767, host: true },

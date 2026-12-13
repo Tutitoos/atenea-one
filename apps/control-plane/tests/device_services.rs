@@ -4,7 +4,7 @@
 //! ADR-024: servicios publicados por dispositivo (`/device/status`, `/device/peers`, inventario).
 mod common;
 
-use atenea_identity::{generate_seed, signing_key};
+use atenea_one_identity::{generate_seed, signing_key};
 use axum::{
     body::Body,
     http::{Request, StatusCode},
@@ -23,7 +23,7 @@ async fn signed(
     let body = value
         .map(|v| serde_json::to_vec(&v).unwrap())
         .unwrap_or_default();
-    let auth = atenea_identity::api_auth::sign_request(
+    let auth = atenea_one_identity::api_auth::sign_request(
         &device.key,
         *device.id.as_bytes(),
         method,
@@ -348,7 +348,7 @@ async fn servicios_validacion_estricta_y_sin_efectos_si_falla() {
 
 #[test]
 fn openapi_describe_servicios() {
-    let doc = serde_json::to_value(atenea_control_plane::openapi()).unwrap();
+    let doc = serde_json::to_value(atenea_one_control_plane::openapi()).unwrap();
     let schemas = &doc["components"]["schemas"];
     assert_eq!(
         schemas["DevicePeer"]["required"],

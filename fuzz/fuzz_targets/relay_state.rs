@@ -14,14 +14,14 @@
 //! asignación a la que se refiere; y la tabla respeta los topes total, por red y por origen.
 #![no_main]
 use arbitrary::Unstructured;
-use atenea_identity::SigningKey;
-use atenea_relay::{
+use atenea_one_identity::SigningKey;
+use atenea_one_relay::{
     Output, State,
     alloc::Binding,
     config::Config,
     limits::ip_group,
 };
-use atenea_relay_core::{self as wire, CookieMaker, Message, RelayToken};
+use atenea_one_relay_core::{self as wire, CookieMaker, Message, RelayToken};
 use libfuzzer_sys::fuzz_target;
 use std::{collections::HashMap, net::SocketAddr};
 

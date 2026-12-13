@@ -51,7 +51,7 @@ export ATENEA_CP_OIDC_CLIENT_ID='atenea-control-plane'
 export ATENEA_CP_OIDC_CLIENT_SECRET='CAMBIAR'
 export ATENEA_CP_OIDC_REDIRECT_URL='https://control.example.test/auth/callback'
 export ATENEA_CP_ISSUER_KEY_FILE='/ruta/privada/issuer.key'
-RUST_LOG=info cargo run -p atenea-control-plane
+RUST_LOG=info cargo run -p atenea-one-control-plane
 ```
 
 `GET /healthz` comprueba la conexión a la base. Los registros no deben contener tokens, cookies, claves ni cuerpos de configuración. Use cookies seguras en producción: `HttpOnly`, `Secure`, `SameSite=Lax`; sesión absoluta de ocho horas e inactividad máxima de una hora. Para escribir con sesión, obtenga `csrf_token` de `GET /api/v1/session` y envíelo en `X-CSRF-Token`.
@@ -63,7 +63,7 @@ El arranque normal **no** migra. Aplique SQLx con una conexión administrativa p
 ```sh
 ATENEA_CP_DATABASE_URL='postgres://migrador:CAMBIAR@127.0.0.1/atenea' \
 ATENEA_CP_APPLICATION_ROLE=atenea_app \
-cargo run -p atenea-control-plane -- --migrate
+cargo run -p atenea-one-control-plane -- --migrate
 ```
 
 `--migrate` aplica las migraciones y termina, sin arrancar el servidor. Arranque después el servicio con la URL del rol limitado. El servicio rechaza roles con permisos de modificación destructiva de auditoría. El administrador de PostgreSQL debe configurar separadamente la contraseña/autenticación del rol; no publique ese secreto. Las migraciones versionadas están en `migrations/`. Haga copia y ensaye restauración antes de actualizar producción.
@@ -74,7 +74,7 @@ La **0.1.35** es el primer release con las migraciones 0015 a 0018 (la 0.1.34 ll
 
 La **0.1.36** añade la migración **0019** (ADR-031, conexiones automáticas): `networks.auto_connect` (desactivado en las redes existentes, activo por defecto en las nuevas), `devices.approval_order`, `devices.auto_connect_on_approval`, `devices.config_v3` y la tabla `network_auto_exceptions`. Es aditiva. Su retroceso (la 0.1.35 sobre `0019`) se ensaya en laboratorio con `tests/stack/rollback-0019.sh`: la 0.1.35 no emite las conexiones automáticas.
 
-La **0.1.37** añade la migración **0020** (ADR-031, adenda): un disparador `BEFORE UPDATE OF status` en `devices` que, cuando un dispositivo pasa a `approved` con orden 0, le asigna el siguiente orden de su red y el ajuste `auto_connect` vigente. Cubre las aprobaciones que haga un binario anterior sobre el esquema nuevo, que antes quedaban con orden 0 y se conectaban solas al volver a subir. No cambia el comportamiento del código actual y no corrige lo aprobado antes de aplicarla. Se ensaya con `ATENEA_NEXT_REF=<revisión> tests/stack/rollback-0019.sh`. Con ella `main` aplica **0001–0020**.
+La **0.1.37** añade la migración **0020** (ADR-031, adenda): un disparador `BEFORE UPDATE OF status` en `devices` que, cuando un dispositivo pasa a `approved` con orden 0, le asigna el siguiente orden de su red y el ajuste `auto_connect` vigente. Cubre las aprobaciones que haga un binario anterior sobre el esquema nuevo, que antes quedaban con orden 0 y se conectaban solas al volver a subir. No cambia el comportamiento del código actual y no corrige lo aprobado antes de aplicarla. Se ensaya con `ATENEA_ONE_NEXT_REF=<revisión> tests/stack/rollback-0019.sh`. Con ella `main` aplica **0001–0020**.
 
 ## Emisor y certificado por red
 
@@ -170,15 +170,15 @@ requieren resincronización REST. Contrato completo y resoluciones: §11.
 ```sh
 apps/control-plane/tests/run.sh
 # O una instancia PostgreSQL de pruebas existente:
-ATENEA_TEST_DATABASE_URL='postgres://test:CAMBIAR@127.0.0.1/postgres' \
+ATENEA_ONE_TEST_DATABASE_URL='postgres://test:CAMBIAR@127.0.0.1/postgres' \
   apps/control-plane/tests/run.sh
 ```
 
-Sin URL, el script exige Docker y arranca/reutiliza `atenea-control-plane-tests-pg17` con imagen `postgres:17`, puerto local dinámico y credenciales exclusivamente sintéticas. No borra el contenedor. Si hay URL, la conexión debe permitir `CREATE DATABASE`, `CREATE ROLE` y `SET ROLE`; use una instancia aislada, nunca producción. El script falla si no puede obtener una base real: no existe sustituto en memoria.
+Sin URL, el script exige Docker y arranca/reutiliza `atenea-one-control-plane-tests-pg17` con imagen `postgres:17`, puerto local dinámico y credenciales exclusivamente sintéticas. No borra el contenedor. Si hay URL, la conexión debe permitir `CREATE DATABASE`, `CREATE ROLE` y `SET ROLE`; use una instancia aislada, nunca producción. El script falla si no puede obtener una base real: no existe sustituto en memoria.
 
 Cada prueba asíncrona crea una **base PostgreSQL independiente**, aplica migraciones y usa el router Axum con `tower::ServiceExt::oneshot`. Los helpers insertan usuario y sesión con hashes reales. Se elimina la base al terminar correctamente; un pánico puede dejar bases `atenea_test_*` y un rol `atenea_test_role_*` que el administrador puede retirar cuando no haya pruebas en marcha. `cargo test` directo sin URL omite la integración con diagnóstico explícito; esto **no demuestra** cobertura PostgreSQL. CI debe usar `tests/run.sh` para impedir esa omisión.
 
-La prueba optativa de [conexiones automáticas](../../docs/architecture/ADR-031-conexiones-automaticas-por-aprobacion.md) genera 500 identidades sintéticas en **una sola red** y pide 500 renovaciones HTTP con concurrencia dos. Con `ATENEA_TEST_DATABASE_URL` de laboratorio: `cargo test -p atenea-control-plane --test auto_mesh_scale -- --ignored --nocapture`. Mide emisión por el router y verificación del fichero; no simula 500 máquinas ni mide ancho de banda del túnel.
+La prueba optativa de [conexiones automáticas](../../docs/architecture/ADR-031-conexiones-automaticas-por-aprobacion.md) genera 500 identidades sintéticas en **una sola red** y pide 500 renovaciones HTTP con concurrencia dos. Con `ATENEA_ONE_TEST_DATABASE_URL` de laboratorio: `cargo test -p atenea-one-control-plane --test auto_mesh_scale -- --ignored --nocapture`. Mide emisión por el router y verificación del fichero; no simula 500 máquinas ni mide ancho de banda del túnel.
 
 Cobertura implementada de §8:
 
@@ -186,12 +186,12 @@ Cobertura implementada de §8:
 - Tokens inexistentes, caducados y usados; doce consumos concurrentes con exactamente un ganador.
 - Aprobaciones concurrentes, unicidad SQL de direcciones, agotamiento de CIDR, reutilización tras revocar y límite de 500 dispositivos aun con direcciones libres. La cuota personal y el rango de reparto pueden ser menores.
 - Prueba de posesión inválida, colisiones de identidad/Noise/UUID y rollback del consumo del token.
-- Fichero de configuración aceptado por `atenea_identity::verify_config` con claves y estado locales; versiones crecientes, políticas inversas, eliminación de pares revocados/pendientes y al borrar políticas; errores de emisor, firma, reloj y replay.
+- Fichero de configuración aceptado por `atenea_one_identity::verify_config` con claves y estado locales; versiones crecientes, políticas inversas, eliminación de pares revocados/pendientes y al borrar políticas; errores de emisor, firma, reloj y replay.
 - Fronteras adicionales: CIDR solapados, selectores y puertos inválidos, prefijos fuera de red, desbordamiento de reglas compiladas con rollback, certificados fuera de red/raíz/vigencia o con firma inválida y límite de tasa independiente por IP.
 - CSRF ausente/incorrecto, expiración absoluta, inactividad y logout.
 - Proveedor OIDC HTTP local con discovery, JWKS y token **firmado RS256 por jsonwebtoken**: PKCE S256, state/cookie de navegador, issuer, audience, nonce, expiración, firma y flujo de un uso; el correo solo se guarda con `email_verified: true`. La clave RSA de 2048 bits se genera en memoria una vez por proceso de pruebas; no se almacena ni se publica ninguna clave privada.
 - Eventos de todas las escrituras enumeradas, con el contenido del cambio en `detail` (políticas, dispositivos, direcciones asignadas, nombres), y denegación real de UPDATE/DELETE con `SET ROLE` sobre el rol limitado.
-- Igualdad del OpenAPI publicado con `openapi()` generado. Regeneración: `cargo run -p atenea-control-plane -- --openapi > docs/api/openapi.json` y después `pnpm --filter @atenea/api-client generate`.
+- Igualdad del OpenAPI publicado con `openapi()` generado. Regeneración: `cargo run -p atenea-one-control-plane -- --openapi > docs/api/openapi.json` y después `pnpm --filter @atenea-one/api-client generate`.
 - Panel: inventario con IPs e informe firmado, validación y límite de tasa; muestreo/retención con reloj explícito; aislamiento de métricas y eventos; WebSocket TCP real con hello/cambios/Origin/límites y `seq` por red; SPA, rutas reservadas, CSP y caché.
 - Límites: agrupación IPv6 por /64 en enrolamiento y login; plazos del pool (`lock_timeout` vence con la fila de red bloqueada y responde `500`); retención de `configuration_versions` conservando la última versión por dispositivo; índice `configuration_versions_not_after` en el plan del recuento de leases.
 

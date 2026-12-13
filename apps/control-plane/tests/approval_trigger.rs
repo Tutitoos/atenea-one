@@ -5,7 +5,7 @@
 //! `UPDATE devices SET status='approved'`, recibe igualmente el orden de aprobación y el ajuste vigente.
 mod common;
 
-use atenea_identity::{generate_seed, signing_key};
+use atenea_one_identity::{generate_seed, signing_key};
 use axum::http::StatusCode;
 use common::{Device, Session, TestApp};
 use serde_json::{Value, json};

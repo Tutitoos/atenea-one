@@ -12,7 +12,7 @@ Desde la raíz del repositorio, con Docker Desktop disponible:
 tests/network-lab/nat/run.sh
 ```
 
-Construye la imagen local `atenea-lab` (incluye `nftables`, `openssl` y `haproxy`, sin arrancar servicios),
+Construye la imagen local `atenea-one-lab` (incluye `nftables`, `openssl` y `haproxy`, sin arrancar servicios),
 ejecuta un contenedor desechable `--privileged` con el repositorio de solo lectura,
 y afirma todos los casos. Imprime JSON con endpoints, `OK`/`FAIL`, versiones del
 entorno y un recuento final; cualquier fallo da salida distinta de cero. No compila

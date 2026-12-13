@@ -1,8 +1,8 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
 //! Par de pruebas sin E/S: autenticación, sesiones y eco IP estricto.
-use atenea_crypto::{self as crypto, Session, StaticKeypair};
-use atenea_protocol::{self as proto, Packet};
+use atenea_one_crypto::{self as crypto, Session, StaticKeypair};
+use atenea_one_protocol::{self as proto, Packet};
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::time::{Duration, Instant};
 

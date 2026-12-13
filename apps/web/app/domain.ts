@@ -1,7 +1,7 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
 import { z } from 'zod';
-import type { Model } from '@atenea/api-client';
+import type { Model } from '@atenea-one/api-client';
 // La CSP no permite eval; incluso el sondeo JIT de Zod genera una infracción.
 z.config({ ...z.locales.es(), jitless: true });
 export const noteSchema = z.string().trim().min(1, 'Escribe una nota.').max(500, 'Máximo 500 caracteres.');

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Tabs } from 'radix-ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, ApiError, result, type Model } from '@atenea/api-client';
+import { api, ApiError, result, type Model } from '@atenea-one/api-client';
 import { z } from 'zod';
 import { ActionForm, ConfirmDialog, Dialog, EmptyState, PageHeader, ShortId, Status, StatusBadge } from './ui';
 import { nameSchema, ranges } from './domain';

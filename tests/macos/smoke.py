@@ -346,7 +346,7 @@ domains = ["{domain}"]
             log = (home / "peer.log").open("w")
             logs.append(log)
             peer, timer = background([
-                BIN / "atenea-testpeer", "--device-dir", home / "peer",
+                BIN / "atenea-one-testpeer", "--device-dir", home / "peer",
                 "--agent-bundle", device_dir / "bundle.bin",
                 "--listen", f"127.0.0.1:{51901 + index * 2}", "--own-addr", peer_addr,
                 "--own-addr6", peer6, "--agent-addr", addr, "--agent-addr6", addr6,
@@ -524,7 +524,7 @@ dst = "any"
     interface = None
     try:
         issue(1, False)  # Sin extensiones: wire v1; v2 añade rutas y DNS en caliente.
-        peer, peer_timer = background([str(BIN / "atenea-testpeer"), "--device-dir", str(work / "peer"), "--agent-bundle", str(work / "device/bundle.bin"), "--listen", "127.0.0.1:51821", "--own-addr", "10.77.0.1", "--own-addr6", "fd77::1", "--agent-addr", "10.77.0.2", "--agent-addr6", "fd77::2", "--network-id", NETWORK, "--count", "2", "--timeout-secs", "90"], peerlog, work, "peer", seconds=100)
+        peer, peer_timer = background([str(BIN / "atenea-one-testpeer"), "--device-dir", str(work / "peer"), "--agent-bundle", str(work / "device/bundle.bin"), "--listen", "127.0.0.1:51821", "--own-addr", "10.77.0.1", "--own-addr6", "fd77::1", "--agent-addr", "10.77.0.2", "--agent-addr6", "fd77::2", "--network-id", NETWORK, "--count", "2", "--timeout-secs", "90"], peerlog, work, "peer", seconds=100)
         timers.append(peer_timer)
         until(lambda: "ready" in (work / "peer.log").read_text(), description="ready del testpeer", process=peer)
 
@@ -542,8 +542,8 @@ dst = "any"
         until(lambda: stat.S_IMODE((work / "state/state.bin").stat().st_mode) == 0o600, description="state.bin", process=agent)
         assert (work / "state/state.bin").stat().st_uid == 0
         phase("comprobando aislamiento del socket con sonda Rust")
-        probe = work / "atenea-ipc-probe"
-        shutil.copyfile(BIN / "atenea-ipc-probe", probe)
+        probe = work / "atenea-one-ipc-probe"
+        shutil.copyfile(BIN / "atenea-one-ipc-probe", probe)
         probe.chmod(0o755)
         def check_probe(path, expected, foreign=False):
             identity = dict(user=65534, group=65534, extra_groups=[]) if foreign else {}

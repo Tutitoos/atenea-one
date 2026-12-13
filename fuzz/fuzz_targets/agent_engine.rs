@@ -43,7 +43,7 @@ mod net {
 }
 /// `sync.rs` arrastra HTTP/ficheros; el motor solo necesita el tipo de metadatos (misma forma).
 mod sync {
-    use atenea_identity::DeviceId;
+    use atenea_one_identity::DeviceId;
     use std::collections::HashMap;
     #[derive(Clone, Default)]
     pub struct PeerMetadata {
@@ -55,8 +55,8 @@ mod sync {
 }
 
 use arbitrary::Unstructured;
-use atenea_crypto::{StaticKeypair, cookie};
-use atenea_identity::{DeviceConfig, DnsConfig, Peer, Prefix, Rule, Selector};
+use atenea_one_crypto::{StaticKeypair, cookie};
+use atenea_one_identity::{DeviceConfig, DnsConfig, Peer, Prefix, Rule, Selector};
 use engine::{Engine, Out};
 use libfuzzer_sys::fuzz_target;
 use relay::RelayKind;
@@ -168,14 +168,14 @@ impl World {
         for out in outs {
             match out {
                 Out::Udp(addr, dg) => {
-                    assert!(atenea_protocol::parse(&dg).is_ok(), "datagrama emitido inválido");
+                    assert!(atenea_one_protocol::parse(&dg).is_ok(), "datagrama emitido inválido");
                     match (0..2).find(|&j| j != from && ep(j) == addr) {
                         Some(to) => self.queue.push(InFlight { to, via: Via::Direct, bytes: dg }),
                         None => to_others += dg.len(),
                     }
                 }
                 Out::Relay { relay_id, kind, dg, .. } => {
-                    assert!(atenea_protocol::parse(&dg).is_ok(), "datagrama relay emitido inválido");
+                    assert!(atenea_one_protocol::parse(&dg).is_ok(), "datagrama relay emitido inválido");
                     self.queue.push(InFlight { to: 1 - from, via: Via::Relay(relay_id, kind), bytes: dg });
                 }
                 Out::Tun(pkt) => {
@@ -302,9 +302,9 @@ fuzz_target!(|data: &[u8]| {
                 }
             }
             // Respuesta de cookie cifrada para un INIT pendiente, válida o con tag corrupto.
-            10 if w.queue.iter().any(|item| matches!(atenea_protocol::parse(&item.bytes), Ok(atenea_protocol::Packet::Init { .. }))) => {
-                let item = w.queue.iter().find(|item| matches!(atenea_protocol::parse(&item.bytes), Ok(atenea_protocol::Packet::Init { .. }))).unwrap();
-                let atenea_protocol::Packet::Init { sender_index, .. } = atenea_protocol::parse(&item.bytes).unwrap() else { unreachable!() };
+            10 if w.queue.iter().any(|item| matches!(atenea_one_protocol::parse(&item.bytes), Ok(atenea_one_protocol::Packet::Init { .. }))) => {
+                let item = w.queue.iter().find(|item| matches!(atenea_one_protocol::parse(&item.bytes), Ok(atenea_one_protocol::Packet::Init { .. }))).unwrap();
+                let atenea_one_protocol::Packet::Init { sender_index, .. } = atenea_one_protocol::parse(&item.bytes).unwrap() else { unreachable!() };
                 let mut bytes = cookie::seal_reply(sender_index, &w.public[item.to], item.bytes[114..130].try_into().unwrap(), &[0x55; 16]).unwrap().to_vec();
                 if u.arbitrary::<bool>().unwrap_or(false) {
                     bytes[61] ^= 1;

@@ -3,8 +3,8 @@
 #![allow(clippy::unwrap_used, clippy::print_stdout, clippy::print_stderr)] // soporte de pruebas
 //! ADR-029: redes gestionadas por el servidor (raíz cifrada, certificado automático, CIDR automáticos).
 mod common;
-use atenea_control_plane::{AppState, config::Config, managed};
-use atenea_identity::{IssuerCert, generate_seed, signing_key};
+use atenea_one_control_plane::{AppState, config::Config, managed};
+use atenea_one_identity::{IssuerCert, generate_seed, signing_key};
 use axum::http::StatusCode;
 use common::{Session, TestApp};
 use serde_json::{Value, json};

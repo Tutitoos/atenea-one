@@ -4,7 +4,7 @@
 //! ADR-034: conectar de una vez los dispositivos ya aprobados de una red.
 mod common;
 
-use atenea_identity::{generate_seed, signing_key};
+use atenea_one_identity::{generate_seed, signing_key};
 use axum::http::StatusCode;
 use common::{Device, Session, TestApp};
 use serde_json::{Value, json};

@@ -1,6 +1,6 @@
 # MTU del túnel
 
-- **Valor por defecto:** 1400 bytes (`atenea_protocol::DEFAULT_MTU`). Rango admitido por el agente: 1280 (mínimo IPv6) a 1500.
+- **Valor por defecto:** 1400 bytes (`atenea_one_protocol::DEFAULT_MTU`). Rango admitido por el agente: 1280 (mínimo IPv6) a 1500.
 - **Sobrecarga por paquete de datos:** 30 bytes (cabecera 14 + etiqueta AEAD 16, ADR-003) más la cabecera UDP y la IP de la red subyacente.
 
 | Red subyacente | Datagrama en el cable con MTU 1400 | Cabe en 1500 |

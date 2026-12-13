@@ -3,9 +3,9 @@
 //! Emisión offline de claves y configuraciones firmadas (contrato `signed-config-v1/v2`).
 //! Corre en la estación de administración o en el emisor, nunca en el agente.
 
-use atenea_crypto::hex;
-use atenea_enroll::{device_create, read_seed, write_new, write_secret};
-use atenea_identity::{
+use atenea_one_crypto::hex;
+use atenea_one_enroll::{device_create, read_seed, write_new, write_secret};
+use atenea_one_identity::{
     AdvertisedRoute, DeviceBundle, DeviceConfig, DeviceId, DnsConfig, IssuerCert, Peer, Prefix,
     Rule, Selector, generate_seed, issue_config, signing_key,
 };
@@ -116,7 +116,9 @@ pub fn issuer_cert(args: IssuerCertArgs) -> Result<(), String> {
         (None, Some(hex_pub)) => {
             let bytes =
                 hex::decode::<32>(hex_pub).ok_or("issuer-pub: se esperan 64 dígitos hex")?;
-            if atenea_identity::VerifyingKey::from_bytes(&bytes).map_or(true, |key| key.is_weak()) {
+            if atenea_one_identity::VerifyingKey::from_bytes(&bytes)
+                .map_or(true, |key| key.is_weak())
+            {
                 return Err("issuer-pub: clave pública no válida".into());
             }
             bytes

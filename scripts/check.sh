@@ -45,12 +45,12 @@ else
   cargo fmt --all --check
   cargo clippy --workspace --all-targets --locked -- -D warnings
   cargo test --workspace --locked
-  # atenea-windows es todo `cfg(windows)`: en Linux el clippy del workspace no lo ve. Con el target instalado se
+  # atenea-one-windows es todo `cfg(windows)`: en Linux el clippy del workspace no lo ve. Con el target instalado se
   # comprueba aquí (clippy solo compila, no enlaza); si falta, lo cubre el job `windows` de CI.
   if rustup target list --installed 2>/dev/null | grep -q '^x86_64-pc-windows-msvc$'; then
-    cargo clippy -p atenea-windows --target x86_64-pc-windows-msvc --all-targets --locked -- -D warnings
+    cargo clippy -p atenea-one-windows --target x86_64-pc-windows-msvc --all-targets --locked -- -D warnings
   else
-    echo "clippy de atenea-windows omitido: falta el target x86_64-pc-windows-msvc (lo cubre el job windows de CI)"
+    echo "clippy de atenea-one-windows omitido: falta el target x86_64-pc-windows-msvc (lo cubre el job windows de CI)"
   fi
 fi
 
@@ -62,9 +62,9 @@ pnpm install --frozen-lockfile
 pnpm -r --if-present run lint
 pnpm -r --if-present run typecheck
 pnpm -r --if-present run test
-pnpm --filter @atenea/web run build
-pnpm --filter @atenea/site run build
-pnpm --filter @atenea/desktop run build
+pnpm --filter @atenea-one/web run build
+pnpm --filter @atenea-one/site run build
+pnpm --filter @atenea-one/desktop run build
 
 if [ "${1:-}" = --completo ]; then
   scripts/check-completo.sh

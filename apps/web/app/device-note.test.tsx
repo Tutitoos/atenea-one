@@ -5,7 +5,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, expect, it, vi } from 'vitest';
-import { api } from '@atenea/api-client';
+import { api } from '@atenea-one/api-client';
 import { Devices } from './devices';
 import { device } from './device.fixture';
 

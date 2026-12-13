@@ -21,7 +21,7 @@ pub fn random_u32() -> u32 {
     u32::from_be_bytes(random_bytes())
 }
 
-use atenea_protocol as proto;
+use atenea_one_protocol as proto;
 use replay::ReplayWindow;
 use snow::{Builder, HandshakeState, StatelessTransportState};
 use std::fmt;
@@ -404,7 +404,7 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use atenea_protocol::{Packet, parse};
+    use atenea_one_protocol::{Packet, parse};
 
     const NET: [u8; 16] = [7; 16];
 

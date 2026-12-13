@@ -4,8 +4,8 @@
 //! La autorización (peers, direcciones, ACL) viene de la configuración firmada (`config_file`).
 
 use crate::platform::private_files::PrivateFiles;
-use atenea_crypto::{StaticKeypair, hex};
-use atenea_identity::{DeviceId, NetworkId, Prefix, PublicKey, SigningKey, signing_key};
+use atenea_one_crypto::{StaticKeypair, hex};
+use atenea_one_identity::{DeviceId, NetworkId, Prefix, PublicKey, SigningKey, signing_key};
 use serde::Deserialize;
 use std::net::SocketAddr;
 use std::num::NonZeroU32;
@@ -154,7 +154,7 @@ fn default_interval() -> u64 {
 }
 
 fn default_cookie_threshold() -> NonZeroU32 {
-    atenea_crypto::cookie::DEFAULT_THRESHOLD
+    atenea_one_crypto::cookie::DEFAULT_THRESHOLD
 }
 
 /// Coordinator y STUN propios (docs/protocol/coordinator-v1.md §4). No es de confianza: solo aporta pistas.

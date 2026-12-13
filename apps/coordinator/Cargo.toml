@@ -1,5 +1,5 @@
 [package]
-name = "atenea-coordinator"
+name = "atenea-one-coordinator"
 version = "0.1.45"
 publish = false
 edition.workspace = true
@@ -11,11 +11,16 @@ description = "Coordinator de Atenea One: presencia, rendezvous y STUN propio"
 [lints]
 workspace = true
 
+# El binario instalado conserva su nombre hasta la fase 4 del cambio renombrar-a-atenea-one.
+[[bin]]
+name = "atenea-coordinator"
+path = "src/main.rs"
+
 [dependencies]
-atenea-observability.workspace = true
-atenea-identity.workspace = true
-atenea-nat-traversal.workspace = true
-atenea-relay-core.workspace = true
+atenea-one-observability.workspace = true
+atenea-one-identity.workspace = true
+atenea-one-nat-traversal.workspace = true
+atenea-one-relay-core.workspace = true
 axum = "0.8"
 base64 = "0.23"
 figment = { version = "0.10", features = ["env", "toml"] }

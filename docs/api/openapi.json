@@ -7855,7 +7855,7 @@
           "system"
         ],
         "summary": "Información del control plane; sesión con al menos una membresía",
-        "description": "Sesión válida y al menos una membresía, de cualquier rol. 401 invalid_session; 403 forbidden sin membresías. Ráfaga 60 y reposición 60/minuto por sesión, 429 rate_limited. Cache-Control: no-store. control_plane.version=CARGO_PKG_VERSION y commit=ATENEA_BUILD_COMMIT o unknown; server_time es string(date-time). No incluye coordinator ni relay: no hay canal real para conocer sus versiones.",
+        "description": "Sesión válida y al menos una membresía, de cualquier rol. 401 invalid_session; 403 forbidden sin membresías. Ráfaga 60 y reposición 60/minuto por sesión, 429 rate_limited. Cache-Control: no-store. control_plane.version=CARGO_PKG_VERSION y commit=ATENEA_ONE_BUILD_COMMIT o unknown; server_time es string(date-time). No incluye coordinator ni relay: no hay canal real para conocer sus versiones.",
         "operationId": "getServer",
         "responses": {
           "200": {
@@ -7965,7 +7965,7 @@
           "system"
         ],
         "summary": "Versión del control plane, hora y caducidad del emisor de la propia red",
-        "description": "Solo dispositivos aprobados; misma firma AtDevice, ventana de 60 s, anti-replay, límite device_per_minute y límite global de cuerpo que /device/peers. No permite elegir red: devuelve solo la del firmante. Certificado ausente: issuer_cert_not_after_unix=null. Version y commit proceden de la compilación del control plane (--version/ATENEA_BUILD_COMMIT). Coordinator y relay se omiten: no existe canal real de consulta de sus versiones.",
+        "description": "Solo dispositivos aprobados; misma firma AtDevice, ventana de 60 s, anti-replay, límite device_per_minute y límite global de cuerpo que /device/peers. No permite elegir red: devuelve solo la del firmante. Certificado ausente: issuer_cert_not_after_unix=null. Version y commit proceden de la compilación del control plane (--version/ATENEA_ONE_BUILD_COMMIT). Coordinator y relay se omiten: no existe canal real de consulta de sus versiones.",
         "operationId": "getServerInfo",
         "responses": {
           "200": {
@@ -11403,7 +11403,7 @@
       "SignedConfig": {
         "type": "string",
         "format": "binary",
-        "description": "SignedConfig binario del contrato signed-config-v1; verificación con atenea-identity."
+        "description": "SignedConfig binario del contrato signed-config-v1; verificación con atenea-one-identity."
       },
       "User": {
         "type": "object",

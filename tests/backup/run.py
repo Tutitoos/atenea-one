@@ -14,7 +14,7 @@ import uuid
 
 ROOT = Path.cwd()
 PREFIX = 'atenea-backup-' + uuid.uuid4().hex[:8]
-IMAGE = 'atenea-backup-lab'
+IMAGE = 'atenea-one-backup-lab'
 results = []
 
 def run(*args, check=True):
@@ -66,7 +66,7 @@ def cycle(n):
             'CP_URL':'http://localhost:8080','CP_JAR':'/lab/cookies', 'PATH':'/cache/target/release:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'}
         args=[]
         for k,v in env.items(): args += ['-e',k+'='+v]
-        run('run','-d','--privileged','--name',lab,'--network',tag,'-v',str(ROOT)+':/src:ro','-v','atenea-lab-target:/cache:ro','-v',state+':/lab',*args,'atenea-lab','sleep','infinity')
+        run('run','-d','--privileged','--name',lab,'--network',tag,'-v',str(ROOT)+':/src:ro','-v','atenea-one-lab-target:/cache:ro','-v',state+':/lab',*args,'atenea-one-lab','sleep','infinity')
         if migrate:
             run('exec','-e',f'ATENEA_CP_DATABASE_URL=postgres://postgres:{password}@postgres/atenea','-e','ATENEA_CP_APPLICATION_ROLE=atenea_app',lab,'atenea-control-plane','--migrate')
         run('exec','-d',lab,'bash','-c','exec atenea-control-plane > /lab/control-plane.log 2>&1')

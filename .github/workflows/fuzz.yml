@@ -38,9 +38,9 @@ jobs:
       # de caché: se rellena aquí, con red, antes de llamarlo.
       - name: Construir la imagen y precargar las dependencias
         run: |
-          docker build -q -t atenea-fuzz -f fuzz/Dockerfile fuzz
-          docker run --rm -v "$PWD":/work -v atenea-fuzz-cargo:/usr/local/cargo/registry \
-            atenea-fuzz cargo fetch --locked
+          docker build -q -t atenea-one-fuzz -f fuzz/Dockerfile fuzz
+          docker run --rm -v "$PWD":/work -v atenea-one-fuzz-cargo:/usr/local/cargo/registry \
+            atenea-one-fuzz cargo fetch --locked
       - name: Fuzzear
         run: fuzz/run.sh "$SEGUNDOS" "$OBJETIVO"
       - name: Subir los reproductores del fallo

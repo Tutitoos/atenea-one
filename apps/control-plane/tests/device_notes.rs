@@ -4,7 +4,7 @@
 //! Notas de los administradores sobre un dispositivo: privadas, acotadas y auditadas sin su texto.
 mod common;
 
-use atenea_identity::{generate_seed, signing_key};
+use atenea_one_identity::{generate_seed, signing_key};
 use axum::{
     body::Body,
     http::{Request, StatusCode},

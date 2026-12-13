@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #![allow(clippy::print_stdout, clippy::print_stderr)] // salida de CLI/arranque intencionada
 //! Fixtures y firmas del laboratorio de carga; nunca usar estas claves fuera del lab.
-use atenea_identity::{self as id, DeviceConfig, DnsConfig, Peer, Prefix};
+use atenea_one_identity::{self as id, DeviceConfig, DnsConfig, Peer, Prefix};
 use ed25519_dalek::Signer;
 use std::{
     env, fs,
@@ -53,15 +53,15 @@ fn main() -> R {
             let init = bytes(&a[3])?;
             let reply = bytes(&a[4])?;
             assert!(
-                atenea_crypto::cookie::verify_mac1(&init, &public),
+                atenea_one_crypto::cookie::verify_mac1(&init, &public),
                 "INIT/MAC1 inválido"
             );
-            let atenea_protocol::Packet::Init { sender_index, .. } =
-                atenea_protocol::parse(&init).map_err(|e| format!("INIT: {e:?}"))?
+            let atenea_one_protocol::Packet::Init { sender_index, .. } =
+                atenea_one_protocol::parse(&init).map_err(|e| format!("INIT: {e:?}"))?
             else {
                 return Err("INIT requerido".into());
             };
-            let cookie = atenea_crypto::cookie::open_reply(
+            let cookie = atenea_one_crypto::cookie::open_reply(
                 &reply,
                 sender_index,
                 &public,
@@ -102,12 +102,12 @@ fn main() -> R {
             assert!(count > 0 && (2..=256).contains(&group));
             let dir = Path::new(&a[4]);
             fs::create_dir(dir)?;
-            let root_seed = match env::var("ATENEA_LOAD_ROOT_KEY") {
+            let root_seed = match env::var("ATENEA_ONE_LOAD_ROOT_KEY") {
                 Ok(path) => fixed(fs::read_to_string(path)?.trim())?,
                 Err(_) => id::generate_seed(),
             };
             let root = id::signing_key(root_seed);
-            let issuer_seed = match env::var("ATENEA_LOAD_ISSUER_KEY") {
+            let issuer_seed = match env::var("ATENEA_ONE_LOAD_ISSUER_KEY") {
                 Ok(path) => fixed(fs::read_to_string(path)?.trim())?,
                 Err(_) => id::generate_seed(),
             };

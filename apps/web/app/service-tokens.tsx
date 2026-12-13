@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { api, result } from '@atenea/api-client';
+import { api, result } from '@atenea-one/api-client';
 import { ActionForm, ConfirmDialog, Button, CopyButton, Empty, StatusBadge, Status } from './ui';
 import { nameSchema } from './domain';
 

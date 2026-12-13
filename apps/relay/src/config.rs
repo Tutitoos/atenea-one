@@ -134,14 +134,14 @@ impl Config {
                     .map_err(|_| "clave no hexadecimal")?
                     .try_into()
                     .map_err(|_| "clave debe medir 32 bytes")?;
-                if atenea_identity::VerifyingKey::from_bytes(&k).map_or(true, |k| k.is_weak()) {
+                if atenea_one_identity::VerifyingKey::from_bytes(&k).map_or(true, |k| k.is_weak()) {
                     return Err("clave inválida");
                 }
                 Ok(k)
             })
             .collect()
     }
-    pub fn id(&self) -> Result<atenea_relay_core::RelayId, &'static str> {
+    pub fn id(&self) -> Result<atenea_one_relay_core::RelayId, &'static str> {
         let s = &self.relay_id;
         if s.len() != 32
             || !s
@@ -172,7 +172,7 @@ mod tests {
             .extract()
             .unwrap();
         c.coordinator_keys = vec![hex::encode(
-            atenea_identity::SigningKey::from_bytes(&[1; 32])
+            atenea_one_identity::SigningKey::from_bytes(&[1; 32])
                 .verifying_key()
                 .to_bytes(),
         )];
@@ -194,7 +194,7 @@ mod tests {
             proxy_protocol: true,
             tcp_listen: "0.0.0.0:443".parse().unwrap(),
             coordinator_keys: vec![hex::encode(
-                atenea_identity::SigningKey::from_bytes(&[1; 32])
+                atenea_one_identity::SigningKey::from_bytes(&[1; 32])
                     .verifying_key()
                     .to_bytes(),
             )],
@@ -241,7 +241,8 @@ mod tests {
     #[test]
     fn default_tcp_queues_fit_inside_the_container_memory_limit() {
         let c = Config::default();
-        let worst = c.tcp_total * c.tcp_queue * (atenea_relay_core::DATA_OVERHEAD + c.max_datagram);
+        let worst =
+            c.tcp_total * c.tcp_queue * (atenea_one_relay_core::DATA_OVERHEAD + c.max_datagram);
         // mem_limit de ambos compose: 256 MiB; con todas las colas llenas no pueden pasar de la mitad.
         assert!(worst <= 128 << 20, "{worst} B");
     }

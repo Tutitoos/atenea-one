@@ -2,16 +2,16 @@
 # Copyright 2026 Tutitoos
 # SPDX-License-Identifier: Apache-2.0
 # bash tests/load/stack.sh control | soak 30m | soak 2h (entero sin sufijo: minutos).
-# Prerrequisitos: imágenes locales, volumen atenea-lab-target RO y binarios nuevos
-# tests/load/results/bin/{atenea,atenea-agent,atenea-load-sign}; no instala/compila/descarga.
+# Prerrequisitos: imágenes locales, volumen atenea-one-lab-target RO y binarios nuevos
+# tests/load/results/bin/{atenea,atenea-agent,atenea-one-load-sign}; no instala/compila/descarga.
 # Contrato del runner (/src RO, /runtime RO, /results y /out RW, cwd /src):
 # EDGE_IP, CP_IP, COORD_IP; CP_URL=http://CP_IP:8080, COORD_URL=http://COORD_IP:8081;
 # DATABASE_URL=postgres://postgres:<secreto efímero>@postgres/atenea (solo laboratorio),
-# ATENEA_LOAD_ROOT_KEY=/runtime/offline/root.key, ATENEA_LOAD_ISSUER_KEY=/runtime/secrets/issuer.key.
+# ATENEA_ONE_LOAD_ROOT_KEY=/runtime/offline/root.key, ATENEA_ONE_LOAD_ISSUER_KEY=/runtime/secrets/issuer.key.
 # control.sh invoca control.py con sus perfiles; ambos deben fallar con código no cero.
 # Se reenvían LOAD_CONTROL_{COUNTS,SECONDS,PER_NETWORK,EVENTS,WS,RATE,POLL_CAPACITY,ORIGIN}.
-# soak reutiliza api.py (ATENEA_STACK_LOAD=soak) para crear/aprobar/iniciar dos agentes;
-# después ejecuta traffic.py soak ATENEA_SOAK_HOURS, con ATENEA_LOAD_PEER_IP real.
+# soak reutiliza api.py (ATENEA_ONE_STACK_LOAD=soak) para crear/aprobar/iniciar dos agentes;
+# después ejecuta traffic.py soak ATENEA_ONE_SOAK_HOURS, con ATENEA_ONE_LOAD_PEER_IP real.
 # traffic.py bloquea durante la carga y escribe /results/soak.jsonl; el host añade
 # services.jsonl, states.jsonl y processes.jsonl cada 10 s durante soak.
 set -euo pipefail
@@ -19,13 +19,13 @@ cd "$(dirname "$0")/../.."
 export ROOT=$PWD
 usage() { echo 'Uso: bash tests/load/stack.sh control | soak <minutos[m]|horas[h]> (p.ej. 30m, 2h, 0.5h)' >&2; exit 2; }
 MODE=${1:-}
-ATENEA_SOAK_HOURS=0
+ATENEA_ONE_SOAK_HOURS=0
 case "$MODE" in
   control) [[ $# == 1 ]] || usage ;;
   soak)
     [[ $# == 2 ]] || usage
     # Decimal evita redondear silenciosamente una duración inválida o aceptar NaN/inf.
-    ATENEA_SOAK_HOURS=$(python3 - "$2" <<'PY'
+    ATENEA_ONE_SOAK_HOURS=$(python3 - "$2" <<'PY'
 from decimal import Decimal
 import re
 import sys
@@ -44,9 +44,9 @@ PY
 esac
 # macOS no trae coreutils timeout; equivalente local sin instalar dependencias.
 timeout() { python3 "$ROOT/tests/load/timeout.py" "$@"; }
-if [[ "$MODE" == soak && "${ATENEA_LOAD_DEADLINE:-}" != 1 ]]; then
-  DEADLINE=$(python3 -c 'import math,sys; print(math.ceil(float(sys.argv[1])*3600)+600)' "$ATENEA_SOAK_HOURS")
-  export ATENEA_LOAD_DEADLINE=1
+if [[ "$MODE" == soak && "${ATENEA_ONE_LOAD_DEADLINE:-}" != 1 ]]; then
+  DEADLINE=$(python3 -c 'import math,sys; print(math.ceil(float(sys.argv[1])*3600)+600)' "$ATENEA_ONE_SOAK_HOURS")
+  export ATENEA_ONE_LOAD_DEADLINE=1
   exec python3 "$ROOT/tests/load/timeout.py" "$DEADLINE" bash "$0" "$@"
 fi
 command -v docker >/dev/null
@@ -76,11 +76,11 @@ for binary in ("atenea", "atenea-agent"):
     print(f"binario medido {binary}: sha256={hashlib.sha256(open(path, 'rb').read()).hexdigest()}", file=sys.stderr)
 PY
 if [[ "$MODE" == control ]]; then
-  [[ -x tests/load/results/bin/atenea-load-sign ]] || { echo 'Falta tests/load/results/bin/atenea-load-sign compilado offline' >&2; exit 2; }
-  RUNNER_OPTIONS+=(-e ATENEA_LOAD_SIGNER=/load-bin/atenea-load-sign)
+  [[ -x tests/load/results/bin/atenea-one-load-sign ]] || { echo 'Falta tests/load/results/bin/atenea-one-load-sign compilado offline' >&2; exit 2; }
+  RUNNER_OPTIONS+=(-e ATENEA_ONE_LOAD_SIGNER=/load-bin/atenea-one-load-sign)
 fi
 export PROJECT=atenea-load-$$
-export PANEL_HOST=panel.stack.test RELAY_HOST=relay.stack.test TOOLS_IMAGE=atenea/tools:local
+export PANEL_HOST=panel.stack.test RELAY_HOST=relay.stack.test TOOLS_IMAGE=atenea-one/tools:local
 export ATENEA_RUNTIME_DIR="$ROOT/deploy/compose/prod/.runtime-$PROJECT"
 export COMPOSE_PROJECT_NAME="$PROJECT"
 ENV_FILE="$ATENEA_RUNTIME_DIR/stack.env"
@@ -128,7 +128,7 @@ for p in Path("/tmp/lab").glob("*.log"):
   if [[ -f "$ENV_FILE" ]]; then "${COMPOSE[@]}" down -v --remove-orphans >"$RESULTS/cleanup.log" 2>&1 || { cat "$RESULTS/cleanup.log" >&2; rc=1; }; fi
   if [[ -d "$ATENEA_RUNTIME_DIR" ]]; then
     docker run --pull=never --rm --network none --name "$PROJECT-cleanup" --user 0 \
-      -v "$ATENEA_RUNTIME_DIR:/runtime" atenea-panel-lab bash -c 'rm -rf /runtime/*' >/dev/null 2>&1 || rc=1
+      -v "$ATENEA_RUNTIME_DIR:/runtime" atenea-one-panel-lab bash -c 'rm -rf /runtime/*' >/dev/null 2>&1 || rc=1
     rmdir "$ATENEA_RUNTIME_DIR" 2>/dev/null || { echo "No se pudo eliminar $ATENEA_RUNTIME_DIR (contiene secretos)" >&2; rc=1; }
   fi
   docker ps -a
@@ -149,14 +149,14 @@ trap 'exit 143' TERM
 # Inventario anterior a cualquier creación de contenedores o redes.
 docker ps -a
 docker network ls
-for image in atenea-panel-lab atenea/tools:local atenea/stack-runner:local atenea/control-plane:local atenea/coordinator:local atenea/relay:local \
+for image in atenea-one-panel-lab atenea-one/tools:local atenea/stack-runner:local atenea-one/control-plane:local atenea-one/coordinator:local atenea-one/relay:local \
   'postgres:17@sha256:b8faeff7712663c2773a190181e1246e37e364b887611c04658c28b44e2408fe' \
   'haproxy:3.2-alpine@sha256:5893840576071e6217cd52ebdcc14f454c6f7a631056fa6f4e0f40d3cac4215b' \
   'caddy:2.10-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d' \
   'ghcr.io/dexidp/dex:v2.41.1@sha256:bc7cfce7c17f52864e2bb2a4dc1d2f86a41e3019f6d42e81d92a301fad0c8a1d'; do
   docker image inspect "$image" --format '{{.Id}}' >/dev/null
 done
-docker volume inspect atenea-lab-target >/dev/null
+docker volume inspect atenea-one-lab-target >/dev/null
 # Los scripts de producción se reutilizan intactos. Su docker run queda sin red ni pull;
 # migrate.sh usa redes ya creadas (todas internas) y compose run --pull never.
 offline() (
@@ -185,7 +185,7 @@ offline() (
 )
 offline deploy/compose/prod/bootstrap.sh
 docker run --pull=never --rm --network none --name "$PROJECT-prepare" --label "atenea.load.project=$PROJECT" --user 0 \
-  -v "$ATENEA_RUNTIME_DIR:/runtime" atenea-panel-lab python3 -c 'from pathlib import Path; p=Path("/runtime/secrets/dex.yaml");p.chmod(0o600);p.write_text(p.read_text().replace("issuer: https://panel.stack.test/dex", "issuer: http://dex:5556/dex"));p.chmod(0o400)'
+  -v "$ATENEA_RUNTIME_DIR:/runtime" atenea-one-panel-lab python3 -c 'from pathlib import Path; p=Path("/runtime/secrets/dex.yaml");p.chmod(0o600);p.write_text(p.read_text().replace("issuer: https://panel.stack.test/dex", "issuer: http://dex:5556/dex"));p.chmod(0o400)'
 "${COMPOSE[@]}" config --quiet
 echo 'PASS docker compose config'
 START=$SECONDS
@@ -199,7 +199,7 @@ EDGE_IP=$(getip netns)
 CP_IP=$(getip control-plane)
 COORD_IP=$(getip coordinator)
 [[ -n "$EDGE_IP" && -n "$CP_IP" && -n "$COORD_IP" ]] || { echo 'Falta una IP interna del stack' >&2; exit 1; }
-export EDGE_IP CP_IP COORD_IP ATENEA_SOAK_HOURS
+export EDGE_IP CP_IP COORD_IP ATENEA_ONE_SOAK_HOURS
 export CP_URL="http://$CP_IP:8080" COORD_URL="http://$COORD_IP:8081"
 docker run --pull=never -d --rm --name "$PROJECT-run" --privileged --network "$EDGE_NETWORK" \
   --label "atenea.load.project=$PROJECT" "${RUNNER_OPTIONS[@]}" \
@@ -208,9 +208,9 @@ docker run --pull=never -d --rm --name "$PROJECT-run" --privileged --network "$E
   -e LOAD_CONTROL_COUNTS -e LOAD_CONTROL_SECONDS -e LOAD_CONTROL_PER_NETWORK \
   -e LOAD_CONTROL_PHASE \
   -e LOAD_CONTROL_EVENTS -e LOAD_CONTROL_WS -e LOAD_CONTROL_RATE -e LOAD_CONTROL_POLL_CAPACITY -e LOAD_CONTROL_ORIGIN \
-  -e ATENEA_SOAK_HOURS -e ATENEA_STACK_LOAD="$MODE" \
-  -e ATENEA_LOAD_ROOT_KEY=/runtime/offline/root.key -e ATENEA_LOAD_ISSUER_KEY=/runtime/secrets/issuer.key \
-  -v "$ROOT:/src:ro" -v "$ATENEA_RUNTIME_DIR:/runtime:ro" -v atenea-lab-target:/cache:ro \
+  -e ATENEA_ONE_SOAK_HOURS -e ATENEA_ONE_STACK_LOAD="$MODE" \
+  -e ATENEA_ONE_LOAD_ROOT_KEY=/runtime/offline/root.key -e ATENEA_ONE_LOAD_ISSUER_KEY=/runtime/secrets/issuer.key \
+  -v "$ROOT:/src:ro" -v "$ATENEA_RUNTIME_DIR:/runtime:ro" -v atenea-one-lab-target:/cache:ro \
   -v "$RESULTS:/results" -v "$RESULTS:/out" atenea/stack-runner:local sleep infinity >/dev/null
 # PostgreSQL solo existe en backend; no se publica ni se cambia su autenticación.
 docker network connect "${PROJECT}_backend" "$PROJECT-run"
@@ -219,7 +219,7 @@ docker network connect "${PROJECT}_backend" "$PROJECT-run"
 RUNNER_IP=$(docker inspect "$PROJECT-run" --format "{{(index .NetworkSettings.Networks \"$EDGE_NETWORK\").IPAddress}}")
 for service in coordinator netns; do
   docker run --pull=never --rm --privileged --name "$PROJECT-route-$service" --label "atenea.load.project=$PROJECT" \
-    --network "container:$("${COMPOSE[@]}" ps -q "$service")" atenea-panel-lab ip route add 198.51.100.0/24 via "$RUNNER_IP"
+    --network "container:$("${COMPOSE[@]}" ps -q "$service")" atenea-one-panel-lab ip route add 198.51.100.0/24 via "$RUNNER_IP"
 done
 # El secreto queda dentro del runner; nunca se imprime ni pasa por argv del host.
 runner() {
@@ -228,7 +228,7 @@ runner() {
 SAMPLE_INTERVAL=10
 if [[ "$MODE" == control ]]; then
   SAMPLE_INTERVAL=2
-  runner bash -euc 'command -v psql >/dev/null; command -v atenea-load-sign >/dev/null; exec bash /src/tests/load/control.sh' >"$RESULTS/control.log" 2>&1 &
+  runner bash -euc 'command -v psql >/dev/null; command -v atenea-one-load-sign >/dev/null; exec bash /src/tests/load/control.sh' >"$RESULTS/control.log" 2>&1 &
 else
   runner bash -euc 'command -v atenea >/dev/null; bash /src/tests/stack/lab.sh setup; exec python3 /src/tests/stack/api.py' >"$RESULTS/soak.log" 2>&1 &
 fi
@@ -237,7 +237,7 @@ SERVICE_IDS=()
 while IFS= read -r id; do [[ -z "$id" ]] || SERVICE_IDS+=("$id"); done < <("${COMPOSE[@]}" ps -q)
 [[ ${#SERVICE_IDS[@]} -gt 0 ]] || { echo 'No hay servicios que muestrear' >&2; exit 1; }
 docker run --pull=never -d --rm --network none --pid host --user 0 \
-  --name "$PROJECT-sampler" --label "atenea.load.project=$PROJECT" atenea-panel-lab sleep infinity >/dev/null
+  --name "$PROJECT-sampler" --label "atenea.load.project=$PROJECT" atenea-one-panel-lab sleep infinity >/dev/null
 PROCESS_TARGETS=()
 for service in control-plane coordinator relay postgres; do
   id=$("${COMPOSE[@]}" ps -q "$service")

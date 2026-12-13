@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
-import { api } from '@atenea/api-client';
+import { api } from '@atenea-one/api-client';
 import { Organizations } from './organizations';
 
 const org = { id: '00000000-0000-4000-8000-000000000001', name: 'Organización sintética', personal: false, role: 'owner' as const };

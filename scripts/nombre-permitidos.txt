@@ -17,6 +17,8 @@ token stanza=atenea
 token atenea_pgdata
 token atenea_caddy-data
 token atenea_atenea-state
+# Secreto del environment `release` en GitHub: renombrarlo exige cambiarlo en los ajustes del repositorio.
+token ATENEA_RELEASE_ED25519_PEM
 # Móvil: fuera de este cambio; se renombra en el cambio de identificadores móviles.
 token @atenea/mobile
 token atenea-mobile

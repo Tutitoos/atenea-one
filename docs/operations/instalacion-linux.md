@@ -120,7 +120,7 @@ El agente no activa forwarding global, no cambia la ruta por defecto y **no edit
 
 ## Arnés Docker de empaquetado
 
-Ejecutar `bash tests/packaging/run.sh` desde el repositorio cuando el agente de fase 7 esté disponible. Reutiliza la imagen `atenea-lab` y volumen `atenea-lab-target` del laboratorio de red, compila release dentro de ese laboratorio, crea una imagen Debian 13 con systemd como PID 1 e instala el paquete. No instala nada en macOS. La imagen y el contenedor propios se eliminan al salir; no se borra el volumen de compilación.
+Ejecutar `bash tests/packaging/run.sh` desde el repositorio cuando el agente de fase 7 esté disponible. Reutiliza la imagen `atenea-one-lab` y volumen `atenea-one-lab-target` del laboratorio de red, compila release dentro de ese laboratorio, crea una imagen Debian 13 con systemd como PID 1 e instala el paquete. No instala nada en macOS. La imagen y el contenedor propios se eliminan al salir; no se borra el volumen de compilación.
 
 Requiere Docker Linux con **cgroup v2**, `--privileged`, `--cgroupns=host`, montaje escribible de `/sys/fs/cgroup` y tmpfs para `/run`, `/run/lock` y `/tmp`. En Docker Desktop estas opciones afectan a su VM Linux; habilitar el motor Linux, recursos suficientes y una versión que permita cgroups escribibles y systemd. Si Enhanced Container Isolation o una política del motor los bloquea, usar una VM Linux de laboratorio compatible; no relajar la seguridad del anfitrión de producción. Si falta espacio o aparece un sistema de archivos de solo lectura, detenerse y corregir el entorno; no purgar volúmenes ajenos.
 

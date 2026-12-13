@@ -4,8 +4,8 @@
 //! ADR-013 fase 1: política de unión, código de red y solicitudes de unión sin token.
 mod common;
 
-use atenea_control_plane::config::Config;
-use atenea_identity::{
+use atenea_one_control_plane::config::Config;
+use atenea_one_identity::{
     SigningKey, anchor_fingerprint, generate_seed, join_code::JoinCode, signing_key,
 };
 use axum::http::StatusCode;
@@ -554,7 +554,7 @@ async fn token_de_enrolamiento_devuelve_codigo_con_token() {
 
 #[test]
 fn openapi_describe_lo_nuevo() {
-    let doc = serde_json::to_value(atenea_control_plane::openapi()).unwrap();
+    let doc = serde_json::to_value(atenea_one_control_plane::openapi()).unwrap();
     let paths = &doc["paths"];
     assert!(
         paths["/api/v1/networks/{net}/join-policy"]["put"]["security"][0]

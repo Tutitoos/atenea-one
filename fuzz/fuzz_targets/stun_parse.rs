@@ -6,7 +6,7 @@
 //! direcciones aceptables y públicas antes que privadas.
 #![no_main]
 use arbitrary::Unstructured;
-use atenea_nat_traversal::{
+use atenea_one_nat_traversal::{
     Message, candidate_ok, encode_binding_request, encode_binding_success, looks_like_stun, parse,
     sanitize_candidates,
 };

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Envoltura v2, MAC1/MAC2, orden pre-DH y respuestas de cookie arbitrarias.
 #![no_main]
-use atenea_crypto::{StaticKeypair, read_init, cookie};
-use atenea_protocol::{self as proto, Packet};
+use atenea_one_crypto::{StaticKeypair, read_init, cookie};
+use atenea_one_protocol::{self as proto, Packet};
 use std::time::Instant;
 use libfuzzer_sys::fuzz_target;
 

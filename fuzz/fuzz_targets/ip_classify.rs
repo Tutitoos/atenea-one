@@ -5,8 +5,8 @@
 //! nunca se permite; y una política cuyas reglas tienen puertos no permite un fragmento no inicial.
 #![no_main]
 use arbitrary::Unstructured;
-use atenea_identity::{DeviceConfig, DeviceId, Peer, Prefix, Rule, Selector};
-use atenea_policies::{Flow, Policy, classify};
+use atenea_one_identity::{DeviceConfig, DeviceId, Peer, Prefix, Rule, Selector};
+use atenea_one_policies::{Flow, Policy, classify};
 use libfuzzer_sys::fuzz_target;
 use std::net::IpAddr;
 

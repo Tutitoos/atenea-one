@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! La política compartida no necesita procesos ni privilegios del host.
 use super::*;
-use atenea_identity::Peer;
+use atenea_one_identity::Peer;
 use std::cell::{Cell, RefCell};
 use std::net::SocketAddr;
 

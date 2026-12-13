@@ -3,7 +3,7 @@
 //! Relay: `parse`, `RelayToken::parse` y `FrameDecoder` nunca entran en pánico con entradas
 //! arbitrarias; un token aceptado se re-codifica idéntico y un decodificador no acumula más de lo debido.
 #![no_main]
-use atenea_relay_core::{self as wire, FrameDecoder, MAX_FRAME, RelayToken, Message, parse};
+use atenea_one_relay_core::{self as wire, FrameDecoder, MAX_FRAME, RelayToken, Message, parse};
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {

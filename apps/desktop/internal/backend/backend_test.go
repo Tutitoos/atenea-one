@@ -243,7 +243,7 @@ func TestAskTimesOutWithoutReply(t *testing.T) {
 
 // El proceso de prueba se reejecuta a sí mismo como «CLI» falso (patrón de os/exec): portátil, sin scripts.
 func TestHelperProcess(t *testing.T) {
-	mode := os.Getenv("ATENEA_SPIKE_HELPER")
+	mode := os.Getenv("ATENEA_ONE_SPIKE_HELPER")
 	if mode == "" {
 		return
 	}
@@ -272,7 +272,7 @@ func TestHelperProcess(t *testing.T) {
 
 func TestRunMapsExitsAndCancellations(t *testing.T) {
 	run := func(mode string) (string, error) {
-		t.Setenv("ATENEA_SPIKE_HELPER", mode)
+		t.Setenv("ATENEA_ONE_SPIKE_HELPER", mode)
 		return Run(os.Args[0], "-test.run=TestHelperProcess")
 	}
 	if out, err := run("ok"); err != nil || out != "hola" {

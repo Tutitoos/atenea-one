@@ -56,10 +56,12 @@ impl Runtime {
     pub(crate) async fn dispatch(&self, outputs: Vec<Output>) {
         for (binding, body) in outputs {
             let forwarded = matches!(
-                atenea_relay_core::parse(&body),
-                Ok(atenea_relay_core::Message::Data { .. })
+                atenea_one_relay_core::parse(&body),
+                Ok(atenea_one_relay_core::Message::Data { .. })
             );
-            let bytes = body.len().saturating_sub(atenea_relay_core::DATA_OVERHEAD) as u64;
+            let bytes =
+                body.len()
+                    .saturating_sub(atenea_one_relay_core::DATA_OVERHEAD) as u64;
             let result = match binding {
                 Binding::Udp(a) => self
                     .udp
@@ -104,7 +106,7 @@ impl Runtime {
             .state
             .process(binding, body, self.now());
         let allocated = outputs.iter().any(|(to, out)| {
-            *to == binding && out.get(2) == Some(&atenea_relay_core::ty::ALLOC_OK)
+            *to == binding && out.get(2) == Some(&atenea_one_relay_core::ty::ALLOC_OK)
         });
         self.dispatch(outputs).await;
         allocated
@@ -324,7 +326,8 @@ impl Drop for Relay {
 
 async fn axum_metrics(listener: TcpListener, runtime: Arc<Runtime>) -> io::Result<()> {
     // El listener no se comparte con TLS ni con el socket público UDP.
-    atenea_observability::serve_listener(listener, Arc::new(move || runtime.metrics_text())).await
+    atenea_one_observability::serve_listener(listener, Arc::new(move || runtime.metrics_text()))
+        .await
 }
 
 #[cfg(test)]
@@ -350,7 +353,7 @@ mod tests {
                 clients: HashMap::from([(1, (ip, tx))]),
             }),
         };
-        let body = atenea_relay_core::encode_data(1, b"xx");
+        let body = atenea_one_relay_core::encode_data(1, b"xx");
         runtime
             .dispatch(vec![
                 (Binding::Tcp(1, ip), body.clone()),
@@ -379,7 +382,7 @@ mod tests {
             tcp_listen: "127.0.0.1:0".parse().unwrap(),
             metrics_listen: "127.0.0.1:0".into(),
             coordinator_keys: vec![hex::encode(
-                atenea_identity::SigningKey::from_bytes(&[1; 32])
+                atenea_one_identity::SigningKey::from_bytes(&[1; 32])
                     .verifying_key()
                     .to_bytes(),
             )],
@@ -410,7 +413,7 @@ mod tests {
         // El UDP sigue sirviéndose mientras los accept fallan en bucle.
         let client = UdpSocket::bind("127.0.0.1:0").await.unwrap();
         client
-            .send_to(&atenea_relay_core::encode_cookie_req(&[0x11; 16]), udp)
+            .send_to(&atenea_one_relay_core::encode_cookie_req(&[0x11; 16]), udp)
             .await
             .unwrap();
         let mut reply = [0; 64];
@@ -419,8 +422,8 @@ mod tests {
             .unwrap()
             .unwrap();
         assert!(matches!(
-            atenea_relay_core::parse(&reply[..n]),
-            Ok(atenea_relay_core::Message::Cookie { .. })
+            atenea_one_relay_core::parse(&reply[..n]),
+            Ok(atenea_one_relay_core::Message::Cookie { .. })
         ));
         stop.send(true).unwrap();
         task.await.unwrap().unwrap();

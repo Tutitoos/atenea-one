@@ -3,8 +3,8 @@
 #![allow(clippy::unwrap_used, clippy::print_stdout, clippy::print_stderr)] // soporte de pruebas
 mod common;
 
-use atenea_control_plane::config::Config;
-use atenea_identity::{SigningKey, generate_seed, signing_key};
+use atenea_one_control_plane::config::Config;
+use atenea_one_identity::{SigningKey, generate_seed, signing_key};
 use axum::{
     body::Body,
     http::{Request, StatusCode},
@@ -35,7 +35,7 @@ fn request(
     timestamp: u64,
     nonce: [u8; 16],
 ) -> Request<Body> {
-    let auth = atenea_identity::api_auth::sign_request(
+    let auth = atenea_one_identity::api_auth::sign_request(
         &device.key,
         *device.id.as_bytes(),
         "GET",
@@ -230,7 +230,7 @@ async fn solo_owner_admin_cambian_rol_y_auditan_transiciones_efectivas() {
         .error(StatusCode::NOT_FOUND, "not_found");
     let path = format!("/api/v1/networks/{net}/devices/{}", device.id);
     let body = serde_json::to_vec(&json!({"role":"server"})).unwrap();
-    let auth = atenea_identity::api_auth::sign_request(
+    let auth = atenea_one_identity::api_auth::sign_request(
         &device.key,
         *device.id.as_bytes(),
         "PATCH",
@@ -460,7 +460,7 @@ async fn server_info_solo_certificado_propio_y_query_no_cambia_red() {
         Value::Null
     );
     let expires = now() + 1800;
-    let cert = atenea_identity::IssuerCert::issue(
+    let cert = atenea_one_identity::IssuerCert::issue(
         &root,
         *net.as_bytes(),
         1,
@@ -619,7 +619,7 @@ async fn migracion_rol_preserva_dispositivos_y_tokens_anteriores_como_device() {
     );
     let legacy_token = t.token(&owner, net, true).await;
     t.pool.execute("ALTER TABLE devices DROP COLUMN role; ALTER TABLE enrollment_tokens DROP COLUMN role; DELETE FROM _sqlx_migrations WHERE version=8;").await.unwrap();
-    atenea_control_plane::db::migrate(&t.pool, None)
+    atenea_one_control_plane::db::migrate(&t.pool, None)
         .await
         .unwrap();
     assert_eq!(role(&inventory(&t, &owner, net).await, &existing), "device");
@@ -638,7 +638,7 @@ async fn migracion_rol_preserva_dispositivos_y_tokens_anteriores_como_device() {
         role(&inventory(&t, &owner, net).await, &new_device),
         "device"
     );
-    atenea_control_plane::db::migrate(&t.pool, None)
+    atenea_one_control_plane::db::migrate(&t.pool, None)
         .await
         .unwrap();
     assert_eq!(role(&inventory(&t, &owner, net).await, &existing), "device");

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #![allow(clippy::print_stdout, clippy::print_stderr)] // salida de CLI/arranque intencionada
 //! Bucle de E/S: TUN, UDP, temporizador, recarga de configuración firmada e IPC.
-//! Toda la lógica de protocolo vive en `engine`; la verificación, en `atenea-identity`.
+//! Toda la lógica de protocolo vive en `engine`; la verificación, en `atenea-one-identity`.
 
 use crate::config::{Config, load_identity_key, load_noise_key};
 use crate::engine::{Engine, NatStatus, Out};
@@ -11,9 +11,9 @@ use crate::platform::private_files::PrivateFiles;
 use crate::platform::{HostNetwork, Lifecycle, Platform, TunDevice};
 use crate::relay::{RelayClient, RelayClientConfig, RelayEvent};
 use crate::state;
-use atenea_identity::{AgentState, LocalKeys, verify_config};
-use atenea_nat_traversal::looks_like_stun;
-use atenea_policies::prefix_contains;
+use atenea_one_identity::{AgentState, LocalKeys, verify_config};
+use atenea_one_nat_traversal::looks_like_stun;
+use atenea_one_policies::prefix_contains;
 use clap::{Parser, Subcommand};
 use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
@@ -180,14 +180,14 @@ struct Runtime<H: HostNetwork = Platform> {
     netconf: crate::netconf::NetConf<H>,
     resolved_endpoints: Option<Vec<IpAddr>>,
     routes_changed: bool,
-    candidate_exclusions: Vec<atenea_identity::Prefix>,
+    candidate_exclusions: Vec<atenea_one_identity::Prefix>,
     /// Red del túnel, rutas de los pares y subredes servidas: no son destinos de relay.
-    tunnel_only: Vec<atenea_identity::Prefix>,
+    tunnel_only: Vec<atenea_one_identity::Prefix>,
 }
 
 fn read_signed_config(path: &std::path::Path) -> std::io::Result<Vec<u8>> {
     // En móvil config.bin está sellado; en escritorio se admiten configuraciones firmadas públicas.
-    if atenea_crypto::vault::installed() {
+    if atenea_one_crypto::vault::installed() {
         PrivateFiles::read(path)
     } else {
         std::fs::read(path)
@@ -886,7 +886,7 @@ async fn run_loop<H: HostNetwork>(
     let mut endpoint_started: Option<Instant> = None;
     let mut endpoints_ok_at: Option<Instant> = None;
     let mut tunnel_routes_task: Option<
-        tokio::task::JoinHandle<Result<Vec<atenea_identity::Prefix>, String>>,
+        tokio::task::JoinHandle<Result<Vec<atenea_one_identity::Prefix>, String>>,
     > = None;
     let mut tunnel_routes_started: Option<Instant> = None;
     // Servicios TCP locales (ADR-024, fase 2): lectura cada 30 s en una tarea; un fallo conserva la lista.
@@ -1178,7 +1178,7 @@ async fn run_loop<H: HostNetwork>(
                                 Ok(g) => {
                                     let _ = tx.send(CoordMsg::Relay(peer, g)).await;
                                 }
-                                Err(e) => tracing::debug!("relay {}: {}", atenea_crypto::hex::encode(&peer), e.reason),
+                                Err(e) => tracing::debug!("relay {}: {}", atenea_one_crypto::hex::encode(&peer), e.reason),
                             }
                         });
                     }
@@ -1384,7 +1384,7 @@ async fn run_loop<H: HostNetwork>(
 }
 
 fn jitter() -> Duration {
-    Duration::from_millis(u64::from(atenea_identity::generate_seed()[0]) * 2)
+    Duration::from_millis(u64::from(atenea_one_identity::generate_seed()[0]) * 2)
 }
 
 struct AnnounceAgenda {
@@ -1458,7 +1458,7 @@ impl RenewalCounters {
 
 #[derive(Default)]
 pub(crate) struct RelayRequests {
-    peers: std::collections::BTreeMap<atenea_identity::DeviceId, RelayRequest>,
+    peers: std::collections::BTreeMap<atenea_one_identity::DeviceId, RelayRequest>,
     attempts: std::collections::VecDeque<Instant>,
     renewals: RenewalCounters,
 }
@@ -1473,7 +1473,7 @@ struct RelayRequest {
     attempts: std::collections::VecDeque<Instant>,
 }
 impl RelayRequests {
-    pub(crate) fn want(&mut self, peer: atenea_identity::DeviceId) {
+    pub(crate) fn want(&mut self, peer: atenea_one_identity::DeviceId) {
         self.peers
             .entry(peer)
             .or_insert_with(|| RelayRequest {
@@ -1488,13 +1488,13 @@ impl RelayRequests {
             })
             .pending = true;
     }
-    pub(crate) fn want_renewal(&mut self, peer: atenea_identity::DeviceId) {
+    pub(crate) fn want_renewal(&mut self, peer: atenea_one_identity::DeviceId) {
         self.want(peer);
         if let Some(request) = self.peers.get_mut(&peer) {
             request.pending_renewal = true;
         }
     }
-    pub(crate) fn take(&mut self, now: Instant) -> Vec<atenea_identity::DeviceId> {
+    pub(crate) fn take(&mut self, now: Instant) -> Vec<atenea_one_identity::DeviceId> {
         self.attempts
             .retain(|t| now.duration_since(*t) < Duration::from_secs(60));
         let mut ready = Vec::new();
@@ -1529,7 +1529,7 @@ impl RelayRequests {
     }
     pub(crate) fn finished(
         &mut self,
-        peer: atenea_identity::DeviceId,
+        peer: atenea_one_identity::DeviceId,
         now: Instant,
         success: bool,
         retry_after: Option<Duration>,
@@ -1552,7 +1552,7 @@ impl RelayRequests {
             p.next = Some(now + backoff.max(retry_after.unwrap_or_default()) + jitter());
         }
     }
-    fn forget(&mut self, peer: atenea_identity::DeviceId) {
+    fn forget(&mut self, peer: atenea_one_identity::DeviceId) {
         // Conservar ventanas de cuota aunque se libere la asignación.
         if let Some(p) = self.peers.get_mut(&peer) {
             p.pending = false;
@@ -1565,12 +1565,15 @@ impl RelayRequests {
 /// Mensajes de las tareas del coordinator hacia el bucle principal.
 enum CoordMsg {
     /// Candidatos de un par (por rendezvous propio o por aviso del coordinator): solo pistas.
-    Candidates(atenea_identity::DeviceId, Vec<SocketAddr>),
+    Candidates(atenea_one_identity::DeviceId, Vec<SocketAddr>),
     /// Token de relay para un par (petición propia o aviso del coordinator).
-    Relay(atenea_identity::DeviceId, crate::coord::RelayGrant),
+    Relay(atenea_one_identity::DeviceId, crate::coord::RelayGrant),
     /// Relays de una concesión ya resueltos y verificados (IP literal).
-    RelayVetted(atenea_identity::DeviceId, Vec<crate::relay::RelayEndpoint>),
-    RelayRequestFinished(atenea_identity::DeviceId, bool, Option<Duration>),
+    RelayVetted(
+        atenea_one_identity::DeviceId,
+        Vec<crate::relay::RelayEndpoint>,
+    ),
+    RelayRequestFinished(atenea_one_identity::DeviceId, bool, Option<Duration>),
     /// Direcciones de los servidores STUN, resueltas fuera del bucle principal.
     StunResolved([Option<SocketAddr>; 2]),
 }
@@ -1836,7 +1839,7 @@ mod tests {
     /// Los códigos salen de `ConfigError`: si uno cambia de nombre, el reintento no puede perderse en silencio.
     #[test]
     fn clock_dependent_rejections_are_retried_and_invalid_files_are_not() {
-        use atenea_identity::ConfigError as E;
+        use atenea_one_identity::ConfigError as E;
         for e in [
             E::NotYetValid,
             E::CertNotYetValid,
@@ -2015,7 +2018,7 @@ mod tests {
             }
             accepted
         });
-        let key = atenea_identity::signing_key([1; 32]);
+        let key = atenea_one_identity::signing_key([1; 32]);
         let publish = |candidates: &[std::net::SocketAddr]| {
             crate::coord::announce(
                 &config,

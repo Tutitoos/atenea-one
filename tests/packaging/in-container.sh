@@ -5,7 +5,7 @@ set -euo pipefail
 export LC_ALL=C SYSTEMD_COLORS=0
 # La imagen offline de infraestructura no incluye resolved ni shellcheck. El modo explícito conserva
 # las pruebas de servicio/red/empaquetado; jamás presenta las comprobaciones DNS omitidas como verdes.
-no_dns=${ATENEA_PACKAGING_NO_DNS:-0}
+no_dns=${ATENEA_ONE_PACKAGING_NO_DNS:-0}
 fail() { echo "FALLO: $*" >&2; journalctl -u atenea-agent --no-pager -n 60; exit 1; }
 wait_active() {
     for ((i=0; i<50; i++)); do

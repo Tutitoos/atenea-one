@@ -4,8 +4,8 @@
 # Requiere imagen de herramientas preaprovisionada; jamás construye ni descarga.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
-name="atenea-infra-$$"
-image=${INFRA_IMAGE:-atenea-infra:local}
+name="atenea-one-infra-$$"
+image=${INFRA_IMAGE:-atenea-one-infra:local}
 start=$SECONDS
 cleanup() {
     rc=$?
@@ -30,12 +30,12 @@ docker image inspect "$image" >/dev/null 2>&1 || {
     exit 1
 }
 # Los alias fijados deben estar preaprovisionados: el ensayo no modifica etiquetas del host.
-control_plane=${INFRA_CONTROL_PLANE_IMAGE:-atenea/control-plane:local}
-coordinator=${INFRA_COORDINATOR_IMAGE:-atenea/coordinator:local}
-relay=${INFRA_RELAY_IMAGE:-atenea/relay:local}
-images=("$control_plane" "$coordinator" "$relay" atenea/tools:local postgres:17
-    atenea-infra-pin/haproxy:pinned
-    atenea-infra-pin/caddy:pinned
+control_plane=${INFRA_CONTROL_PLANE_IMAGE:-atenea-one/control-plane:local}
+coordinator=${INFRA_COORDINATOR_IMAGE:-atenea-one/coordinator:local}
+relay=${INFRA_RELAY_IMAGE:-atenea-one/relay:local}
+images=("$control_plane" "$coordinator" "$relay" atenea-one/tools:local postgres:17
+    atenea-one-infra-pin/haproxy:pinned
+    atenea-one-infra-pin/caddy:pinned
     ghcr.io/dexidp/dex:v2.41.1)
 # Ensayo de actualización entre dos revisiones reales: el stack converge con las imágenes anteriores
 # (INFRA_*_IMAGE) y la fase final lo actualiza a estas otras (INFRA_NEXT_*_IMAGE), todas locales.
@@ -60,7 +60,7 @@ for service in control-plane coordinator relay tools postgres haproxy caddy dex;
     case "$service" in
         control-plane) ref=$control_plane ;;
         coordinator) ref=$coordinator ;;
-        tools) ref=atenea/tools:local ;;
+        tools) ref=atenea-one/tools:local ;;
         relay) ref=$relay ;;
         postgres) ref=postgres:17 ;;
         haproxy) ref=${images[5]} ;;

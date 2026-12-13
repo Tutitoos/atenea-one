@@ -14,7 +14,7 @@ impl LocalIpc {
 
     #[cfg(windows)]
     pub fn connect(path: &Path) -> Result<std::fs::File, String> {
-        atenea_windows::connect_pipe(path).map_err(|e| format!("{}: {e}", path.display()))
+        atenea_one_windows::connect_pipe(path).map_err(|e| format!("{}: {e}", path.display()))
     }
 
     #[cfg(not(any(unix, windows)))]

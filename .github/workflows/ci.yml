@@ -121,14 +121,14 @@ jobs:
         run: |
           cargo fmt --all -- --check
           PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/macos -p 'test_*.py'
-          cargo clippy -p atenea-tunnel -p atenea-core -p atenea-agent -p atenea-cli -p atenea-testpeer --all-targets -- -D warnings
-          cargo test -p atenea-tunnel -p atenea-core -p atenea-agent -p atenea-cli -p atenea-testpeer
+          cargo clippy -p atenea-one-tunnel -p atenea-one-core -p atenea-one-agent -p atenea-one-cli -p atenea-one-testpeer --all-targets -- -D warnings
+          cargo test -p atenea-one-tunnel -p atenea-one-core -p atenea-one-agent -p atenea-one-cli -p atenea-one-testpeer
           cargo check --workspace
       - name: Compilar cliente y par de pruebas
-        run: cargo build -p atenea-agent -p atenea-cli -p atenea-testpeer --bins
+        run: cargo build -p atenea-one-agent -p atenea-one-cli -p atenea-one-testpeer --bins
       - name: Construir paquete sin firmar (sin instalar)
         run: |
-          ATENEA_BIN_DIR="$PWD/target/debug" packaging/macos/build-pkg.sh
+          ATENEA_ONE_BIN_DIR="$PWD/target/debug" packaging/macos/build-pkg.sh
           pkgutil --payload-files target/macos-package/atenea-cli-*.pkg
       - name: Aceptación privilegiada en VM desechable
         timeout-minutes: 12
@@ -192,15 +192,15 @@ jobs:
           rustc --version
       - name: Clippy y pruebas sin privilegios
         run: |
-          cargo clippy -p atenea-tunnel -p atenea-windows -p atenea-core -p atenea-agent -p atenea-cli -p atenea-testpeer --all-targets -- -D warnings
+          cargo clippy -p atenea-one-tunnel -p atenea-one-windows -p atenea-one-core -p atenea-one-agent -p atenea-one-cli -p atenea-one-testpeer --all-targets -- -D warnings
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          cargo test -p atenea-tunnel -p atenea-windows -p atenea-core -p atenea-agent -p atenea-cli -p atenea-testpeer
+          cargo test -p atenea-one-tunnel -p atenea-one-windows -p atenea-one-core -p atenea-one-agent -p atenea-one-cli -p atenea-one-testpeer
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Compilar cliente y par real de pruebas
         run: |
-          cargo build -p atenea-agent -p atenea-cli -p atenea-testpeer --bins
+          cargo build -p atenea-one-agent -p atenea-one-cli -p atenea-one-testpeer --bins
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          cargo build -p atenea-cli --example make_join_code
+          cargo build -p atenea-one-cli --example make_join_code
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Instalar NSIS a versión fija
         run: choco install nsis --version=3.11 --yes --no-progress
@@ -218,18 +218,18 @@ jobs:
         shell: bash
         timeout-minutes: 10
         env:
-          ATENEA_BUILD_COMMIT: ${{ github.sha }}
+          ATENEA_ONE_BUILD_COMMIT: ${{ github.sha }}
         run: packaging/desktop/build-binary.sh "$RUNNER_TEMP/atenea-desktop.exe"
       # ADR-025: el binario de producción es del subsistema gráfico; `--version` debe escribir igualmente en la tubería.
       - name: La aplicación imprime su versión (subsistema gráfico)
         shell: bash
         timeout-minutes: 2
         env:
-          ATENEA_BUILD_COMMIT: ${{ github.sha }}
+          ATENEA_ONE_BUILD_COMMIT: ${{ github.sha }}
         run: packaging/desktop/check-version.sh "$RUNNER_TEMP/atenea-desktop.exe"
       - name: Construir el instalador único y uno de versión anterior (prueba de retroceso)
         env:
-          ATENEA_BUILD_COMMIT: ${{ github.sha }}
+          ATENEA_ONE_BUILD_COMMIT: ${{ github.sha }}
         run: |
           $version = (Select-String -Path apps/cli/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
           $app = "$env:RUNNER_TEMP/atenea-desktop.exe"
@@ -240,7 +240,7 @@ jobs:
         run: |
           packaging/windows/get-wintun.ps1 -Destination "$env:RUNNER_TEMP/wintun"
           $env:ATENEA_WINTUN_DLL = "$env:RUNNER_TEMP/wintun/wintun.dll"
-          cargo run -p atenea-tunnel --example two_adapters
+          cargo run -p atenea-one-tunnel --example two_adapters
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Aceptación elevada en VM desechable
         timeout-minutes: 35
@@ -326,9 +326,9 @@ jobs:
         run: choco install nsis --version=3.11 --yes --no-progress
       - name: Paquete sin firmar (construir, instalar, arrancar y desinstalar)
         env:
-          ATENEA_BUILD_COMMIT: ${{ github.sha }}
+          ATENEA_ONE_BUILD_COMMIT: ${{ github.sha }}
         run: |
-          export ATENEA_VERSION=$(python3 -c 'import tomllib; print(tomllib.load(open("../cli/Cargo.toml","rb"))["package"]["version"])')
+          export ATENEA_ONE_VERSION=$(python3 -c 'import tomllib; print(tomllib.load(open("../cli/Cargo.toml","rb"))["package"]["version"])')
           export SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)
           dist="$RUNNER_TEMP/desktop-dist"
           ../../packaging/desktop/build.sh "$dist"

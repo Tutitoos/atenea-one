@@ -3,7 +3,7 @@
 #![allow(clippy::print_stdout, clippy::print_stderr)] // salida de CLI/arranque intencionada
 #[path = "../../../crates/core/src/build_info.rs"]
 mod build_info;
-use atenea_coordinator::{Coordinator, config::Config, router, stun};
+use atenea_one_coordinator::{Coordinator, config::Config, router, stun};
 use std::{error::Error, sync::Arc};
 use tokio::{net::TcpListener, sync::watch};
 
@@ -33,7 +33,7 @@ async fn run() -> Result<(), Box<dyn Error>> {
     let udp = stun::bind(&config).await?;
     let http = TcpListener::bind(&config.listen).await?;
     let metrics_state = state.clone();
-    let metrics_task = atenea_observability::serve(
+    let metrics_task = atenea_one_observability::serve(
         &config.metrics_listen,
         Arc::new(move || metrics_state.metrics_text()),
     )

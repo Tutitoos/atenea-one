@@ -30,7 +30,7 @@ with subprocess.Popen(['docker', 'exec', '-i', runner, 'python3', '-u', '/src/te
             for service in set(action['services']) & {'coordinator'}:
                 container = subprocess.check_output([*compose, 'ps', '-q', service], text=True).strip()
                 subprocess.run(['docker', 'run', '--pull=never', '--rm', '--privileged',
-                    '--network', 'container:'+container, 'atenea-panel-lab',
+                    '--network', 'container:'+container, 'atenea-one-panel-lab',
                     'ip', 'route', 'replace', '198.51.100.0/24', 'via', runner_ip], check=True)
         reply = {'ok': result.returncode == 0, 'began': began, 'ended': time.time()}
         print('EVENT '+json.dumps(dict(action, **reply)), flush=True)
