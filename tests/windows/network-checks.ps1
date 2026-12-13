@@ -123,7 +123,8 @@ trust_anchor = "$anchor"
     Assert-True ($null -ne $s) 'up no creó el servicio'
     Assert-True ($s.StartName -eq 'LocalSystem' -and $s.State -eq 'Running' -and $s.StartMode -eq 'Manual') "servicio: $($s.StartName)/$($s.State)/$($s.StartMode)"
     Assert-True ($s.DisplayName -eq "Atenea One ($short)") "nombre visible: $($s.DisplayName)"
-    $expected = "`"$bin\atenea-one-agent.exe`" run --service --config $config"
+    # «Atenea One» lleva un espacio: la CLI pone también la configuración entre comillas.
+    $expected = "`"$bin\atenea-one-agent.exe`" run --service --config `"$config`""
     Assert-True ($s.PathName -ieq $expected) "línea de órdenes: $($s.PathName) (esperada: $expected)"
     Assert-True ((Get-Item "HKLM:\SYSTEM\CurrentControlSet\Services\$svc").GetValue('DelayedAutostart') -ne 1) 'quedó la marca de arranque automático retrasado'
     $trigger = & "$env:SystemRoot/System32/sc.exe" qtriggerinfo $svc | Out-String
