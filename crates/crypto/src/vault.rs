@@ -62,6 +62,13 @@ pub fn install(key: &[u8]) -> Result<(), VaultError> {
     }
 }
 
+/// ¿Abre `key` el fichero cifrado `blob` llamado `aad`? Para comprobar una clave antes de instalarla: instalada, ya no
+/// se puede cambiar en este proceso.
+pub fn opens_with(key: &[u8], aad: &str, blob: &[u8]) -> Result<bool, VaultError> {
+    let key: Zeroizing<[u8; 32]> = Zeroizing::new(key.try_into().map_err(|_| VaultError::BadKey)?);
+    Ok(is_sealed(blob) && open_with(&key, aad, blob).is_ok())
+}
+
 /// ¿Hay clave instalada? Los móviles lo exigen antes de tocar claves privadas.
 pub fn installed() -> bool {
     KEY.get().is_some()
@@ -142,6 +149,20 @@ mod tests {
     use super::*;
 
     const KEY_A: [u8; 32] = [7; 32];
+
+    #[test]
+    fn una_clave_se_comprueba_sin_instalarla() {
+        let blob = seal_with(&KEY_A, "identity.key", b"semilla");
+        assert_eq!(opens_with(&KEY_A, "identity.key", &blob), Ok(true));
+        assert_eq!(opens_with(&[8; 32], "identity.key", &blob), Ok(false));
+        assert_eq!(opens_with(&KEY_A, "noise.key", &blob), Ok(false));
+        assert_eq!(opens_with(&KEY_A, "identity.key", b"en claro"), Ok(false));
+        assert_eq!(
+            opens_with(&[1; 31], "identity.key", &blob),
+            Err(VaultError::BadKey)
+        );
+        assert!(!installed());
+    }
 
     #[test]
     fn un_fichero_cifrado_se_abre_solo_con_su_clave_y_su_nombre() {

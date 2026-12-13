@@ -80,6 +80,9 @@ enum StorageKeyError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
+        // Antes del primer desbloqueo tras encender, el Keychain no entrega la clave: es temporal y no hay que borrar nada.
+        case .unreadable(errSecInteractionNotAllowed):
+            return "Desbloquea el iPhone y vuelve a intentarlo: la clave de almacenamiento no está disponible hasta el primer desbloqueo."
         case .unreadable(let s):
             return "La clave de almacenamiento no se puede leer del Keychain (código \(s)). Borra la app y vuelve a unirte a la red."
         case .random(let s): return "No se pudo generar la clave de almacenamiento (código \(s))."
