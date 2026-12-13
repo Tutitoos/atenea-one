@@ -101,11 +101,11 @@ func TestWindowsElevationRefusesAnythingThatIsNotAWindowsScript(t *testing.T) {
 	for _, script := range []string{
 		"", "x", winCLI + " network up " + testID, // sin comillas
 		`"` + winCLI + `"`, // sin argumentos
-		`"` + winCLI + `" network up ` + testID + `; calc`,           // encadena
-		`"` + winCLI + `" network up ` + testID + ` 'x'`,             // cierra la cita de PowerShell
-		`"` + winCLI + `" network up ` + testID + ` $(calc)`,         // subexpresión
-		`"relativo.exe" network up ` + testID,                        // ruta relativa
-		`"` + winCLI + `" network  up ` + testID,                     // doble espacio
+		`"` + winCLI + `" network up ` + testID + `; calc`,               // encadena
+		`"` + winCLI + `" network up ` + testID + ` 'x'`,                 // cierra la cita de PowerShell
+		`"` + winCLI + `" network up ` + testID + ` $(calc)`,             // subexpresión
+		`"relativo.exe" network up ` + testID,                            // ruta relativa
+		`"` + winCLI + `" network  up ` + testID,                         // doble espacio
 		`"C:\a'b\atenea-one.exe" network up ` + testID + ` --result abc`, // comilla simple en el exe
 	} {
 		if _, _, err := ElevationCommand("windows", script, ""); err == nil {
