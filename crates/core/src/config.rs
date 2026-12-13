@@ -303,12 +303,16 @@ impl Config {
         }
         if raw.interface.is_empty()
             || raw.interface.len() > 15
+            || raw.interface.starts_with('-')
             || !raw
                 .interface
                 .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
         {
-            return Err("interface: se esperan 1..15 caracteres ASCII alfanuméricos o _".into());
+            return Err(
+                "interface: se esperan 1..15 caracteres ASCII alfanuméricos, _ o - (atenea-one<N>)"
+                    .into(),
+            );
         }
         if raw
             .status_socket
@@ -639,7 +643,8 @@ trust_anchor = "0000000000000000000000000000000000000000000000000000000000000001
             "",
             ".",
             "..",
-            "bad-name",
+            "bad.name",
+            "-bad",
             "bad name",
             "bad;name",
             "bad\nname",

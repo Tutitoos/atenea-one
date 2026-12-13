@@ -1,0 +1,82 @@
+#!/bin/bash
+# Copyright 2026 Tutitoos
+# SPDX-License-Identifier: Apache-2.0
+# ADR-042: traslada una instalación con los nombres anteriores (`atenea`) a los de `atenea-one`. Lo llama postinst
+# con los servicios ya parados. Cada paso comprueba si ya está hecho, así que repetirlo tras un corte lo completa.
+# Salida 0: migrado o ya migrado. 1: estado real en la ruta antigua y en la nueva; no se cambia nada.
+# `--root DIR` actúa sobre otra raíz (pruebas).
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+root=
+case "$#:${1:-}" in
+    0:) ;;
+    2:--root) root=${2%/} ;;
+    *) echo 'Uso: migrate-names [--root DIR]' >&2; exit 2 ;;
+esac
+dirs=(etc var/lib)
+# Un directorio vacío no es estado: lo pudo dejar un postinst cortado o el retroceso a 0.1.45.
+has_state() { [ -d "$1" ] && [ ! -L "$1" ] && [ -n "$(ls -A "$1")" ]; }
+for dir in "${dirs[@]}"; do
+    if has_state "$root/$dir/atenea" && has_state "$root/$dir/atenea-one"; then
+        echo "migrate-names: hay estado en /$dir/atenea y en /$dir/atenea-one; no se cambia nada. Deja solo uno de los dos y vuelve a instalar." >&2
+        exit 1
+    fi
+done
+# Rutas entre comillas (TOML y dropins de systemd); /run/atenea no se toca: es un enlace a /run/atenea-one
+# (tmpfiles.d) y 0.1.45 lo necesita tal cual si se vuelve atrás.
+rewrite() {
+    local from=$1 to=$2 tmp=$2.migrate-names
+    sed -E -e "s#([\"'])/(etc|var/lib)/atenea([\"'/])#\\1/\\2/atenea-one\\3#g" \
+        -e 's#/usr/lib/atenea/network-agent#/usr/lib/atenea-one/network-agent#g' \
+        -e 's#^RuntimeDirectory=atenea/#RuntimeDirectory=atenea-one/#' "$from" > "$tmp"
+    if [ "$from" = "$to" ] && cmp -s "$from" "$tmp"; then rm -f "$tmp"; return; fi
+    chown --reference="$from" "$tmp"
+    chmod --reference="$from" "$tmp"
+    sync "$tmp"
+    mv -f "$tmp" "$to"
+}
+for dir in "${dirs[@]}"; do
+    old=$root/$dir/atenea new=$root/$dir/atenea-one
+    if [ -d "$old" ] && [ ! -L "$old" ]; then
+        if has_state "$old"; then
+            # Un enlace en la ruta nueva lo deja la vuelta a 0.1.45 (prerm); un directorio, ya está vacío.
+            if [ -L "$new" ]; then rm -f "$new"; elif [ -d "$new" ]; then rmdir "$new"; fi
+            mv -T "$old" "$new"
+        else
+            rmdir "$old"
+        fi
+    fi
+    if [ -d "$new" ] && [ ! -e "$old" ] && [ ! -L "$old" ]; then ln -s atenea-one "$old"; fi
+done
+for config in "$root/etc/atenea-one/agent.toml" "$root"/var/lib/atenea-one/networks/*/device/agent.toml; do
+    if [ -f "$config" ] && [ ! -L "$config" ]; then rewrite "$config" "$config"; fi
+done
+if grep -q '^atenea:' "$root/etc/group" 2>/dev/null && ! grep -q '^atenea-one:' "$root/etc/group"; then
+    prefix=()
+    if [ -n "$root" ]; then prefix=(--prefix "$root"); fi
+    # Conserva GID y miembros: el `status_gid` numérico y los usuarios del grupo siguen valiendo.
+    groupmod "${prefix[@]}" -n atenea-one atenea
+fi
+units=$root/etc/systemd/system
+for link in "$units"/multi-user.target.wants/atenea-network@*.service "$units"/multi-user.target.wants/atenea-agent.service; do
+    [ -L "$link" ] || continue
+    name=${link##*/}
+    case "$name" in
+        atenea-agent.service) target=atenea-one-agent.service ;;
+        *) target=atenea-one-network@.service ;;
+    esac
+    # Equivale a `systemctl enable` de la unidad nueva; ln -sf lo hace repetible.
+    ln -sfn "/usr/lib/systemd/system/$target" "${link%/*}/atenea-one-${name#atenea-}"
+    rm -f "$link"
+done
+# Los dropins antiguos se quedan: si se vuelve a 0.1.45, su unidad los sigue usando.
+for old in "$units"/atenea-network@*.service.d/paths.conf; do
+    if [ ! -f "$old" ] || ! grep -qF /usr/lib/atenea/network-agent "$old"; then continue; fi
+    name=${old%/paths.conf}
+    name=${name##*/}
+    new=$units/atenea-one-${name#atenea-}
+    if [ -e "$new/paths.conf" ]; then continue; fi
+    mkdir -p "$new"
+    rewrite "$old" "$new/paths.conf"
+done
+sync

@@ -83,7 +83,7 @@ mod unix {
     }
     fn unit(id: &str) -> Result<String, String> {
         validate_id(id)?;
-        Ok(format!("atenea-network@{id}.service"))
+        Ok(format!("atenea-one-network@{id}.service"))
     }
 
     /// Valida la cadena completa, no solo el fichero: nunca publica una orden privilegiada que
@@ -158,7 +158,7 @@ mod unix {
         let literal = config.replace("$$", "$");
         let writable = systemd_quote(&root.join(id).join("device"))?.replace("$$", "$");
         Ok(format!(
-            "# Copyright 2026 Tutitoos\n# SPDX-License-Identifier: Apache-2.0\n[Unit]\nConditionPathExists=\nConditionPathExists={literal}\n[Service]\nReadWritePaths={writable}\nRuntimeDirectory=\nRuntimeDirectory=atenea/{}\nRuntimeDirectoryPreserve=no\nExecStart=\nExecStart=/usr/lib/atenea/network-agent run {id} {config}\nExecStopPost=\nExecStopPost=/usr/lib/atenea/network-agent cleanup {id} {config}\n",
+            "# Copyright 2026 Tutitoos\n# SPDX-License-Identifier: Apache-2.0\n[Unit]\nConditionPathExists=\nConditionPathExists={literal}\n[Service]\nReadWritePaths={writable}\nRuntimeDirectory=\nRuntimeDirectory=atenea-one/{}\nRuntimeDirectoryPreserve=no\nExecStart=\nExecStart=/usr/lib/atenea-one/network-agent run {id} {config}\nExecStopPost=\nExecStopPost=/usr/lib/atenea-one/network-agent cleanup {id} {config}\n",
             &id[28..]
         ))
     }
@@ -258,7 +258,11 @@ mod unix {
                     trusted(Path::new(SYSTEMD_DIR))?;
                     std::fs::create_dir(&parent).map_err(|e| e.to_string())?;
                 }
-                write_managed(&target, &dropin(root, id)?, "/usr/lib/atenea/network-agent")?;
+                write_managed(
+                    &target,
+                    &dropin(root, id)?,
+                    "/usr/lib/atenea-one/network-agent",
+                )?;
                 command(systemctl(), &["daemon-reload"])?;
                 command(systemctl(), &["enable", "--now", &unit(id)?])
             }
@@ -334,7 +338,10 @@ mod unix {
         #[test]
         fn names_reject_paths_and_noncanonical_ids() {
             assert_eq!(label(ID).unwrap(), "one.atenea.network.12345678");
-            assert_eq!(unit(ID).unwrap(), format!("atenea-network@{ID}.service"));
+            assert_eq!(
+                unit(ID).unwrap(),
+                format!("atenea-one-network@{ID}.service")
+            );
             for id in ["../a", "--help", "00000000-0000-4000-8000-00001234567A", ""] {
                 assert!(label(id).is_err());
             }
@@ -372,7 +379,7 @@ mod unix {
         fn dropin_escapes_systemd_specifiers_and_does_not_change_hardening() {
             let text = dropin(Path::new("/var/lib/redes % $ \"prueba\""), ID).unwrap();
             assert!(text.contains("redes %% $$ \\\"prueba\\\""));
-            assert!(text.contains("RuntimeDirectory=atenea/12345678"));
+            assert!(text.contains("RuntimeDirectory=atenea-one/12345678"));
             assert!(text.contains("ConditionPathExists=\n"));
             assert!(!text.contains("CapabilityBoundingSet"));
         }

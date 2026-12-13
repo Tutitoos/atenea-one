@@ -24,7 +24,7 @@ El ejemplo activa IPv4; descomentar IPv6 solo si se sirve IPv6 y revisar las con
 
 ## 2. Declarar, aprobar y permitir
 
-Añadir en **primer nivel** de `/etc/atenea/agent.toml`, antes de `[sync]`:
+Añadir en **primer nivel** de `/etc/atenea-one/agent.toml`, antes de `[sync]`:
 
 ```toml
 advertise_routes = ["192.168.50.0/24"]
@@ -71,13 +71,13 @@ El agente aplica DNS por enlace con systemd-resolved, como `resolvectl dns atene
 resolvectl dns atenea0
 resolvectl domain atenea0
 resolvectl query servicio.lab.internal
-atenea-one status --socket /run/atenea/status.sock
+atenea-one status --socket /run/atenea-one/status.sock
 ```
 
 `dns: unsupported` significa que falta resolvectl o resolved no está activo; decidir con el administrador cómo habilitarlo, sin reemplazar automáticamente el DNS de la máquina. Al desaparecer `atenea0`, resolved elimina su configuración de enlace.
 
 ## Diagnóstico y retirada
 
-Consultar `journalctl -u atenea-agent`, `forwarding_ok`, estado de rutas y DNS, antigüedad del informe, rutas del cliente y firewall de ambos lados. Las rutas que capturarían endpoints de pares, coordinator, relay o control plane se rechazan como conflicto para no cortar el propio plano de control. La LAN local que solapa con la ruta servida tampoco se pisa.
+Consultar `journalctl -u atenea-one-agent`, `forwarding_ok`, estado de rutas y DNS, antigüedad del informe, rutas del cliente y firewall de ambos lados. Las rutas que capturarían endpoints de pares, coordinator, relay o control plane se rechazan como conflicto para no cortar el propio plano de control. La LAN local que solapa con la ruta servida tampoco se pisa.
 
 Revocar rutas en el panel, retirar `advertise_routes`, actualizar políticas y DNS que dependían de ellas y comprobar todos los clientes. Parar el servicio elimina TUN, rutas y tabla propia; el sysctl y las rutas de retorno administradas manualmente **permanecen** hasta retirarlas conscientemente. Para desinstalación y custodia de claves véase la guía de instalación.

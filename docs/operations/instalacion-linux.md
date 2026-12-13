@@ -4,7 +4,7 @@
 
 Para estar en varias redes a la vez y unirse con un código (`atenea-one network join`), véase [Varias redes con la CLI](redes-multiples-cli.md).
 
-Desde ADR-013 fase 3, el `.deb` instala la plantilla `atenea-network@<UUID>.service`. `sudo atenea-one network up <UUID> --backend system` la habilita y arranca para que vuelva tras reiniciar; `down` la deshabilita y para. La unidad heredada `atenea-agent.service` y `/etc/atenea/agent.toml` continúan igual y pueden coexistir con las redes nuevas. Durante una actualización `dpkg -i` vuelven únicamente las instancias previamente activas. Desinstalar/purgar para todas las instancias y limpia sus recursos, pero conserva claves, configuraciones y directorios de red; solo `network leave` borra una identidad. Véanse los [servicios por red](redes-multiples-cli.md#servicios-por-red-y-compatibilidad).
+Desde ADR-013 fase 3, el `.deb` instala la plantilla `atenea-one-network@<UUID>.service`. `sudo atenea-one network up <UUID> --backend system` la habilita y arranca para que vuelva tras reiniciar; `down` la deshabilita y para. La unidad heredada `atenea-one-agent.service` y `/etc/atenea-one/agent.toml` continúan igual y pueden coexistir con las redes nuevas. Durante una actualización `dpkg -i` vuelven únicamente las instancias previamente activas. Desinstalar/purgar para todas las instancias y limpia sus recursos, pero conserva claves, configuraciones y directorios de red; solo `network leave` borra una identidad. Véanse los [servicios por red](redes-multiples-cli.md#servicios-por-red-y-compatibilidad).
 
 ## Verificar la descarga
 
@@ -28,7 +28,7 @@ sudo apt install /tmp/atenea_0.7.0_arm64.deb
 
 Usar `amd64` para x86-64. Quien invoca garantiza arquitectura y ABI de los binarios (compilar para Debian 13; no empaquetar ejecutables macOS). Se necesitan `dpkg-deb` y utilidades GNU en el entorno constructor. El paquete depende de systemd, nftables, iproute2, bibliotecas de ejecución y certificados CA; **sugiere** systemd-resolved (no se instala solo; solo hace falta para el DNS dividido). No compila Rust ni descarga código. Para instalar con `dpkg -i`, preinstalar esas dependencias.
 
-La instalación crea **solo el grupo** de sistema `atenea`, no un usuario: el agente corre como root. Crea `/etc/atenea` root:atenea 0750 y `/var/lib/atenea` root:atenea 0711: atravesable pero no listable, para que `atenea-one network list` y la aplicación de escritorio lean sin root los metadatos públicos de cada red (`networks/<uuid>/network.json`); hasta la `0.1.25` era 0700 y sin root no se veía ninguna red. Las claves, el `agent.toml` y el estado conservan sus modos (0600, directorios 0700); un fichero que el administrador deje en `/var/lib/atenea` con permisos de lectura para todos pasa a ser legible por quien conozca su ruta. Ver el estado de una red sin root exige además pertenecer al grupo `atenea` (`/run/atenea` es 0750). No crea claves, no instala un TOML activo, no habilita ni arranca el servicio, tampoco al actualizar. Los ejemplos quedan en `/usr/share/doc/atenea/`.
+La instalación crea **solo el grupo** de sistema `atenea-one`, no un usuario: el agente corre como root. Crea `/etc/atenea-one` root:atenea-one 0750 y `/var/lib/atenea-one` root:atenea-one 0711: atravesable pero no listable, para que `atenea-one network list` y la aplicación de escritorio lean sin root los metadatos públicos de cada red (`networks/<uuid>/network.json`); hasta la `0.1.25` era 0700 y sin root no se veía ninguna red. Las claves, el `agent.toml` y el estado conservan sus modos (0600, directorios 0700); un fichero que el administrador deje en `/var/lib/atenea-one` con permisos de lectura para todos pasa a ser legible por quien conozca su ruta. Ver el estado de una red sin root exige además pertenecer al grupo `atenea-one` (`/run/atenea-one` es 0750). No crea claves, no instala un TOML activo, no habilita ni arranca el servicio, tampoco al actualizar. Los ejemplos quedan en `/usr/share/doc/atenea/`.
 
 ## Primer arranque y enrolamiento
 
@@ -37,62 +37,62 @@ La instalación crea **solo el grupo** de sistema `atenea`, no un usuario: el ag
 2. Como root, generar las claves del dispositivo:
 
    ```sh
-   sudo atenea-one device-init --dir /var/lib/atenea/device
+   sudo atenea-one device-init --dir /var/lib/atenea-one/device
    ```
 
-3. Ejecutar `atenea-one enroll --url https://control.example.test --token "$TOKEN" --dir /var/lib/atenea/device --name router-laboratorio` como root. `--name` es opcional: sin él, el dispositivo se llama como el equipo (`/proc/sys/kernel/hostname`) y sigue el nombre si se cambia; con él, el nombre queda fijado a mano (ADR-012). Es un dominio sintético: sustituirlo. El token es de un uso; no guardarlo en scripts, historial ni registros. La CLI actual lo recibe por argumento: puede ser visible en la lista de procesos; hacerlo en una máquina de administración confiable.
+3. Ejecutar `atenea-one enroll --url https://control.example.test --token "$TOKEN" --dir /var/lib/atenea-one/device --name router-laboratorio` como root. `--name` es opcional: sin él, el dispositivo se llama como el equipo (`/proc/sys/kernel/hostname`) y sigue el nombre si se cambia; con él, el nombre queda fijado a mano (ADR-012). Es un dominio sintético: sustituirlo. El token es de un uso; no guardarlo en scripts, historial ni registros. La CLI actual lo recibe por argumento: puede ser visible en la lista de procesos; hacerlo en una máquina de administración confiable.
 4. El administrador compara la huella pública por otro canal y aprueba el dispositivo en el panel. El enrolamiento no equivale a aprobación de subredes.
 5. Guardar temporalmente el `join` recibido en un fichero root 0600 y generar el TOML:
 
    ```sh
    sudo atenea-one agent-config --join /root/join.json \
-     --dir /var/lib/atenea/device --out /etc/atenea/agent.toml \
-     --state-dir /var/lib/atenea/state --config-file /var/lib/atenea/config.bin \
-     --ipc-socket /run/atenea/control.sock \
-     --status-socket /run/atenea/status.sock \
-     --status-gid "$(getent group atenea | cut -d: -f3)"
-   sudo chmod 0600 /etc/atenea/agent.toml
-   sudo systemctl enable --now atenea-agent.service
-   sudo atenea-one status --socket /run/atenea/control.sock
+     --dir /var/lib/atenea-one/device --out /etc/atenea-one/agent.toml \
+     --state-dir /var/lib/atenea-one/state --config-file /var/lib/atenea-one/config.bin \
+     --ipc-socket /run/atenea-one/control.sock \
+     --status-socket /run/atenea-one/status.sock \
+     --status-gid "$(getent group atenea-one | cut -d: -f3)"
+   sudo chmod 0600 /etc/atenea-one/agent.toml
+   sudo systemctl enable --now atenea-one-agent.service
+   sudo atenea-one status --socket /run/atenea-one/control.sock
    ```
 
-Eliminar el `join` temporal cuando deje de ser necesario (puede contener el token). La sincronización descarga la configuración firmada; sin configuración vigente el servicio puede estar activo pero el tráfico queda denegado. Consultar el estado y `journalctl -u atenea-agent`; no interpretar `active` como autorización de tráfico.
+Eliminar el `join` temporal cuando deje de ser necesario (puede contener el token). La sincronización descarga la configuración firmada; sin configuración vigente el servicio puede estar activo pero el tráfico queda denegado. Consultar el estado y `journalctl -u atenea-one-agent`; no interpretar `active` como autorización de tráfico.
 
-**Migración al modelo de redes (ADR-013 §10).** La instalación heredada de esta sección se puede importar como una red más con `sudo atenea-one network migrate-legacy` (detalles, reversión manual y cambios de ruta de sockets en [redes múltiples](redes-multiples-cli.md#migrar-la-instalación-heredada-adr-013-10)). Tras migrar no existe `/etc/atenea/agent.toml`: `atenea-agent.service` queda deshabilitada y su `ConditionPathExists` impide que arranque; el `.deb` no la reactiva al actualizarse (`prerm` solo recuerda las unidades activas). Quien nunca migra no nota ningún cambio.
+**Migración al modelo de redes (ADR-013 §10).** La instalación heredada de esta sección se puede importar como una red más con `sudo atenea-one network migrate-legacy` (detalles, reversión manual y cambios de ruta de sockets en [redes múltiples](redes-multiples-cli.md#migrar-la-instalación-heredada-adr-013-10)). Tras migrar no existe `/etc/atenea-one/agent.toml`: `atenea-one-agent.service` queda deshabilitada y su `ConditionPathExists` impide que arranque; el `.deb` no la reactiva al actualizarse (`prerm` solo recuerda las unidades activas). Quien nunca migra no nota ningún cambio.
 
 ## Unidad y permisos locales
 
-La unidad usa `run --config`; `ExecStopPost` ejecuta `cleanup --config` incluso tras una caída. Solo permite `CAP_NET_ADMIN` (no `CAP_NET_RAW`), `/dev/net/tun`, familias Unix/IPv4/IPv6/netlink y escrituras en `/var/lib/atenea` y `/run/atenea`. `ProtectKernelTunables=yes` impide escribir sysctls pero conserva su lectura. `PrivateTmp` da un temporal privado. `/run/atenea` es root:atenea 0750; desaparece al parar.
+La unidad usa `run --config`; `ExecStopPost` ejecuta `cleanup --config` incluso tras una caída. Solo permite `CAP_NET_ADMIN` (no `CAP_NET_RAW`), `/dev/net/tun`, familias Unix/IPv4/IPv6/netlink y escrituras en `/var/lib/atenea-one` y `/run/atenea-one`. `ProtectKernelTunables=yes` impide escribir sysctls pero conserva su lectura. `PrivateTmp` da un temporal privado. `/run/atenea-one` es root:atenea-one 0750; desaparece al parar.
 
-- Control `/run/atenea/control.sock`: root, 0600; solo root puede parar o recargar.
-- Estado `/run/atenea/status.sock`: root:atenea, 0660, con `status_gid` numérico obtenido localmente. Solo acepta `status`; pertenecer al grupo **no** concede control. Un usuario externo al grupo no puede conectarse.
-- Para autorizar lectura: `sudo usermod -aG atenea USUARIO`; volver a iniciar sesión. Usar `atenea-one status --socket /run/atenea/status.sock` sin sudo. No conceder el grupo a usuarios que no deban conocer la topología.
-- **Redes unidas con `atenea-one network join` y aplicación de escritorio:** el estado de cada red está en `/run/atenea/<id8>/status.sock`, dentro de un directorio `root:atenea` 0750. El agente de systemd solo conserva `CAP_NET_ADMIN` y no puede entregar el socket a otro grupo, así que el `--status-gid` que pasa la aplicación al unir (el grupo primario del usuario) se ignora con un aviso en el registro: **sin pertenecer a `atenea`, la aplicación y `atenea-one network list` sin root muestran «Sin acceso al estado»**, y el detalle de la red indica el grupo y el comando anterior. No es un fallo de la red: sigue conectada. Pertenecer al grupo es una decisión del administrador del equipo (da lectura de la topología, no control).
+- Control `/run/atenea-one/control.sock`: root, 0600; solo root puede parar o recargar.
+- Estado `/run/atenea-one/status.sock`: root:atenea-one, 0660, con `status_gid` numérico obtenido localmente. Solo acepta `status`; pertenecer al grupo **no** concede control. Un usuario externo al grupo no puede conectarse.
+- Para autorizar lectura: `sudo usermod -aG atenea-one USUARIO`; volver a iniciar sesión. Usar `atenea-one status --socket /run/atenea-one/status.sock` sin sudo. No conceder el grupo a usuarios que no deban conocer la topología.
+- **Redes unidas con `atenea-one network join` y aplicación de escritorio:** el estado de cada red está en `/run/atenea-one/<id8>/status.sock`, dentro de un directorio `root:atenea-one` 0750. El agente de systemd solo conserva `CAP_NET_ADMIN` y no puede entregar el socket a otro grupo, así que el `--status-gid` que pasa la aplicación al unir (el grupo primario del usuario) se ignora con un aviso en el registro: **sin pertenecer a `atenea-one`, la aplicación y `atenea-one network list` sin root muestran «Sin acceso al estado»**, y el detalle de la red indica el grupo y el comando anterior. No es un fallo de la red: sigue conectada. Pertenecer al grupo es una decisión del administrador del equipo (da lectura de la topología, no control).
 
-No usar `atenea-one up` simultáneamente con systemd. Parar con `systemctl stop atenea-agent`, pues `down` podría provocar el reinicio según el modo de salida. No cambiar rutas de estado/runtime fuera de los directorios permitidos sin revisar el endurecimiento.
+No usar `atenea-one up` simultáneamente con systemd. Parar con `systemctl stop atenea-one-agent`, pues `down` podría provocar el reinicio según el modo de salida. No cambiar rutas de estado/runtime fuera de los directorios permitidos sin revisar el endurecimiento.
 
-El agente ejecuta `/usr/sbin/ip`, `/usr/sbin/nft` y `/usr/bin/resolvectl` con entorno vacío (sin `PATH` heredado). Cada ejecutable y su directorio deben ser de root y no escribibles por grupo/otros; si no, el agente se niega a lanzarlo. Los directorios de los sockets (`/run/atenea`) deben cumplir lo mismo: el socket se crea en un subdirectorio temporal privado, se verifica y se renombra al destino; un enlace simbólico o fichero ajeno en esa ruta se rechaza.
+El agente ejecuta `/usr/sbin/ip`, `/usr/sbin/nft` y `/usr/bin/resolvectl` con entorno vacío (sin `PATH` heredado). Cada ejecutable y su directorio deben ser de root y no escribibles por grupo/otros; si no, el agente se niega a lanzarlo. Los directorios de los sockets (`/run/atenea-one`) deben cumplir lo mismo: el socket se crea en un subdirectorio temporal privado, se verifica y se renombra al destino; un enlace simbólico o fichero ajeno en esa ruta se rechaza.
 
 La unidad añade filtro de syscalls `@system-service`, arquitectura nativa, `ProtectHostname`, `ProtectProc=invisible` y `PrivateMounts`. Si una distribución instala los binarios en otra ruta, fijarla con `Environment=ATENEA_ONE_IP=/ruta/absoluta` (también `ATENEA_ONE_NFT`, `ATENEA_ONE_RESOLVECTL`) en un drop-in de systemd, nunca por `PATH`; se aplican las mismas comprobaciones de propietario y permisos. Una syscall denegada por el filtro devuelve `EPERM` y queda en el diario.
 
 ## Claves y credenciales de systemd
 
-Por defecto las claves son ficheros hex de root 0600 bajo `/var/lib/atenea/device`; no hacerlos legibles al grupo. Un respaldo debe incluir claves, ancla y estado antirretroceso; no borrar el estado para eludir un error de verificación.
+Por defecto las claves son ficheros hex de root 0600 bajo `/var/lib/atenea-one/device`; no hacerlos legibles al grupo. Un respaldo debe incluir claves, ancla y estado antirretroceso; no borrar el estado para eludir un error de verificación.
 
-Para evitar claves en claro persistentes, la fase 7 acepta `noise_key_file = "credential:noise"` e `identity_key_file = "credential:identity"`. Crear un *drop-in* con `systemctl edit atenea-agent`:
+Para evitar claves en claro persistentes, la fase 7 acepta `noise_key_file = "credential:noise"` e `identity_key_file = "credential:identity"`. Crear un *drop-in* con `systemctl edit atenea-one-agent`:
 
 ```ini
 [Service]
-LoadCredential=noise:/var/lib/atenea/device/noise.key
-LoadCredential=identity:/var/lib/atenea/device/identity.key
+LoadCredential=noise:/var/lib/atenea-one/device/noise.key
+LoadCredential=identity:/var/lib/atenea-one/device/identity.key
 ```
 
 `LoadCredential` copia claves en claro a la credencial privada del servicio; **no cifra** el original. Para cifrado en reposo usar en su lugar `LoadCredentialEncrypted`:
 
 ```sh
 sudo install -d -m 0700 /etc/credstore.encrypted
-sudo systemd-creds encrypt --name=noise --with-key=tpm2 /var/lib/atenea/device/noise.key /etc/credstore.encrypted/atenea-noise
-sudo systemd-creds encrypt --name=identity --with-key=tpm2 /var/lib/atenea/device/identity.key /etc/credstore.encrypted/atenea-identity
+sudo systemd-creds encrypt --name=noise --with-key=tpm2 /var/lib/atenea-one/device/noise.key /etc/credstore.encrypted/atenea-noise
+sudo systemd-creds encrypt --name=identity --with-key=tpm2 /var/lib/atenea-one/device/identity.key /etc/credstore.encrypted/atenea-identity
 ```
 
 ```ini
@@ -101,20 +101,33 @@ LoadCredentialEncrypted=noise:/etc/credstore.encrypted/atenea-noise
 LoadCredentialEncrypted=identity:/etc/credstore.encrypted/atenea-identity
 ```
 
-Comprobar `systemd-creds has-tpm2`: una VM necesita un TPM virtual configurado. Sin TPM2, `--with-key=host` vincula al secreto local del host, no ofrece la misma protección. Diseñar y probar la recuperación antes de retirar originales: perder TPM/clave del host puede impedir arrancar. Las credenciales descifradas existen solo durante el servicio bajo `$CREDENTIALS_DIRECTORY`, con acceso restringido. Tras modificar TOML/drop-in: `systemctl daemon-reload` y `systemctl restart atenea-agent`. Verificar funcionamiento antes de borrar de forma explícita los originales; no incluirlos en imágenes, Git ni el paquete.
+Comprobar `systemd-creds has-tpm2`: una VM necesita un TPM virtual configurado. Sin TPM2, `--with-key=host` vincula al secreto local del host, no ofrece la misma protección. Diseñar y probar la recuperación antes de retirar originales: perder TPM/clave del host puede impedir arrancar. Las credenciales descifradas existen solo durante el servicio bajo `$CREDENTIALS_DIRECTORY`, con acceso restringido. Tras modificar TOML/drop-in: `systemctl daemon-reload` y `systemctl restart atenea-one-agent`. Verificar funcionamiento antes de borrar de forma explícita los originales; no incluirlos en imágenes, Git ni el paquete.
+
+## Cambio de nombre desde 0.1.45 (ADR-042)
+
+Al actualizar desde la `0.1.45` o anterior, el paquete (que sigue llamándose `atenea` hasta la versión de retirada) lo traslada todo a los nombres nuevos sin intervención: `postinst` ejecuta `/usr/lib/atenea-one/migrate-names` con los servicios ya parados, que
+
+- mueve `/etc/atenea` y `/var/lib/atenea` a `/etc/atenea-one` y `/var/lib/atenea-one` y deja en su lugar enlaces simbólicos;
+- reescribe en cada `agent.toml` las rutas `/etc/atenea/…` y `/var/lib/atenea/…`; las de los sockets siguen en `/run/atenea/…`, que es un enlace a `/run/atenea-one` (`/usr/lib/tmpfiles.d/atenea-one.conf`);
+- renombra el grupo `atenea` a `atenea-one`, con el mismo GID y los mismos miembros;
+- pasa cada `atenea-network@<id>` habilitada a `atenea-one-network@<id>` y `atenea-agent.service` a `atenea-one-agent.service`, y vuelve a arrancar las que estaban en marcha. Una red parada sigue parada; `atenea-one network up` la arranca sin unirse de nuevo.
+
+Las rutas antiguas siguen resolviendo durante esta versión, así que un script con `atenea-one status --socket /run/atenea/<id8>/status.sock` sigue funcionando. Las redes migradas conservan su interfaz `atenea<N>`; las nuevas usan la `atenea-one<N>` libre más baja. Repetir la instalación es seguro, también tras un corte a medias. Si hay contenido tanto en la ruta antigua como en la nueva, la configuración se detiene sin tocar nada y nombra las dos rutas: dejar solo una y ejecutar `sudo dpkg --configure -a`.
+
+**Volver a la 0.1.45.** Instalar su `.deb` encima arranca otra vez, con la misma identidad, las redes y la instalación heredada que estaban en marcha, y conserva su habilitación. Como su unidad no admite un enlace en `/var/lib/atenea`, el `prerm` de esta versión devuelve allí el estado y deja `/var/lib/atenea-one` como enlace; volver a instalar la versión de transición lo migra de nuevo. La 0.1.45 recrea el grupo `atenea` con otro GID, pero los sockets siguen usando el GID numérico de `agent.toml` (el de `atenea-one`). La versión de retirada borrará los enlaces y exigirá haber pasado por la de transición.
 
 ## Actualización y desinstalación
 
-Respaldar claves y estado de forma cifrada, instalar el `.deb` nuevo y arrancar explícitamente con `systemctl start atenea-agent`; la actualización para el servicio y no lo reinicia automáticamente. La habilitación previa no se altera durante una actualización.
+Respaldar claves y estado de forma cifrada, instalar el `.deb` nuevo y arrancar explícitamente con `systemctl start atenea-one-agent`; la actualización para el servicio y no lo reinicia automáticamente. La habilitación previa no se altera durante una actualización.
 
 ```sh
-sudo systemctl disable --now atenea-agent
+sudo systemctl disable --now atenea-one-agent
 sudo apt remove atenea
 # También es posible:
 sudo apt purge atenea
 ```
 
-Ni `remove` ni **`purge` borran claves, TOML, estado ni grupo**. Conservarlos evita una pérdida irreversible; el grupo se conserva para no dejar GID huérfanos en otras ACL. Para borrado definitivo, revocar primero el dispositivo en el panel, detener el servicio, confirmar el respaldo y decidir explícitamente qué eliminar: `/etc/atenea`, `/var/lib/atenea`, sus copias y el grupo `atenea` (solo si no lo usa nadie). No hay un borrado automático ni una pregunta interactiva durante `dpkg`.
+Ni `remove` ni **`purge` borran claves, TOML, estado ni grupo**. Conservarlos evita una pérdida irreversible; el grupo se conserva para no dejar GID huérfanos en otras ACL. Para borrado definitivo, revocar primero el dispositivo en el panel, detener el servicio, confirmar el respaldo y decidir explícitamente qué eliminar: `/etc/atenea-one`, `/var/lib/atenea-one`, sus copias y el grupo `atenea-one` (solo si no lo usa nadie). No hay un borrado automático ni una pregunta interactiva durante `dpkg`.
 
 El agente no activa forwarding global, no cambia la ruta por defecto y **no edita `/etc/resolv.conf`**. DNS se aplica solo por enlace con systemd-resolved; si no está disponible se informa `unsupported`. El paquete no instala ni habilita resolved ni cambia el mecanismo DNS del host automáticamente: para el DNS dividido hay que instalarlo y habilitarlo a mano (véase la trampa de DNS más abajo si el equipo es un LXC). Véase [router de subred](router-de-subred.md).
 
@@ -124,7 +137,7 @@ Ejecutar `bash tests/packaging/run.sh` desde el repositorio cuando el agente de 
 
 Requiere Docker Linux con **cgroup v2**, `--privileged`, `--cgroupns=host`, montaje escribible de `/sys/fs/cgroup` y tmpfs para `/run`, `/run/lock` y `/tmp`. En Docker Desktop estas opciones afectan a su VM Linux; habilitar el motor Linux, recursos suficientes y una versión que permita cgroups escribibles y systemd. Si Enhanced Container Isolation o una política del motor los bloquea, usar una VM Linux de laboratorio compatible; no relajar la seguridad del anfitrión de producción. Si falta espacio o aparece un sistema de archivos de solo lectura, detenerse y corregir el entorno; no purgar volúmenes ajenos.
 
-El arnés comprueba instalación, permisos, grupo, unidad, puntuación `systemd-analyze security`, arranque con configuración firmada sintética, lectura/mutación de IPC, SIGKILL y reinicio sin interfaz/tabla residual y retirada/purge conservadores. Si resolved arranca, prueba `resolvectl dns/domain` sobre un enlace dummy y la retirada al borrarlo; esto **no sustituye** el E2E de DNS firmado del agente. Si no arranca, lo comunica expresamente. Las claves de prueba nacen en el contenedor y desaparecen con él.
+El arnés comprueba instalación, permisos, grupo, unidad, puntuación `systemd-analyze security`, arranque con configuración firmada sintética, lectura/mutación de IPC, SIGKILL y reinicio sin interfaz/tabla residual y retirada/purge conservadores. Si resolved arranca, prueba `resolvectl dns/domain` sobre un enlace dummy y la retirada al borrarlo; esto **no sustituye** el E2E de DNS firmado del agente. Si no arranca, lo comunica expresamente. Después, en otro contenedor limpio, `tests/packaging/upgrade-rename.sh` instala el `.deb` 0.1.45 publicado (descargado con `gh` y comprobado contra su `SHA256SUMS`, o el de `ATENEA_ONE_PACKAGING_OLD_DEB`) con la heredada y dos redes, una parada, y comprueba la actualización a esta versión, la vuelta a 0.1.45 y otra actualización. Las claves de prueba nacen en el contenedor y desaparecen con él.
 
 ### Comprobación estática del paquete
 

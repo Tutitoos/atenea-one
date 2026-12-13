@@ -4,20 +4,25 @@
 set -eu
 case "${1:-}" in
     configure)
-        if ! getent group atenea >/dev/null; then
-            groupadd --system atenea
+        # ADR-042: rutas, grupo y unidades de 0.1.45 pasan a atenea-one antes de nada. Si falla, los ficheros de
+        # traspaso se quedan y `dpkg --configure -a` lo reintenta.
+        /usr/lib/atenea-one/migrate-names
+        if ! getent group atenea-one >/dev/null; then
+            groupadd --system atenea-one
         fi
-        install -d -o root -g atenea -m 0750 /etc/atenea
+        install -d -o root -g atenea-one -m 0750 /etc/atenea-one
         # 0711: atravesable (no listable) para que `atenea-one network list` y la aplicación lean
         # `networks/<uuid>/network.json` sin root, como en macOS. Claves y estado conservan sus modos (0600/0700).
-        install -d -o root -g atenea -m 0711 /var/lib/atenea
+        install -d -o root -g atenea-one -m 0711 /var/lib/atenea-one
         if [ -d /run/systemd/system ]; then
+            systemd-tmpfiles --create /usr/lib/tmpfiles.d/atenea-one.conf
             systemctl daemon-reload
             restarted=no
+            # Los ficheros de traspaso conservan el nombre y las unidades de 0.1.45, que los lee si se vuelve atrás.
             if [ -f /run/atenea-network.restart-after-upgrade ]; then
                 while read -r unit; do
                     [ -n "$unit" ] || continue
-                    systemctl start "$unit"
+                    systemctl start "atenea-one-${unit#atenea-}"
                 done < /run/atenea-network.restart-after-upgrade
                 rm -f /run/atenea-network.restart-after-upgrade
                 restarted=yes
@@ -25,15 +30,15 @@ case "${1:-}" in
             rm -f /run/atenea-network.units-before-remove
             # Solo tras una actualización con el agente en marcha: una instalación nueva no arranca nada.
             if [ -e /run/atenea-agent.restart-after-upgrade ]; then
-                systemctl start atenea-agent.service
+                systemctl start atenea-one-agent.service
                 rm -f /run/atenea-agent.restart-after-upgrade
                 restarted=yes
             fi
             if [ "$restarted" = yes ]; then
-                echo 'Atenea actualizado: instancias previamente activas reiniciadas.'
+                echo 'Atenea One actualizado: instancias previamente activas reiniciadas.'
                 exit 0
             fi
         fi
-        echo 'Atenea instalado sin habilitar ni arrancar: configure /etc/atenea/agent.toml primero.'
+        echo 'Atenea One instalado sin habilitar ni arrancar: configure /etc/atenea-one/agent.toml primero.'
         ;;
 esac

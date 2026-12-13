@@ -47,7 +47,7 @@ En macOS el sistema SHALL instalar los binarios en `/Library/Atenea One/bin` y e
 - **GIVEN** un Windows con la versión de transición, **WHEN** se une a una red, **THEN** existe el servicio `AteneaOneNetwork-<id>` en ejecución y el estado de la red está bajo `%ProgramData%\Atenea One\networks\`.
 
 ### Requirement: Interfaz de red en Linux
-En Linux el sistema SHALL nombrar `atenea-one<N>` la interfaz de cada red nueva, con el menor N libre que no use ninguna interfaz `atenea-one<N>` ni `atenea<N>` existente.
+En Linux el sistema SHALL nombrar `atenea-one<N>` la interfaz de cada red nueva, con el menor N cuya `atenea-one<N>` esté libre; las `atenea<N>` de las redes migradas no lo bloquean, porque son otro nombre.
 
 #### Scenario: Red nueva junto a una migrada
 - **GIVEN** un equipo con una red migrada que usa `atenea0`, **WHEN** se une a una segunda red, **THEN** la nueva usa `atenea-one0` y la migrada sigue en `atenea0`.

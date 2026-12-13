@@ -32,7 +32,7 @@ pub struct AgentConfigArgs {
     dir: PathBuf,
     #[arg(long)]
     out: PathBuf,
-    #[arg(long, default_value = "atenea0")]
+    #[arg(long, default_value = "atenea-one0")]
     interface: String,
     #[arg(long, default_value = "0.0.0.0:51820")]
     listen: std::net::SocketAddr,
@@ -158,7 +158,7 @@ mod tests {
                 if cfg!(windows) {
                     r"\\.\pipe\atenea-status"
                 } else {
-                    "/run/atenea/status.sock"
+                    "/run/atenea-one/status.sock"
                 }
                 .into(),
             ),

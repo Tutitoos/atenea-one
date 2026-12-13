@@ -15,10 +15,10 @@ case "$operation" in run|cleanup) ;; *) echo 'Operación no admitida' >&2; exit 
     echo 'Se requiere un UUID canónico en minúsculas' >&2
     exit 2
 }
-config=${3:-/var/lib/atenea/networks/$uuid/device/agent.toml}
+config=${3:-/var/lib/atenea-one/networks/$uuid/device/agent.toml}
 [[ "$config" = /* ]] || { echo 'La configuración debe tener una ruta absoluta' >&2; exit 2; }
 # El padre legacy es compartido: no seguir enlaces ni aceptar escritura de otros usuarios.
-parent=/run/atenea
+parent=/run/atenea-one
 [ ! -L "$parent" ] && [ -d "$parent" ] && [ "$(stat -c %u "$parent")" = 0 ] || {
     echo 'Directorio de runtime padre inseguro' >&2
     exit 1
@@ -27,5 +27,5 @@ mode=$(stat -c %a "$parent")
 (( (8#$mode & 0022) == 0 )) || { echo 'Runtime padre escribible por terceros' >&2; exit 1; }
 runtime="$parent/${uuid: -8}"
 [ ! -L "$runtime" ] || { echo 'Runtime de red no puede ser un enlace' >&2; exit 1; }
-install -d -o root -g atenea -m 0750 "$runtime"
+install -d -o root -g atenea-one -m 0750 "$runtime"
 exec /usr/bin/atenea-one-agent "$operation" --config "$config"
