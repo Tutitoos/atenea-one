@@ -248,7 +248,7 @@ dst = "any"
         assert reset == 86400 and actions == [(1, 5000), (1, 15000), (1, 60000)] and raw['Flag'] == 1, (reset, actions, raw)
         issue(1, False)
         peerlog = (work / 'peer.log').open('w+')
-        peer = subprocess.Popen([str(REPO / 'target/debug/atenea-testpeer.exe'), '--device-dir', str(work / 'peer'), '--agent-bundle', str(DATA / 'device/bundle.bin'), '--listen', f'127.0.0.1:{PEER_PORT}', '--own-addr', '10.77.0.1', '--own-addr6', 'fd77::1', '--agent-addr', '10.77.0.2', '--agent-addr6', 'fd77::2', '--network-id', NETWORK, '--count', '2', '--timeout-secs', '120'], stdout=peerlog, stderr=subprocess.STDOUT)
+        peer = subprocess.Popen([str(REPO / 'target/debug/atenea-one-testpeer.exe'), '--device-dir', str(work / 'peer'), '--agent-bundle', str(DATA / 'device/bundle.bin'), '--listen', f'127.0.0.1:{PEER_PORT}', '--own-addr', '10.77.0.1', '--own-addr6', 'fd77::1', '--agent-addr', '10.77.0.2', '--agent-addr6', 'fd77::2', '--network-id', NETWORK, '--count', '2', '--timeout-secs', '120'], stdout=peerlog, stderr=subprocess.STDOUT)
         until(lambda: 'ready' in (work / 'peer.log').read_text())
         ps('Start-Service AteneaAgent')
         until(lambda: ask(CONTROL, 'status'))

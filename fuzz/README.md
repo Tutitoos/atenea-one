@@ -9,7 +9,7 @@ fuzz/run.sh 60 hex_decode  # un objetivo
 ```
 
 El código de salida es ≠ 0 si algún objetivo encuentra un fallo o si una regresión versionada vuelve a
-romperse. El `target` se cachea en el volumen Docker `atenea-fuzz-target`. El corpus generado
+romperse. El `target` se cachea en el volumen Docker `atenea-one-fuzz-target`. El corpus generado
 (`fuzz/corpus/`) y los fallos (`fuzz/artifacts/`) no se commitean; solo se versionan semillas pequeñas en
 `fuzz/seeds/<objetivo>/` (se copian al corpus al ejecutar) y reproductores mínimos de fallos ya corregidos
 en `fuzz/regressions/<objetivo>/` (procedimiento en `fuzz/regressions/README.md`).
@@ -84,7 +84,7 @@ primera vez que se dispare a mano.
 ## Reproducir un fallo
 
 ```sh
-docker run --rm -v "$PWD":/work -v atenea-fuzz-target:/work/fuzz/target atenea-one-fuzz \
+docker run --rm -v "$PWD":/work -v atenea-one-fuzz-target:/work/fuzz/target atenea-one-fuzz \
   cargo +nightly fuzz run <objetivo> regressions/<objetivo>/<fichero>
 ```
 

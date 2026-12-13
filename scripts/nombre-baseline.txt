@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # <recuento> <ruta>; solo se encoge (scripts/check-nombre.py --shrink).
 10 .github/workflows/ci.yml
-1 .github/workflows/fuzz.yml
 29 .github/workflows/release.yml
 1 AGENTS.md
 5 README.md
@@ -236,8 +235,6 @@
 1 docs/protocol/signed-config-v1.md
 1 docs/protocol/signed-config-v2.md
 1 docs/security/threat-model.md
-2 fuzz/README.md
-2 fuzz/run.sh
 1 fuzz/seeds/join_code_parse/vector_minusculas_sin_guiones
 13 infra/ansible/inventory.example.yml
 12 infra/ansible/relay-compose/compose.yaml
@@ -312,13 +309,13 @@
 3 tests/infra/restart-docker.py
 4 tests/load/abuse.py
 26 tests/load/budgets.json
-5 tests/load/build-helper.sh
+3 tests/load/build-helper.sh
 2 tests/load/control.py
 11 tests/load/relay-capacity.py
 1 tests/load/run.sh
 8 tests/load/setup.py
 4 tests/load/stack.compose.yaml
-30 tests/load/stack.sh
+27 tests/load/stack.sh
 2 tests/load/summarize.py
 4 tests/load/test_measurements.py
 8 tests/load/traffic.py
@@ -392,5 +389,5 @@
 1 tests/windows/probe-access.ps1
 3 tests/windows/probe-user.ps1
 1 tests/windows/register-legacy.ps1
-18 tests/windows/smoke.py
+17 tests/windows/smoke.py
 13 tests/windows/test_smoke_support.py

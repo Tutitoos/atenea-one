@@ -76,8 +76,8 @@ for binary in ("atenea", "atenea-agent"):
     print(f"binario medido {binary}: sha256={hashlib.sha256(open(path, 'rb').read()).hexdigest()}", file=sys.stderr)
 PY
 if [[ "$MODE" == control ]]; then
-  [[ -x tests/load/results/bin/atenea-load-sign ]] || { echo 'Falta tests/load/results/bin/atenea-load-sign compilado offline' >&2; exit 2; }
-  RUNNER_OPTIONS+=(-e ATENEA_ONE_LOAD_SIGNER=/load-bin/atenea-load-sign)
+  [[ -x tests/load/results/bin/atenea-one-load-sign ]] || { echo 'Falta tests/load/results/bin/atenea-one-load-sign compilado offline' >&2; exit 2; }
+  RUNNER_OPTIONS+=(-e ATENEA_ONE_LOAD_SIGNER=/load-bin/atenea-one-load-sign)
 fi
 export PROJECT=atenea-load-$$
 export PANEL_HOST=panel.stack.test RELAY_HOST=relay.stack.test TOOLS_IMAGE=atenea-one/tools:local
