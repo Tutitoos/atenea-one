@@ -110,6 +110,20 @@ code=0
 grep -qF '/var/lib/atenea y en /var/lib/atenea-one' "$work/doble.err" || fail 'el mensaje no nombra las dos rutas'
 [ "$(snapshot "$r")" = "$before" ] || fail 'con estado doble cambió algo'
 
+# 5b. Directorio antiguo vacío (equipo sin configuración): pasa a la ruta nueva y deja el enlace, como el que tiene estado.
+r=$work/vacio
+mkdir -p "$r/etc/atenea" "$r/var/lib/atenea"
+chmod 750 "$r/etc/atenea"
+"$migrate" --root "$r"
+for dir in etc var/lib; do
+    [ "$(readlink "$r/$dir/atenea")" = atenea-one ] || fail "vacío: falta el enlace /$dir/atenea"
+    [ -d "$r/$dir/atenea-one" ] && [ ! -L "$r/$dir/atenea-one" ] || fail "vacío: /$dir/atenea-one no es un directorio"
+done
+[ "$(stat -c %a "$r/etc/atenea-one")" = 750 ] || fail 'vacío: el directorio perdió su modo'
+before=$(snapshot "$r")
+"$migrate" --root "$r"
+[ "$(snapshot "$r")" = "$before" ] || fail 'vacío: la segunda ejecución cambió algo'
+
 # 6. Instalación nueva (nada que migrar) y argumentos inválidos.
 mkdir -p "$work/nueva/etc"
 "$migrate" --root "$work/nueva"

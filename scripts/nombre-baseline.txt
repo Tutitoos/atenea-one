@@ -293,7 +293,7 @@
 7 tests/observability/traffic.py
 37 tests/packaging/in-container.sh
 3 tests/packaging/migrate-legacy.sh
-43 tests/packaging/migrate-names.sh
+48 tests/packaging/migrate-names.sh
 18 tests/packaging/multi-network.sh
 5 tests/packaging/run.sh
 1 tests/packaging/traffic.py
