@@ -192,7 +192,7 @@
 14 infra/ansible/relay-compose/compose.yaml
 1 infra/ansible/relay-compose/relay.toml.example
 14 infra/ansible/roles/atenea_one_stack/defaults/main.yml
-3 infra/ansible/roles/atenea_one_stack/tasks/apply.yml
+5 infra/ansible/roles/atenea_one_stack/files/apply-stack.sh
 10 infra/ansible/roles/atenea_one_stack/tasks/move.yml
 4 infra/ansible/roles/atenea_one_stack/tasks/retire-projects.yml
 3 infra/ansible/roles/atenea_one_stack/templates/env.j2

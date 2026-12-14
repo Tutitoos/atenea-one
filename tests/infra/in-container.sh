@@ -77,7 +77,34 @@ ansible-playbook -i /lab/old-inventory.yml /old/infra/ansible/site.yml
 cluster() { docker exec "$(docker compose --project-directory "$1" ps -q postgres)" psql -U postgres -tAc 'select system_identifier from pg_control_system()'; }
 before=$(cluster /opt/atenea)
 echo "PASS 0.1.45 desplegada (clúster $before)"
-ansible-playbook -i /lab/old-inventory.yml site.yml
+# La migración entra por SSH, y el SSH se corta al retirar el proyecto anterior hasta que el relay nuevo está sano, como
+# en el piloto el 2026-12-14 (docs/operations/v0.1.46.md §6). El nodo debe terminar el cambio sin la sesión.
+systemctl start ssh
+python3 - <<'PY'
+import yaml
+from pathlib import Path
+inv = yaml.safe_load(Path('/lab/old-inventory.yml').read_text())
+# Otro nombre que localhost: las tareas delegadas en el controlador (descifrado SOPS) siguen siendo locales.
+inv['all']['children']['principal']['hosts'] = {'nodo': {
+    'ansible_connection': 'ssh', 'ansible_host': '127.0.0.1', 'ansible_user': 'operador',
+    'ansible_ssh_private_key_file': '/lab/admin',
+    'ansible_ssh_common_args': '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'}}
+Path('/lab/old-ssh-inventory.yml').write_text(yaml.safe_dump(inv))
+PY
+# El proyecto en marcha es el de la versión anterior; el corte empieza cuando desaparece. Si se llama igual que el nuevo
+# (ensayo desde una versión que ya usa atenea-one), no hay cambio de proyecto que cortar.
+previous=$(docker compose ls --format json | python3 -c 'import json, sys; [p] = json.load(sys.stdin); print(p["Name"])')
+if [[ $previous != atenea-one ]]; then
+    bash /src/tests/infra/corte-ssh.sh "$previous" atenea-one /lab/corte.log 900 &
+    corte=$!
+    ansible-playbook -i /lab/old-ssh-inventory.yml site.yml
+    wait "$corte"
+    grep -q '^corte ' /lab/corte.log && grep -q '^vuelta ' /lab/corte.log
+    echo "PASS migración por SSH con el SSH cortado $(( $(awk '/^vuelta/{print $2}' /lab/corte.log) - $(awk '/^corte/{print $2}' /lab/corte.log) )) s durante el cambio de proyecto"
+else
+    ansible-playbook -i /lab/old-ssh-inventory.yml site.yml
+    echo 'PASS migración por SSH (sin cambio de proyecto que cortar)'
+fi
 test "$(readlink /opt/atenea)" = atenea-one
 test "$(cluster /opt/atenea-one)" = "$before"
 python3 /src/tests/infra/check.py migrated
