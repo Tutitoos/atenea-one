@@ -7,7 +7,7 @@
 # haciéndolo con el disparador delante (mismo orden, mismas conexiones), que respeta las exclusiones y el ajuste, y que lo
 # que aprueba durante el retroceso conserva su orden al volver a subir.
 #
-# N es el tag v0.1.36 y N+1 una revisión con la 0020 (`ATENEA_ONE_NEXT_REF`, por defecto HEAD). Como rollback-0019.sh, compila los
+# N es el tag v0.1.36 y N+1 el tag v0.1.37, la primera versión con la 0020 (`ATENEA_ONE_NEXT_REF` admite otra revisión con el mismo número de migraciones). Como rollback-0019.sh, compila los
 # dos control plane en el anfitrión y usa solo PostgreSQL 17 en Docker, con datos sintéticos y los binarios reales.
 # Requiere docker, cargo, python3 y un openssl con Ed25519.
 set -euo pipefail
@@ -17,7 +17,7 @@ umask 077
 START=$SECONDS
 RUN="atenea-rollback-0020-$$"
 PREVIOUS_TAG=${ATENEA_ONE_PREVIOUS_TAG:-v0.1.36}
-NEXT_REF=${ATENEA_ONE_NEXT_REF:-HEAD}
+NEXT_REF=${ATENEA_ONE_NEXT_REF:-v0.1.37}
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/atenea-rollback-0020.XXXXXX")
 TMP=$(cd "$TMP" && pwd -P)
 PG=$RUN-pg
@@ -58,14 +58,17 @@ printf 'N %s commit=%s; N+1 %s commit=%s\n' "$PREVIOUS_TAG" "$PREVIOUS" "$NEXT_R
 
 # Un directorio de compilación por revisión (ver rollback-0019.sh).
 mkdir -p "$TMP/bin"
+# build <árbol> <destino> [cli]: control plane y, con `cli`, también la CLI, copiada como $TMP/bin/atenea.
 build() {
-  local out=$TARGET/rollback-0020/$(basename "$1")
-  (cd "$1" && CARGO_TARGET_DIR=$out nice -n 19 cargo build --locked -j 2 -p atenea-control-plane "${@:3}")
-  cp "$out/debug/atenea-control-plane" "$2"
+  local out=$TARGET/rollback-0020/$(basename "$1") p=atenea-one-
+  # Antes del renombrado (ADR-042) los paquetes no llevan el sufijo `-one`.
+  grep -q '^name = "atenea-one-control-plane"' "$1/apps/control-plane/Cargo.toml" || p=atenea-
+  (cd "$1" && CARGO_TARGET_DIR=$out nice -n 19 cargo build --locked -j 2 -p "${p}control-plane" ${3:+-p "${p}cli"})
+  cp "$out/debug/${p}control-plane" "$2" # binario = paquete en ambas eras
+  if [ -n "${3:-}" ]; then cp "$out/debug/${p%-}" "$TMP/bin/atenea"; fi
 }
 build "$TMP/previous" "$TMP/bin/n"
-build "$TMP/next" "$TMP/bin/n1" -p atenea-cli
-cp "$TARGET/rollback-0020/next/debug/atenea" "$TMP/bin/atenea"
+build "$TMP/next" "$TMP/bin/n1" cli
 cmp -s "$TMP/bin/n" "$TMP/bin/n1" && { echo 'N y N+1 son el mismo binario' >&2; exit 1; }
 printf 'N sha256=%s\nN+1 sha256=%s\n' "$(shasum -a 256 "$TMP/bin/n" | cut -c1-64)" "$(shasum -a 256 "$TMP/bin/n1" | cut -c1-64)"
 

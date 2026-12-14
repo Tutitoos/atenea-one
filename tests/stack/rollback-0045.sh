@@ -7,7 +7,7 @@
 # dejó sin token CSRF no escriben (hay que iniciar sesión de nuevo) pero un inicio de sesión real en la 0.1.44 vuelve a
 # escribir; que `--migrate` de la 0.1.44 rechaza la base sin tocarla; y que al volver a subir todo sigue usable.
 #
-# N es el tag v0.1.44 y N+1 una revisión con la 0022–0025 (`ATENEA_ONE_NEXT_REF`, por defecto HEAD). Compila los dos control
+# N es el tag v0.1.44 y N+1 el tag v0.1.45, la primera versión con la 0022–0025 (`ATENEA_ONE_NEXT_REF` admite otra revisión con el mismo número de migraciones). Compila los dos control
 # plane en el anfitrión y usa solo PostgreSQL 17 en Docker, con datos sintéticos y los binarios reales.
 # Requiere docker, cargo, python3 y un openssl con Ed25519.
 set -euo pipefail
@@ -17,7 +17,7 @@ umask 077
 START=$SECONDS
 RUN="atenea-rollback-0045-$$"
 PREVIOUS_TAG=${ATENEA_ONE_PREVIOUS_TAG:-v0.1.44}
-NEXT_REF=${ATENEA_ONE_NEXT_REF:-HEAD}
+NEXT_REF=${ATENEA_ONE_NEXT_REF:-v0.1.45}
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/atenea-rollback-0045.XXXXXX")
 TMP=$(cd "$TMP" && pwd -P)
 PG=$RUN-pg
