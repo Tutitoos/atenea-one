@@ -95,3 +95,11 @@ DNS dividido con systemd-resolved y shellcheck **no comprobados** en esa imagen;
 siguen incluidos en el modo completo por defecto para CI. No prueba macOS, reinicio
 del kernel, control plane, coordinator ni relay; `daemon-reexec` no sustituye un
 reinicio completo del sistema. Todos los datos del escenario son sintéticos.
+
+## Cambio de nombre 0.1.45 → N (ADR-042)
+
+```sh
+tests/network-lab/upgrade-rename.sh   # requiere Docker y la imagen atenea-one-lab; compila v0.1.45 y este árbol sin red
+```
+
+Coordinator, relay y dos pares de `v0.1.45` con el camino directo bloqueado; se actualizan a N el servidor y los pares, y un par vuelve a 0.1.45 y otra vez a N. Resultados y límites en [Migración a atenea-one](../../docs/operations/migracion-atenea-one.md#ensayo-en-laboratorio).
