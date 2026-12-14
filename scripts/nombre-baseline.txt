@@ -217,8 +217,8 @@
 7 packaging/deb/build.sh
 17 packaging/deb/migrate-names
 7 packaging/deb/postinst
-5 packaging/deb/postrm
-20 packaging/deb/prerm
+7 packaging/deb/postrm
+21 packaging/deb/prerm
 2 packaging/desktop/build.sh
 18 packaging/desktop/check-package.sh
 7 packaging/desktop/linux/build.sh
@@ -297,7 +297,7 @@
 18 tests/packaging/multi-network.sh
 5 tests/packaging/run.sh
 1 tests/packaging/traffic.py
-54 tests/packaging/upgrade-rename.sh
+60 tests/packaging/upgrade-rename.sh
 6 tests/release/install-deb.sh
 1 tests/release/tamper.py
 14 tests/release/test_desktop_manifest.py

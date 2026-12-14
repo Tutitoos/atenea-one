@@ -21,7 +21,8 @@ done
 root=$(cd "$(dirname "$0")/../.." && pwd)
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-# El paquete sigue llamándose `atenea` hasta la versión de retirada (ADR-042), y su documentación con él.
+# El paquete sigue llamándose `atenea` hasta la versión de retirada (ADR-042), y su documentación con él. Conflicts y
+# Replaces con atenea-one permiten volver de esa versión a esta con dpkg -i, como una actualización.
 install -d "$stage/DEBIAN" "$stage/usr/bin" "$stage/usr/lib/atenea-one" "$stage/usr/lib/systemd/system" "$stage/usr/lib/tmpfiles.d" "$stage/usr/share/doc/atenea"
 install -m 0755 "$bin/atenea-one" "$bin/atenea-one-agent" "$stage/usr/bin/"
 # Alias de la versión de transición (ADR-042): el mismo binario, que avisa de que el nombre se retirará.
@@ -44,6 +45,8 @@ Maintainer: Equipo Atenea One <maintainers@example.invalid>
 Section: net
 Priority: optional
 Depends: libc6 (>= 2.39), libgcc-s1, libssl3t64, systemd, passwd, nftables, iproute2, ca-certificates
+Conflicts: atenea-one
+Replaces: atenea-one
 Suggests: systemd-resolved
 Description: Agente y CLI de Atenea One
  Red privada con configuración firmada, rutas aprobadas y DNS dividido.
