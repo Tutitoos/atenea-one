@@ -25,7 +25,8 @@ case "${1:-}" in
                         atenea-one-network@?*.service) systemctl disable "$unit" 2>/dev/null || true ;;
                     esac
                 done
-            rm -f /run/atenea-network.units-before-remove /run/atenea-network.restart-after-upgrade /run/atenea-agent.restart-after-upgrade
+            rm -f /run/atenea-network.units-before-remove /run/atenea-network.restart-after-upgrade /run/atenea-agent.restart-after-upgrade \
+                /run/atenea-one-network.restart-after-upgrade /run/atenea-one-agent.restart-after-upgrade
             systemctl disable atenea-one-agent.service 2>/dev/null || true
             systemctl daemon-reload
             systemctl reset-failed atenea-one-agent.service 2>/dev/null || true

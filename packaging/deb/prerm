@@ -19,18 +19,21 @@ case "${1:-}" in
         if [ -d /run/systemd/system ]; then
             # Conservar la lista también para postrm: la plantilla ya no existirá tras remove.
             systemctl list-units --all --plain --no-legend 'atenea-one-network@*.service' > /run/atenea-network.units-before-remove
-            rm -f /run/atenea-network.restart-after-upgrade
+            rm -f /run/atenea-network.restart-after-upgrade /run/atenea-one-network.restart-after-upgrade
             while read -r unit _; do
                 [ -n "$unit" ] || continue
-                # Con el nombre de 0.1.45 (ADR-042): si se vuelve a esa versión, su postinst arranca la misma red.
+                # Con los dos nombres (ADR-042): el de 0.1.45, por si se vuelve a esa versión, y el nuevo, que es el
+                # único que lee la versión de retirada.
                 if [ "$handoff" = yes ] && systemctl is-active --quiet "$unit"; then
                     printf 'atenea-%s\n' "${unit#atenea-one-}" >> /run/atenea-network.restart-after-upgrade
+                    printf '%s\n' "$unit" >> /run/atenea-one-network.restart-after-upgrade
                 fi
                 systemctl stop "$unit"
             done < /run/atenea-network.units-before-remove
             # En una actualización se recuerda si estaba en marcha para volver a arrancarlo (postinst).
             if [ "$handoff" = yes ] && systemctl is-active --quiet atenea-one-agent.service; then
                 : > /run/atenea-agent.restart-after-upgrade
+                : > /run/atenea-one-agent.restart-after-upgrade
             fi
             systemctl stop atenea-one-agent.service
         fi

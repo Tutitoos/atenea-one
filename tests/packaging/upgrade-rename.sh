@@ -145,7 +145,7 @@ echo 'Actualización tras volver atrás: OK'
 # La versión de retirada se llama atenea-one y sustituye a este paquete (Conflicts/Replaces): dpkg lo quita con
 # `remove in-favour atenea-one`, no con `upgrade`. Simulación: este mismo paquete con ese nombre.
 dpkg-deb -R /tmp/new.deb /tmp/renamed
-sed -i 's/^Package: atenea$/Package: atenea-one/' /tmp/renamed/DEBIAN/control
+sed -i -e 's/^Package: atenea$/Package: atenea-one/' -e '/^Conflicts:/d' -e '/^Replaces:/d' /tmp/renamed/DEBIAN/control
 printf 'Conflicts: atenea\nReplaces: atenea\nProvides: atenea\n' >> /tmp/renamed/DEBIAN/control
 dpkg-deb -b /tmp/renamed /tmp/renamed.deb >/dev/null
 dpkg -i /tmp/renamed.deb
