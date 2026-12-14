@@ -46,3 +46,5 @@ ruta openspec/changes/renombrar-a-atenea-one/
 ruta scripts/check-nombre.py
 ruta scripts/nombre-
 ruta tests/ci/nombre.sh
+ruta docs/operations/migracion-atenea-one.md
+ruta tests/network-lab/upgrade-rename.

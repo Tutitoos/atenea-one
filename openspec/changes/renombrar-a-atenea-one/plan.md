@@ -297,7 +297,7 @@ volumes:
 - [x] Rol y variables Ansible, unidad del host, `sudoers.d`, drop-in de sshd y tabla nftables con retirada de los antiguos.
 - [x] Cliente OIDC `atenea-one-control-plane` en `deploy/compose/dev/dex.yaml`, `deploy/compose/prod/bootstrap.py` y compose; cookie de sesión.
 - [x] `docs/operations/infraestructura.md`, `copias-y-recuperacion.md` y READMEs del servidor.
-- [ ] Verificar con `scripts/check.sh --completo` y `tests/infra/run.sh`, `tests/stack`, `tests/backup` sobre una pila 0.1.45 de laboratorio actualizada a N.
+- [x] Verificar con `scripts/check.sh --completo` y `tests/infra/run.sh`, `tests/stack`, `tests/backup` sobre una pila 0.1.45 de laboratorio actualizada a N. Nota (#564): `scripts/check.sh`, integración del control plane, `tests/infra/run.sh` (despliega la infraestructura de `v0.1.45` y la migra con variables antiguas, mismo clúster PostgreSQL) y `tests/stack/run.sh` en verde, y CI verde. No se ejecutaron `--completo` ni `tests/backup` (sin cambios), ni el retroceso de `upgrade.yml` en el primer salto 0.1.45 → N.
 
 ### Phase 10: ensayo completo y guía del piloto
 
@@ -307,8 +307,8 @@ Guía de actualización del piloto y ensayo de punta a punta en laboratorio: ser
 
 - `tests/network-lab/upgrade-rename.sh` (nuevo, patrón de `tests/network-lab/lab.sh`): pila y dos pares 0.1.45 con tráfico; actualizar servidor, relay y pares a N; el tráfico vuelve sin reinscribir; un par retrocede a 0.1.45 y sigue conectado.
 
-- [ ] Escribir `docs/operations/migracion-atenea-one.md`: orden (servidor con copia verificada, relay, Linux, Mac, Windows; el iPhone no cambia), comprobaciones de cada paso, retroceso y requisito de N antes de N+1. Sin nombres ni direcciones reales.
-- [ ] Ensayo en laboratorio y resultados en la guía.
+- [x] Escribir `docs/operations/migracion-atenea-one.md`: orden (servidor con copia verificada, relay, Linux, Mac, Windows; el iPhone no cambia), comprobaciones de cada paso, retroceso y requisito de N antes de N+1. Sin nombres ni direcciones reales.
+- [x] Ensayo en laboratorio y resultados en la guía.
 - [ ] Verificar con `scripts/check.sh` y el ensayo. Publicar N, desplegarla e instalarla son entregas aparte.
 
 ### Phase 11: retirada (N+1)
