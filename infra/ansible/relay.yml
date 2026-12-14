@@ -1,5 +1,5 @@
 ---
-- name: Configurar nodo Atenea
+- name: Configurar nodo Atenea One
   hosts: relays
   become: true
   roles:

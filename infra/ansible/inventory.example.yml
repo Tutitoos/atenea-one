@@ -2,22 +2,22 @@
 all:
   vars:
     ansible_user: operador
-    atenea_admin_user: operador
-    atenea_admin_public_key: "REEMPLAZAR_POR_CLAVE_PUBLICA_SSH"
-    atenea_ssh_sources: ["192.0.2.0/24", "2001:db8::/32"]
-    atenea_secrets_source: /ruta/privada/principal.sops.yaml
-    atenea_compose_source: "{{ playbook_dir }}/../../deploy/compose/prod"
-    atenea_env: {}
+    atenea_one_admin_user: operador
+    atenea_one_admin_public_key: "REEMPLAZAR_POR_CLAVE_PUBLICA_SSH"
+    atenea_one_ssh_sources: ["192.0.2.0/24", "2001:db8::/32"]
+    atenea_one_secrets_source: /ruta/privada/principal.sops.yaml
+    atenea_one_compose_source: "{{ playbook_dir }}/../../deploy/compose/prod"
+    atenea_one_env: {}
     # Mapa completo del manifiesto firmado; el rol rechaza tags y servicios sin digest.
-    atenea_stack_images: {}
+    atenea_one_stack_images: {}
   children:
     principal:
       hosts:
         principal.example.test:
           ansible_host: 192.0.2.10
-          atenea_node_role: principal
+          atenea_one_node_role: principal
           # Configuración pública preparada; no generar IDs durante la convergencia.
-          atenea_config_source: /ruta/publica/principal
+          atenea_one_config_source: /ruta/publica/principal
           # config/relay.toml y coordinator.toml comparten el relay_id del principal:
           # 32 hex minúsculos no cero, generados una vez con RNG del SO y persistidos.
           # Cada entrada adicional de ATENEA_ONE_COORD_RELAYS lleva otro relay_id único.
@@ -25,9 +25,9 @@ all:
       hosts:
         relay2.example.test:
           ansible_host: 192.0.2.20
-          atenea_node_role: relay
-          atenea_secrets_source: /ruta/privada/relay.sops.yaml
-          atenea_config_source: /ruta/publica/relay2
+          atenea_one_node_role: relay
+          atenea_one_secrets_source: /ruta/privada/relay.sops.yaml
+          atenea_one_config_source: /ruta/publica/relay2
           # config/relay.toml: relay_id distinto del principal, copiado a su entrada
           # del coordinator. No cambiarlo al reiniciar ni al rotar el certificado.
           # Ambos relays negocian exclusivamente ALPN atenea-relay/2.

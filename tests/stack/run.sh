@@ -30,6 +30,8 @@ START=$SECONDS
 "${COMPOSE[@]}" up -d --wait postgres
 # migrate.sh usa el mismo nombre de proyecto que esta ejecución.
 export COMPOSE_PROJECT_NAME="$PROJECT"
+# migrate.sh usa los mismos ficheros: los volúmenes con nombre de proyecto de tests/stack/compose.yaml.
+export COMPOSE_FILE=deploy/compose/prod/compose.yaml:tests/stack/compose.yaml
 bash deploy/compose/prod/migrate.sh "$ENV_FILE"
 "${COMPOSE[@]}" up -d --wait --wait-timeout 150
 echo "PASS stack saludable en $((SECONDS-START)) s (incluye migraciones)"

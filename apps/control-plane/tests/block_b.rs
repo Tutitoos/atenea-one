@@ -443,7 +443,7 @@ async fn network_certificate_expiry_uses_stored_certificate_without_exposing_it(
             Request::builder()
                 .method("PUT")
                 .uri(format!("{path}/issuer-cert"))
-                .header("cookie", format!("atenea_session={}", owner.token))
+                .header("cookie", format!("atenea_one_session={}", owner.token))
                 .header("x-csrf-token", &owner.csrf)
                 .body(Body::from(cert.encode().to_vec()))
                 .unwrap(),

@@ -1,69 +1,70 @@
 ---
+- name: Trasladar el directorio y la unidad anteriores a ADR-042
+  ansible.builtin.include_tasks: move.yml
 - name: Aplicar cambios del motor antes de desplegar y medir salud
   ansible.builtin.meta: flush_handlers
 - name: Exigir mapa de imágenes inmutables
   ansible.builtin.assert:
     that:
-      - atenea_stack_images is defined
-      - atenea_stack_images | length > 0
+      - atenea_one_stack_images | length > 0
 - name: Validar referencias del manifiesto
   ansible.builtin.assert:
     that:
       - item.key is match('^[a-z][a-z0-9-]*$')
       - item.value is match('^(.*@)?sha256:[0-9a-f]{64}$')
-  loop: "{{ atenea_stack_images | dict2items }}"
+  loop: "{{ atenea_one_stack_images | dict2items }}"
 - name: Crear directorios privados del stack
   ansible.builtin.file:
-    path: "{{ atenea_stack_dir }}/{{ item }}"
+    path: "{{ atenea_one_stack_dir }}/{{ item }}"
     state: directory
     mode: '0700'
   loop: ['', secrets]
 - name: Copiar únicamente ficheros públicos de la distribución
   ansible.builtin.copy:
     src: "{{ item }}"
-    dest: "{{ atenea_stack_dir }}/"
+    dest: "{{ atenea_one_stack_dir }}/"
     # Son ficheros públicos que leen servicios sin privilegios (HAProxy, Caddy): preservar el modo del
     # controlador los dejaría 0600 si su árbol se creó con umask 077, y la entrada no arrancaría.
     mode: '0644'
   with_fileglob:
-    - "{{ atenea_stack_source }}/*.yaml"
-    - "{{ atenea_stack_source }}/*.cfg"
-    - "{{ atenea_stack_source }}/Caddyfile"
-  register: atenea_stack_distribution
+    - "{{ atenea_one_stack_source }}/*.yaml"
+    - "{{ atenea_one_stack_source }}/*.cfg"
+    - "{{ atenea_one_stack_source }}/Caddyfile"
+  register: atenea_one_stack_distribution
 - name: Fijar todas las imágenes por digest
   ansible.builtin.template:
     src: images.j2
-    dest: "{{ atenea_stack_dir }}/compose.override.yaml"
+    dest: "{{ atenea_one_stack_dir }}/compose.override.yaml"
     mode: '0600'
-  register: atenea_stack_manifest
+  register: atenea_one_stack_manifest
 - name: Copiar configuración pública y certificados preparados por el operador
   ansible.builtin.copy:
-    src: "{{ atenea_config_source }}/"
-    dest: "{{ atenea_stack_dir }}/"
+    src: "{{ atenea_one_stack_config_source }}/"
+    dest: "{{ atenea_one_stack_dir }}/"
     # El certificado es público; preservar umask 077 del controlador lo haría ilegible para UID 65532.
     mode: '0644'
     directory_mode: '0755'
-  when: atenea_config_source is defined
-  register: atenea_stack_config
+  when: atenea_one_stack_config_source | length > 0
+  register: atenea_one_stack_config
 - name: Validar variables de entorno sin inyección de líneas
   ansible.builtin.assert:
     that:
       - item.key is match('^[A-Z][A-Z0-9_]*$')
       - "'\n' not in (item.value | string)"
       - "'\r' not in (item.value | string)"
-  loop: "{{ atenea_stack_environment | dict2items }}"
+  loop: "{{ atenea_one_stack_environment | dict2items }}"
 - name: Renderizar variables no secretas de despliegue
   ansible.builtin.template:
     src: env.j2
-    dest: "{{ atenea_stack_dir }}/.env"
+    dest: "{{ atenea_one_stack_dir }}/.env"
     mode: '0600'
-  register: atenea_stack_env_file
+  register: atenea_one_stack_env_file
 - name: Descifrar secretos solo en el controlador
   ansible.builtin.command:
-    argv: [sops, --decrypt, --output-type, json, "{{ atenea_secrets_source }}"]
+    argv: [sops, --decrypt, --output-type, json, "{{ atenea_one_stack_secrets_source }}"]
   delegate_to: localhost
   become: false
-  register: atenea_decrypted
+  register: atenea_one_decrypted
   changed_when: false
   no_log: true
 - name: Validar nombres de secretos y ausencia de raíz
@@ -71,63 +72,63 @@
     that:
       - item.key is match('^[a-z][a-z0-9_.-]*$')
       - "'root' not in item.key"
-      - atenea_node_role != 'relay' or item.key == 'relay.key'
-  loop: "{{ (atenea_decrypted.stdout | from_json).files | dict2items }}"
+      - atenea_one_stack_node_role != 'relay' or item.key == 'relay.key'
+  loop: "{{ (atenea_one_decrypted.stdout | from_json).files | dict2items }}"
   no_log: true
 - name: Instalar secretos por fichero
   ansible.builtin.copy:
     content: "{{ item.value }}"
-    dest: "{{ atenea_stack_dir }}/secrets/{{ item.key }}"
-    owner: "{{ '999' if item.key in atenea_stack_postgres_secrets else atenea_stack_secret_owner }}"
-    group: "{{ '999' if item.key in atenea_stack_postgres_secrets else atenea_stack_secret_group }}"
+    dest: "{{ atenea_one_stack_dir }}/secrets/{{ item.key }}"
+    owner: "{{ '999' if item.key in atenea_one_stack_postgres_secrets else atenea_one_stack_secret_owner }}"
+    group: "{{ '999' if item.key in atenea_one_stack_postgres_secrets else atenea_one_stack_secret_group }}"
     mode: '0400'
-  loop: "{{ (atenea_decrypted.stdout | from_json).files | dict2items }}"
+  loop: "{{ (atenea_one_decrypted.stdout | from_json).files | dict2items }}"
   no_log: true
-  register: atenea_stack_secrets
+  register: atenea_one_stack_secrets
 - name: Validar imágenes y Compose resuelto
   ansible.builtin.command:
-    argv: [docker, compose, --project-directory, "{{ atenea_stack_dir }}", config, --format, json]
-  register: atenea_compose_config
+    argv: [docker, compose, --project-directory, "{{ atenea_one_stack_dir }}", config, --format, json]
+  register: atenea_one_compose_config
   changed_when: false
 - name: Exigir referencias por digest sin builds locales
   ansible.builtin.assert:
     that:
       - item.value.image is match('^(.*@)?sha256:[0-9a-f]{64}$')
-      - item.key in atenea_stack_images or item.key == 'caddy-data-init'
+      - item.key in atenea_one_stack_images or item.key == 'caddy-data-init'
       - item.value.build is not defined
-  loop: "{{ (atenea_compose_config.stdout | from_json).services | dict2items }}"
+  loop: "{{ (atenea_one_compose_config.stdout | from_json).services | dict2items }}"
 - name: Exigir namespace estable en el nodo principal
   ansible.builtin.assert:
     that:
-      - "'netns' in (atenea_compose_config.stdout | from_json).services"
-      - (atenea_compose_config.stdout | from_json).services.haproxy.network_mode == 'service:netns'
-      - (atenea_compose_config.stdout | from_json).services.relay.network_mode == 'service:netns'
-  when: atenea_node_role == 'principal'
+      - "'netns' in (atenea_one_compose_config.stdout | from_json).services"
+      - (atenea_one_compose_config.stdout | from_json).services.haproxy.network_mode == 'service:netns'
+      - (atenea_one_compose_config.stdout | from_json).services.relay.network_mode == 'service:netns'
+  when: atenea_one_stack_node_role == 'principal'
 - name: Impedir servicios del principal en el relay secundario antes del arranque
   ansible.builtin.assert:
     that:
-      - (atenea_compose_config.stdout | from_json).services.keys() | difference(['relay', 'stun']) | length == 0
-  when: atenea_node_role == 'relay'
+      - (atenea_one_compose_config.stdout | from_json).services.keys() | difference(['relay', 'stun']) | length == 0
+  when: atenea_one_stack_node_role == 'relay'
 - name: Aplicar distribución modificada
   ansible.builtin.include_tasks: apply.yml
   when: >-
-    atenea_stack_distribution.changed or atenea_stack_manifest.changed or
-    atenea_stack_config.changed or atenea_stack_env_file.changed or atenea_stack_secrets.changed
+    atenea_one_stack_distribution.changed or atenea_one_stack_manifest.changed or
+    atenea_one_stack_config.changed or atenea_one_stack_env_file.changed or atenea_one_stack_secrets.changed
 - name: Instalar reconvergencia tras reiniciar Docker en el principal
   ansible.builtin.template:
-    src: atenea-stack.service.j2
-    dest: /etc/systemd/system/atenea-stack.service
+    src: atenea-one-stack.service.j2
+    dest: /etc/systemd/system/atenea-one-stack.service
     owner: root
     group: root
     mode: '0644'
-  register: atenea_stack_unit
-  when: atenea_node_role == 'principal'
+  register: atenea_one_stack_unit
+  when: atenea_one_stack_node_role == 'principal'
 - name: Activar stack ligado al ciclo de vida de Docker
   ansible.builtin.systemd_service:
-    name: atenea-stack
-    daemon_reload: "{{ atenea_stack_unit.changed }}"
+    name: atenea-one-stack
+    daemon_reload: "{{ atenea_one_stack_unit.changed }}"
     enabled: true
-    state: "{{ 'restarted' if atenea_stack_unit.changed else 'started' }}"
-  when: atenea_node_role == 'principal'
+    state: "{{ 'restarted' if atenea_one_stack_unit.changed else 'started' }}"
+  when: atenea_one_stack_node_role == 'principal'
 - name: Comprobar salud incluso sin cambios
   ansible.builtin.include_tasks: health.yml

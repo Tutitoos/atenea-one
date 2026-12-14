@@ -60,17 +60,17 @@ no se instala nada en el anfitrión de administración.
 
 ### Variables del despliegue
 
-- `atenea_compose_source`: directorio completo de `deploy/compose/prod`; el rol lo
-  copia a `atenea_stack_dir` (predeterminado `/opt/atenea`) sin modificar el origen.
-- `atenea_config_source`: directorio **público** que contiene `config/` y `certs/`;
+- `atenea_one_compose_source`: directorio completo de `deploy/compose/prod`; el rol lo
+  copia a `atenea_one_stack_dir` (predeterminado `/opt/atenea-one`) sin modificar el origen.
+- `atenea_one_config_source`: directorio **público** que contiene `config/` y `certs/`;
   en el principal: `coordinator.toml`, `relay.toml`, `certs/relay.pem`.
-- `atenea_env`: mapa no secreto para `.env`: `ATENEA_ONE_RUNTIME_DIR` igual a
-  `atenea_stack_dir`, `PANEL_HOST`, `RELAY_HOST` y `CADDY_TLS` (correo ACME en producción).
+- `atenea_one_env`: mapa no secreto para `.env`: `ATENEA_ONE_RUNTIME_DIR` igual a
+  `atenea_one_stack_dir`, `PANEL_HOST`, `RELAY_HOST` y `CADDY_TLS` (correo ACME en producción).
   `PANEL_HOST` debe ser el host con el que se abre el panel: el compose lo usa como
   `ATENEA_ONE_CP_PUBLIC_URL=https://PANEL_HOST`; el WebSocket de eventos y las escrituras del panel
   con cookie rechazan (`403 invalid_origin`, con aviso en el registro del control plane)
   cualquier otro origen; el síntoma en el panel es «Desconectado» permanente y formularios que fallan.
-- `atenea_stack_images`: mapa **completo servicio → referencia inmutable**:
+- `atenea_one_stack_images`: mapa **completo servicio → referencia inmutable**:
   `haproxy`, `caddy`, `postgres`, `dex`, `control-plane`, `coordinator`, `relay`.
   El secundario recibe únicamente `relay` y `stun`. Se genera
   `compose.override.yaml`; `.env` recibe las referencias requeridas por Compose.
@@ -113,7 +113,7 @@ reiniciar Docker o rotar TLS. Mantenerlos en la copia de configuración pública
 El relay usa exclusivamente ALPN `atenea-relay/2`; actualizar todos los binarios
 y configuraciones juntos, sin compatibilidad v1. Una concesión lleva un token
 de 189 bytes por relay, no un token compartido entre principal y secundario.
-En `atenea_env` necesita `ATENEA_ONE_RUNTIME_DIR`; `atenea_stack_images` fija `relay`
+En `atenea_one_env` necesita `ATENEA_ONE_RUNTIME_DIR`; `atenea_one_stack_images` fija `relay`
 y `stun` por digest y el rol deriva `RELAY_IMAGE` y `COORDINATOR_IMAGE`.
 El rol rechaza los servicios del principal y otros secretos **antes de arrancar**.
 Los certificados de relay2 requieren renovación del operador, por DNS-01 u otro
@@ -121,7 +121,7 @@ canal que no abra puertos adicionales; no hay automatización ACME del secundari
 
 ## Firewall y reloj
 
-`base` instala chrony y unattended-upgrades. La tabla `inet atenea_host` es
+`base` instala chrony y unattended-upgrades. La tabla `inet atenea_one_host` es
 propiedad del rol; se reemplaza atómicamente sin vaciar tablas ajenas de Docker.
 Input y forward tienen política drop, IPv4+IPv6, respuestas established/related,
 loopback e ICMP/ICMPv6 (necesario para PMTU y descubrimiento IPv6).
@@ -138,7 +138,7 @@ respuestas; ninguna aplicación puede publicar 5432/8080/8081 hacia Internet por
 el mero hecho de usar `ports:`. No se añade al administrador al grupo docker.
 El firewall externo debe repetir este contrato en ambos protocolos IP.
 
-`atenea_extra_udp_ports` (lista, vacía por defecto) añade puertos UDP de entrada al principal o al relay. Un nodo que ejecuta además un **agente** necesita abrir el `51820/udp` (su puerto de escucha por defecto) para tener camino directo por Internet: con el firewall del rol, un paquete no solicitado a ese puerto se descarta. Solo afecta a la cadena `input` (el agente corre en el host, no en un contenedor); el `forward` de Docker no cambia. `tests/infra` cubre las dos ramas: el principal del ensayo abre el 51820 y el relay comprueba el comportamiento por defecto.
+`atenea_one_extra_udp_ports` (lista, vacía por defecto) añade puertos UDP de entrada al principal o al relay. Un nodo que ejecuta además un **agente** necesita abrir el `51820/udp` (su puerto de escucha por defecto) para tener camino directo por Internet: con el firewall del rol, un paquete no solicitado a ese puerto se descarta. Solo afecta a la cadena `input` (el agente corre en el host, no en un contenedor); el `forward` de Docker no cambia. `tests/infra` cubre las dos ramas: el principal del ensayo abre el 51820 y el relay comprueba el comportamiento por defecto.
 
 ## OpenTofu y estado
 
@@ -181,11 +181,40 @@ son secretos; guardar el del proveedor elegido tras resolverlo y revisar hashes.
    conservando la clave, ver [Renovación del certificado de emisor](renovacion-certificado-emisor.md)); renovar la raíz requiere su
    procedimiento de dos anclas o reincorporación, no este script.
 
+## Cambio de nombre desde 0.1.45
+
+La versión de transición de [ADR-042](../architecture/ADR-042-nombre-tecnico-atenea-one.md) renombra lo que el rol instala.
+El primer `site.yml` o `upgrade.yml` de esa versión sobre un nodo de 0.1.45:
+
+| Antes | Después |
+| --- | --- |
+| Variables `atenea_*` del inventario | `atenea_one_*`; si una falta, vale la `atenea_*` anterior |
+| `/opt/atenea` | `/opt/atenea-one` (se mueve; `/opt/atenea` queda como enlace) |
+| Proyecto Compose `atenea` / `atenea-relay` | `atenea-one` / `atenea-one-relay`; el anterior se retira con `down`, sin `-v` |
+| `atenea-stack.service` | `atenea-one-stack.service` |
+| `/etc/sudoers.d/atenea`, `sshd_config.d/00-atenea.conf` | `atenea-one` y `00-atenea-one.conf`, instalados antes de borrar los anteriores |
+| Tabla `inet atenea_host` | `inet atenea_one_host` |
+| Cliente OIDC `atenea-control-plane` | `atenea-one-control-plane` |
+| Cookie `atenea_session` | `atenea_one_session` (la anterior se acepta y se sustituye) |
+
+Los volúmenes conservan su nombre (`atenea_pgdata`, `atenea_caddy-data`, `atenea_atenea-state`, los de copias y
+observabilidad), así que la base de datos, los certificados y el estado de dex no cambian; `tests/infra/compose-env.sh`
+lo comprueba. La base de datos, sus roles y la stanza de pgBackRest siguen llamándose `atenea`. Retirar el proyecto
+anterior corta el servicio unos segundos, hasta que el nuevo arranca.
+
+Antes de desplegar, el operador añade el cliente `atenea-one-control-plane` al `dex.yaml` del fichero SOPS, con el mismo
+secreto y la misma redirección, y **conserva** `atenea-control-plane` para poder volver a 0.1.45 (es lo que genera
+`bootstrap.py`). Si existen a la vez `/opt/atenea` y `/opt/atenea-one` como directorios, el rol se detiene sin tocar nada.
+Si `atenea_stack_dir` está fijado en el inventario, se respeta y no hay traslado. Compose 2.26 (Debian 13) evalúa
+`${ATENEA_X:?}` aunque `ATENEA_ONE_X` tenga valor, así que el `.env` que escribe el rol repite cada `ATENEA_ONE_*` con
+su nombre anterior; quien use Compose a mano debe definir también los dos (`.env.example`). `tests/infra` despliega la
+infraestructura de 0.1.45 y la migra con la de este árbol y las variables antiguas antes de seguir con las nuevas.
+
 ## Actualización y rollback
 
-Ejecutar `upgrade.yml` serialmente con `atenea_backup_verified=true` únicamente
+Ejecutar `upgrade.yml` serialmente con `atenea_one_backup_verified=true` únicamente
 tras verificar una copia restaurable y precargar los nuevos digests de
-`atenea_stack_images`. Guarda en memoria del controlador todo lo desplegado que el rol
+`atenea_one_stack_images`. Guarda en memoria del controlador todo lo desplegado que el rol
 sobrescribe (distribución, `.env`, `compose.override.yaml`, `config/` y `certs/`) con su
 propietario y sus permisos; los secretos no, porque salen del fichero cifrado.
 El rol instala la distribución con modo `0644` sea cual sea el del controlador: un
@@ -196,14 +225,14 @@ Arranca PostgreSQL, ejecuta un contenedor efímero `control-plane --migrate` con
 `deploy/compose/prod/migrate.sh`, **antes** de sustituir las aplicaciones.
 Después ejecuta `up -d --wait --wait-timeout 180` y exige todos los healthchecks
 (ocho servicios en el principal, incluido `netns`; dos en el secundario). El plazo es configurable
-mediante `atenea_stack_health_timeout`. En error publica el estado de Compose;
+mediante `atenea_one_stack_health_timeout`. En error publica el estado de Compose;
 los logs se consultan localmente para no volcar secretos en la salida de Ansible.
-El mapa por digest `atenea_stack_images` debe incluir `netns` explícitamente en el
+El mapa por digest `atenea_one_stack_images` debe incluir `netns` explícitamente en el
 principal; normalmente reutiliza la referencia de `haproxy`. Las mediciones
 históricas de siete servicios que siguen abajo preceden a esta corrección del
 namespace, documentada en [Caídas y leases](caidas-y-leases.md).
 
-El principal instala `atenea-stack.service` ligado por `PartOf/Requires/After` a
+El principal instala `atenea-one-stack.service` ligado por `PartOf/Requires/After` a
 `docker.service`, habilitado en `docker.service.wants`. Espera la capa Caddy/BD/
 control plane/Dex/coordinator y recrea netns/HAProxy/relay en orden Compose después
 de cada arranque del motor. Detiene sus tres compartidores antes de parar Docker;
@@ -244,7 +273,7 @@ si falta la imagen falla antes de arrancar el nodo. Construirla puede requerir
 APT y registros; en un entorno sin red requiere autorización/preparación previa.
 El Dockerfile incluye los paquetes base y Docker anidado para que los roles
 encuentren todo instalado; el inventario de ensayo desactiva solo la actualización
-de índices APT (`atenea_apt_update_cache=false`). Producción mantiene esa
+de índices APT (`atenea_one_apt_update_cache=false`). Producción mantiene esa
 actualización activada por defecto.
 Las imágenes deben corresponder a las fuentes actuales, incluido el healthcheck
 Rust del relay. `INFRA_RELAY_IMAGE` permite cargar una imagen local alternativa
@@ -482,7 +511,7 @@ Resultado de la ejecución real de `v0.1.1`: `ok=27 changed=5 failed=0 rescued=0
 
 ### Segunda vía de administración por SSH: el túnel de Atenea
 
-La lista `atenea_ssh_sources` del rol `base` decide qué orígenes alcanzan el SSH del nodo. Una sola fuente ajena (una VPN de terceros) deja la administración dependiente de ese servicio, así que se puede añadir una segunda que **no depende de terceros**: la dirección del túnel de Atenea del equipo del operador, como `/32` IPv4 y `/128` IPv6 (no toda la red del túnel). No cambia código: solo el inventario privado, con la forma `atenea_ssh_sources: ["<rango de la VPN>", "<dirección del túnel del operador>/32", "<dirección IPv6 del túnel>/128"]`.
+La lista `atenea_one_ssh_sources` del rol `base` decide qué orígenes alcanzan el SSH del nodo. Una sola fuente ajena (una VPN de terceros) deja la administración dependiente de ese servicio, así que se puede añadir una segunda que **no depende de terceros**: la dirección del túnel de Atenea del equipo del operador, como `/32` IPv4 y `/128` IPv6 (no toda la red del túnel). No cambia código: solo el inventario privado, con la forma `atenea_one_ssh_sources: ["<rango de la VPN>", "<dirección del túnel del operador>/32", "<dirección IPv6 del túnel>/128"]`.
 
 Se aplica con un playbook mínimo que ejecuta solo el rol `base` (no hay etiquetas en `site.yml`; converger todo el stack para tocar una regla de firewall añadiría riesgo sin necesidad). El ensayo con `--check --diff` mostró únicamente las dos reglas nuevas y la ejecución real dejó `ok=12 changed=2`. La plantilla recrea solo su tabla `atenea_host` en una transacción atómica: no hay una ventana sin reglas y no toca tablas ajenas (la del soak, `atenea_soak`, sobrevivió).
 

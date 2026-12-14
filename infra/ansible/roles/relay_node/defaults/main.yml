@@ -1,0 +1,4 @@
+---
+# ADR-042: el inventario usa atenea_one_*; en la versión de transición, si falta, vale la atenea_* anterior. La versión de
+# retirada deja de leerlas.
+relay_node_role: "{{ atenea_one_node_role | default(atenea_node_role) }}"

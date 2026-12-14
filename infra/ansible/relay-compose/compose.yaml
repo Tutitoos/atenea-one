@@ -1,7 +1,7 @@
 # ADR-042: en la versión de transición cada variable de contenedor va con los dos nombres: la imagen nueva lee
 # ATENEA_ONE_*; la anterior, a la que se vuelve en un retroceso, ATENEA_*.
 ---
-name: atenea-relay
+name: atenea-one-relay
 x-hardening: &hardening
   restart: unless-stopped
   read_only: true

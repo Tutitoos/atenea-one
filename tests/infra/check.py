@@ -10,8 +10,26 @@ import sys
 import tomllib
 
 role = sys.argv[1]
+if role == 'migrated':
+    # ADR-042: lo que deja N al converger sobre un principal de 0.1.45.
+    assert Path('/opt/atenea').is_symlink() and Path('/opt/atenea-one').is_dir()
+    assert not Path('/etc/systemd/system/atenea-stack.service').exists()
+    unit = subprocess.run(['systemctl', 'is-enabled', 'atenea-one-stack.service'], capture_output=True, text=True)
+    assert unit.stdout.strip() == 'enabled', unit
+    tables = {t['table']['name'] for t in json.loads(subprocess.check_output(['nft', '-j', 'list', 'tables'], text=True))['nftables'] if 'table' in t}
+    assert 'atenea_one_host' in tables and 'atenea_host' not in tables, tables
+    for gone, kept in [('/etc/sudoers.d/atenea', '/etc/sudoers.d/atenea-one'),
+                       ('/etc/ssh/sshd_config.d/00-atenea.conf', '/etc/ssh/sshd_config.d/00-atenea-one.conf')]:
+        assert not Path(gone).exists() and Path(kept).exists(), (gone, kept)
+    projects = {p['Name'] for p in json.loads(subprocess.check_output(['docker', 'compose', 'ls', '--all', '--format', 'json'], text=True))}
+    assert projects == {'atenea-one'}, projects
+    postgres = subprocess.check_output(['docker', 'compose', '--project-directory', '/opt/atenea-one', 'ps', '-q', 'postgres'], text=True).strip()
+    mounts = {m.get('Name') for m in json.loads(subprocess.check_output(['docker', 'inspect', postgres], text=True))[0]['Mounts']}
+    assert 'atenea_pgdata' in mounts, mounts
+    print('PASS migrated: enlace /opt/atenea, unidad, tabla, sudoers, sshd, proyecto Compose y volumen de 0.1.45')
+    sys.exit(0)
 relay = role == 'relay'
-root = Path('/opt/atenea-relay' if relay else '/opt/atenea')
+root = Path('/opt/atenea-one-relay' if relay else '/opt/atenea-one')
 if len(sys.argv) == 3:
     text = Path(sys.argv[2]).read_text()
     assert re.search(r'localhost\s+:.*changed=0\s+unreachable=0\s+failed=0', text), text
@@ -63,7 +81,7 @@ for container in containers:
         for binding in bindings or []:
             ports.add((key.split('/')[1], int(binding['HostPort'])))
 assert ports == ({('tcp', 443), ('udp', 443), ('udp', 3478), ('udp', 3479)} if relay else {('tcp', 80), ('tcp', 443), ('udp', 443), ('udp', 3478), ('udp', 3479)}), ports
-rules = json.loads(subprocess.check_output(['nft', '-j', 'list', 'table', 'inet', 'atenea_host'], text=True))['nftables']
+rules = json.loads(subprocess.check_output(['nft', '-j', 'list', 'table', 'inet', 'atenea_one_host'], text=True))['nftables']
 chains = [r['chain'] for r in rules if 'chain' in r]
 assert all(c['policy'] == 'drop' for c in chains if c['name'] in ['input', 'forward'])
 allowed = {'tcp': set(), 'udp': set()}
@@ -74,7 +92,7 @@ for entry in rules:
         if payload.get('field') == 'dport':
             value = match['right']
             allowed[payload['protocol']].update(value['set'] if isinstance(value, dict) else [value])
-# El principal del ensayo abre además el UDP 51820 (atenea_extra_udp_ports); el relay conserva los de siempre.
+# El principal del ensayo abre además el UDP 51820 (atenea_one_extra_udp_ports); el relay conserva los de siempre.
 assert allowed == {'tcp': {22, 443} if relay else {22, 80, 443}, 'udp': {443, 3478, 3479} if relay else {443, 3478, 3479, 51820}}, allowed
 for secret in (root / 'secrets').iterdir():
     stat = secret.stat()

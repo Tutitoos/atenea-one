@@ -19,5 +19,5 @@
         actual = {s['Config']['Labels']['com.docker.compose.service']: state(s) for s in states}
         assert set(actual) == expected and all(v == 'healthy' for v in actual.values()), f'Salud incompleta: esperados={sorted(expected)}, estado={actual}'
         print(f'{len(actual)} servicios healthy: {sorted(actual)}')
-      - "{{ atenea_stack_dir }}"
+      - "{{ atenea_one_stack_dir }}"
   changed_when: false

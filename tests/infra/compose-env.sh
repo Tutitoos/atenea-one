@@ -24,4 +24,17 @@ old=$(render ATENEA_)
 new=$(render ATENEA_ONE_)
 [ "$old" = "$new" ] || { diff <(printf '%s\n' "$old") <(printf '%s\n' "$new") >&2; echo 'Compose resuelve distinto con los nombres antiguos y los nuevos' >&2; exit 1; }
 grep -q 192.0.2.10 <<<"$new" || { echo 'las variables de operador no llegaron a Compose' >&2; exit 1; }
+# El proyecto pasa a atenea-one, pero los volúmenes conservan el nombre que les dio 0.1.45 (proyecto atenea): con otro
+# nombre, Compose crearía volúmenes vacíos y la pila arrancaría sin base de datos.
+names() { # $@ = ficheros
+  local vars=("${common[@]}") v
+  for v in "${operator[@]}"; do vars+=("ATENEA_ONE_$v"); done
+  env -i PATH="$PATH" HOME="$HOME" "${vars[@]}" docker compose --project-directory "$prod" "$@" config --format json |
+    python3 -c 'import json, sys; c = json.load(sys.stdin); print(c["name"], *sorted(v["name"] for v in c.get("volumes", {}).values()))'
+}
+want='atenea-one atenea_alloy-data atenea_atenea-state atenea_caddy-data atenea_grafana-data atenea_loki-data atenea_pg-socket atenea_pgbackrest-repo atenea_pgdata atenea_prometheus-data'
+got=$(names "${files[@]}")
+[ "$got" = "$want" ] || { echo "volúmenes distintos de 0.1.45: $got" >&2; exit 1; }
+got=$(names -f infra/ansible/relay-compose/compose.yaml)
+[ "$got" = atenea-one-relay ] || { echo "proyecto del relay: $got" >&2; exit 1; }
 echo 'compose-env: ok'

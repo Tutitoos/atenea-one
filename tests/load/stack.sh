@@ -83,6 +83,8 @@ export PROJECT=atenea-load-$$
 export PANEL_HOST=panel.stack.test RELAY_HOST=relay.stack.test TOOLS_IMAGE=atenea-one/tools:local
 export ATENEA_RUNTIME_DIR="$ROOT/deploy/compose/prod/.runtime-$PROJECT"
 export COMPOSE_PROJECT_NAME="$PROJECT"
+# migrate.sh usa los mismos ficheros: los volúmenes con nombre de proyecto de tests/stack/compose.yaml.
+export COMPOSE_FILE=deploy/compose/prod/compose.yaml:tests/stack/compose.yaml:tests/load/stack.compose.yaml
 ENV_FILE="$ATENEA_RUNTIME_DIR/stack.env"
 COMPOSE=(docker compose -p "$PROJECT" --env-file "$ENV_FILE" -f deploy/compose/prod/compose.yaml -f tests/stack/compose.yaml -f tests/load/stack.compose.yaml)
 RESULTS="$ROOT/tests/load/out/$PROJECT"

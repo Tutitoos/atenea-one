@@ -74,7 +74,7 @@ url, _ = request(urllib.parse.urljoin(url, form.action), urllib.parse.urlencode(
 session = api('/api/v1/session')
 assert session['user']['email'] == 'admin@example.test'
 csrf = session['csrf_token']
-assert any(c.name == 'atenea_session' and c.secure for c in jar)
+assert any(c.name == 'atenea_one_session' and c.secure for c in jar)
 print('PASS OIDC Dex por código sobre HTTPS, cookie Secure y sesión real', flush=True)
 # La misma escritura sin CSRF debe fallar antes de crear datos.
 saved, csrf = csrf, None

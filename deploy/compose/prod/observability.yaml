@@ -95,10 +95,11 @@ networks:
   monitoring:
     internal: true
 volumes:
-  prometheus-data:
-  loki-data:
-  alloy-data:
-  grafana-data:
+  # Nombres fijos del proyecto atenea anterior (ADR-042).
+  prometheus-data: {name: atenea_prometheus-data}
+  loki-data: {name: atenea_loki-data}
+  alloy-data: {name: atenea_alloy-data}
+  grafana-data: {name: atenea_grafana-data}
 secrets:
   grafana_admin_password:
     file: ${ATENEA_ONE_RUNTIME_DIR:-${ATENEA_RUNTIME_DIR:?Directorio runtime}}/secrets/grafana-admin-password

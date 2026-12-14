@@ -1,0 +1,22 @@
+---
+# ADR-042: el proyecto Compose pasa de atenea a atenea-one (y de atenea-relay a atenea-one-relay). Los volúmenes tienen
+# nombre fijo y se conservan, pero los contenedores y las redes del otro nombre ocupan los mismos puertos y la misma
+# subred: se retiran con `down` (sin -v) antes de arrancar. Lo mismo al volver a la distribución anterior.
+- name: Leer el nombre del proyecto de la distribución instalada
+  ansible.builtin.command:
+    argv: [docker, compose, --project-directory, "{{ atenea_one_stack_dir }}", config, --format, json]
+  register: atenea_one_project_config
+  changed_when: false
+- name: Listar proyectos Compose del nodo
+  ansible.builtin.command:
+    argv: [docker, compose, ls, --all, --format, json]
+  register: atenea_one_projects
+  changed_when: false
+- name: Retirar el proyecto con el otro nombre sin borrar volúmenes
+  ansible.builtin.command:
+    argv: [docker, compose, --project-name, "{{ item }}", down]
+  loop: >-
+    {{ (atenea_one_projects.stdout | from_json | map(attribute='Name') | list)
+       | intersect(['atenea', 'atenea-one', 'atenea-relay', 'atenea-one-relay'])
+       | difference([(atenea_one_project_config.stdout | from_json).name]) }}
+  changed_when: true

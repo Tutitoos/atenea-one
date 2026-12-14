@@ -47,7 +47,7 @@ Ejemplo sintético (no incluya secretos reales en el repositorio):
 export ATENEA_ONE_CP_DATABASE_URL='postgres://atenea_app:CAMBIAR@127.0.0.1/atenea'
 export ATENEA_ONE_CP_PUBLIC_URL='https://control.example.test'
 export ATENEA_ONE_CP_OIDC_ISSUER='https://login.example.test'
-export ATENEA_ONE_CP_OIDC_CLIENT_ID='atenea-control-plane'
+export ATENEA_ONE_CP_OIDC_CLIENT_ID='atenea-one-control-plane'
 export ATENEA_ONE_CP_OIDC_CLIENT_SECRET='CAMBIAR'
 export ATENEA_ONE_CP_OIDC_REDIRECT_URL='https://control.example.test/auth/callback'
 export ATENEA_ONE_CP_ISSUER_KEY_FILE='/ruta/privada/issuer.key'

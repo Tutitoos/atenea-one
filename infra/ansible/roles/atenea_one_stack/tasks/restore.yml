@@ -8,8 +8,8 @@
     owner: "{{ item.item.uid | string }}"
     group: "{{ item.item.gid | string }}"
     mode: "{{ item.item.mode }}"
-  loop: "{{ atenea_previous_contents.results }}"
+  loop: "{{ atenea_one_previous_contents.results }}"
   loop_control:
     label: "{{ item.item.path }}"
-  register: atenea_restored
+  register: atenea_one_restored
   no_log: true

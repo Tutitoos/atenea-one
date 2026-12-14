@@ -375,7 +375,9 @@ async fn websocket(url: &str, session: &Session, origin: &str) -> Result<Socket,
     let mut request = url.into_client_request().unwrap();
     request.headers_mut().insert(
         "cookie",
-        format!("atenea_session={}", session.token).parse().unwrap(),
+        format!("atenea_one_session={}", session.token)
+            .parse()
+            .unwrap(),
     );
     request
         .headers_mut()

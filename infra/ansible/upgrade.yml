@@ -4,36 +4,41 @@
   become: true
   serial: 1
   vars:
-    atenea_stack_dir: /opt/atenea
-    atenea_stack_health_timeout: 180
+    # ADR-042: mismos valores por defecto que el rol, que aún admite las variables atenea_* anteriores.
+    atenea_one_stack_dir: "{{ atenea_stack_dir | default('/opt/atenea-one') }}"
+    atenea_one_stack_health_timeout: "{{ atenea_stack_health_timeout | default(180) }}"
   tasks:
     - name: Exigir backup verificado antes de actualizar
       ansible.builtin.assert:
         that:
-          - atenea_backup_verified | default(false) | bool
+          - atenea_one_backup_verified | default(atenea_backup_verified | default(false)) | bool
+    - name: Trasladar /opt/atenea antes de la instantánea, para que el retroceso restaure en la ruta nueva
+      ansible.builtin.include_tasks: roles/atenea_one_stack/tasks/move.yml
     - name: Guardar ficheros y permisos realmente desplegados
-      ansible.builtin.include_tasks: roles/atenea_stack/tasks/snapshot.yml
+      ansible.builtin.include_tasks: roles/atenea_one_stack/tasks/snapshot.yml
     - name: Desplegar y comprobar salud
       block:
         - name: Aplicar nueva distribución y migraciones
           ansible.builtin.include_role:
-            name: atenea_stack
+            name: atenea_one_stack
       rescue:
         - name: Recuperar distribución, configuración, digests y entorno anteriores
-          ansible.builtin.include_tasks: roles/atenea_stack/tasks/restore.yml
+          ansible.builtin.include_tasks: roles/atenea_one_stack/tasks/restore.yml
+        - name: Retirar el proyecto Compose de la distribución fallida si tenía otro nombre
+          ansible.builtin.include_tasks: roles/atenea_one_stack/tasks/retire-projects.yml
         - name: Arrancar digests anteriores sin deshacer migraciones
           # Compose relee su entorno y sus *.yaml. Un fichero montado que se restaura tiene inodo nuevo y el
           # contenedor sigue viendo el antiguo: en ese caso hay que recrear, como hace el rol al aplicar.
           ansible.builtin.command:
             argv: >-
-              {{ ['docker', 'compose', '--project-directory', atenea_stack_dir, 'up', '-d']
-                 + (['--force-recreate'] if atenea_restored.results | selectattr('changed')
-                    | rejectattr('item.item.path', 'match', atenea_stack_dir ~ '/([.]env|[^/]+[.]yaml)$')
+              {{ ['docker', 'compose', '--project-directory', atenea_one_stack_dir, 'up', '-d']
+                 + (['--force-recreate'] if atenea_one_restored.results | selectattr('changed')
+                    | rejectattr('item.item.path', 'match', atenea_one_stack_dir ~ '/([.]env|[^/]+[.]yaml)$')
                     | list | length > 0 else [])
-                 + ['--wait', '--wait-timeout', atenea_stack_health_timeout | string] }}
+                 + ['--wait', '--wait-timeout', atenea_one_stack_health_timeout | string] }}
           changed_when: true
         - name: Comprobar salud recuperada de todos los servicios
-          ansible.builtin.include_tasks: roles/atenea_stack/tasks/health.yml
+          ansible.builtin.include_tasks: roles/atenea_one_stack/tasks/health.yml
         - name: Informar fallo aunque rollback haya terminado
           ansible.builtin.fail:
             msg: >-

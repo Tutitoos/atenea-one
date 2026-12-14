@@ -11452,8 +11452,8 @@
       "session": {
         "type": "apiKey",
         "in": "cookie",
-        "name": "atenea_session",
-        "description": "Sesión OIDC; HttpOnly, SameSite=Lax, Secure salvo desarrollo explícito. 8 h absolutas y 1 h de inactividad."
+        "name": "atenea_one_session",
+        "description": "Sesión OIDC (ADR-042: la versión de transición acepta también la cookie anterior `atenea_session`); HttpOnly, SameSite=Lax, Secure salvo desarrollo explícito. 8 h absolutas y 1 h de inactividad."
       }
     }
   }

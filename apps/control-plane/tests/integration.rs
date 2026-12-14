@@ -159,7 +159,7 @@ async fn csrf_sesion_absoluta_e_inactividad() {
         let mut r = Request::builder()
             .method("POST")
             .uri("/api/v1/orgs")
-            .header("cookie", format!("atenea_session={}", s.token))
+            .header("cookie", format!("atenea_one_session={}", s.token))
             .header("content-type", "application/json");
         if let Some(csrf) = csrf {
             r = r.header("x-csrf-token", csrf);
@@ -372,7 +372,7 @@ async fn ipam_concurrente_libera_y_agota_red() {
         let request = Request::builder()
             .method("POST")
             .uri(format!("/api/v1/networks/{net}/devices/{}/approve", d.id))
-            .header("cookie", format!("atenea_session={}", s.token))
+            .header("cookie", format!("atenea_one_session={}", s.token))
             .header("x-csrf-token", &s.csrf)
             .body(Body::empty())
             .unwrap();
@@ -909,7 +909,7 @@ async fn cidr_solapados_y_certificados_fuera_de_confianza() {
         let request = Request::builder()
             .method("PUT")
             .uri(format!("/api/v1/networks/{net}/issuer-cert"))
-            .header("cookie", format!("atenea_session={}", s.token))
+            .header("cookie", format!("atenea_one_session={}", s.token))
             .header("x-csrf-token", &s.csrf)
             .header("content-type", "application/octet-stream")
             .body(Body::from(body))
@@ -958,7 +958,7 @@ async fn renovar_el_certificado_no_admite_un_serial_menor() {
         let request = Request::builder()
             .method("PUT")
             .uri(format!("/api/v1/networks/{net}/issuer-cert"))
-            .header("cookie", format!("atenea_session={}", s.token))
+            .header("cookie", format!("atenea_one_session={}", s.token))
             .header("x-csrf-token", &s.csrf)
             .header("content-type", "application/octet-stream")
             .body(Body::from(body))
