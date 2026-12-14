@@ -1,7 +1,5 @@
 #!/usr/sbin/nft -f
 # No vaciar reglas de Docker ni tablas ajenas. destroy es idempotente en Debian 13.
-# atenea_host es la tabla de antes de ADR-042: se retira al cargar la nueva.
-destroy table inet atenea_host
 destroy table inet atenea_one_host
 table inet atenea_one_host {
   chain allowed {

@@ -37,7 +37,7 @@ bash tests/network-lab/nat/gen-certs.sh $LAB/certs > /dev/null
 
 # Clave de firma de tokens (solo en el coordinator) y su pública para el relay
 ( umask 077; head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > $LAB/relay-signing.hex )
-export ATENEA_COORD_RELAY_SIGNING_KEY_FILE=$LAB/relay-signing.hex
+export ATENEA_ONE_COORD_RELAY_SIGNING_KEY_FILE=$LAB/relay-signing.hex
 RELAY_PUB=$(atenea-one-coordinator --print-relay-key)
 # Audiencia creada con el material del laboratorio, nunca en start_services.
 RELAY_ID=$(python3 -c 'import secrets; value = secrets.token_hex(16); assert int(value, 16) != 0; print(value)')
@@ -63,7 +63,7 @@ spec a 1 b 2; spec b 2 a 1
 
 agentcfg() {
   cat > $LAB/$1.toml <<EOF
-interface = "atenea0"
+interface = "atenea-one0"
 listen = "0.0.0.0:51820"
 ipc_socket = "$LAB/$1.sock"
 noise_key_file = "$LAB/$1/noise.key"
@@ -111,13 +111,13 @@ start_services() {
   rm -rf $LAB/a.state $LAB/b.state $LAB/*.sock
   issue a; issue b
   agentcfg a; agentcfg b
-  ATENEA_COORD_LISTEN="[::]:8081" ATENEA_COORD_STUN_BIND="::" ATENEA_COORD_ANCHORS="[\"$ROOT_PUB\"]" \
-    ATENEA_COORD_RELAYS="[{\"relay_id\":\"$RELAY_ID\",\"name\":\"lab\",\"udp\":\"198.51.100.10:443\",\"tls\":\"198.51.100.10:443\",\"tls_name\":\"relay.atenea.one\"}]" \
+  ATENEA_ONE_COORD_LISTEN="[::]:8081" ATENEA_ONE_COORD_STUN_BIND="::" ATENEA_ONE_COORD_ANCHORS="[\"$ROOT_PUB\"]" \
+    ATENEA_ONE_COORD_RELAYS="[{\"relay_id\":\"$RELAY_ID\",\"name\":\"lab\",\"udp\":\"198.51.100.10:443\",\"tls\":\"198.51.100.10:443\",\"tls_name\":\"relay.atenea.one\"}]" \
     ip netns exec inet atenea-one-coordinator > $LAB/coord.log 2>&1 &
-  ATENEA_RELAY_ID="$RELAY_ID" ATENEA_RELAY_UDP_LISTEN=0.0.0.0:443 ATENEA_RELAY_TCP_LISTEN=127.0.0.1:8443 \
-    ATENEA_RELAY_COORDINATOR_KEYS="[\"$RELAY_PUB\"]" \
-    ATENEA_RELAY_TLS_CERT_FILE=$LAB/certs/relay.pem ATENEA_RELAY_TLS_KEY_FILE=$LAB/certs/relay.key \
-    ATENEA_RELAY_PROXY_PROTOCOL=true ATENEA_RELAY_STATUS_SOCKET=$LAB/relay.sock \
+  ATENEA_ONE_RELAY_ID="$RELAY_ID" ATENEA_ONE_RELAY_UDP_LISTEN=0.0.0.0:443 ATENEA_ONE_RELAY_TCP_LISTEN=127.0.0.1:8443 \
+    ATENEA_ONE_RELAY_COORDINATOR_KEYS="[\"$RELAY_PUB\"]" \
+    ATENEA_ONE_RELAY_TLS_CERT_FILE=$LAB/certs/relay.pem ATENEA_ONE_RELAY_TLS_KEY_FILE=$LAB/certs/relay.key \
+    ATENEA_ONE_RELAY_PROXY_PROTOCOL=true ATENEA_ONE_RELAY_STATUS_SOCKET=$LAB/relay.sock \
     ip netns exec inet atenea-one-relay > $LAB/relay.log 2>&1 &
   ip netns exec inet python3 tests/network-lab/nat/fake-web.py 8082 > /dev/null 2>&1 &
   sleep 1
@@ -202,7 +202,7 @@ T=$(wait_path relay-udp 60) && ok "conectado por relay UDP en ${T}s" || bad "sim
 integrity "relay UDP (NAT simétrico)" 5
 stop_services
 
-# Un CT con `net.ipv6.conf.default.disable_ipv6=1` crea atenea0 sin IPv6: `ip addr add fd77::…` falla («IPv6 is disabled on
+# Un CT con `net.ipv6.conf.default.disable_ipv6=1` crea atenea-one0 sin IPv6: `ip addr add fd77::…` falla («IPv6 is disabled on
 # this device») y el agente rechazaba la configuración entera (interface_failed). Ahora esa red funciona por IPv4.
 section "IPv6 desactivado en un extremo: la red funciona por IPv4"
 topo_setup home || { bad "no se pudo construir home"; exit 1; }
@@ -211,8 +211,8 @@ start_services
 T=$(wait_path direct 60) && ok "camino directo en ${T}s con IPv6 desactivado en B" || bad "sin camino con IPv6 desactivado en B (a=$(field a peers.0.path) b=$(field b peers.0.path))"
 expect_eq "B aplicó la configuración (sin interface_failed)" "$(field b config.last_error)" none
 expect_eq "B con lease activo" "$(field b config.lease_active)" true
-expect_eq "atenea0 de B sin dirección IPv6 global" "$(ip -n b -6 addr show dev atenea0 scope global | wc -l | tr -d ' ')" 0
-expect_eq "atenea0 de B con su dirección IPv4" "$(ip -n b -4 addr show dev atenea0 | grep -c 'inet 10.77.0.2/24')" 1
+expect_eq "atenea-one0 de B sin dirección IPv6 global" "$(ip -n b -6 addr show dev atenea-one0 scope global | wc -l | tr -d ' ')" 0
+expect_eq "atenea-one0 de B con su dirección IPv4" "$(ip -n b -4 addr show dev atenea-one0 | grep -c 'inet 10.77.0.2/24')" 1
 integrity "IPv4 con IPv6 desactivado en B" 7
 stop_services
 

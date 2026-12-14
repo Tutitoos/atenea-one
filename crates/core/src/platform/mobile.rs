@@ -132,7 +132,7 @@ mod tests {
     use std::net::Ipv4Addr;
 
     fn host() -> Network {
-        Network::new("atenea0".into(), Binaries)
+        Network::new("atenea-one0".into(), Binaries)
     }
 
     #[test]
@@ -141,7 +141,7 @@ mod tests {
         let ip = IpAddr::V4(Ipv4Addr::new(10, 1, 0, 2));
         let dns = DnsConfig {
             servers: vec![IpAddr::V4(Ipv4Addr::new(10, 1, 0, 1))],
-            domains: vec!["atenea.lan".into()],
+            domains: vec!["atenea-one.lan".into()],
         };
         h.configure_link(1280, &[(ip, 32)]).unwrap();
         h.add_route("10.1.0.0/24").unwrap();

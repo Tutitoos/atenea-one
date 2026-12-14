@@ -90,7 +90,7 @@ $Data = Join-Path $env:ProgramData 'Atenea'
 # Sin --name, el dispositivo se llama como el equipo ($env:COMPUTERNAME) y sigue el nombre si se cambia (ADR-012).
 & $Cli enroll --url $Url --token $Token --dir "$Data/device"
 & $Cli agent-config --join $Join --dir "$Data/device" --out "$Data/agent.toml" `
-  --interface atenea0 --state-dir "$Data/state" --config-file "$Data/config.bin" `
+  --interface atenea-one0 --state-dir "$Data/state" --config-file "$Data/config.bin" `
   --ipc-socket '\\.\pipe\atenea-one-control' --status-socket '\\.\pipe\atenea-one-status' --status-gid 545 `
   --stun-host $Stun --relay-ca-sha256 $CaSha
 Remove-Variable Token

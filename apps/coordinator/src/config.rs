@@ -203,10 +203,7 @@ impl Config {
         if let Some(path) = env::var("COORD_CONFIG") {
             f = f.merge(Toml::file(path));
         }
-        // El prefijo nuevo va encima: con las dos definidas gana ATENEA_ONE_COORD_* (ADR-042).
-        f = f
-            .merge(Env::prefixed("ATENEA_COORD_").ignore(&["RELAYS"]))
-            .merge(Env::prefixed("ATENEA_ONE_COORD_").ignore(&["RELAYS"]));
+        f = f.merge(Env::prefixed("ATENEA_ONE_COORD_").ignore(&["RELAYS"]));
         if let Some(json) = env::var("COORD_RELAYS") {
             let relays: Vec<Relay> = serde_json::from_str(&json).map_err(|_| {
                 Box::new(figment::Error::from(

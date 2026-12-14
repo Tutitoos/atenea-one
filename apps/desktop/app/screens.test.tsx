@@ -57,7 +57,7 @@ function app(entry = '/devices') {
 
 const NET_ID = '0199ab12-3456-7def-8abc-0123456789ab';
 const OTHER_ID = '0199ab12-3456-7def-8abc-0123456789cd';
-const net = (over: object = {}) => ({ network_id: NET_ID, name: 'casa', server: 'control.example.test', url: 'https://control.example.test', interface: 'atenea0', listen_port: 51821, join_status: 'aprobada', state: 'conectada', ...over });
+const net = (over: object = {}) => ({ network_id: NET_ID, name: 'casa', server: 'control.example.test', url: 'https://control.example.test', interface: 'atenea-one0', listen_port: 51821, join_status: 'aprobada', state: 'conectada', ...over });
 const info = { name: 'casa', server: 'control.example.test', network_id: NET_ID, root_fingerprint: '6c4b-fd0b-2585-9aae', has_token: false };
 const CODE = 'ATENEA1-ABCDEF-GH23';
 

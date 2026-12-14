@@ -63,23 +63,23 @@ class SmokeSupportTests(unittest.TestCase):
 
     @patch('smoke_support.call', return_value='{"dns":"none"}')
     def test_pipe_is_in_bounded_child(self, call):
-        self.assertEqual(support.ask(r'\\.\pipe\atenea-status', 'status'), {'dns': 'none'})
-        self.assertEqual(call.call_args.args[-2:], (r'\\.\pipe\atenea-status', 'status'))
+        self.assertEqual(support.ask(r'\\.\pipe\atenea-one-status', 'status'), {'dns': 'none'})
+        self.assertEqual(call.call_args.args[-2:], (r'\\.\pipe\atenea-one-status', 'status'))
         self.assertEqual(call.call_args.kwargs['timeout'], 5)
 
     @patch('builtins.open', side_effect=FileNotFoundError(2, 'pipe aún ausente'))
     def test_pipe_readiness_absence_is_not_a_diagnostic_failure(self, open_pipe):
-        self.assertIsNone(support.pipe_exchange(r'\\.\pipe\atenea-control', 'status'))
+        self.assertIsNone(support.pipe_exchange(r'\\.\pipe\atenea-one-control', 'status'))
 
     @patch('builtins.open')
     def test_pipe_readiness_busy_is_expected_but_access_denied_is_not(self, open_pipe):
         busy = OSError('pipe ocupado')
         busy.winerror = 231
         open_pipe.side_effect = busy
-        self.assertIsNone(support.pipe_exchange(r'\\.\pipe\atenea-control', 'status'))
+        self.assertIsNone(support.pipe_exchange(r'\\.\pipe\atenea-one-control', 'status'))
         open_pipe.side_effect = PermissionError(13, 'acceso denegado')
         with self.assertRaises(PermissionError):
-            support.pipe_exchange(r'\\.\pipe\atenea-control', 'status')
+            support.pipe_exchange(r'\\.\pipe\atenea-one-control', 'status')
 
     def test_nrpt_scalar_list_and_ps51_wrappers(self):
         rule = {'Name': 'regla', 'Namespace': ['.lab.internal'],
@@ -110,10 +110,10 @@ class SmokeSupportTests(unittest.TestCase):
                     self.assertEqual(parse(text), [])
 
     def test_string_scalar_list_and_ps51_wrappers(self):
-        for value in ['atenea0', ['atenea0'], {'value': ['atenea0'], 'Count': 1},
-                      {'Value': 'atenea0', 'Count': 1}]:
+        for value in ['atenea-one0', ['atenea-one0'], {'value': ['atenea-one0'], 'Count': 1},
+                      {'Value': 'atenea-one0', 'Count': 1}]:
             with self.subTest(value=value):
-                self.assertEqual(support.parse_strings(json.dumps(value)), ['atenea0'])
+                self.assertEqual(support.parse_strings(json.dumps(value)), ['atenea-one0'])
         self.assertEqual(support.parse_strings('["10.77.0.2","fd77::2"]'),
                          ['10.77.0.2', 'fd77::2'])
         self.assertEqual(support.parse_strings('""'), [''])
@@ -147,7 +147,7 @@ class SmokeSupportTests(unittest.TestCase):
 
     def test_service_requires_exactly_one_typed_record(self):
         service = {'State': 'Stopped', 'StartMode': 'Manual', 'StartName': 'LocalSystem',
-                   'PathName': '"C:\\Program Files\\Atenea\\atenea-one-agent.exe" run --service'}
+                   'PathName': '"C:\\Program Files\\Atenea One\\atenea-one-agent.exe" run --service'}
         for value in [service, [service], {'value': [service], 'Count': 1},
                       {'Value': service, 'Count': 1}]:
             with self.subTest(value=value):
@@ -171,12 +171,12 @@ class SmokeSupportTests(unittest.TestCase):
     def test_collections_reject_invalid_counts_and_unprojected_values(self):
         for parse, record in [
                 (support.parse_nrpt, {'Name': 'regla', 'Namespace': [], 'NameServers': [], 'Comment': ''}),
-                (support.parse_strings, 'atenea0')]:
+                (support.parse_strings, 'atenea-one0')]:
             for count in [-1, True, 1.0, '1', None, 0, 2]:
                 value = {'value': [record], 'Count': count}
                 with self.subTest(parser=parse.__name__, count=count), self.assertRaises(ValueError):
                     parse(json.dumps(value))
-            for value in [42, False, [['atenea0']], {'CimClass': 'objeto no proyectado'},
+            for value in [42, False, [['atenea-one0']], {'CimClass': 'objeto no proyectado'},
                           {'value': [record], 'Value': [record], 'Count': 1},
                           {'value': [record], 'Count': 1, 'CimClass': 'objeto no proyectado'},
                           {'Count': 0}]:

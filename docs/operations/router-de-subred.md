@@ -15,12 +15,12 @@ Son direcciones privadas sintéticas. La VM debe alcanzar la LAN y el control pl
 El agente **lee** el estado del forwarding y lo informa como `forwarding_ok`; no escribe sysctls globales. Activarlo en la VM router, nunca copiando este ajuste al host Proxmox:
 
 ```sh
-sudo cp /usr/share/doc/atenea/99-atenea-router.conf.example /etc/sysctl.d/99-atenea-router.conf
-sudo sysctl -p /etc/sysctl.d/99-atenea-router.conf
+sudo cp /usr/share/doc/atenea-one/99-atenea-one-router.conf.example /etc/sysctl.d/99-atenea-one-router.conf
+sudo sysctl -p /etc/sysctl.d/99-atenea-one-router.conf
 sysctl net.ipv4.ip_forward
 ```
 
-El ejemplo activa IPv4; descomentar IPv6 solo si se sirve IPv6 y revisar las consecuencias para RA y el firewall de esa VM. Al retirar la función de router, revisar y retirar ese fichero y restaurar los valores anteriores de forma explícita: el agente no los conserva ni restaura. Permitir el forwarding necesario entre la interfaz `atenea0` y la LAN en el firewall existente. No vaciar reglas ajenas ni añadir un `accept` global; ACL del túnel y firewall del host son controles distintos.
+El ejemplo activa IPv4; descomentar IPv6 solo si se sirve IPv6 y revisar las consecuencias para RA y el firewall de esa VM. Al retirar la función de router, revisar y retirar ese fichero y restaurar los valores anteriores de forma explícita: el agente no los conserva ni restaura. Permitir el forwarding necesario entre la interfaz `atenea-one0` y la LAN en el firewall existente. No vaciar reglas ajenas ni añadir un `accept` global; ACL del túnel y firewall del host son controles distintos.
 
 ## 2. Declarar, aprobar y permitir
 
@@ -59,22 +59,22 @@ sudo ip route add 10.77.0.0/24 via 192.168.50.2
 
 No ejecutarla indiscriminadamente en clientes del túnel ni en el host Proxmox. Para IPv6 configurar una ruta de retorno equivalente a los prefijos ULA reales del túnel. Probar ida y vuelta: que el cliente alcance la LAN no demuestra que las respuestas sepan regresar.
 
-Con SNAT el agente mantiene su tabla nftables exclusiva `atenea_atenea0` (forma `atenea_<interfaz>`). No modificarla a mano: se limpia al cerrar, al arrancar y con `cleanup` tras una caída. Si otro proceso la borra (por ejemplo, recargar el servicio `nftables` empieza por `flush ruleset`), el agente la vuelve a crear en un máximo de ~30 s con las mismas reglas y avisa en su registro; mientras tanto la LAN pierde el SNAT. No toca las tablas del firewall del administrador. Para inspeccionar: `sudo nft list table inet atenea_atenea0`. Las rutas de cliente viven en la TUN y desaparecen al destruirla; nunca se sustituye la ruta por defecto.
+Con SNAT el agente mantiene su tabla nftables exclusiva `atenea_atenea-one0` (forma `atenea_<interfaz>`). No modificarla a mano: se limpia al cerrar, al arrancar y con `cleanup` tras una caída. Si otro proceso la borra (por ejemplo, recargar el servicio `nftables` empieza por `flush ruleset`), el agente la vuelve a crear en un máximo de ~30 s con las mismas reglas y avisa en su registro; mientras tanto la LAN pierde el SNAT. No toca las tablas del firewall del administrador. Para inspeccionar: `sudo nft list table inet atenea_atenea-one0`. Las rutas de cliente viven en la TUN y desaparecen al destruirla; nunca se sustituye la ruta por defecto.
 
 ## 4. DNS dividido
 
 En DNS de la red, configurar servidores `192.168.50.53` y dominios `lab.internal`. Como máximo tres servidores y ocho dominios; dominios ASCII en minúsculas, sin punto final ni comodines. Los servidores deben quedar en los CIDR del túnel o dentro de rutas aprobadas; añadir políticas UDP/TCP 53 para los clientes necesarios. Si se revoca la ruta que permite alcanzar el servidor, deja de incluirse en las configuraciones emitidas.
 
-El agente aplica DNS por enlace con systemd-resolved, como `resolvectl dns atenea0 192.168.50.53` y `resolvectl domain atenea0 '~lab.internal'`. No usa `~.` ni captura DNS general, no edita `resolv.conf` y no crea nombres de dispositivos. Confirmar que el resolved del host es el mecanismo que consultan las aplicaciones; arrancarlo por sí solo no garantiza esa integración. Comprobar:
+El agente aplica DNS por enlace con systemd-resolved, como `resolvectl dns atenea-one0 192.168.50.53` y `resolvectl domain atenea-one0 '~lab.internal'`. No usa `~.` ni captura DNS general, no edita `resolv.conf` y no crea nombres de dispositivos. Confirmar que el resolved del host es el mecanismo que consultan las aplicaciones; arrancarlo por sí solo no garantiza esa integración. Comprobar:
 
 ```sh
-resolvectl dns atenea0
-resolvectl domain atenea0
+resolvectl dns atenea-one0
+resolvectl domain atenea-one0
 resolvectl query servicio.lab.internal
 atenea-one status --socket /run/atenea-one/status.sock
 ```
 
-`dns: unsupported` significa que falta resolvectl o resolved no está activo; decidir con el administrador cómo habilitarlo, sin reemplazar automáticamente el DNS de la máquina. Al desaparecer `atenea0`, resolved elimina su configuración de enlace.
+`dns: unsupported` significa que falta resolvectl o resolved no está activo; decidir con el administrador cómo habilitarlo, sin reemplazar automáticamente el DNS de la máquina. Al desaparecer `atenea-one0`, resolved elimina su configuración de enlace.
 
 ## Diagnóstico y retirada
 

@@ -1,6 +1,4 @@
 ---
-- name: Trasladar el directorio y la unidad anteriores a ADR-042
-  ansible.builtin.include_tasks: move.yml
 - name: Aplicar cambios del motor antes de desplegar y medir salud
   ansible.builtin.meta: flush_handlers
 - name: Exigir mapa de imágenes inmutables

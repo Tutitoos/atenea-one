@@ -45,7 +45,7 @@ impl Default for Config {
             tls_cert_file: String::new(),
             tls_key_file: String::new(),
             proxy_protocol: false,
-            status_socket: "/tmp/atenea-relay.sock".into(),
+            status_socket: "/tmp/atenea-one-relay.sock".into(),
             max_allocations: 4096,
             max_per_network: 1024,
             max_per_ip: 32,
@@ -73,10 +73,7 @@ impl Config {
         if let Some(p) = env::var("RELAY_CONFIG") {
             f = f.merge(Toml::file(p));
         }
-        // El prefijo nuevo va encima: con las dos definidas gana ATENEA_ONE_RELAY_* (ADR-042).
-        let f = f
-            .merge(Env::prefixed("ATENEA_RELAY_"))
-            .merge(Env::prefixed("ATENEA_ONE_RELAY_"));
+        let f = f.merge(Env::prefixed("ATENEA_ONE_RELAY_"));
         let f = if let Some(id) = env::var("RELAY_ID") {
             f.merge(Serialized::default("relay_id", id))
         } else {

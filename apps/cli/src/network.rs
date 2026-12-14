@@ -303,17 +303,15 @@ mod imp {
         net_class: PathBuf,
     }
 
-    /// `ATENEA_ONE_<sufijo>`; si falta, `ATENEA_<sufijo>` con aviso (ADR-042).
-    // shortcut: la lectura de ATENEA_<sufijo> se borra en la versión de retirada (renombrar-a-atenea-one, fase 11).
+    /// `ATENEA_ONE_<sufijo>`. Una `ATENEA_<sufijo>` antigua sin sustituta se ignora con aviso (ADR-042).
     fn env_var_os(suffix: &str) -> Option<std::ffi::OsString> {
         let new = std::env::var_os(format!("ATENEA_ONE_{suffix}"));
-        let old = std::env::var_os(format!("ATENEA_{suffix}"));
-        if new.is_none() && old.is_some() {
+        if new.is_none() && std::env::var_os(format!("ATENEA_{suffix}")).is_some() {
             eprintln!(
-                "aviso: ATENEA_{suffix} está obsoleta y se retirará: usa ATENEA_ONE_{suffix}"
+                "aviso: ATENEA_{suffix} se ignora desde la versión de retirada: usa ATENEA_ONE_{suffix}"
             );
         }
-        new.or(old)
+        new
     }
 
     impl Ctx {
@@ -789,13 +787,13 @@ mod imp {
         }
     }
 
-    /// En Linux el directorio de runtime de cada red es 0750 root:atenea y el agente, con solo CAP_NET_ADMIN, no puede
-    /// dar el socket de estado a otro grupo (`status_gid` se ignora con un aviso): leerlo sin root exige estar en `atenea`.
+    /// En Linux el directorio de runtime de cada red es 0750 root:atenea-one y el agente, con solo CAP_NET_ADMIN, no puede
+    /// dar el socket de estado a otro grupo (`status_gid` se ignora con un aviso): leerlo sin root exige estar en `atenea-one`.
     /// En macOS el grupo lo fija el lanzador con `status_gid`, así que solo queda sudo.
     fn no_permission_text(linux: bool) -> &'static str {
         if linux {
-            "sin permiso para leer el estado: este usuario no está en el grupo atenea \
-             (`sudo usermod -aG atenea USUARIO` y volver a iniciar sesión) o ejecuta con sudo"
+            "sin permiso para leer el estado: este usuario no está en el grupo atenea-one \
+             (`sudo usermod -aG atenea-one USUARIO` y volver a iniciar sesión) o ejecuta con sudo"
         } else {
             "sin permiso para leer el estado: ejecuta con sudo"
         }
@@ -1708,7 +1706,8 @@ mod imp {
                 .duration_since(UNIX_EPOCH)
                 .unwrap()
                 .as_nanos();
-            let p = Path::new("/tmp").join(format!("atenea-net-{tag}-{}-{n}", std::process::id()));
+            let p =
+                Path::new("/tmp").join(format!("atenea-one-net-{tag}-{}-{n}", std::process::id()));
             std::fs::create_dir_all(&p).unwrap();
             p
         }
@@ -2655,9 +2654,9 @@ mod imp {
         #[test]
         fn resolve_by_prefix_name_and_ambiguity() {
             let metas = [
-                fake_meta(A, "Casa", "atenea0", 51820, 1),
-                fake_meta(B, "Oficina", "atenea1", 51821, 2),
-                fake_meta(C, "Casa", "atenea2", 51822, 3),
+                fake_meta(A, "Casa", "atenea-one0", 51820, 1),
+                fake_meta(B, "Oficina", "atenea-one1", 51821, 2),
+                fake_meta(C, "Casa", "atenea-one2", 51822, 3),
             ];
             assert!(resolve(&metas, "1111-").is_err());
             assert_eq!(resolve(&metas, "11112222").unwrap().name, "Oficina");
@@ -2681,7 +2680,7 @@ mod imp {
                 &fake_meta(
                     "aaaaaaaa-aaaa-aaaa-aaaa-aaaa12345678",
                     "x",
-                    "atenea0",
+                    "atenea-one0",
                     51820,
                     1,
                 ),
@@ -2712,12 +2711,12 @@ mod imp {
         fn list_json_reports_stopped_networks() {
             let d = temp("lista");
             let c = ctx(&d);
-            put_meta(&c, &fake_meta(A, "Casa", "atenea0", 51820, 1));
+            put_meta(&c, &fake_meta(A, "Casa", "atenea-one0", 51820, 1));
             let v = list_json(&c).unwrap();
             assert_eq!(v[0]["state"], "detenida");
             assert_eq!(v[0]["name"], "Casa");
             assert_eq!(v[0]["listen_port"], 51820);
-            assert_eq!(v[0]["interface"], "atenea0");
+            assert_eq!(v[0]["interface"], "atenea-one0");
             std::fs::remove_dir_all(d).unwrap();
         }
 
@@ -2726,9 +2725,9 @@ mod imp {
             use std::os::unix::net::UnixListener;
             let d = temp("fase-dos-activa");
             let c = ctx(&d);
-            put_meta(&c, &fake_meta(A, "Casa", "atenea0", 51820, 1));
+            put_meta(&c, &fake_meta(A, "Casa", "atenea-one0", 51820, 1));
             let path = c.device_dir(A).join("agent.toml");
-            std::fs::write(&path, "interface = 'atenea0'\n").unwrap();
+            std::fs::write(&path, "interface = 'atenea-one0'\n").unwrap();
             std::fs::create_dir_all(c.run_dir(A)).unwrap();
             let listener = UnixListener::bind(c.run_dir(A).join("status.sock")).unwrap();
             let h = std::thread::spawn(move || {
@@ -2741,7 +2740,7 @@ mod imp {
             h.join().unwrap();
             assert_eq!(
                 std::fs::read_to_string(path).unwrap(),
-                "interface = 'atenea0'\n"
+                "interface = 'atenea-one0'\n"
             );
             std::fs::remove_dir_all(d).unwrap();
         }
@@ -2751,7 +2750,7 @@ mod imp {
             use std::os::unix::net::UnixListener;
             let d = temp("estado");
             let c = ctx(&d);
-            let m = fake_meta(A, "Casa", "atenea0", 51820, 1);
+            let m = fake_meta(A, "Casa", "atenea-one0", 51820, 1);
             put_meta(&c, &m);
             std::fs::create_dir_all(c.run_dir(A)).unwrap();
             for (reply, expected) in [
@@ -2787,8 +2786,8 @@ mod imp {
             assert!(matches!(denied, Some(State::Unknown(_))));
             let missing = sock_unreachable(Err(Error::from(ErrorKind::NotFound)));
             assert!(matches!(missing, Some(State::Stopped)));
-            assert!(no_permission_text(true).contains("grupo atenea"));
-            assert!(!no_permission_text(false).contains("atenea"));
+            assert!(no_permission_text(true).contains("grupo atenea-one"));
+            assert!(!no_permission_text(false).contains("atenea-one"));
             let d = temp("sock-accesible");
             assert!(sock_unreachable(std::fs::symlink_metadata(&d)).is_none());
             std::fs::remove_dir_all(d).unwrap();
@@ -2799,7 +2798,7 @@ mod imp {
             use std::os::unix::fs::PermissionsExt;
             let d = temp("sin-acceso");
             let c = ctx(&d);
-            put_meta(&c, &fake_meta(A, "Casa", "atenea0", 51820, 1));
+            put_meta(&c, &fake_meta(A, "Casa", "atenea-one0", 51820, 1));
             let run = c.run_dir(A);
             std::fs::create_dir_all(&run).unwrap();
             std::fs::set_permissions(&run, std::fs::Permissions::from_mode(0o000)).unwrap();
@@ -2818,7 +2817,7 @@ mod imp {
             use std::os::unix::net::UnixListener;
             let d = temp("mudo");
             let c = ctx(&d);
-            put_meta(&c, &fake_meta(A, "Casa", "atenea0", 51820, 1));
+            put_meta(&c, &fake_meta(A, "Casa", "atenea-one0", 51820, 1));
             std::fs::create_dir_all(c.run_dir(A)).unwrap();
             let sock = c.run_dir(A).join("status.sock");
             // Un agente cargado cierra la conexión sin responder: sigue en marcha, no está detenido.
@@ -2842,7 +2841,7 @@ mod imp {
             let c = ctx(&d);
             let mut agents = Vec::new();
             for (id, name) in [(A, "Casa"), (B, "Trabajo")] {
-                put_meta(&c, &fake_meta(id, name, "atenea0", 51820, 1));
+                put_meta(&c, &fake_meta(id, name, "atenea-one0", 51820, 1));
                 std::fs::create_dir_all(c.run_dir(id)).unwrap();
                 let l = UnixListener::bind(c.run_dir(id).join("status.sock")).unwrap();
                 agents.push(std::thread::spawn(move || {
@@ -2906,7 +2905,7 @@ mod imp {
         }
 
         fn put_agent_toml(c: &Ctx, text: &str) -> PathBuf {
-            put_meta(c, &fake_meta(A, "Casa", "atenea0", 51820, 1));
+            put_meta(c, &fake_meta(A, "Casa", "atenea-one0", 51820, 1));
             let path = c.device_dir(A).join("agent.toml");
             std::fs::write(&path, text).unwrap();
             std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
@@ -2917,14 +2916,14 @@ mod imp {
         fn services_publish_edits_the_file_when_the_network_is_stopped() {
             let d = temp("pub-parada");
             let c = ctx(&d);
-            let path = put_agent_toml(&c, "interface = \"atenea0\"\n");
+            let path = put_agent_toml(&c, "interface = \"atenea-one0\"\n");
             // Por prefijo, por nombre y repetido (idempotente).
             services_publish(&c, "1111", true).unwrap();
             services_publish(&c, "casa", true).unwrap();
             let text = std::fs::read_to_string(&path).unwrap();
             assert_eq!(
                 text,
-                "interface = \"atenea0\"\n\n[services]\npublish = true\n"
+                "interface = \"atenea-one0\"\n\n[services]\npublish = true\n"
             );
             assert_eq!(
                 std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
@@ -2968,7 +2967,7 @@ mod imp {
         fn services_publish_asks_the_running_agent_to_reload_and_confirms_it() {
             let d = temp("pub-activa");
             let c = ctx(&d);
-            put_agent_toml(&c, "interface = \"atenea0\"\n");
+            put_agent_toml(&c, "interface = \"atenea-one0\"\n");
             std::fs::create_dir_all(c.run_dir(A)).unwrap();
             let mut published = false;
             let agent = fake_agent(&c.run_dir(A).join("control.sock"), 3, move |cmd| {
@@ -2990,7 +2989,7 @@ mod imp {
         fn services_publish_restores_the_file_if_the_agent_does_not_adopt_it() {
             let d = temp("pub-rechazo");
             let c = ctx(&d);
-            let original = "interface = \"atenea0\"\n";
+            let original = "interface = \"atenea-one0\"\n";
             let path = put_agent_toml(&c, original);
             std::fs::create_dir_all(c.run_dir(A)).unwrap();
             // El agente acepta la orden pero conserva `services_publish: false` (p. ej. `[services]` inválido).
@@ -3012,7 +3011,7 @@ mod imp {
         fn services_publish_explains_an_agent_without_the_command() {
             let d = temp("pub-antiguo");
             let c = ctx(&d);
-            let original = "interface = \"atenea0\"\n";
+            let original = "interface = \"atenea-one0\"\n";
             let path = put_agent_toml(&c, original);
             std::fs::create_dir_all(c.run_dir(A)).unwrap();
             let agent = fake_agent(&c.run_dir(A).join("control.sock"), 2, |cmd| {
@@ -3033,8 +3032,8 @@ mod imp {
         fn leave_deletes_only_its_own_directory() {
             let d = temp("salir");
             let c = ctx(&d);
-            put_meta(&c, &fake_meta(A, "Casa", "atenea0", 51820, 1));
-            put_meta(&c, &fake_meta(C, "Oficina", "atenea1", 51821, 2));
+            put_meta(&c, &fake_meta(A, "Casa", "atenea-one0", 51820, 1));
+            put_meta(&c, &fake_meta(C, "Oficina", "atenea-one1", 51821, 2));
             std::fs::create_dir_all(c.run_dir(C)).unwrap();
             let e = leave(&c, "casa", false, true, &mut Cursor::new(""), false).unwrap_err();
             assert!(e.contains("--yes"));
@@ -3056,7 +3055,7 @@ mod imp {
                 let d = temp("salir-remoto");
                 let c = ctx(&d);
                 let (port, request) = serve(status, "{}".into());
-                let mut m = fake_meta(A, "Casa", "atenea0", 51820, 1);
+                let mut m = fake_meta(A, "Casa", "atenea-one0", 51820, 1);
                 m.url = format!("http://127.0.0.1:{port}");
                 m.device_id = A.into();
                 m.join_status = "pendiente_de_aprobacion".into();
@@ -3102,7 +3101,7 @@ mod imp {
             let d = temp("salir-sin-servidor");
             let c = ctx(&d);
             let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-            let mut m = fake_meta(A, "Casa", "atenea0", 51820, 1);
+            let mut m = fake_meta(A, "Casa", "atenea-one0", 51820, 1);
             m.url = format!("http://{}", listener.local_addr().unwrap());
             m.device_id = A.into();
             drop(listener);
@@ -3125,7 +3124,7 @@ mod imp {
             let mut c = ctx(&d);
             c.agent = Some(PathBuf::from("/usr/bin/false"));
             let (port, request) = serve(200, "{}".into());
-            let mut m = fake_meta(A, "Casa", "atenea0", 51820, 1);
+            let mut m = fake_meta(A, "Casa", "atenea-one0", 51820, 1);
             m.url = format!("http://127.0.0.1:{port}");
             m.device_id = A.into();
             put_meta(&c, &m);
@@ -3146,7 +3145,7 @@ mod imp {
             let d = temp("parada-nunca-iniciada");
             let mut c = ctx(&d);
             c.backend = Backend::System;
-            let m = fake_meta(A, "Casa", "atenea0", 51820, 1);
+            let m = fake_meta(A, "Casa", "atenea-one0", 51820, 1);
             assert_eq!(stop(&c, &m), Ok(false));
             std::fs::remove_dir_all(d).unwrap();
         }
@@ -3155,7 +3154,7 @@ mod imp {
         fn stop_fails_when_the_agent_keeps_answering() {
             let d = temp("parada-viva");
             let c = ctx(&d);
-            let m = fake_meta(A, "Casa", "atenea0", 51820, 1);
+            let m = fake_meta(A, "Casa", "atenea-one0", 51820, 1);
             std::fs::create_dir_all(c.run_dir(A)).unwrap();
             let _agent = fake_agent(&c.run_dir(A).join("control.sock"), 30, |_| "{}".into());
             let error = stop_waiting(&c, &m, Duration::from_millis(300)).unwrap_err();
@@ -3179,7 +3178,7 @@ mod imp {
             )
             .unwrap();
             let text = format!(
-                r#"interface = "atenea0"
+                r#"interface = "atenea-one0"
 listen = "0.0.0.0:51830"
 ipc_socket = "{o}/control.sock"
 status_socket = "{o}/status.sock"
@@ -3269,7 +3268,7 @@ url = "https://control.example.test"
             assert_eq!(cfg["resolver_owner"].as_str().unwrap(), "89abcdef");
             assert_eq!(cfg["status_gid"].as_integer(), Some(545));
             assert_eq!(cfg["listen"].as_str().unwrap(), "0.0.0.0:51830");
-            assert_eq!(cfg["interface"].as_str().unwrap(), "atenea0");
+            assert_eq!(cfg["interface"].as_str().unwrap(), "atenea-one0");
             let metas = read_metas(&c).unwrap();
             assert_eq!(metas.len(), 1);
             let m = &metas[0];
@@ -3277,7 +3276,10 @@ url = "https://control.example.test"
                 (m.name.as_str(), m.join_status.as_str()),
                 ("control.example.test", "aprobada")
             );
-            assert_eq!((m.listen_port, m.interface.as_str()), (51830, "atenea0"));
+            assert_eq!(
+                (m.listen_port, m.interface.as_str()),
+                (51830, "atenea-one0")
+            );
             assert_eq!(m.device_id, uuid(&[0xab; 16]));
             let mut out = Vec::new();
             legacy(&c, true, &mut out).unwrap();
@@ -3379,7 +3381,7 @@ url = "https://control.example.test"
                 &fake_meta(
                     "22222222-2222-2222-2222-222289abcdef",
                     "Otra",
-                    "atenea1",
+                    "atenea-one1",
                     51821,
                     1,
                 ),
@@ -3387,7 +3389,7 @@ url = "https://control.example.test"
             let err = migrate(&c, None, &boom).unwrap_err();
             assert!(err.contains("id corto"), "{err}");
             std::fs::remove_dir_all(c.net_dir("22222222-2222-2222-2222-222289abcdef")).unwrap();
-            put_meta(&c, &fake_meta(A, "Casa", "atenea1", 51821, 1));
+            put_meta(&c, &fake_meta(A, "Casa", "atenea-one1", 51821, 1));
             let err = migrate(&c, Some("casa"), &boom).unwrap_err();
             assert!(err.contains("ya hay una red"), "{err}");
             assert!(c.legacy.exists() && !c.net_dir(LEGACY_ID).exists());

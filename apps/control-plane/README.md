@@ -6,7 +6,7 @@ Monolito Axum y PostgreSQL: OIDC, sesiones, organizaciones, RBAC, IPAM, enrolami
 
 PostgreSQL 17 es la versión del entorno de integración. Termine TLS en un proxy de confianza y mantenga el puerto de PostgreSQL fuera de Internet. Registre en el proveedor OIDC el callback exacto y habilite Authorization Code; MFA corresponde al proveedor.
 
-Puede usar un TOML indicado por `ATENEA_ONE_CP_CONFIG`; sus claves son los nombres de la tabla en minúsculas. Las variables `ATENEA_CP_*` prevalecen sobre el fichero.
+Puede usar un TOML indicado por `ATENEA_ONE_CP_CONFIG`; sus claves son los nombres de la tabla en minúsculas. Las variables `ATENEA_ONE_CP_*` prevalecen sobre el fichero. Las antiguas `ATENEA_CP_*` se ignoran.
 
 | Sufijo de variable | Valor / función |
 | --- | --- |
@@ -176,7 +176,7 @@ ATENEA_ONE_TEST_DATABASE_URL='postgres://test:CAMBIAR@127.0.0.1/postgres' \
 
 Sin URL, el script exige Docker y arranca/reutiliza `atenea-one-control-plane-tests-pg17` con imagen `postgres:17`, puerto local dinámico y credenciales exclusivamente sintéticas. No borra el contenedor. Si hay URL, la conexión debe permitir `CREATE DATABASE`, `CREATE ROLE` y `SET ROLE`; use una instancia aislada, nunca producción. El script falla si no puede obtener una base real: no existe sustituto en memoria.
 
-Cada prueba asíncrona crea una **base PostgreSQL independiente**, aplica migraciones y usa el router Axum con `tower::ServiceExt::oneshot`. Los helpers insertan usuario y sesión con hashes reales. Se elimina la base al terminar correctamente; un pánico puede dejar bases `atenea_test_*` y un rol `atenea_test_role_*` que el administrador puede retirar cuando no haya pruebas en marcha. `cargo test` directo sin URL omite la integración con diagnóstico explícito; esto **no demuestra** cobertura PostgreSQL. CI debe usar `tests/run.sh` para impedir esa omisión.
+Cada prueba asíncrona crea una **base PostgreSQL independiente**, aplica migraciones y usa el router Axum con `tower::ServiceExt::oneshot`. Los helpers insertan usuario y sesión con hashes reales. Se elimina la base al terminar correctamente; un pánico puede dejar bases `atenea_one_test_*` y un rol `atenea_one_test_role_*` que el administrador puede retirar cuando no haya pruebas en marcha. `cargo test` directo sin URL omite la integración con diagnóstico explícito; esto **no demuestra** cobertura PostgreSQL. CI debe usar `tests/run.sh` para impedir esa omisión.
 
 La prueba optativa de [conexiones automáticas](../../docs/architecture/ADR-031-conexiones-automaticas-por-aprobacion.md) genera 500 identidades sintéticas en **una sola red** y pide 500 renovaciones HTTP con concurrencia dos. Con `ATENEA_ONE_TEST_DATABASE_URL` de laboratorio: `cargo test -p atenea-one-control-plane --test auto_mesh_scale -- --ignored --nocapture`. Mide emisión por el router y verificación del fichero; no simula 500 máquinas ni mide ancho de banda del túnel.
 

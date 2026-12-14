@@ -4,8 +4,8 @@
 # Empaqueta la aplicación de escritorio para el sistema operativo donde se ejecuta y escribe en SALIDA los paquetes,
 # su inventario Go (SBOM CycloneDX) y su identidad (`desktop-<SO>.build-info.json`). Es el mismo script para CI y release.
 #
-#   Linux:   atenea-desktop-<versión>-linux-<arq>.deb y .rpm   (necesita `wails3` en el PATH)
-#   macOS:   atenea-desktop-<versión>-macos-<arq>.dmg con «Atenea One.app» (firma ad hoc)
+#   Linux:   atenea-one-desktop-<versión>-linux-<arq>.deb y .rpm   (necesita `wails3` en el PATH)
+#   macOS:   atenea-one-desktop-<versión>-macos-<arq>.dmg con «Atenea One.app» (firma ad hoc)
 #   Windows: ningún paquete propio (el ejecutable va dentro del instalador único de packaging/windows); solo inventario e identidad
 #
 # Entorno: ATENEA_ONE_VERSION y ATENEA_ONE_BUILD_COMMIT (obligatorios). ATENEA_ONE_DESKTOP_BINARY usa un binario ya compilado

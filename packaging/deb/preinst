@@ -1,0 +1,16 @@
+#!/bin/sh
+# Copyright 2026 Tutitoos
+# SPDX-License-Identifier: Apache-2.0
+# ADR-042: esta versión no migra desde la 0.1.45. Si quedó su estado (paquete quitado sin purgar, o apt lo retiró para
+# instalar esta), se detiene antes de tocar nada. build.sh sustituye la versión.
+set -eu
+case "${1:-}" in
+    install|upgrade)
+        for dir in /etc/atenea /var/lib/atenea; do
+            if [ -d "$dir" ] && [ ! -L "$dir" ] && [ -n "$(ls -A "$dir")" ]; then
+                echo "Atenea One no se puede instalar directamente sobre la 0.1.45 o anterior: hay estado en $dir. Instale antes la versión de transición @TRANSITION@ y después esta." >&2
+                exit 1
+            fi
+        done
+        ;;
+esac

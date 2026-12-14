@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Copyright 2026 Tutitoos
 # SPDX-License-Identifier: Apache-2.0
-# ADR-042 con systemd y dpkg reales, en su propio contenedor (run.sh): el .deb 0.1.45 publicado con la heredada y
-# dos redes (una parada) → esta versión → vuelta a 0.1.45 → esta versión otra vez.
+# ADR-042, versión de retirada, con systemd y dpkg reales, en su propio contenedor (run.sh): el .deb 0.1.45 publicado
+# con la heredada y dos redes (una parada) → la de transición (/transition/atenea.deb) → esta versión → vuelta a la de
+# transición → esta versión otra vez.
 set -euo pipefail
 export LC_ALL=C SYSTEMD_COLORS=0
 cd /src
@@ -88,75 +89,63 @@ identity() { (cd "$1" && find . -type f \( -name '*.key' -o -name bundle.bin \) 
 identity /var/lib/atenea > /tmp/identity.before
 gid=$(getent group atenea | cut -d: -f3)
 
-# 0.1.45 → transición: rutas y unidades nuevas, mismas redes en marcha, B parada.
+# 0.1.45 → transición: el punto de partida de esta versión.
+dpkg -i /transition/atenea.deb
+for dir in /etc/atenea /var/lib/atenea; do [ -L "$dir" ] || fail "la transición no dejó el enlace $dir"; done
+for unit in atenea-one-agent.service "atenea-one-network@$net_a.service"; do active "$unit"; done
+inactive "atenea-one-network@$net_b.service"
+echo 'Transición sobre 0.1.45: OK'
+
+# retired <fase>: lo que deja esta versión, con la heredada y A en marcha y la identidad de siempre.
+retired() {
+    # shellcheck disable=SC2016 # formato de dpkg-query
+    [ "$(dpkg-query -W -f '${Status}' atenea-one)" = 'install ok installed' ] || fail "$1: atenea-one no está instalado"
+    # shellcheck disable=SC2016
+    if [ "$(dpkg-query -W -f '${Status}' atenea 2>/dev/null)" = 'install ok installed' ]; then fail "$1: sigue instalado atenea"; fi
+    for path in /etc/atenea /var/lib/atenea /run/atenea /usr/bin/atenea /usr/lib/tmpfiles.d/atenea-one.conf; do
+        if [ -e "$path" ] || [ -L "$path" ]; then fail "$1: queda $path"; fi
+    done
+    if grep -lE '"/(etc|var/lib|run)/atenea/' /etc/atenea-one/agent.toml /var/lib/atenea-one/networks/*/device/agent.toml; then
+        fail "$1: quedan rutas antiguas en un agent.toml"
+    fi
+    if find /etc/systemd/system -name 'atenea-network@*' -o -name 'atenea-agent.service*' | grep -q .; then
+        fail "$1: quedan dropins o habilitaciones de las unidades anteriores"
+    fi
+    [ "$(getent group atenea-one | cut -d: -f3)" = "$gid" ] || fail "$1: el grupo cambió de GID"
+    identity /var/lib/atenea-one | diff /tmp/identity.before - || fail "$1: cambió la identidad del dispositivo"
+    for unit in atenea-one-agent.service "atenea-one-network@$net_a.service"; do
+        active "$unit"
+        systemctl is-enabled --quiet "$unit" || fail "$1: $unit no quedó habilitada"
+    done
+    online /run/atenea-one/status.sock
+    online "/run/atenea-one/${net_a: -8}/status.sock"
+}
+
+# Transición → retirada: sin enlaces, alias ni nombres anteriores; mismas redes en marcha y B parada.
 dpkg -i /tmp/new.deb
-for dir in /etc/atenea /var/lib/atenea; do [ "$(readlink "$dir")" = atenea-one ] || fail "falta el enlace $dir"; done
-[ "$(readlink /run/atenea)" = /run/atenea-one ] || fail 'falta el enlace /run/atenea'
-[ "$(getent group atenea-one | cut -d: -f3)" = "$gid" ] || fail 'el grupo cambió de GID'
-if getent group atenea >/dev/null; then fail 'queda el grupo atenea'; fi
-identity /var/lib/atenea-one | diff /tmp/identity.before - || fail 'cambió la identidad del dispositivo'
-for unit in atenea-one-agent.service "atenea-one-network@$net_a.service"; do
-    active "$unit"
-    systemctl is-enabled --quiet "$unit" || fail "$unit no quedó habilitada"
-done
+retired 'transición → retirada'
 inactive "atenea-one-network@$net_b.service"
 if systemctl is-enabled --quiet "atenea-one-network@$net_b.service"; then fail 'B quedó habilitada'; fi
-[ -z "$(systemctl list-units --no-legend --state=active 'atenea-network@*' 'atenea-agent.service')" ] || fail 'quedan unidades antiguas activas'
-# Rutas antiguas de los sockets: los scripts del operador siguen funcionando.
-online "/run/atenea/${net_a: -8}/status.sock"
-atenea-one status --socket "/run/atenea/${net_a: -8}/status.sock" >/dev/null || fail 'status por la ruta antigua'
-online /run/atenea-one/status.sock
 # La red parada arranca sin volver a unirse.
 atenea-one network --backend system up "$net_b"
 active "atenea-one-network@$net_b.service"
 online "/run/atenea-one/${net_b: -8}/status.sock"
-[ "$(atenea-one network list --json | python3 -c 'import json,sys; print(sorted(n["interface"] for n in json.load(sys.stdin)))')" = "['atenea1', 'atenea2']" ] || fail 'las redes migradas cambiaron de interfaz'
-echo 'Actualización 0.1.45 → transición: rutas, grupo y unidades nuevas con las mismas redes: OK'
+echo 'Transición → retirada: OK'
 
-# Vuelta a 0.1.45: sigue en línea con la misma identidad.
-dpkg -i /old/atenea.deb
-for unit in atenea-agent.service "atenea-network@$net_a.service" "atenea-network@$net_b.service"; do
+# Vuelta a la transición con dpkg -i (Conflicts/Replaces): las tres siguen en marcha.
+dpkg -i /transition/atenea.deb
+for unit in atenea-one-agent.service "atenea-one-network@$net_a.service" "atenea-one-network@$net_b.service"; do
     active "$unit"
     systemctl is-enabled --quiet "$unit" || fail "$unit no quedó habilitada al volver"
 done
-if [ ! -d /var/lib/atenea ] || [ -L /var/lib/atenea ]; then fail 'el estado no volvió a /var/lib/atenea'; fi
-# La CLI de 0.1.45 vuelve a gestionar sus redes (exige una ruta sin enlaces).
-atenea network --backend system down "$net_b"
-inactive "atenea-network@$net_b.service"
-atenea network --backend system up "$net_b"
-online /run/atenea/status.sock
-online "/run/atenea/${net_a: -8}/status.sock"
-online "/run/atenea/${net_b: -8}/status.sock"
-identity /var/lib/atenea | diff /tmp/identity.before - || fail 'cambió la identidad al volver'
-echo 'Vuelta a 0.1.45: OK'
-
-# Y otra vez a la transición.
-dpkg -i /tmp/new.deb
-for unit in atenea-one-agent.service "atenea-one-network@$net_a.service" "atenea-one-network@$net_b.service"; do
-    active "$unit"
-    systemctl is-enabled --quiet "$unit" || fail "$unit no quedó habilitada al repetir"
-done
 online /run/atenea-one/status.sock
-online "/run/atenea/${net_a: -8}/status.sock"
-online "/run/atenea/${net_b: -8}/status.sock"
-identity /var/lib/atenea-one | diff /tmp/identity.before - || fail 'cambió la identidad al repetir'
-echo 'Actualización tras volver atrás: OK'
-
-# La versión de retirada se llama atenea-one y sustituye a este paquete (Conflicts/Replaces): dpkg lo quita con
-# `remove in-favour atenea-one`, no con `upgrade`. Simulación: este mismo paquete con ese nombre.
-dpkg-deb -R /tmp/new.deb /tmp/renamed
-sed -i -e 's/^Package: atenea$/Package: atenea-one/' -e '/^Conflicts:/d' -e '/^Replaces:/d' /tmp/renamed/DEBIAN/control
-printf 'Conflicts: atenea\nReplaces: atenea\nProvides: atenea\n' >> /tmp/renamed/DEBIAN/control
-dpkg-deb -b /tmp/renamed /tmp/renamed.deb >/dev/null
-dpkg -i /tmp/renamed.deb
-# shellcheck disable=SC2016 # formato de dpkg-query
-if [ "$(dpkg-query -W -f '${Status}' atenea 2>/dev/null)" = 'install ok installed' ]; then fail 'sigue instalado el paquete atenea'; fi
-for unit in atenea-one-agent.service "atenea-one-network@$net_a.service" "atenea-one-network@$net_b.service"; do
-    active "$unit"
-    systemctl is-enabled --quiet "$unit" || fail "$unit no quedó habilitada al cambiar de paquete"
-done
-online /run/atenea-one/status.sock
-online "/run/atenea-one/${net_a: -8}/status.sock"
 online "/run/atenea-one/${net_b: -8}/status.sock"
-identity /var/lib/atenea-one | diff /tmp/identity.before - || fail 'cambió la identidad al cambiar de paquete'
-echo 'Paquete renombrado atenea-one: mismas redes en marcha y habilitadas: OK'
+identity /var/lib/atenea-one | diff /tmp/identity.before - || fail 'cambió la identidad al volver'
+echo 'Vuelta a la transición: OK'
+
+# Y otra vez a la retirada.
+dpkg -i /tmp/new.deb
+retired 'retirada tras volver'
+active "atenea-one-network@$net_b.service"
+online "/run/atenea-one/${net_b: -8}/status.sock"
+echo 'Retirada tras volver a la transición: OK'

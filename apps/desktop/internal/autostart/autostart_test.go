@@ -31,7 +31,7 @@ func want(t *testing.T, goos, home string, on bool) {
 
 func TestEnableDisableRoundTripsAndIsIdempotent(t *testing.T) {
 	skipWindows(t)
-	exe := "/Applications/Atenea One.app/Contents/MacOS/atenea-desktop"
+	exe := "/Applications/Atenea One.app/Contents/MacOS/atenea-one-desktop"
 	for _, goos := range []string{"darwin", "linux"} {
 		h := t.TempDir()
 		want(t, goos, h, false)
@@ -49,7 +49,7 @@ func TestEnableDisableRoundTripsAndIsIdempotent(t *testing.T) {
 			t.Fatal(err)
 		}
 		written := string(b)
-		if !strings.Contains(written, "Atenea One.app/Contents/MacOS/atenea-desktop") ||
+		if !strings.Contains(written, "Atenea One.app/Contents/MacOS/atenea-one-desktop") ||
 			!(strings.Contains(written, "RunAtLoad") || strings.Contains(written, `Exec="`)) {
 			t.Fatalf("%s: contenido inesperado:\n%s", goos, written)
 		}
@@ -82,11 +82,11 @@ func TestEnablingReplacesAStaleEntryWithTheCurrentExecutable(t *testing.T) {
 			t.Fatal(err)
 		}
 		os.WriteFile(path, []byte("antiguo /otra/ruta"), 0o644)
-		if err := setFor(goos, h, "", "/opt/atenea/atenea-desktop", true); err != nil {
+		if err := setFor(goos, h, "", "/opt/atenea-one/atenea-one-desktop", true); err != nil {
 			t.Fatal(err)
 		}
 		b, _ := os.ReadFile(path)
-		if !strings.Contains(string(b), "/opt/atenea/atenea-desktop") || strings.Contains(string(b), "antiguo") {
+		if !strings.Contains(string(b), "/opt/atenea-one/atenea-one-desktop") || strings.Contains(string(b), "antiguo") {
 			t.Fatalf("%s: %s", goos, b)
 		}
 	}
@@ -94,7 +94,7 @@ func TestEnablingReplacesAStaleEntryWithTheCurrentExecutable(t *testing.T) {
 
 func TestExecutablePathMustBeAbsoluteAndFreeOfSyntaxCharacters(t *testing.T) {
 	skipWindows(t)
-	for _, bad := range []string{"relativa/atenea", "", "/a\"b", "/a\\b", "/a%u", "/a$HOME", "/a`id`", "/a\nb", "/a<b", "/a&b", "/a'b", "/a\xffb"} {
+	for _, bad := range []string{"relativa/atenea-one", "", "/a\"b", "/a\\b", "/a%u", "/a$HOME", "/a`id`", "/a\nb", "/a<b", "/a&b", "/a'b", "/a\xffb"} {
 		if _, err := checkedExe(bad); err == nil {
 			t.Errorf("%q debía rechazarse", bad)
 		}
@@ -142,20 +142,20 @@ func TestUnsupportedSystemsReportNilAndRefuseToSet(t *testing.T) {
 }
 
 func TestWindowsCommandQuotesTheExecutableAndRejectsAnythingThatChangesTheLine(t *testing.T) {
-	ok := `C:\Users\equipo-a\AppData\Local\Programs\Atenea One\atenea-desktop.exe`
+	ok := `C:\Users\equipo-a\AppData\Local\Programs\Atenea One\atenea-one-desktop.exe`
 	got, err := windowsCommand(ok)
 	if err != nil || got != `"`+ok+`"` {
 		t.Fatalf("windowsCommand = %q, %v", got, err)
 	}
-	if _, err := windowsCommand(`D:\Program Files (x86)\Atenea\atenea-desktop.exe`); err != nil {
+	if _, err := windowsCommand(`D:\Program Files (x86)\Atenea\atenea-one-desktop.exe`); err != nil {
 		t.Errorf("espacios y paréntesis son válidos en una ruta de Windows: %v", err)
 	}
 	for name, exe := range map[string]string{
 		"vacía":              "",
-		"relativa":           `atenea-desktop.exe`,
-		"sin barra tras ':'": `C:atenea-desktop.exe`,
-		"UNC":                `\\servidor\recurso\atenea-desktop.exe`,
-		"POSIX":              "/usr/bin/atenea-desktop",
+		"relativa":           `atenea-one-desktop.exe`,
+		"sin barra tras ':'": `C:atenea-one-desktop.exe`,
+		"UNC":                `\\servidor\recurso\atenea-one-desktop.exe`,
+		"POSIX":              "/usr/bin/atenea-one-desktop",
 		"comilla":            `C:\a"b\x.exe`,
 		"variable":           `C:\%APPDATA%\x.exe`,
 		"ampersand":          `C:\a&b\x.exe`,
@@ -170,7 +170,7 @@ func TestWindowsCommandQuotesTheExecutableAndRejectsAnythingThatChangesTheLine(t
 	}
 }
 
-// ADR-042: una entrada que apunta al ejecutable anterior pasa al nuevo; sin entrada, refrescar no crea ninguna.
+// Una entrada que apunta a una ruta anterior se reescribe con el ejecutable dado; sin entrada, refrescar no crea ninguna.
 func TestRefreshRewritesAnExistingEntryAndNeverCreatesOne(t *testing.T) {
 	skipWindows(t)
 	for _, goos := range []string{"darwin", "linux"} {
@@ -179,7 +179,7 @@ func TestRefreshRewritesAnExistingEntryAndNeverCreatesOne(t *testing.T) {
 			t.Fatal(err)
 		}
 		want(t, goos, h, false)
-		if err := setFor(goos, h, "", "/usr/bin/atenea-desktop", true); err != nil {
+		if err := setFor(goos, h, "", "/opt/version-anterior/atenea-one-desktop", true); err != nil {
 			t.Fatal(err)
 		}
 		if err := refreshFor(goos, h, "", "/usr/bin/atenea-one-desktop"); err != nil {
@@ -189,7 +189,7 @@ func TestRefreshRewritesAnExistingEntryAndNeverCreatesOne(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(string(b), "/usr/bin/atenea-one-desktop") || strings.Contains(string(b), "/usr/bin/atenea-desktop") {
+		if !strings.Contains(string(b), "/usr/bin/atenea-one-desktop") || strings.Contains(string(b), "/opt/version-anterior") {
 			t.Fatalf("%s: entrada sin actualizar:\n%s", goos, b)
 		}
 		entries, err := os.ReadDir(filepath.Dir(entryPath(goos, h, "")))

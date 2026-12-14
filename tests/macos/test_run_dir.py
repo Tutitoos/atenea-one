@@ -1,6 +1,6 @@
 # Copyright 2026 Tutitoos
 # SPDX-License-Identifier: Apache-2.0
-"""El .pkg no debe cambiar los permisos de /var/run/atenea al actualizar.
+"""El .pkg no debe cambiar los permisos del directorio de runtime al actualizar.
 
 La v0.1.13 hacía `install -d -m 0700 /var/run/atenea` incondicionalmente: con las redes unidas ya en marcha, los usuarios
 sin privilegios perdían el acceso a sus sockets de estado y `atenea-one network list` y la aplicación enseñaban todas las redes
@@ -33,7 +33,7 @@ class RunDir(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.dir = Path(self.tmp.name) / "atenea"
+        self.dir = Path(self.tmp.name) / "atenea-one"
 
     def test_a_missing_directory_is_created_traversable_by_everyone(self):
         ensure(self.dir)
@@ -82,7 +82,7 @@ class RepairRunDir(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         root = Path(self.tmp.name)
-        self.dir = root / "atenea"
+        self.dir = root / "atenea-one"
         self.legacy = root / "agent.toml"
         self.plists = root / "LaunchDaemons"
         self.plists.mkdir()
@@ -147,7 +147,7 @@ class TrustedDir(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.dir = Path(self.tmp.name) / "atenea"
+        self.dir = Path(self.tmp.name) / "atenea-one"
 
     def trusted(self, path, uid=None):
         uid = os.getuid() if uid is None else uid

@@ -69,7 +69,7 @@ impl Metrics {
     }
     pub fn encode(&self) -> String {
         let mut out = String::from(
-            "# HELP atenea_http_requests_total Peticiones HTTP por plantilla de ruta.\n# TYPE atenea_http_requests_total counter\n# HELP atenea_http_duration_seconds Duración HTTP.\n# TYPE atenea_http_duration_seconds histogram\n",
+            "# HELP atenea_one_http_requests_total Peticiones HTTP por plantilla de ruta.\n# TYPE atenea_one_http_requests_total counter\n# HELP atenea_one_http_duration_seconds Duración HTTP.\n# TYPE atenea_one_http_duration_seconds histogram\n",
         );
         for ((route, method, code), sample) in
             self.0.lock().unwrap_or_else(PoisonError::into_inner).iter()
@@ -77,19 +77,19 @@ impl Metrics {
             let labels = format!("route=\"{route}\",method=\"{method}\",code=\"{code}\"");
             let _ = writeln!(
                 out,
-                "atenea_http_requests_total{{{labels}}} {}",
+                "atenea_one_http_requests_total{{{labels}}} {}",
                 sample.count
             );
             for (i, bound) in BUCKETS.iter().enumerate() {
                 let _ = writeln!(
                     out,
-                    "atenea_http_duration_seconds_bucket{{{labels},le=\"{bound}\"}} {}",
+                    "atenea_one_http_duration_seconds_bucket{{{labels},le=\"{bound}\"}} {}",
                     sample.buckets[i]
                 );
             }
             let _ = writeln!(
                 out,
-                "atenea_http_duration_seconds_bucket{{{labels},le=\"+Inf\"}} {}\natenea_http_duration_seconds_count{{{labels}}} {}\natenea_http_duration_seconds_sum{{{labels}}} {}",
+                "atenea_one_http_duration_seconds_bucket{{{labels},le=\"+Inf\"}} {}\natenea_one_http_duration_seconds_count{{{labels}}} {}\natenea_one_http_duration_seconds_sum{{{labels}}} {}",
                 sample.count, sample.count, sample.sum
             );
         }
@@ -108,14 +108,14 @@ impl Metrics {
         {
             let _ = writeln!(
                 out,
-                "# TYPE atenea_{name}_total counter\natenea_{name}_total {}",
+                "# TYPE atenea_one_{name}_total counter\natenea_one_{name}_total {}",
                 EVENTS[index].load(std::sync::atomic::Ordering::Relaxed)
             );
         }
         for (index, reason) in REASONS.iter().enumerate() {
             let _ = writeln!(
                 out,
-                "atenea_relay_token_rejections_total{{reason=\"{reason}\"}} {}",
+                "atenea_one_relay_token_rejections_total{{reason=\"{reason}\"}} {}",
                 REJECTIONS[index].load(std::sync::atomic::Ordering::Relaxed)
             );
         }

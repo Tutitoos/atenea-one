@@ -48,7 +48,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "{__name__=~\"atenea_relay_(udp|tls)_sessions\"}",
+          "expr": "{__name__=~\"atenea_one_relay_(udp|tls)_sessions\"}",
           "legendFormat": "{{code}} {{route}} {{transport}} {{direction}} {{reason}}"
         }
       ]
@@ -70,7 +70,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rate(atenea_relay_bytes_total[5m])",
+          "expr": "rate(atenea_one_relay_bytes_total[5m])",
           "legendFormat": "{{code}} {{route}} {{transport}} {{direction}} {{reason}}"
         }
       ]
@@ -92,7 +92,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rate(atenea_relay_packets_total[5m])",
+          "expr": "rate(atenea_one_relay_packets_total[5m])",
           "legendFormat": "{{code}} {{route}} {{transport}} {{direction}} {{reason}}"
         }
       ]
@@ -114,7 +114,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rate(atenea_relay_drops_total[5m])",
+          "expr": "rate(atenea_one_relay_drops_total[5m])",
           "legendFormat": "{{code}} {{route}} {{transport}} {{direction}} {{reason}}"
         }
       ]
@@ -136,7 +136,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rate(atenea_relay_rejects_total[5m])",
+          "expr": "rate(atenea_one_relay_rejects_total[5m])",
           "legendFormat": "{{code}} {{route}} {{transport}} {{direction}} {{reason}}"
         }
       ]

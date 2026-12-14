@@ -19,16 +19,16 @@ La clave pública del responsable, el commit del tag y la versión se obtienen p
 
 ## Construcción e instalación
 
-La compilación se hace fuera del empaquetador. `packaging/deb/build.sh` recibe un directorio con los ejecutables Linux `atenea-one` y `atenea-one-agent`, la versión Debian, la arquitectura y el fichero de salida. El paquete instala además `/usr/bin/atenea` como enlace a `atenea-one`: es el nombre anterior, que en esta versión sigue funcionando y avisa de que se retirará (ADR-042).
+La compilación se hace fuera del empaquetador. `packaging/deb/build.sh` recibe un directorio con los ejecutables Linux `atenea-one` y `atenea-one-agent`, la versión Debian, la arquitectura y el fichero de salida. El paquete no instala alias de los nombres anteriores (ADR-042).
 
 ```sh
-bash packaging/deb/build.sh /ruta/binarios-linux 0.7.0 arm64 /tmp/atenea_0.7.0_arm64.deb
-sudo apt install /tmp/atenea_0.7.0_arm64.deb
+bash packaging/deb/build.sh /ruta/binarios-linux 0.7.0 arm64 /tmp/atenea-one_0.7.0_arm64.deb
+sudo apt install /tmp/atenea-one_0.7.0_arm64.deb
 ```
 
 Usar `amd64` para x86-64. Quien invoca garantiza arquitectura y ABI de los binarios (compilar para Debian 13; no empaquetar ejecutables macOS). Se necesitan `dpkg-deb` y utilidades GNU en el entorno constructor. El paquete depende de systemd, nftables, iproute2, bibliotecas de ejecución y certificados CA; **sugiere** systemd-resolved (no se instala solo; solo hace falta para el DNS dividido). No compila Rust ni descarga código. Para instalar con `dpkg -i`, preinstalar esas dependencias.
 
-La instalación crea **solo el grupo** de sistema `atenea-one`, no un usuario: el agente corre como root. Crea `/etc/atenea-one` root:atenea-one 0750 y `/var/lib/atenea-one` root:atenea-one 0711: atravesable pero no listable, para que `atenea-one network list` y la aplicación de escritorio lean sin root los metadatos públicos de cada red (`networks/<uuid>/network.json`); hasta la `0.1.25` era 0700 y sin root no se veía ninguna red. Las claves, el `agent.toml` y el estado conservan sus modos (0600, directorios 0700); un fichero que el administrador deje en `/var/lib/atenea-one` con permisos de lectura para todos pasa a ser legible por quien conozca su ruta. Ver el estado de una red sin root exige además pertenecer al grupo `atenea-one` (`/run/atenea-one` es 0750). No crea claves, no instala un TOML activo, no habilita ni arranca el servicio, tampoco al actualizar. Los ejemplos quedan en `/usr/share/doc/atenea/`.
+La instalación crea **solo el grupo** de sistema `atenea-one`, no un usuario: el agente corre como root. Crea `/etc/atenea-one` root:atenea-one 0750 y `/var/lib/atenea-one` root:atenea-one 0711: atravesable pero no listable, para que `atenea-one network list` y la aplicación de escritorio lean sin root los metadatos públicos de cada red (`networks/<uuid>/network.json`); hasta la `0.1.25` era 0700 y sin root no se veía ninguna red. Las claves, el `agent.toml` y el estado conservan sus modos (0600, directorios 0700); un fichero que el administrador deje en `/var/lib/atenea-one` con permisos de lectura para todos pasa a ser legible por quien conozca su ruta. Ver el estado de una red sin root exige además pertenecer al grupo `atenea-one` (`/run/atenea-one` es 0750). No crea claves, no instala un TOML activo, no habilita ni arranca el servicio, tampoco al actualizar. Los ejemplos quedan en `/usr/share/doc/atenea-one/`.
 
 ## Primer arranque y enrolamiento
 
@@ -91,30 +91,27 @@ LoadCredential=identity:/var/lib/atenea-one/device/identity.key
 
 ```sh
 sudo install -d -m 0700 /etc/credstore.encrypted
-sudo systemd-creds encrypt --name=noise --with-key=tpm2 /var/lib/atenea-one/device/noise.key /etc/credstore.encrypted/atenea-noise
-sudo systemd-creds encrypt --name=identity --with-key=tpm2 /var/lib/atenea-one/device/identity.key /etc/credstore.encrypted/atenea-identity
+sudo systemd-creds encrypt --name=noise --with-key=tpm2 /var/lib/atenea-one/device/noise.key /etc/credstore.encrypted/atenea-one-noise
+sudo systemd-creds encrypt --name=identity --with-key=tpm2 /var/lib/atenea-one/device/identity.key /etc/credstore.encrypted/atenea-one-identity
 ```
 
 ```ini
 [Service]
-LoadCredentialEncrypted=noise:/etc/credstore.encrypted/atenea-noise
-LoadCredentialEncrypted=identity:/etc/credstore.encrypted/atenea-identity
+LoadCredentialEncrypted=noise:/etc/credstore.encrypted/atenea-one-noise
+LoadCredentialEncrypted=identity:/etc/credstore.encrypted/atenea-one-identity
 ```
 
 Comprobar `systemd-creds has-tpm2`: una VM necesita un TPM virtual configurado. Sin TPM2, `--with-key=host` vincula al secreto local del host, no ofrece la misma protección. Diseñar y probar la recuperación antes de retirar originales: perder TPM/clave del host puede impedir arrancar. Las credenciales descifradas existen solo durante el servicio bajo `$CREDENTIALS_DIRECTORY`, con acceso restringido. Tras modificar TOML/drop-in: `systemctl daemon-reload` y `systemctl restart atenea-one-agent`. Verificar funcionamiento antes de borrar de forma explícita los originales; no incluirlos en imágenes, Git ni el paquete.
 
-## Cambio de nombre desde 0.1.45 (ADR-042)
+## Cambio de nombre (ADR-042)
 
-Al actualizar desde la `0.1.45` o anterior, el paquete (que sigue llamándose `atenea` hasta la versión de retirada) lo traslada todo a los nombres nuevos sin intervención: `postinst` ejecuta `/usr/lib/atenea-one/migrate-names` con los servicios ya parados, que
+Desde esta versión el paquete se llama `atenea-one` y solo se instala sobre la versión de transición `0.1.46` (paquete `atenea`), que trasladó el estado a `/etc/atenea-one` y `/var/lib/atenea-one`. Al instalarlo encima:
 
-- mueve `/etc/atenea` y `/var/lib/atenea` a `/etc/atenea-one` y `/var/lib/atenea-one` y deja en su lugar enlaces simbólicos;
-- reescribe en cada `agent.toml` las rutas `/etc/atenea/…` y `/var/lib/atenea/…`; las de los sockets siguen en `/run/atenea/…`, que es un enlace a `/run/atenea-one` (`/usr/lib/tmpfiles.d/atenea-one.conf`);
-- renombra el grupo `atenea` a `atenea-one`, con el mismo GID y los mismos miembros;
-- pasa cada `atenea-network@<id>` habilitada a `atenea-one-network@<id>` y `atenea-agent.service` a `atenea-one-agent.service`, y vuelve a arrancar las que estaban en marcha. Una red parada sigue parada; `atenea-one network up` la arranca sin unirse de nuevo.
+- dpkg sustituye el paquete `atenea` por `atenea-one` y las redes que estaban en marcha vuelven a arrancar, con su habilitación y su identidad;
+- `postinst` ejecuta `/usr/lib/atenea-one/retire-names`, que borra los enlaces `/etc/atenea`, `/var/lib/atenea` y `/run/atenea`, reescribe en cada `agent.toml` (también los de redes unidas con `--root`) las rutas que aún los usaban, y borra los dropins y habilitaciones con el nombre anterior;
+- el alias `/usr/bin/atenea` desaparece: los scripts deben usar `atenea-one`. Las variables `ATENEA_*` se ignoran con un aviso; usar `ATENEA_ONE_*`.
 
-Las rutas antiguas siguen resolviendo durante esta versión, así que un script con `atenea-one status --socket /run/atenea/<id8>/status.sock` sigue funcionando. Las redes migradas conservan su interfaz `atenea<N>`; las nuevas usan la `atenea-one<N>` libre más baja. Repetir la instalación es seguro, también tras un corte a medias. Si hay contenido tanto en la ruta antigua como en la nueva, la configuración se detiene sin tocar nada y nombra las dos rutas: dejar solo una y ejecutar `sudo dpkg --configure -a`.
-
-**Volver a la 0.1.45.** Instalar su `.deb` encima arranca otra vez, con la misma identidad, las redes y la instalación heredada que estaban en marcha, y conserva su habilitación. Como su unidad no admite un enlace en `/var/lib/atenea`, el `prerm` de esta versión devuelve allí el estado y deja `/var/lib/atenea-one` como enlace; volver a instalar la versión de transición lo migra de nuevo. La 0.1.45 recrea el grupo `atenea` con otro GID, pero los sockets siguen usando el GID numérico de `agent.toml` (el de `atenea-one`). La versión de retirada borrará los enlaces y exigirá haber pasado por la de transición.
+Las redes migradas conservan su interfaz `atenea<N>`. Sobre la `0.1.45` (paquete instalado o su estado en disco) la instalación se detiene sin tocar nada y pide instalar antes la `0.1.46`. Volver a la `0.1.46` con `dpkg -i` funciona como una actualización: las redes siguen en marcha.
 
 ## Actualización y desinstalación
 
@@ -122,9 +119,9 @@ Respaldar claves y estado de forma cifrada, instalar el `.deb` nuevo y arrancar 
 
 ```sh
 sudo systemctl disable --now atenea-one-agent
-sudo apt remove atenea
+sudo apt remove atenea-one
 # También es posible:
-sudo apt purge atenea
+sudo apt purge atenea-one
 ```
 
 Ni `remove` ni **`purge` borran claves, TOML, estado ni grupo**. Conservarlos evita una pérdida irreversible; el grupo se conserva para no dejar GID huérfanos en otras ACL. Para borrado definitivo, revocar primero el dispositivo en el panel, detener el servicio, confirmar el respaldo y decidir explícitamente qué eliminar: `/etc/atenea-one`, `/var/lib/atenea-one`, sus copias y el grupo `atenea-one` (solo si no lo usa nadie). No hay un borrado automático ni una pregunta interactiva durante `dpkg`.
@@ -145,8 +142,8 @@ En Debian 13 arm64, systemd 257.13: `bash -n` y ShellCheck 0.10.0 sin incidencia
 
 ## Cliente en un contenedor LXC de Proxmox (verificado 2026-10-27)
 
-Un Debian 13 en un LXC **sin privilegios** funciona como cliente. Requisitos del contenedor: `features: nesting=1` (la unidad aplica sandboxing de systemd) y pasar el TUN del anfitrión con dos líneas en `/etc/pve/lxc/<id>.conf`: `lxc.cgroup2.devices.allow: c 10:200 rwm` y `lxc.mount.entry: /dev/net/tun dev/net/tun none bind,create=file`. El anfitrión debe tener `tun` y `nf_tables` cargados. Con 2 núcleos, 4 GB de RAM y 30 GB de disco, el agente arranca, crea `atenea0`, establece camino directo con un Mac de la misma LAN y con un VPS por Internet y mantiene la sesión. El `.deb` se instala igual que en una máquina normal (hash comprobado contra el manifiesto firmado).
+Un Debian 13 en un LXC **sin privilegios** funciona como cliente. Requisitos del contenedor: `features: nesting=1` (la unidad aplica sandboxing de systemd) y pasar el TUN del anfitrión con dos líneas en `/etc/pve/lxc/<id>.conf`: `lxc.cgroup2.devices.allow: c 10:200 rwm` y `lxc.mount.entry: /dev/net/tun dev/net/tun none bind,create=file`. El anfitrión debe tener `tun` y `nf_tables` cargados. Con 2 núcleos, 4 GB de RAM y 30 GB de disco, el agente arranca, crea `atenea-one0`, establece camino directo con un Mac de la misma LAN y con un VPS por Internet y mantiene la sesión. El `.deb` se instala igual que en una máquina normal (hash comprobado contra el manifiesto firmado).
 
 **Trampa de DNS.** Hasta la `0.1.23` el paquete *recomendaba* `systemd-resolved` y `apt` lo instalaba solo; ahora solo lo *sugiere* y no se instala. Quien lo instale a mano (para el DNS dividido) en un LXC debe saber que la red la configura Proxmox, no `systemd-networkd`, así que `resolved` arranca **sin DNS aguas arriba** y toma `/etc/resolv.conf` (resolver local `127.0.0.53`): deja de resolver cualquier nombre y el enrolamiento falla con «no se pudo contactar con el control plane». Solución: un fichero `/etc/systemd/resolved.conf.d/10-lan.conf` con `[Resolve]`, `DNS=<router>` y `FallbackDNS=1.1.1.1 8.8.8.8`, y reiniciar `systemd-resolved`. **En equipos que lo recibieron por la recomendación antigua**, tras actualizar `apt autoremove` propondrá quitarlo (junto con `libnss-resolve` y `libnss-myhostname`): en una prueba con Debian 13 en un contenedor, quitarlo devolvió `/etc/resolv.conf` a un fichero normal y los nombres siguieron resolviéndose, pero el DNS dividido deja de aplicarse. Para conservarlo: `apt-mark manual systemd-resolved`. Además, la primera sincronización tras enrolar y arrancar dio una vez `acceso denegado` y se recuperó sola en el siguiente ciclo de 60 s (causa sin determinar; con otro cliente no ocurrió).
 
-**IPv6 desactivado en el equipo.** Con `net.ipv6.conf.default.disable_ipv6=1` (o un núcleo sin IPv6) la interfaz `atenea0` nace sin IPv6 y el núcleo rechaza la dirección IPv6 del túnel («IPv6 is disabled on this device»). Hasta la `0.1.24` el agente rechazaba entonces la configuración entera (`interface_failed`) y la red no se levantaba; el rodeo era poner `net.ipv6.conf.default.disable_ipv6=0` en un fichero de `/etc/sysctl.d/`. Desde la versión siguiente, si esa dirección falla **y** el equipo tiene IPv6 desactivado en la interfaz, el agente avisa en el registro («IPv6 desactivado en atenea0; la red funciona solo por IPv4») y continúa con la dirección IPv4: el equipo es alcanzable por IPv4 y no por la dirección IPv6 del túnel. Cualquier otro fallo al asignar una dirección, y cualquier fallo de la dirección IPv4, siguen rechazando la configuración.
+**IPv6 desactivado en el equipo.** Con `net.ipv6.conf.default.disable_ipv6=1` (o un núcleo sin IPv6) la interfaz `atenea-one0` nace sin IPv6 y el núcleo rechaza la dirección IPv6 del túnel («IPv6 is disabled on this device»). Hasta la `0.1.24` el agente rechazaba entonces la configuración entera (`interface_failed`) y la red no se levantaba; el rodeo era poner `net.ipv6.conf.default.disable_ipv6=0` en un fichero de `/etc/sysctl.d/`. Desde la versión siguiente, si esa dirección falla **y** el equipo tiene IPv6 desactivado en la interfaz, el agente avisa en el registro («IPv6 desactivado en atenea-one0; la red funciona solo por IPv4») y continúa con la dirección IPv4: el equipo es alcanzable por IPv4 y no por la dirección IPv6 del túnel. Cualquier otro fallo al asignar una dirección, y cualquier fallo de la dirección IPv4, siguen rechazando la configuración.

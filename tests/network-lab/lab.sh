@@ -94,7 +94,7 @@ issue a; issue b; issue c
 # agentcfg <ns> <idx>
 agentcfg() {
   cat > $LAB/$1.toml <<EOF
-interface = "atenea0"
+interface = "atenea-one0"
 listen = "0.0.0.0:51820"
 ipc_socket = "$LAB/$1.sock"
 noise_key_file = "$LAB/$1/noise.key"
@@ -310,7 +310,7 @@ check "tras reemitir, A y B vuelven a comunicarse" ip netns exec a ping -c 2 -W 
 
 section "Parada limpia: no queda interfaz ni rutas"
 down a; down b
-check "interfaz atenea0 eliminada en A" bash -c '! ip -n a link show atenea0'
+check "interfaz atenea-one0 eliminada en A" bash -c '! ip -n a link show atenea-one0'
 check "sin rutas 10.77/fd77 residuales en A" bash -c '[ -z "$(ip -n a route; ip -n a -6 route)" ] || ! (ip -n a route; ip -n a -6 route) | grep -qE "10.77|fd77"'
 check "socket IPC eliminado" bash -c "[ ! -e $LAB/a.sock ]"
 

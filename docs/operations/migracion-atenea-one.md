@@ -4,6 +4,8 @@ Guía para pasar un despliegue de la `0.1.45` a la versión de transición N de 
 
 Publicar N, desplegarla e instalarla en cada equipo son entregas separadas y cada una necesita su orden.
 
+N es la `0.1.46`. Desde N+1, la documentación de instalación de este repositorio describe solo N+1; los enlaces de los pasos de N llevan a la de la etiqueta `v0.1.46`.
+
 ## Orden
 
 Primero el servidor y después los clientes. Un cliente 0.1.45 funciona con un servidor N, y un cliente N con un servidor 0.1.45, porque el protocolo, las configuraciones firmadas, los tokens y los ALPN no cambian. Aun así, conviene actualizar el servidor primero para que solo haya un punto de vuelta atrás.
@@ -13,12 +15,12 @@ Primero el servidor y después los clientes. Un cliente 0.1.45 funciona con un s
    - precargar los digests de N;
    - ejecutar `upgrade.yml` con `atenea_one_backup_verified=true`.
 
-   El rol mueve `/opt/atenea` a `/opt/atenea-one` y deja un enlace. Además, retira el proyecto Compose `atenea` (unos segundos sin servicio, sin borrar volúmenes), la unidad, la regla de sudo, el drop-in de sshd y la tabla nftables anteriores. Detalle en [Infraestructura](infraestructura.md#cambio-de-nombre-desde-0145). El inventario puede seguir con las variables `atenea_*` en N; pasarlas a `atenea_one_*` antes de N+1.
+   El rol mueve `/opt/atenea` a `/opt/atenea-one` y deja un enlace. Además, retira el proyecto Compose `atenea` (unos segundos sin servicio, sin borrar volúmenes), la unidad, la regla de sudo, el drop-in de sshd y la tabla nftables anteriores. Detalle en [Infraestructura](https://github.com/Tutitoos/atenea-one/blob/v0.1.46/docs/operations/infraestructura.md#cambio-de-nombre-desde-0145). El inventario puede seguir con las variables `atenea_*` en N; pasarlas a `atenea_one_*` antes de N+1.
 2. **Relay secundario**, si lo hay: `relay.yml`, que hace lo mismo con `atenea-one-relay`.
-3. **Linux.** Instalar el `.deb` de N encima. El paquete sigue llamándose `atenea` en N. Ver [Instalación en Linux](instalacion-linux.md#cambio-de-nombre-desde-0145-adr-042).
-4. **macOS.** Instalar el `.pkg` de N encima. Ver [Instalación en macOS](instalacion-macos.md#cambio-de-nombre-desde-0145-adr-042).
-5. **Windows.** Instalar el `.exe` de N encima. Ver [Instalación en Windows](instalacion-windows.md).
-6. **Escritorio.** La aplicación pasa a `atenea-one-desktop`. El alias `atenea-desktop` queda en N para que el autoarranque antiguo siga funcionando, y la propia aplicación reescribe esa entrada al abrirse. Ver [Instalación del escritorio](instalacion-escritorio.md).
+3. **Linux.** Instalar el `.deb` de N encima. El paquete sigue llamándose `atenea` en N. Ver [Instalación en Linux](https://github.com/Tutitoos/atenea-one/blob/v0.1.46/docs/operations/instalacion-linux.md#cambio-de-nombre-desde-0145-adr-042).
+4. **macOS.** Instalar el `.pkg` de N encima. Ver [Instalación en macOS](https://github.com/Tutitoos/atenea-one/blob/v0.1.46/docs/operations/instalacion-macos.md#cambio-de-nombre-desde-0145-adr-042).
+5. **Windows.** Instalar el `.exe` de N encima. Ver [Instalación en Windows](https://github.com/Tutitoos/atenea-one/blob/v0.1.46/docs/operations/instalacion-windows.md).
+6. **Escritorio.** La aplicación pasa a `atenea-one-desktop`. El alias `atenea-desktop` queda en N para que el autoarranque antiguo siga funcionando, y la propia aplicación reescribe esa entrada al abrirse. Ver [Instalación del escritorio](https://github.com/Tutitoos/atenea-one/blob/v0.1.46/docs/operations/instalacion-escritorio.md).
 
 El iPhone y Android no cambian: sus identificadores (`one.atenea.*`) se quedan como están.
 
@@ -47,6 +49,14 @@ N+1 retira los enlaces de `/opt/atenea`, `/etc/atenea`, `/var/lib/atenea`, `/run
 - todos los equipos y servidores en N;
 - inventario y `.env` con los nombres nuevos;
 - ningún script propio que use los nombres antiguos.
+
+Mismo orden que para N: servidor (copia verificada y `upgrade.yml`), relay, Linux, macOS, Windows. Sobre un equipo que siga en la `0.1.45`, el instalador de N+1 se detiene sin tocar nada y pide instalar antes N:
+
+- el rol de Ansible, si `/opt/atenea` es un directorio;
+- el `.deb` (`atenea-one`), si el paquete `atenea` 0.1.45 está instalado (lo impide `Breaks`) o si `/etc/atenea` o `/var/lib/atenea` son directorios con contenido;
+- el `.pkg` y el `.exe`, si la carpeta de estado antigua es un directorio y no un enlace o una unión.
+
+El cliente `atenea-control-plane` del `dex.yaml` de SOPS se puede quitar cuando N+1 esté desplegada (solo usa `atenea-one-control-plane`); mientras siga, volver a N inicia sesión. Volver de N+1 a N con su instalador funciona en Linux (`dpkg -i`, como una actualización); en el servidor, con `upgrade.yml` y los digests de N.
 
 ## Ensayo en laboratorio
 

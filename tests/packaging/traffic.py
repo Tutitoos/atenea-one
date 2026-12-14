@@ -29,7 +29,7 @@ else:
         connection.connect((address, 9000))
         sequence = 0
         while True:
-            payload = f"atenea-sintetico-{sequence:08d}".encode()
+            payload = f"atenea-one-sintetico-{sequence:08d}".encode()
             connection.sendall(payload)
             received = b""
             while len(received) < len(payload):

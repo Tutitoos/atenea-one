@@ -37,7 +37,7 @@ pub struct Config {
     /// crean redes gestionadas; las de raíz propia siguen funcionando.
     pub root_wrap_key_file: Option<std::path::PathBuf>,
     /// Redes que puede poseer una cuenta (ADR-028 D4), sumadas entre todas las organizaciones de las que es `owner`.
-    /// El nombre conserva el prefijo `personal_` por compatibilidad con `ATENEA_CP_PERSONAL_MAX_NETWORKS`.
+    /// El nombre conserva el prefijo `personal_`, que forma parte de `ATENEA_ONE_CP_PERSONAL_MAX_NETWORKS`.
     pub personal_max_networks: u32,
     /// Dispositivos vivos (no revocados) por red, en cualquier organización. Mismo prefijo por compatibilidad.
     pub personal_max_devices: u32,
@@ -117,10 +117,8 @@ impl Config {
                 f = f.merge(Serialized::default(&field.to_lowercase(), value));
             }
         }
-        // El prefijo nuevo va encima: con las dos definidas gana ATENEA_ONE_CP_* (ADR-042).
         let secrets = ["DATABASE_URL_FILE", "OIDC_CLIENT_SECRET_FILE"];
-        f.merge(Env::prefixed("ATENEA_CP_").ignore(&secrets))
-            .merge(Env::prefixed("ATENEA_ONE_CP_").ignore(&secrets))
+        f.merge(Env::prefixed("ATENEA_ONE_CP_").ignore(&secrets))
             .extract()
             .map_err(Box::new)
     }
@@ -144,7 +142,7 @@ mod tests {
 
     #[test]
     fn secreto_por_fichero_conserva_espacios_y_rechaza_vacio() {
-        let path = std::env::temp_dir().join(format!("atenea-secret-{}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("atenea-one-secret-{}", std::process::id()));
         std::fs::write(&path, " valor \r\n").unwrap();
         assert_eq!(read_secret(&path).unwrap(), " valor ");
         std::fs::write(&path, "\n").unwrap();
@@ -158,15 +156,16 @@ mod tests {
 mod nombres {
     use super::Config;
 
-    // ADR-042: la versión de transición lee ATENEA_ONE_CP_* y, si falta, ATENEA_CP_*.
+    // ADR-042, versión de retirada: solo se lee ATENEA_ONE_CP_*; ATENEA_CP_* se ignora.
     #[test]
     #[allow(clippy::result_large_err)] // el tipo de error del cierre lo fija figment::Jail
-    fn variables_nuevas_y_antiguas() {
+    fn variables_antiguas_se_ignoran() {
         figment::Jail::expect_with(|jail| {
+            let defecto = Config::default();
             jail.set_env("ATENEA_CP_PUBLIC_URL", "https://antigua.example.test");
             assert_eq!(
                 Config::load().map_err(|e| e.to_string())?.public_url,
-                "https://antigua.example.test"
+                defecto.public_url
             );
             jail.set_env("ATENEA_ONE_CP_PUBLIC_URL", "https://nueva.example.test");
             assert_eq!(
@@ -178,7 +177,7 @@ mod nombres {
             jail.set_env("ATENEA_CP_DATABASE_URL_FILE", "antiguo");
             assert_eq!(
                 Config::load().map_err(|e| e.to_string())?.database_url,
-                "antigua"
+                defecto.database_url
             );
             jail.set_env("ATENEA_ONE_CP_DATABASE_URL_FILE", "nuevo");
             assert_eq!(

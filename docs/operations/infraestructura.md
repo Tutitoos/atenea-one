@@ -14,11 +14,10 @@ Los ejemplos públicos usan `panel.example.test`, `relay.example.test`,
 La elección y contratación del proveedor pertenece al responsable: ningún módulo
 entregado contrata servidores ni este procedimiento autoriza despliegues reales.
 
-**Nombres de las variables (ADR-042).** Las variables de entorno se llaman `ATENEA_ONE_*`. En la versión de transición
-los nombres anteriores `ATENEA_*` siguen valiendo: si falta la nueva se usa la antigua y el servicio registra un aviso
-que la nombra; con las dos, gana la nueva. Compose y Ansible pasan a los contenedores los dos nombres, para que un
-retroceso a la imagen anterior siga configurado. La versión de retirada deja de leer los antiguos: antes de instalarla,
-revisar que no quede ningún aviso.
+**Nombres de las variables (ADR-042).** Las variables de entorno se llaman `ATENEA_ONE_*`. Una `ATENEA_*` anterior sin su
+`ATENEA_ONE_*` equivalente se ignora, y el servicio o el script avisa con el nombre nuevo. Compose no resuelve sin las
+obligatorias (`ATENEA_ONE_RUNTIME_DIR`, `ATENEA_ONE_BACKUP_IMAGE`, etc.): un `.env` antiguo falla al arrancar en vez de
+ignorarse en silencio.
 
 Las mediciones de infraestructura publicadas abajo son anteriores al cutover wire-v2/relay-v2. El ejemplo y los fixtures actuales incluyen `relay_id` persistente; su nueva ejecución y la negociación ALPN `/2` quedan sin comprobar durante este cambio.
 
@@ -181,34 +180,23 @@ son secretos; guardar el del proveedor elegido tras resolverlo y revisar hashes.
    conservando la clave, ver [Renovación del certificado de emisor](renovacion-certificado-emisor.md)); renovar la raíz requiere su
    procedimiento de dos anclas o reincorporación, no este script.
 
-## Cambio de nombre desde 0.1.45
+## Llegar desde 0.1.45
 
-La versión de transición de [ADR-042](../architecture/ADR-042-nombre-tecnico-atenea-one.md) renombra lo que el rol instala.
-El primer `site.yml` o `upgrade.yml` de esa versión sobre un nodo de 0.1.45:
+Esta versión no se instala sobre 0.1.45 ni anterior. Si `/opt/atenea` es un directorio real, `site.yml`, `relay.yml` y
+`upgrade.yml` se detienen antes de tocar nada con: `Atenea One no se puede instalar directamente sobre la 0.1.45 o
+anterior: hay estado en /opt/atenea. Instale antes la versión de transición 0.1.46 y después esta.`
 
-| Antes | Después |
-| --- | --- |
-| Variables `atenea_*` del inventario | `atenea_one_*`; si una falta, vale la `atenea_*` anterior |
-| `/opt/atenea` | `/opt/atenea-one` (se mueve; `/opt/atenea` queda como enlace) |
-| Proyecto Compose `atenea` / `atenea-relay` | `atenea-one` / `atenea-one-relay`; el anterior se retira con `down`, sin `-v` |
-| `atenea-stack.service` | `atenea-one-stack.service` |
-| `/etc/sudoers.d/atenea`, `sshd_config.d/00-atenea.conf` | `atenea-one` y `00-atenea-one.conf`, instalados antes de borrar los anteriores |
-| Tabla `inet atenea_host` | `inet atenea_one_host` |
-| Cliente OIDC `atenea-control-plane` | `atenea-one-control-plane` |
-| Cookie `atenea_session` | `atenea_one_session` (la anterior se acepta y se sustituye) |
+Primero se instala 0.1.46 ([ADR-042](../architecture/ADR-042-nombre-tecnico-atenea-one.md)): traslada `/opt/atenea` a
+`/opt/atenea-one` y deja `/opt/atenea` como enlace. Esta versión borra ese enlace al converger y retira lo que la
+transición mantenía:
+
+- Variables `ATENEA_*`: se ignoran con aviso. Compose y Ansible leen solo `ATENEA_ONE_*`.
+- Cookie `atenea_session`: las sesiones abiertas con ella dejan de valer; hay que volver a entrar.
+- Cliente OIDC `atenea-control-plane`: `bootstrap.py` ya no lo genera; se puede retirar del `dex.yaml` del fichero SOPS.
 
 Los volúmenes conservan su nombre (`atenea_pgdata`, `atenea_caddy-data`, `atenea_atenea-state`, los de copias y
 observabilidad), así que la base de datos, los certificados y el estado de dex no cambian; `tests/infra/compose-env.sh`
-lo comprueba. La base de datos, sus roles y la stanza de pgBackRest siguen llamándose `atenea`. Retirar el proyecto
-anterior corta el servicio unos segundos, hasta que el nuevo arranca.
-
-Antes de desplegar, el operador añade el cliente `atenea-one-control-plane` al `dex.yaml` del fichero SOPS, con el mismo
-secreto y la misma redirección, y **conserva** `atenea-control-plane` para poder volver a 0.1.45 (es lo que genera
-`bootstrap.py`). Si existen a la vez `/opt/atenea` y `/opt/atenea-one` como directorios, el rol se detiene sin tocar nada.
-Si `atenea_stack_dir` está fijado en el inventario, se respeta y no hay traslado. Compose 2.26 (Debian 13) evalúa
-`${ATENEA_X:?}` aunque `ATENEA_ONE_X` tenga valor, así que el `.env` que escribe el rol repite cada `ATENEA_ONE_*` con
-su nombre anterior; quien use Compose a mano debe definir también los dos (`.env.example`). `tests/infra` despliega la
-infraestructura de 0.1.45 y la migra con la de este árbol y las variables antiguas antes de seguir con las nuevas.
+lo comprueba. La base de datos, sus roles y la stanza de pgBackRest siguen llamándose `atenea`.
 
 ## Actualización y rollback
 

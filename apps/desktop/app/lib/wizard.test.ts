@@ -6,7 +6,7 @@ import { installCommand, phaseOf, trayHint, type Joined } from './wizard';
 
 const net = (over: Partial<Network> = {}): Network => ({
   network_id: '0199ab12-3456-7def-8abc-0123456789ab', name: 'casa', server: 'control.example.test', url: 'https://control.example.test',
-  interface: 'atenea0', listen_port: 51821, join_status: 'aprobada', state: 'conectada', ...over,
+  interface: 'atenea-one0', listen_port: 51821, join_status: 'aprobada', state: 'conectada', ...over,
 });
 const ok = { os: 'linux', supported: true, can_join: true, installed: true };
 const joined = (over: Partial<Joined> = {}): Joined => ({ networkId: net().network_id, name: 'casa', server: 'control.example.test', hasToken: false, ...over });
@@ -46,7 +46,7 @@ it('la unión recién hecha se busca por el id de la red, no por el nombre', () 
 
 it('las órdenes de instalación son texto fijo por sistema y no hay para los no soportados', () => {
   expect(installCommand('darwin')).toBe('sudo installer -pkg atenea-one-*-macos-*.pkg -target /');
-  expect(installCommand('linux')).toBe('sudo apt install ./atenea-one-cli-*-linux-*.deb ./atenea-desktop-*-linux-*.deb');
+  expect(installCommand('linux')).toBe('sudo apt install ./atenea-one-cli-*-linux-*.deb ./atenea-one-desktop-*-linux-*.deb');
   expect(installCommand('windows')).toBeUndefined();
   expect(installCommand('freebsd')).toBeUndefined();
   expect(installCommand('')).toBeUndefined();

@@ -157,37 +157,44 @@ def diagnostics(work):
                 result.check_returncode()
 
 
-# ADR-042: rutas de esta versión y las de 0.1.45, de las que parte la prueba de actualización.
+# ADR-042: rutas de esta versión y de las antiguas que dejó la versión de transición (N) como enlaces.
 BASE = Path("/Library/Application Support/Atenea One")
 INSTALLED = Path("/Library/Atenea One/bin")
 OLD_BASE = Path("/Library/Application Support/Atenea")
 OLD_INSTALLED = Path("/Library/Atenea/bin")
-OLD_NAMES = (("/Library/Application Support/Atenea One", "/Library/Application Support/Atenea"),
-             ("/Library/Atenea One/bin/", "/Library/Atenea/bin/"), ("/var/run/atenea-one", "/var/run/atenea"))
 
 
-def as_0145(daemons, loaded):
-    """Deja el estado como lo tendría 0.1.45 (rutas, plists y agent.toml con los nombres anteriores) y carga `loaded`
-    con su plist antiguo: su lanzador ya no existe, pero launchd lo tiene cargado, como antes de actualizar."""
-    for label in loaded:
-        run(["/bin/launchctl", "bootout", f"system/{label}"], capture_output=True, timeout=10)
-        until(lambda: run(["/bin/launchctl", "print", f"system/{label}"], capture_output=True).returncode != 0,
-              description=f"bootout {label}")
-    BASE.rename(OLD_BASE)
-    for path in [*OLD_BASE.rglob("agent.toml"), *daemons.glob("one.atenea.network.*.plist")]:
-        text = path.read_text()
-        for new, old in OLD_NAMES:
-            text = text.replace(new, old)
-        path.write_text(text)
-    OLD_INSTALLED.mkdir(parents=True)
-    # El lanzador de 0.1.45 se sustituye por uno que solo espera: lo importante es que launchd lo tenga en marcha.
-    for name, text in (("atenea", "#!/bin/sh\n"), ("atenea-launchd.sh", "#!/bin/sh\nexec /bin/sleep 600\n")):
-        (OLD_INSTALLED / name).write_text(text)
-        (OLD_INSTALLED / name).chmod(0o755)
-    Path("/etc/paths.d/atenea").write_text("/Library/Atenea/bin\n")
-    for label in loaded:
-        if label != "one.atenea.agent":
-            call("/bin/launchctl", "bootstrap", "system", daemons / f"{label}.plist")
+# Solo CI (macOS real): el estado de la transición y el de la 0.1.45 se montan sobre `/`. La lógica de retire-names con
+# --root se prueba sin privilegios en test_retire_names.py.
+def transition_state():
+    """Deja los enlaces que la versión de transición (N) dejó al migrar: la ruta antigua del estado, /Library/Atenea, el
+    alias del binario y el enlace de /var/run (que su lanzador creaba al arrancar). No instala N: el resto ya tiene los nombres nuevos."""
+    OLD_BASE.symlink_to(BASE.name)
+    OLD_INSTALLED.parent.symlink_to(INSTALLED.parent.name)
+    (INSTALLED / "atenea").symlink_to("atenea-one")
+    Path("/var/run/atenea").symlink_to("atenea-one")
+
+
+def legacy_0145_state():
+    """Estado real de 0.1.45 en la ruta antigua: un directorio que no es enlace. El instalador tiene que rechazarlo."""
+    OLD_BASE.mkdir(mode=0o711)
+    (OLD_BASE / "agent.toml").write_text("interface = \"utun\"\n")
+
+
+def tree(root):
+    """Estado de un directorio sin seguir enlaces: tipo, destino, modo y contenido de cada entrada."""
+    found = {}
+    for directory, dirnames, filenames in os.walk(root):
+        for name in dirnames + filenames:
+            path = Path(directory, name)
+            key = path.relative_to(root).as_posix()
+            if path.is_symlink():
+                found[key] = ("enlace", os.readlink(path))
+            elif path.is_dir():
+                found[key] = ("directorio", stat.S_IMODE(path.stat().st_mode))
+            else:
+                found[key] = ("fichero", path.read_text())
+    return found
 
 
 def defaults():
@@ -259,7 +266,7 @@ def multi_networks(work):
     root = base / "test-networks"
     installed = INSTALLED
     daemons = Path("/Library/LaunchDaemons")
-    assert not any(path.exists() or path.is_symlink() for path in (base, installed.parent, OLD_BASE, OLD_INSTALLED.parent)), "Runner no desechable"
+    assert not any(path.exists() or path.is_symlink() for path in (base, installed.parent, OLD_BASE, OLD_INSTALLED.parent, Path("/var/run/atenea"))), "Runner no desechable"
     base.mkdir(mode=0o700)
     root.mkdir(mode=0o700)
     default_root = base / "networks"
@@ -447,15 +454,16 @@ domains = ["{domain}"]
         # Actualización: reinicia servicios activos, pero no conecta una red detenida.
         call(CLI, "network", "--root", a["root"], "down", a["network"])
         until(lambda: not a["resolver"].exists(), description="red A detenida antes de actualización")
-        # La actualización parte de una instalación 0.1.45 sintética: el instalador mueve el estado y relanza lo que corría.
-        as_0145(daemons, [instances[0]["label"], b["label"]])
+        # Actualización desde la versión de transición (N): preinstall retira sus enlaces y postinstall recarga lo que estaba
+        # cargado. Una red detenida sigue detenida.
+        transition_state()
+        call("/bin/sh", REPO / "packaging/macos/preinstall", "", "", "/")
         call("/bin/sh", REPO / "packaging/macos/postinstall", "", "", "/")
         until(lambda: b["resolver"].exists() and instances[0]["resolver"].exists(),
               description="servicios tras actualización")
-        assert OLD_BASE.is_symlink() and os.readlink(OLD_BASE) == "Atenea One", "falta el enlace del estado"
-        assert OLD_INSTALLED.parent.is_symlink() and not Path("/etc/paths.d/atenea").exists()
+        for path in (OLD_BASE, OLD_INSTALLED.parent, INSTALLED / "atenea", Path("/var/run/atenea")):
+            assert not os.path.lexists(path), f"sobrevive un enlace de la transición: {path}"
         assert all("/Library/Atenea One/bin/atenea-launchd.sh" in item["plist"].read_text() for item in (a, b))
-        assert ask(Path("/var/run/atenea") / b["short"] / "status.sock", "status"), "la ruta antigua del socket no resuelve"
         assert run(["/bin/launchctl", "print", f"system/{a['label']}"],
                    capture_output=True).returncode != 0
         disabled = call("/bin/launchctl", "print-disabled", "system")
@@ -463,6 +471,15 @@ domains = ["{domain}"]
         assert re.search(rf'"{re.escape(a["label"])}" => (true|disabled)', disabled), disabled
         call(CLI, "network", "--root", a["root"], "up", a["network"])
         until(lambda: a["resolver"].exists(), description="red A tras actualización")
+        # Salto directo desde 0.1.45: estado real en la ruta antigua. El instalador se detiene sin tocar nada.
+        legacy_0145_state()
+        legacy_tree = tree(OLD_BASE)
+        refused = run(["/bin/sh", REPO / "packaging/macos/preinstall", "", "", "/"], capture_output=True, text=True)
+        assert refused.returncode == 1, refused
+        assert "no se puede instalar directamente sobre la 0.1.45" in refused.stderr, refused.stderr
+        assert tree(OLD_BASE) == legacy_tree, "el instalador rechazado cambió el estado de 0.1.45"
+        assert a["resolver"].exists() and b["resolver"].exists() and instances[0]["resolver"].exists()
+        shutil.rmtree(OLD_BASE)
         # El reinicio puede renumerar utun: recordar la identidad real antes de uninstall.
         for item in instances:
             item["interface"] = next(
@@ -471,7 +488,6 @@ domains = ["{domain}"]
                 call("/sbin/ifconfig", line.split(":")[0]))
         call("/bin/sh", installed / "atenea-uninstall.sh")
         assert not installed.exists(), "Uninstall dejó ejecutables instalados"
-        assert not OLD_INSTALLED.parent.is_symlink(), "Uninstall dejó el enlace /Library/Atenea"
         for item in instances:
             assert not item["plist"].exists()
             assert not item["resolver"].exists()
@@ -485,7 +501,7 @@ domains = ["{domain}"]
         assert foreign.read_bytes() == foreign_data
         assert foreign_resolver.read_text() == "# Ajeno\nnameserver 192.0.2.53\n"
         assert defaults() == before
-        print("macOS: legacy + dos redes, Noise v4/v6, launchd independiente, actualización y uninstall")
+        print("macOS: legacy + dos redes, Noise v4/v6, launchd independiente, retirada de la transición, rechazo de 0.1.45 y uninstall")
     except BaseException:
         diagnostics(work)
         raise
@@ -502,7 +518,7 @@ domains = ["{domain}"]
             item["plist"].unlink(missing_ok=True)
         foreign.unlink(missing_ok=True)
         foreign_resolver.unlink(missing_ok=True)
-        for path in (OLD_BASE, OLD_INSTALLED.parent, Path("/var/run/atenea"), Path("/etc/paths.d/atenea")):
+        for path in (OLD_BASE, OLD_INSTALLED.parent, Path("/var/run/atenea")):
             if path.is_symlink() or path.is_file():
                 path.unlink()
             elif path.exists():

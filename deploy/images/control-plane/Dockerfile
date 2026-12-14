@@ -50,8 +50,8 @@ LABEL org.opencontainers.image.source=https://github.com/Tutitoos/atenea-one
 COPY --from=build /out/atenea-one-control-plane /usr/local/bin/atenea-one-control-plane
 COPY --from=build /out/atenea-one /usr/local/bin/atenea-one
 COPY --from=build /out/healthcheck /usr/local/bin/healthcheck
-COPY --from=web /app/apps/web/build/client /usr/share/atenea/web
-ENV ATENEA_CP_WEB_DIR=/usr/share/atenea/web ATENEA_CP_LISTEN=0.0.0.0:8080
+COPY --from=web /app/apps/web/build/client /usr/share/atenea-one/web
+ENV ATENEA_ONE_CP_WEB_DIR=/usr/share/atenea-one/web ATENEA_ONE_CP_LISTEN=0.0.0.0:8080
 USER 65532:65532
 EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/atenea-one-control-plane"]

@@ -120,7 +120,8 @@ impl PrivateFiles {
 
     /// La configuración usa un temporal exclusivo aleatorio y lo retira si falla.
     pub(crate) fn replace(path: &Path, body: &[u8]) -> Result<(), &'static str> {
-        Self::replace_at(path, ".atenea-sync-", body).map_err(|_| "no se pudo guardar config_file")
+        Self::replace_at(path, ".atenea-one-sync-", body)
+            .map_err(|_| "no se pudo guardar config_file")
     }
 }
 
@@ -192,7 +193,7 @@ mod tests {
     #[test]
     fn private_creation_never_overwrites_and_replacements_are_private() {
         let suffix = atenea_one_crypto::hex::encode(&atenea_one_identity::generate_seed()[..16]);
-        let dir = std::env::temp_dir().join(format!("atenea-private-{suffix}"));
+        let dir = std::env::temp_dir().join(format!("atenea-one-private-{suffix}"));
         std::fs::create_dir(&dir).unwrap();
         let path = dir.join("secret");
         PrivateFiles::create_new(&path).unwrap();
@@ -232,7 +233,7 @@ mod tests {
 
     fn scratch() -> std::path::PathBuf {
         let suffix = atenea_one_crypto::hex::encode(&atenea_one_identity::generate_seed()[..16]);
-        let dir = std::env::temp_dir().join(format!("atenea-private-{suffix}"));
+        let dir = std::env::temp_dir().join(format!("atenea-one-private-{suffix}"));
         std::fs::create_dir(&dir).unwrap();
         dir
     }
@@ -284,7 +285,7 @@ mod windows_tests {
     #[test]
     fn private_wrappers_replace_or_reject_unelevated_access() {
         let suffix = atenea_one_crypto::hex::encode(&atenea_one_identity::generate_seed()[..16]);
-        let dir = std::env::temp_dir().join(format!("atenea-private-{suffix}"));
+        let dir = std::env::temp_dir().join(format!("atenea-one-private-{suffix}"));
         std::fs::create_dir(&dir).unwrap();
         let path = dir.join("secret");
         match PrivateFiles::create_new(&path) {

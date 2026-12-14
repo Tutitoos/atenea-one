@@ -3,7 +3,7 @@
 #Requires -RunAsAdministrator
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-$name = 'atenea' + [guid]::NewGuid().ToString('N').Substring(0, 10)
+$name = 'atenea-one' + [guid]::NewGuid().ToString('N').Substring(0, 9)
 $password = ConvertTo-SecureString ([guid]::NewGuid().ToString('N') + '!aA8') -AsPlainText -Force
 $work = Join-Path $env:PUBLIC $name
 $created = $false

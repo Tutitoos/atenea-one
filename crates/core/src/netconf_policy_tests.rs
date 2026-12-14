@@ -265,17 +265,17 @@ default            192.0.2.1          UGScg                 en0\n\
 10.77.0.2          10.77.0.2          UH                 utun12\n\
 127                127.0.0.1          UCS                   lo0\n\
 192.0.2/24         link#4             UCS                   en0\n";
-    // `ip -j route show table all` real: túnel propio atenea0 (rutas, local, broadcast, fe80, multicast).
+    // `ip -j route show table all` real: túnel propio atenea-one0 (rutas, local, broadcast, fe80, multicast).
     const LINUX_OWN: &str = r#"[
 {"type":"unicast","dst":"default","gateway":"192.0.2.1","dev":"eth0","protocol":"dhcp","flags":[]},
-{"dst":"10.77.0.0/24","dev":"atenea0","protocol":"kernel","scope":"link","prefsrc":"10.77.0.2","flags":[]},
+{"dst":"10.77.0.0/24","dev":"atenea-one0","protocol":"kernel","scope":"link","prefsrc":"10.77.0.2","flags":[]},
 {"dst":"192.0.2.0/24","dev":"eth0","protocol":"kernel","scope":"link","prefsrc":"192.0.2.5","flags":[]},
-{"type":"local","dst":"10.77.0.2","dev":"atenea0","table":"local","protocol":"kernel","scope":"host","prefsrc":"10.77.0.2","flags":[]},
-{"type":"broadcast","dst":"10.77.0.255","dev":"atenea0","table":"local","protocol":"kernel","scope":"link","prefsrc":"10.77.0.2","flags":[]},
-{"type":"local","dst":"fd77::2","dev":"atenea0","table":"local","protocol":"kernel","metric":0,"flags":[],"pref":"medium"},
-{"dst":"fd77::/64","dev":"atenea0","protocol":"kernel","metric":256,"flags":[],"pref":"medium"},
-{"dst":"fe80::/64","dev":"atenea0","protocol":"kernel","metric":256,"flags":[],"pref":"medium"},
-{"type":"multicast","dst":"ff00::/8","dev":"atenea0","table":"local","protocol":"kernel","metric":256,"flags":[],"pref":"medium"}
+{"type":"local","dst":"10.77.0.2","dev":"atenea-one0","table":"local","protocol":"kernel","scope":"host","prefsrc":"10.77.0.2","flags":[]},
+{"type":"broadcast","dst":"10.77.0.255","dev":"atenea-one0","table":"local","protocol":"kernel","scope":"link","prefsrc":"10.77.0.2","flags":[]},
+{"type":"local","dst":"fd77::2","dev":"atenea-one0","table":"local","protocol":"kernel","metric":0,"flags":[],"pref":"medium"},
+{"dst":"fd77::/64","dev":"atenea-one0","protocol":"kernel","metric":256,"flags":[],"pref":"medium"},
+{"dst":"fe80::/64","dev":"atenea-one0","protocol":"kernel","metric":256,"flags":[],"pref":"medium"},
+{"type":"multicast","dst":"ff00::/8","dev":"atenea-one0","table":"local","protocol":"kernel","metric":256,"flags":[],"pref":"medium"}
 ]"#;
     fn mac_cfg() -> DeviceConfig {
         let mut cfg = config();
@@ -318,7 +318,8 @@ default            192.0.2.1          UGScg                 en0\n\
     }
     #[test]
     fn own_tunnel_is_never_a_conflict_with_real_linux_ip_output() {
-        let routes = crate::platform::linux::parse_routes(LINUX_OWN.as_bytes(), "atenea0").unwrap();
+        let routes =
+            crate::platform::linux::parse_routes(LINUX_OWN.as_bytes(), "atenea-one0").unwrap();
         assert_eq!(overlap(routes, &mac_cfg()), None);
         // Sin saltar la interfaz propia, las rutas de host de nuestra dirección siguen sin contar.
         let all = crate::platform::linux::parse_routes(LINUX_OWN.as_bytes(), "otra").unwrap();
@@ -331,7 +332,7 @@ default            192.0.2.1          UGScg                 en0\n\
         assert_eq!(overlap(only_hosts, &cfg), None);
     }
     #[test]
-    fn another_atenea_with_same_cidr_is_a_conflict() {
+    fn another_atenea_one_with_same_cidr_is_a_conflict() {
         let mac = mac_routes("10.77.0.0/24 link#40 UCS utun13\n", "");
         assert!(overlap(mac, &mac_cfg()).unwrap().contains("10.77.0.0/24"));
         let mac6 = mac_routes(
@@ -339,9 +340,9 @@ default            192.0.2.1          UGScg                 en0\n\
             "fd77::/64 fe80::1%utun13 Uc utun13\nfd77::2 link#40 UHL lo0\n",
         );
         assert!(overlap(mac6, &mac_cfg()).unwrap().contains("fd77::/64"));
-        // Linux: otra instancia atenea1 con el mismo CIDR; su /24 y /64 siguen detectándose.
-        let other = LINUX_OWN.replace("atenea0", "atenea1");
-        let routes = crate::platform::linux::parse_routes(other.as_bytes(), "atenea0").unwrap();
+        // Linux: otra instancia atenea-one1 con el mismo CIDR; su /24 y /64 siguen detectándose.
+        let other = LINUX_OWN.replace("atenea-one0", "atenea-one1");
+        let routes = crate::platform::linux::parse_routes(other.as_bytes(), "atenea-one0").unwrap();
         assert!(overlap(routes, &mac_cfg()).is_some());
     }
     #[test]

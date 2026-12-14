@@ -10,9 +10,9 @@ trap 'if [[ -n "$container" ]]; then docker rm -f "$container" >/dev/null 2>&1 |
 for n; do
   for mode in open blocked; do
     docker ps -a
-    container="atenea-multi-$$-$n-$mode"
+    container="atenea-one-multi-$$-$n-$mode"
     docker run --pull=never --rm --name "$container" --network none --privileged \
-      -e ATENEA_RELAY_MAX_PER_IP="${ATENEA_RELAY_MAX_PER_IP:-32}" \
+      -e ATENEA_ONE_RELAY_MAX_PER_IP="${ATENEA_ONE_RELAY_MAX_PER_IP:-32}" \
       -v "$PWD:/src:ro" -v atenea-one-lab-target:/cache:ro -w /src \
       atenea-one-lab python3 tests/network-lab/multi-peer.py "$n" "$mode"
   done

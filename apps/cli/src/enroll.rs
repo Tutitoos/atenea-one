@@ -147,7 +147,7 @@ mod tests {
             join: input,
             dir: "/tmp/device".into(),
             out: "unused".into(),
-            interface: "atenea0".into(),
+            interface: "atenea-one0".into(),
             listen: "0.0.0.0:51820".parse().unwrap(),
             handshake_cookie_threshold_per_second: std::num::NonZeroU32::new(7).unwrap(),
             state_dir: None,
@@ -252,7 +252,8 @@ mod agent_config_coordinator_tests {
 
     /// Dispositivo y `join.json` sintéticos en un directorio temporal nuevo.
     fn setup(tag: &str, url: &str) -> (PathBuf, String) {
-        let root = std::env::temp_dir().join(format!("atenea-cfg-{tag}-{}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("atenea-one-cfg-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         atenea_one_enroll::device_create(&root.join("device")).unwrap();
         let join = format!(
@@ -267,7 +268,7 @@ mod agent_config_coordinator_tests {
             join,
             dir: root.join("device"),
             out: root.join("agent.toml"),
-            interface: "atenea0".into(),
+            interface: "atenea-one0".into(),
             listen: "0.0.0.0:51820".parse().unwrap(),
             handshake_cookie_threshold_per_second: std::num::NonZeroU32::new(100).unwrap(),
             state_dir: None,

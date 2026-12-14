@@ -35,7 +35,7 @@ La clave pública, el commit del tag y la versión deben obtenerse por un canal 
 sudo apt install ./atenea-one-cli-*-linux-*.deb
 ```
 
-El paquete instala el agente y la CLI como servicio systemd endurecido. Crea solo el grupo `atenea`; no genera claves ni configuración.
+El paquete instala el agente y la CLI como servicio systemd endurecido. Crea solo el grupo `atenea-one`; no genera claves ni configuración.
 
 ## macOS
 
@@ -63,17 +63,17 @@ Instala por equipo el cliente, el agente y la aplicación en `%ProgramFiles%\Ate
 2. En el dispositivo, genera las claves y enrola (usa un dominio propio en lugar del de ejemplo):
 
    ```sh
-   sudo atenea-one device-init --dir /var/lib/atenea/device
-   sudo atenea-one enroll --url https://control.example.test --token "$TOKEN" --dir /var/lib/atenea/device
+   sudo atenea-one device-init --dir /var/lib/atenea-one/device
+   sudo atenea-one enroll --url https://control.example.test --token "$TOKEN" --dir /var/lib/atenea-one/device
    ```
 
 3. El administrador compara la huella del dispositivo por otro canal y lo aprueba en el panel.
 4. Genera la configuración del agente y arranca el servicio:
 
    ```sh
-   sudo atenea-one agent-config --join /root/join.json --dir /var/lib/atenea/device --out /etc/atenea/agent.toml
-   sudo systemctl enable --now atenea-agent.service
-   sudo atenea-one status --socket /run/atenea/control.sock
+   sudo atenea-one agent-config --join /root/join.json --dir /var/lib/atenea-one/device --out /etc/atenea-one/agent.toml
+   sudo systemctl enable --now atenea-one-agent.service
+   sudo atenea-one status --socket /run/atenea-one/control.sock
    ```
 
 El token se recibe por argumento y puede verse en la lista de procesos: hazlo desde una máquina de administración de confianza. Borra el `join` temporal cuando ya no haga falta.
@@ -82,4 +82,4 @@ Un servicio `active` no implica tráfico autorizado: sin configuración firmada 
 
 ## Desinstalar
 
-`apt remove` y `apt purge` **no borran** claves, configuración, estado ni el grupo `atenea`, para evitar una pérdida irreversible. Antes de eliminarlos, revoca el dispositivo en el panel y confirma que tienes copia de lo que necesites.
+`apt remove` y `apt purge` **no borran** claves, configuración, estado ni el grupo `atenea-one`, para evitar una pérdida irreversible. Antes de eliminarlos, revoca el dispositivo en el panel y confirma que tienes copia de lo que necesites.

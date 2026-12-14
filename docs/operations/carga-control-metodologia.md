@@ -4,7 +4,7 @@ Este documento describe un **arnés ejecutable**, no resultados medidos. No se h
 
 ## Alcance y componentes
 
-- `tests/load/stack.sh control` reutiliza el stack de producción, el override de `tests/stack`, bootstrap/migraciones y el runner local. Los contenedores tienen prefijo `atenea-load-`, las redes son internas y no se publican puertos del host. Se comprueban imágenes locales; no se permite descargar imágenes ni dependencias durante la carga.
+- `tests/load/stack.sh control` reutiliza el stack de producción, el override de `tests/stack`, bootstrap/migraciones y el runner local. Los contenedores tienen prefijo `atenea-one-load-`, las redes son internas y no se publican puertos del host. Se comprueban imágenes locales; no se permite descargar imágenes ni dependencias durante la carga.
 - `tests/load/control.sh` es el entrypoint **dentro** del runner. No llama Docker. Ejecuta perfiles secuencialmente y conserva JSONL y stderr separados incluso si una fase falla. Un error de una fase hace que el resultado global sea no cero, pero no evita intentar las siguientes fases alcanzables.
 - `tests/load/control.py` usa Python estándar, HTTP real, PostgreSQL real mediante `psql`, long-polls reales y WebSocket RFC 6455 real. No simula respuestas de los servicios.
 - `atenea-one-load-sign`, binario de `atenea-one-testpeer`, reutiliza `atenea-one-identity` para bundles, certificados, configuración y cabeceras AtDevice. La generación verifica sus propios bundles/configuraciones con la biblioteca del producto. Las firmas de carga se sirven por procesos persistentes, uno por worker Python, no mediante un proceso OpenSSL por petición.
@@ -12,7 +12,7 @@ Este documento describe un **arnés ejecutable**, no resultados medidos. No se h
 ## Prerrequisitos reales
 
 1. Imágenes locales del stack enumeradas por `tests/load/stack.sh`, incluidas PostgreSQL 17, control-plane, coordinator y runner. Las imágenes del producto deben corresponder al código que se quiere medir.
-2. Volumen local `atenea-one-lab-target` con los ejecutables Linux release actualizados del producto y helper `tests/load/results/bin/atenea-load-sign`, montado en `/load-bin` y disponible por `PATH` en el runner. También puede señalarse otra ruta con `ATENEA_ONE_LOAD_SIGNER`. Compilarlo es un paso **previo y autorizado por el operador**, no parte del ensayo; no se escribe en el caché protegido durante la carga:
+2. Volumen local `atenea-one-lab-target` con los ejecutables Linux release actualizados del producto y helper `tests/load/results/bin/atenea-one-load-sign`, montado en `/load-bin` y disponible por `PATH` en el runner. También puede señalarse otra ruta con `ATENEA_ONE_LOAD_SIGNER`. Compilarlo es un paso **previo y autorizado por el operador**, no parte del ensayo; no se escribe en el caché protegido durante la carga:
 
    ```sh
    # En el entorno Linux de compilación ya preparado, sin descargas:
@@ -32,7 +32,7 @@ Desde el host, una sola carga a la vez; no solapar con pruebas de túnel, abuso,
 bash tests/load/stack.sh control
 ```
 
-La salida queda en `tests/load/out/atenea-load-<pid>/control/`. `stack.sh` conserva además su inventario/estadísticas según su propio contrato y elimina únicamente los recursos de ese proyecto. No se deben usar `prune` ni nombres ajenos para limpiar.
+La salida queda en `tests/load/out/atenea-one-load-<pid>/control/`. `stack.sh` conserva además su inventario/estadísticas según su propio contrato y elimina únicamente los recursos de ese proyecto. No se deben usar `prune` ni nombres ajenos para limpiar.
 
 El entrypoint completa primero **toda la matriz coordinator**: 1000, 5000 y 10000 dispositivos, cada población con **dos repeticiones** independientes de actividad y cuotas. Genera una fixture nueva por población y la reutiliza entre las dos repeticiones; espera 65 s tras cada una para liberar presencias y cubos antes de repetir o cambiar de escala.
 

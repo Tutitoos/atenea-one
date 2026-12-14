@@ -93,13 +93,15 @@ fn guid_from_uuid(uuid: [u8; 16]) -> windows_sys::core::GUID {
     }
 }
 fn dll_path() -> io::Result<PathBuf> {
-    // ADR-042: ATENEA_ONE_WINTUN_DLL y, si falta, la antigua con aviso.
-    // shortcut: la lectura de ATENEA_WINTUN_DLL se borra en la versión de retirada (renombrar-a-atenea-one, fase 11).
-    let new = std::env::var_os("ATENEA_ONE_WINTUN_DLL");
-    if new.is_none() && std::env::var_os("ATENEA_WINTUN_DLL").is_some() {
-        tracing::warn!("ATENEA_WINTUN_DLL está obsoleta y se retirará: usa ATENEA_ONE_WINTUN_DLL");
+    // ADR-042: solo ATENEA_ONE_WINTUN_DLL; la antigua se ignora con aviso.
+    if std::env::var_os("ATENEA_WINTUN_DLL").is_some()
+        && std::env::var_os("ATENEA_ONE_WINTUN_DLL").is_none()
+    {
+        tracing::warn!(
+            "ATENEA_WINTUN_DLL se ignora desde la versión de retirada: usa ATENEA_ONE_WINTUN_DLL"
+        );
     }
-    if let Some(path) = new.or_else(|| std::env::var_os("ATENEA_WINTUN_DLL")) {
+    if let Some(path) = std::env::var_os("ATENEA_ONE_WINTUN_DLL") {
         let path = PathBuf::from(path);
         if !path.is_absolute() {
             return Err(io::Error::new(
@@ -226,7 +228,7 @@ impl Tun {
         let ready = Arc::new(tokio::sync::Notify::new());
         let (session, notify) = (inner.clone(), ready.clone());
         let worker = std::thread::Builder::new()
-            .name("atenea-wintun-read".into())
+            .name("atenea-one-wintun-read".into())
             .spawn(move || {
                 while requests.recv().is_ok() {
                     // SAFETY: Arc mantiene la sesión y ambos eventos vivos hasta terminar el hilo.

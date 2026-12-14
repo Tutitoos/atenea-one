@@ -79,16 +79,16 @@ if [[ "$MODE" == control ]]; then
   [[ -x tests/load/results/bin/atenea-one-load-sign ]] || { echo 'Falta tests/load/results/bin/atenea-one-load-sign compilado offline' >&2; exit 2; }
   RUNNER_OPTIONS+=(-e ATENEA_ONE_LOAD_SIGNER=/load-bin/atenea-one-load-sign)
 fi
-export PROJECT=atenea-load-$$
+export PROJECT=atenea-one-load-$$
 export PANEL_HOST=panel.stack.test RELAY_HOST=relay.stack.test TOOLS_IMAGE=atenea-one/tools:local
-export ATENEA_RUNTIME_DIR="$ROOT/deploy/compose/prod/.runtime-$PROJECT"
+export ATENEA_ONE_RUNTIME_DIR="$ROOT/deploy/compose/prod/.runtime-$PROJECT"
 export COMPOSE_PROJECT_NAME="$PROJECT"
 # migrate.sh usa los mismos ficheros: los volúmenes con nombre de proyecto de tests/stack/compose.yaml.
 export COMPOSE_FILE=deploy/compose/prod/compose.yaml:tests/stack/compose.yaml:tests/load/stack.compose.yaml
-ENV_FILE="$ATENEA_RUNTIME_DIR/stack.env"
+ENV_FILE="$ATENEA_ONE_RUNTIME_DIR/stack.env"
 COMPOSE=(docker compose -p "$PROJECT" --env-file "$ENV_FILE" -f deploy/compose/prod/compose.yaml -f tests/stack/compose.yaml -f tests/load/stack.compose.yaml)
 RESULTS="$ROOT/tests/load/out/$PROJECT"
-[[ ! -e "$ATENEA_RUNTIME_DIR" && ! -e "$RESULTS" ]] || { echo 'Ya existe el runtime o la salida propia; no se sobrescribe' >&2; exit 2; }
+[[ ! -e "$ATENEA_ONE_RUNTIME_DIR" && ! -e "$RESULTS" ]] || { echo 'Ya existe el runtime o la salida propia; no se sobrescribe' >&2; exit 2; }
 mkdir -p "$ROOT/tests/load/out"
 mkdir -m 700 "$RESULTS"
 LOAD_PID=
@@ -126,12 +126,12 @@ for p in Path("/tmp/lab").glob("*.log"):
   timeout 30 docker rm -f "$PROJECT-run" "$PROJECT-sampler" >/dev/null 2>&1
   if [[ -n "$LOAD_PID" ]]; then wait "$LOAD_PID" 2>/dev/null; fi
   # Etiqueta exacta propia; jamás prune, recursos globales ni el cache compartido.
-  for id in $(docker ps -aq --filter "label=atenea.load.project=$PROJECT"); do docker rm -f "$id" >/dev/null 2>&1 || rc=1; done
+  for id in $(docker ps -aq --filter "label=atenea-one.load.project=$PROJECT"); do docker rm -f "$id" >/dev/null 2>&1 || rc=1; done
   if [[ -f "$ENV_FILE" ]]; then "${COMPOSE[@]}" down -v --remove-orphans >"$RESULTS/cleanup.log" 2>&1 || { cat "$RESULTS/cleanup.log" >&2; rc=1; }; fi
-  if [[ -d "$ATENEA_RUNTIME_DIR" ]]; then
+  if [[ -d "$ATENEA_ONE_RUNTIME_DIR" ]]; then
     docker run --pull=never --rm --network none --name "$PROJECT-cleanup" --user 0 \
-      -v "$ATENEA_RUNTIME_DIR:/runtime" atenea-one-panel-lab bash -c 'rm -rf /runtime/*' >/dev/null 2>&1 || rc=1
-    rmdir "$ATENEA_RUNTIME_DIR" 2>/dev/null || { echo "No se pudo eliminar $ATENEA_RUNTIME_DIR (contiene secretos)" >&2; rc=1; }
+      -v "$ATENEA_ONE_RUNTIME_DIR:/runtime" atenea-one-panel-lab bash -c 'rm -rf /runtime/*' >/dev/null 2>&1 || rc=1
+    rmdir "$ATENEA_ONE_RUNTIME_DIR" 2>/dev/null || { echo "No se pudo eliminar $ATENEA_ONE_RUNTIME_DIR (contiene secretos)" >&2; rc=1; }
   fi
   docker ps -a
   docker network ls
@@ -151,7 +151,7 @@ trap 'exit 143' TERM
 # Inventario anterior a cualquier creación de contenedores o redes.
 docker ps -a
 docker network ls
-for image in atenea-one-panel-lab atenea-one/tools:local atenea/stack-runner:local atenea-one/control-plane:local atenea-one/coordinator:local atenea-one/relay:local \
+for image in atenea-one-panel-lab atenea-one/tools:local atenea-one/stack-runner:local atenea-one/control-plane:local atenea-one/coordinator:local atenea-one/relay:local \
   'postgres:17@sha256:b8faeff7712663c2773a190181e1246e37e364b887611c04658c28b44e2408fe' \
   'haproxy:3.2-alpine@sha256:5893840576071e6217cd52ebdcc14f454c6f7a631056fa6f4e0f40d3cac4215b' \
   'caddy:2.10-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d' \
@@ -166,7 +166,7 @@ offline() (
     local operation=$1 argument
     shift
     case "$operation" in
-      run) command docker ps -a >&2; command docker run --pull=never --network none --label "atenea.load.project=$PROJECT" --name "$PROJECT-aux-$BASHPID-$RANDOM" "$@" ;;
+      run) command docker ps -a >&2; command docker run --pull=never --network none --label "atenea-one.load.project=$PROJECT" --name "$PROJECT-aux-$BASHPID-$RANDOM" "$@" ;;
       compose)
         local args=()
         for argument in "$@"; do
@@ -186,8 +186,8 @@ offline() (
   bash "$@"
 )
 offline deploy/compose/prod/bootstrap.sh
-docker run --pull=never --rm --network none --name "$PROJECT-prepare" --label "atenea.load.project=$PROJECT" --user 0 \
-  -v "$ATENEA_RUNTIME_DIR:/runtime" atenea-one-panel-lab python3 -c 'from pathlib import Path; p=Path("/runtime/secrets/dex.yaml");p.chmod(0o600);p.write_text(p.read_text().replace("issuer: https://panel.stack.test/dex", "issuer: http://dex:5556/dex"));p.chmod(0o400)'
+docker run --pull=never --rm --network none --name "$PROJECT-prepare" --label "atenea-one.load.project=$PROJECT" --user 0 \
+  -v "$ATENEA_ONE_RUNTIME_DIR:/runtime" atenea-one-panel-lab python3 -c 'from pathlib import Path; p=Path("/runtime/secrets/dex.yaml");p.chmod(0o600);p.write_text(p.read_text().replace("issuer: https://panel.stack.test/dex", "issuer: http://dex:5556/dex"));p.chmod(0o400)'
 "${COMPOSE[@]}" config --quiet
 echo 'PASS docker compose config'
 START=$SECONDS
@@ -204,7 +204,7 @@ COORD_IP=$(getip coordinator)
 export EDGE_IP CP_IP COORD_IP ATENEA_ONE_SOAK_HOURS
 export CP_URL="http://$CP_IP:8080" COORD_URL="http://$COORD_IP:8081"
 docker run --pull=never -d --rm --name "$PROJECT-run" --privileged --network "$EDGE_NETWORK" \
-  --label "atenea.load.project=$PROJECT" "${RUNNER_OPTIONS[@]}" \
+  --label "atenea-one.load.project=$PROJECT" "${RUNNER_OPTIONS[@]}" \
   --add-host "panel.stack.test:$EDGE_IP" --add-host "relay.stack.test:$EDGE_IP" \
   -e EDGE_IP -e CP_IP -e COORD_IP -e CP_URL -e COORD_URL -e LAB_ROOT=/src \
   -e LOAD_CONTROL_COUNTS -e LOAD_CONTROL_SECONDS -e LOAD_CONTROL_PER_NETWORK \
@@ -212,15 +212,15 @@ docker run --pull=never -d --rm --name "$PROJECT-run" --privileged --network "$E
   -e LOAD_CONTROL_EVENTS -e LOAD_CONTROL_WS -e LOAD_CONTROL_RATE -e LOAD_CONTROL_POLL_CAPACITY -e LOAD_CONTROL_ORIGIN \
   -e ATENEA_ONE_SOAK_HOURS -e ATENEA_ONE_STACK_LOAD="$MODE" \
   -e ATENEA_ONE_LOAD_ROOT_KEY=/runtime/offline/root.key -e ATENEA_ONE_LOAD_ISSUER_KEY=/runtime/secrets/issuer.key \
-  -v "$ROOT:/src:ro" -v "$ATENEA_RUNTIME_DIR:/runtime:ro" -v atenea-one-lab-target:/cache:ro \
-  -v "$RESULTS:/results" -v "$RESULTS:/out" atenea/stack-runner:local sleep infinity >/dev/null
+  -v "$ROOT:/src:ro" -v "$ATENEA_ONE_RUNTIME_DIR:/runtime:ro" -v atenea-one-lab-target:/cache:ro \
+  -v "$RESULTS:/results" -v "$RESULTS:/out" atenea-one/stack-runner:local sleep infinity >/dev/null
 # PostgreSQL solo existe en backend; no se publica ni se cambia su autenticación.
 docker network connect "${PROJECT}_backend" "$PROJECT-run"
 # El runner no descarga nada (imágenes locales, --pull never, compilación offline); el filtrado de salida con
 # nftables cortaba las redes simuladas del laboratorio (10.x, 192.168.x, 2001:db8::), así que no se aplica.
 RUNNER_IP=$(docker inspect "$PROJECT-run" --format "{{(index .NetworkSettings.Networks \"$EDGE_NETWORK\").IPAddress}}")
 for service in coordinator netns; do
-  docker run --pull=never --rm --privileged --name "$PROJECT-route-$service" --label "atenea.load.project=$PROJECT" \
+  docker run --pull=never --rm --privileged --name "$PROJECT-route-$service" --label "atenea-one.load.project=$PROJECT" \
     --network "container:$("${COMPOSE[@]}" ps -q "$service")" atenea-one-panel-lab ip route add 198.51.100.0/24 via "$RUNNER_IP"
 done
 # El secreto queda dentro del runner; nunca se imprime ni pasa por argv del host.
@@ -239,7 +239,7 @@ SERVICE_IDS=()
 while IFS= read -r id; do [[ -z "$id" ]] || SERVICE_IDS+=("$id"); done < <("${COMPOSE[@]}" ps -q)
 [[ ${#SERVICE_IDS[@]} -gt 0 ]] || { echo 'No hay servicios que muestrear' >&2; exit 1; }
 docker run --pull=never -d --rm --network none --pid host --user 0 \
-  --name "$PROJECT-sampler" --label "atenea.load.project=$PROJECT" atenea-one-panel-lab sleep infinity >/dev/null
+  --name "$PROJECT-sampler" --label "atenea-one.load.project=$PROJECT" atenea-one-panel-lab sleep infinity >/dev/null
 PROCESS_TARGETS=()
 for service in control-plane coordinator relay postgres; do
   id=$("${COMPOSE[@]}" ps -q "$service")

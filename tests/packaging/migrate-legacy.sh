@@ -41,14 +41,14 @@ assert_mode "$run_m/control.sock" '600 root atenea-one'
 assert_mode "$run_m/status.sock" '660 root atenea-one'
 [ ! -S /run/atenea-one/control.sock ] || fail 'queda el socket de control heredado'
 [ ! -S /run/atenea-one/status.sock ] || fail 'queda el socket de estado heredado'
-ip link show atenea0 >/dev/null || fail 'la red migrada perdió su interfaz'
+ip link show atenea-one0 >/dev/null || fail 'la red migrada perdió su interfaz'
 [ "$(atenea-one network legacy --json)" = '{"present":false}' ] || fail 'legacy --json sigue detectando heredada'
 python3 - "$net_m" <<'PY'
 import json, subprocess, sys
 nets = json.loads(subprocess.check_output(['atenea-one', 'network', 'list', '--json']))
 net = next(n for n in nets if n['network_id'] == sys.argv[1])
 assert net['state'] == 'conectada' and net['backend'] == 'systemd' and net['name'] == 'sintetica', net
-assert net['interface'] == 'atenea0' and net['listen_port'] == 51820 and net['join_status'] == 'aprobada', net
+assert net['interface'] == 'atenea-one0' and net['listen_port'] == 51820 and net['join_status'] == 'aprobada', net
 PY
 # Idempotente: repetir no cambia nada y avisa con claridad.
 if atenea-one network migrate-legacy --yes 2> /tmp/migrate-again.err; then fail 'segunda migración aceptada'; fi
@@ -62,7 +62,7 @@ sleep 1
 if systemctl is-active --quiet atenea-one-agent; then fail 'la heredada volvió tras daemon-reexec'; fi
 wait_traffic 10.77.0.2
 # Una actualización del paquete no resucita la heredada y conserva la red migrada (postinst/prerm).
-dpkg -i /tmp/atenea.deb
+dpkg -i /tmp/atenea-one.deb
 if systemctl is-active --quiet atenea-one-agent; then fail 'la actualización arrancó la heredada'; fi
 wait_traffic 10.77.0.2
 systemctl is-active --quiet "$unit_m" || fail 'la actualización paró la red migrada'

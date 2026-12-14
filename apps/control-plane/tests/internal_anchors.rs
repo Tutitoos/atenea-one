@@ -108,7 +108,7 @@ fn secret_file(dir: &std::path::Path, text: &str, mode: u32) -> std::path::PathB
 
 #[test]
 fn la_configuracion_interna_es_todo_o_nada_y_exige_un_secreto_decente() {
-    let dir = std::env::temp_dir().join(format!("atenea-cp-internal-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("atenea-one-cp-internal-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let load = |listen: Option<&str>, file: Option<std::path::PathBuf>| {
         internal::Access::load(&Config {

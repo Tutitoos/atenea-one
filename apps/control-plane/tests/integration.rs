@@ -673,7 +673,7 @@ async fn auditoria_escrituras_y_rol_sin_update_delete() {
         .await;
     assert_eq!(page.status, StatusCode::OK);
     assert_eq!(page.json.as_array().unwrap().len(), 2);
-    let role = format!("atenea_test_role_{}", Uuid::new_v4().simple());
+    let role = format!("atenea_one_test_role_{}", Uuid::new_v4().simple());
     t.pool
         .execute(format!("CREATE ROLE {role} NOLOGIN").as_str())
         .await

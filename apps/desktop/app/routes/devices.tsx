@@ -6,7 +6,6 @@ import { ContextMenu, type MenuItem } from '../context-menu';
 import { bytes, levelTone, networkSummary, pathLabel, peerName, selfName, type Tone } from '../lib/format';
 import { useAgent } from '../lib/live';
 import { useNames } from '../lib/names';
-import { storageKey } from '../lib/storage-key';
 import { Sparkline } from '../sparkline';
 import { useCopy } from '../toast';
 import { button, Dot, Empty, Loading, NoNetworks, Skeleton } from '../ui';
@@ -16,7 +15,7 @@ type Point = { at: number; down: number; up: number };
 type Entry = { id: string; name: string; addr: string; address: string; tone: Tone; haystack: string; path?: string; points?: Point[]; services?: number };
 type OpenMenu = (id: string, x: number, y: number, opener: HTMLElement) => void;
 
-const FILTER_KEY = storageKey('atenea-one.devices.filter', 'atenea.devices.filter');
+const FILTER_KEY = 'atenea-one.devices.filter';
 const FILTERS = [
   { id: 'all', label: 'Todos' },
   { id: 'connected', label: 'Conectados' },

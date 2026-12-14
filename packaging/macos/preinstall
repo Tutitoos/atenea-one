@@ -1,0 +1,8 @@
+#!/bin/sh
+# Copyright 2026 Tutitoos
+# SPDX-License-Identifier: Apache-2.0
+# ADR-042, retirada: corre antes de copiar el paquete. Si `retire-names` se niega (estado de 0.1.45), el instalador se detiene
+# sin tocar nada. Como `postinstall`, solo actúa sobre el sistema arrancado.
+set -eu
+[ "${3:-/}" = / ] || exit 0
+exec /bin/sh "$(dirname "$0")/retire-names"

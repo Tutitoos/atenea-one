@@ -629,7 +629,8 @@ mod command_tests {
     use super::*;
     #[test]
     fn injected_binary_receives_native_scoped_commands() {
-        let dir = std::env::temp_dir().join(format!("atenea-windows-host-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("atenea-one-windows-host-{}", std::process::id()));
         std::fs::create_dir(&dir).unwrap();
         let bin = dir.join("powershell");
         let log = dir.join("args");
@@ -684,7 +685,7 @@ mod command_tests {
     #[test]
     fn orphan_removal_targets_one_instance_with_injected_pnputil() {
         let dir =
-            std::env::temp_dir().join(format!("atenea-windows-orphan-{}", std::process::id()));
+            std::env::temp_dir().join(format!("atenea-one-windows-orphan-{}", std::process::id()));
         std::fs::create_dir(&dir).unwrap();
         let powershell = dir.join("powershell");
         let pnputil = dir.join("pnputil");
@@ -713,7 +714,8 @@ mod command_tests {
     }
     #[test]
     fn dns_domain_conflict_is_read_only_and_blocks_set_dns() {
-        let dir = std::env::temp_dir().join(format!("atenea-windows-dns-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("atenea-one-windows-dns-{}", std::process::id()));
         std::fs::create_dir(&dir).unwrap();
         let bin = dir.join("powershell");
         let log = dir.join("args");

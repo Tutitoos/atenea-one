@@ -30,8 +30,8 @@ install -m 0644 "$root/packaging/desktop/linux/atenea-one-desktop.desktop" "$sta
 install -m 0644 "$root/apps/desktop/icons/icon.png" "$stage/atenea-one-desktop.png"
 export ATENEA_ONE_ARCH=$arch ATENEA_ONE_VERSION=$version ATENEA_ONE_BUILD_COMMIT=$commit
 for format in deb rpm; do
-    (cd "$stage" && wails3 tool package -format "$format" -config "$root/packaging/desktop/linux/nfpm.yaml" -name atenea-desktop -out "$stage")
+    (cd "$stage" && wails3 tool package -format "$format" -config "$root/packaging/desktop/linux/nfpm.yaml" -name atenea-one-desktop -out "$stage")
 done
-mv "$stage/atenea-desktop.deb" "$out/atenea-desktop-${version}-linux-${arch}.deb"
-mv "$stage/atenea-desktop.rpm" "$out/atenea-desktop-${version}-linux-${arch}.rpm"
-printf '%s\n' "$out/atenea-desktop-${version}-linux-${arch}.deb" "$out/atenea-desktop-${version}-linux-${arch}.rpm"
+mv "$stage/atenea-one-desktop.deb" "$out/atenea-one-desktop-${version}-linux-${arch}.deb"
+mv "$stage/atenea-one-desktop.rpm" "$out/atenea-one-desktop-${version}-linux-${arch}.rpm"
+printf '%s\n' "$out/atenea-one-desktop-${version}-linux-${arch}.deb" "$out/atenea-one-desktop-${version}-linux-${arch}.rpm"

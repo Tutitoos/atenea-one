@@ -10,7 +10,7 @@ import (
 )
 
 func TestPreferenceDefaultsAndRoundTrips(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "atenea-notify-test")
+	path := filepath.Join(t.TempDir(), "atenea-one-notify-test")
 	if on, err := Get(path); err != nil || !on {
 		t.Fatalf("defecto = %v, %v", on, err)
 	}

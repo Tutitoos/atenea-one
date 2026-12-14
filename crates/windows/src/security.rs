@@ -370,7 +370,7 @@ fn replace_with(path: &Path, body: &[u8], create: fn(&Path) -> io::Result<File>)
     let mut attempt = 0u32;
     let (tmp, mut file) = loop {
         let candidate =
-            path.with_file_name(format!(".atenea-{}-{attempt}.tmp", std::process::id()));
+            path.with_file_name(format!(".atenea-one-{}-{attempt}.tmp", std::process::id()));
         match create(&candidate) {
             Ok(file) => break (candidate, file),
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists && attempt < 128 => attempt += 1,
@@ -960,7 +960,7 @@ mod tests {
             .unwrap();
         let _entered = runtime.enter();
         let status = std::path::PathBuf::from(format!(
-            r"\\.\pipe\atenea-restricted-status-{}",
+            r"\\.\pipe\atenea-one-restricted-status-{}",
             std::process::id()
         ));
         let mut server = create_pipe(&status, Some(545), true).unwrap();
@@ -975,7 +975,7 @@ mod tests {
         );
         for (suffix, group) in [("control", None), ("private-status", Some(544))] {
             let path = std::path::PathBuf::from(format!(
-                r"\\.\pipe\atenea-restricted-{suffix}-{}",
+                r"\\.\pipe\atenea-one-restricted-{suffix}-{}",
                 std::process::id()
             ));
             let _private = create_pipe(&path, group, true).unwrap();
@@ -1056,14 +1056,14 @@ mod tests {
 
     #[test]
     fn rejects_remote_and_nested_names() {
-        assert!(validate_pipe_path(Path::new(r"\\.\pipe\atenea-control")).is_ok());
-        for path in [r"\\remote\pipe\atenea", r"\\.\pipe\", r"\\.\pipe\a\b"] {
+        assert!(validate_pipe_path(Path::new(r"\\.\pipe\atenea-one-control")).is_ok());
+        for path in [r"\\remote\pipe\atenea-one", r"\\.\pipe\", r"\\.\pipe\a\b"] {
             assert!(validate_pipe_path(Path::new(path)).is_err());
         }
     }
     #[test]
     fn private_files_are_exclusive_and_replaceable() {
-        let dir = std::env::temp_dir().join(format!("atenea-dacl-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("atenea-one-dacl-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("key");
         if let Err(error) = create_private(&path) {
@@ -1095,7 +1095,8 @@ mod tests {
     }
     #[test]
     fn rejects_public_secret_dacl() {
-        let path = std::env::temp_dir().join(format!("atenea-public-{}.key", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("atenea-one-public-{}.key", std::process::id()));
         let sd = descriptor("D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;GA;;;BU)").unwrap();
         let attrs = SECURITY_ATTRIBUTES {
             nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
@@ -1137,7 +1138,7 @@ mod tests {
         let _entered = runtime.enter();
         // La respuesta es la línea más su fin de línea: `PIPE_REPLY_LIMIT - 1` bytes de línea llenan el tope.
         for (len, fits) in [(PIPE_REPLY_LIMIT - 1, true), (PIPE_REPLY_LIMIT, false)] {
-            let path = format!(r"\\.\pipe\atenea-reply-{}-{len}", std::process::id());
+            let path = format!(r"\\.\pipe\atenea-one-reply-{}-{len}", std::process::id());
             let mut server = tokio::net::windows::named_pipe::ServerOptions::new()
                 .first_pipe_instance(true)
                 .create(&path)
@@ -1179,7 +1180,7 @@ mod trusted_binary_tests {
 
     #[test]
     fn a_binary_in_a_user_writable_directory_is_rejected() {
-        let dir = std::env::temp_dir().join(format!("atenea-trust-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("atenea-one-trust-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let exe = dir.join("atenea-one-agent.exe");
         std::fs::write(&exe, b"x").unwrap();

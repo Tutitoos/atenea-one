@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # ADR-042: Nombre técnico `atenea-one` y migración en dos versiones
 
-- **Estado:** **Aceptado** el 2026-12-13, con la propuesta OpenSpec `renombrar-a-atenea-one` (#553). Sin implementar: el avance está en `openspec/changes/renombrar-a-atenea-one/plan.md`.
+- **Estado:** **Aceptado** el 2026-12-13, con la propuesta OpenSpec `renombrar-a-atenea-one` (#553). **Implementado**: la versión de transición en las fases 1 a 10 (#554–#566, versión `0.1.46`) y la de retirada en la fase 11, que se publica cuando el piloto entero esté en la de transición. El avance está en `openspec/changes/renombrar-a-atenea-one/plan.md`.
 - **Relacionados:** [ADR-008](ADR-008-clientes-windows-macos.md) (reemplazo duradero de ficheros), [ADR-013](ADR-013-redes-multiples-y-union-por-codigo.md) §10 (migración de la instancia heredada), [ADR-017](ADR-017-redes-por-instancia-en-windows.md) (servicio por red en Windows).
 
 ## Contexto
@@ -18,14 +18,15 @@ Cambiarlo todo en una versión rompe cualquier equipo a medio actualizar y cualq
 3. **Migración del estado.** El instalador de N mueve el estado con `rename` en el mismo sistema de ficheros (atómico), deja el enlace y reescribe las rutas absolutas de los `agent.toml`. Se puede repetir: lo ya migrado no cambia. Con estado real en las dos rutas se detiene sin tocar nada. Los servicios por red se recrean con el nombre nuevo en el mismo estado (en marcha o detenido, habilitado o no). El grupo Linux se renombra con `groupmod`, que conserva GID y miembros.
 4. **Retroceso.** De N a la versión anterior funciona sin pasos extra: las rutas antiguas son enlaces a las nuevas y las rutas reescritas apuntan a ficheros que existen.
 5. **Paquete Debian.** N sigue llamándose `atenea` (y el del escritorio `atenea-desktop`), porque una actualización ejecuta `prerm upgrade`, que recuerda qué redes estaban en marcha; con otro nombre y `Conflicts`, dpkg desinstala el viejo con `prerm remove`, que no lo recuerda y deshabilita todas. El nombre pasa a `atenea-one` en N+1. Los artefactos sí se llaman `atenea-one-cli-*` desde N, con el alias `atenea.deb`.
-6. **N+1 exige pasar por N.** Si encuentra estado real en una ruta antigua, se detiene y pide instalar antes N.
+6. **N+1 exige pasar por N.** Si encuentra estado real en una ruta antigua, se detiene y pide instalar antes N. En Debian, el paquete `atenea-one` declara `Breaks: atenea (<< N)`, que hace que dpkg lo rechace sobre la 0.1.45 antes de ejecutar nada, y `Conflicts`/`Replaces: atenea (>= N)` para sustituir a N; N declara a su vez `Conflicts`/`Replaces: atenea-one` para poder volver a ella. Al sustituirse, el `prerm` del paquete saliente recibe `remove in-favour <otro>` y recuerda lo que estaba en marcha como en una actualización.
 7. **Se quedan como están:**
    - identificadores de dominio inverso `one.atenea.*` (etiquetas launchd, recibo de `pkgutil`, carpeta y autoarranque del escritorio, aplicaciones móviles): siguen el dominio, no el nombre técnico;
    - formatos y firmas: `AOCF`, `ATV1`, dominios `atenea-one/…`, ALPN `atenea-relay/2`, marca `ATENEA-DESKTOP-VERSION-FLAG-1`;
    - prefijos de token `atsvc_` y `atinv_`, propiedades SBOM `atenea:commit` y `atenea:target`, formato `atenea-audit-snapshot/1`;
    - adaptador Windows `atn_<id8>`, clave de desinstalación `AteneaOne`, uid del panel de Grafana;
    - en el servidor, la base `atenea`, el rol `atenea_app` y la stanza `atenea` de pgBackRest, y los nombres de los volúmenes de Compose (se fijan con `name:` al cambiar el proyecto a `atenea-one`).
-8. **Guardia.** `scripts/check-nombre.py` impide que aparezcan nombres `atenea` nuevos: los existentes están en una lista base que solo se encoge, y lo que se queda para siempre está en `scripts/nombre-permitidos.txt`.
+   - añadidos al preparar la retirada: el prefijo `ATENEA1` del código de unión, las herramientas MCP `atenea_*` del plugin, la cookie `atenea_oidc` y el dominio `atenea-csrf-v1`, el prefijo `atenea_<interfaz>` de las tablas nftables y las interfaces `atenea<N>` de redes migradas, las rutas dentro de los contenedores que nombran las configuraciones ya generadas, y los scripts `atenea-*.sh` y el `.pkg` `atenea-cli-*` de macOS. Las métricas Prometheus sí pasan a `atenea_one_*` en la retirada. La lista completa, con su motivo, está en `scripts/nombre-permitidos.txt`.
+8. **Guardia.** `scripts/check-nombre.py` impide que aparezcan nombres `atenea` nuevos. Durante la transición, los existentes estaban en una lista base que solo se encogía; la versión de retirada la vacía y la quita, y lo que se queda para siempre está en `scripts/nombre-permitidos.txt`.
 
 ## Consecuencias
 

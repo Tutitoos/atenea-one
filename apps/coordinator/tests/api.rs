@@ -671,7 +671,7 @@ async fn device_poll_quota_preserves_other_network_and_cancellation() {
     }
     l.advance(2);
     assert_eq!(l.announce(3, &[]).await.0, StatusCode::OK);
-    assert!(l.state.metrics_text().contains("atenea_long_polls 2\n"));
+    assert!(l.state.metrics_text().contains("atenea_one_long_polls 2\n"));
     assert_eq!(
         l.request("GET", "/v1/events?wait=0", Value::Null, 3)
             .await
@@ -694,7 +694,7 @@ async fn device_poll_quota_preserves_other_network_and_cancellation() {
             .0,
         StatusCode::OK
     );
-    assert!(l.state.metrics_text().contains("atenea_long_polls 0\n"));
+    assert!(l.state.metrics_text().contains("atenea_one_long_polls 0\n"));
 }
 
 #[tokio::test]
@@ -835,8 +835,10 @@ impl RelayKey {
     fn new() -> Self {
         use std::io::Write;
         use std::os::unix::fs::OpenOptionsExt;
-        let path =
-            std::env::temp_dir().join(format!("atenea-relay-key-{}", hex::encode(generate_seed())));
+        let path = std::env::temp_dir().join(format!(
+            "atenea-one-relay-key-{}",
+            hex::encode(generate_seed())
+        ));
         let mut file = std::fs::OpenOptions::new()
             .write(true)
             .create_new(true)
@@ -1195,10 +1197,10 @@ fn relay_config_validation_key_permissions_and_print_command() {
     assert!(config.validate().is_err());
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_atenea-one-coordinator"))
         .arg("--print-relay-key")
-        .env_remove("ATENEA_COORD_CONFIG")
-        .env("ATENEA_COORD_RELAY_SIGNING_KEY_FILE", &key.0)
+        .env_remove("ATENEA_ONE_COORD_CONFIG")
+        .env("ATENEA_ONE_COORD_RELAY_SIGNING_KEY_FILE", &key.0)
         .env(
-            "ATENEA_COORD_RELAYS",
+            "ATENEA_ONE_COORD_RELAYS",
             r#"[{"relay_id":"11111111111111111111111111111111","name":"lab","udp":"relay.example:443"}]"#,
         )
         .output()
@@ -1219,15 +1221,15 @@ fn relay_config_validation_key_permissions_and_print_command() {
         "not json",
     ] {
         let output = std::process::Command::new(env!("CARGO_BIN_EXE_atenea-one-coordinator"))
-            .env_remove("ATENEA_COORD_CONFIG")
+            .env_remove("ATENEA_ONE_COORD_CONFIG")
             .env(
-                "ATENEA_COORD_ANCHORS",
+                "ATENEA_ONE_COORD_ANCHORS",
                 format!(
                     "[\"{}\"]",
                     hex::encode(signing_key([1; 32]).verifying_key().to_bytes())
                 ),
             )
-            .env("ATENEA_COORD_RELAYS", invalid)
+            .env("ATENEA_ONE_COORD_RELAYS", invalid)
             .output()
             .unwrap();
         assert!(!output.status.success());
@@ -1271,7 +1273,8 @@ fn serve_anchors(replies: Vec<(u16, String)>) -> (u16, std::thread::JoinHandle<V
 
 fn anchors_lab(port: u16, secret: &str) -> (Lab, std::path::PathBuf) {
     use std::os::unix::fs::PermissionsExt;
-    let dir = std::env::temp_dir().join(format!("atenea-anchors-{port}-{}", std::process::id()));
+    let dir =
+        std::env::temp_dir().join(format!("atenea-one-anchors-{port}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("secret");
     std::fs::write(&file, secret).unwrap();

@@ -728,7 +728,7 @@ mod tests {
 
     #[test]
     fn the_public_index_lists_valid_networks_in_creation_order_and_skips_the_rest() {
-        let dir = std::env::temp_dir().join(format!("atenea-public-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("atenea-one-public-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join(format!("{B}.json")), meta(B, "segunda", 2)).unwrap();
         std::fs::write(dir.join(format!("{A}.json")), meta(A, "primera", 1)).unwrap();

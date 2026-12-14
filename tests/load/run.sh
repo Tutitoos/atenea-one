@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 mode=${1:-tunnel}
 case "$mode" in tunnel|handshake|relay) ;; *) echo 'uso: run.sh tunnel|handshake|relay' >&2; exit 2;; esac
-name=atenea-load-$mode-$$
+name=atenea-one-load-$mode-$$
 out=${ATENEA_ONE_LOAD_OUTPUT:-$PWD/tests/load/results}
 mkdir -p "$out/bin"
 cleanup() { docker ps -a; docker rm -f "$name" >/dev/null 2>&1 || true; }

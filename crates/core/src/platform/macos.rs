@@ -441,7 +441,8 @@ mod tests {
     use super::*;
     #[test]
     fn a_resolver_file_already_removed_by_another_cleanup_is_not_an_error() {
-        let dir = std::env::temp_dir().join(format!("atenea-macos-gone-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("atenea-one-macos-gone-{}", std::process::id()));
         std::fs::create_dir(&dir).unwrap();
         let mine = dir.join("lab.internal");
         std::fs::write(&mine, format!("{OWNER}nameserver 10.77.0.1\n")).unwrap();
@@ -503,7 +504,7 @@ mod tests {
     }
     #[test]
     fn resolver_ownership_and_validation() {
-        let dir = std::env::temp_dir().join(format!("atenea-macos-dns-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("atenea-one-macos-dns-{}", std::process::id()));
         std::fs::create_dir(&dir).unwrap();
         let host = Network::new(
             "utun9".into(),
@@ -545,7 +546,8 @@ mod tests {
     }
     #[test]
     fn legacy_y_dos_redes_aislan_resolutores_y_conflictos() {
-        let dir = std::env::temp_dir().join(format!("atenea-dns-multired-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("atenea-one-dns-multired-{}", std::process::id()));
         std::fs::create_dir(&dir).unwrap();
         let host = |owner: Option<&str>| {
             Network::new(
@@ -599,7 +601,7 @@ mod tests {
 
     #[test]
     fn preflight_falla_cerrado_si_no_puede_leer_resolutores() {
-        let dir = std::env::temp_dir().join(format!("atenea-dns-error-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("atenea-one-dns-error-{}", std::process::id()));
         std::fs::write(&dir, "no es directorio").unwrap();
         let host = Network::new(
             "utun9".into(),
@@ -623,7 +625,7 @@ mod command_tests {
     #[test]
     fn commands_use_injected_binaries() {
         let dir =
-            std::env::temp_dir().join(format!("atenea-macos-commands-{}", std::process::id()));
+            std::env::temp_dir().join(format!("atenea-one-macos-commands-{}", std::process::id()));
         std::fs::create_dir(&dir).unwrap();
         let bin = dir.join("fake");
         let log = dir.join("args");

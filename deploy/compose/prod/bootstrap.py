@@ -14,14 +14,8 @@ panel, relay = os.environ['PANEL_HOST'], os.environ['RELAY_HOST']
 assert all(name and all(c.isalnum() or c in '.-' for c in name) for name in (panel, relay))
 # Laboratorio por defecto; un piloto fija validez, correo de Dex y nombre del relay por entorno.
 def env(suffix, default):
-    """ATENEA_ONE_<sufijo> o, en la versión de transición, ATENEA_<sufijo> con aviso (ADR-042)."""
-    # shortcut: la lectura de ATENEA_<sufijo> se borra en la versión de retirada (renombrar-a-atenea-one, fase 11).
-    if f'ATENEA_ONE_{suffix}' in os.environ:
-        return os.environ[f'ATENEA_ONE_{suffix}']
-    if f'ATENEA_{suffix}' in os.environ:
-        print(f'aviso: ATENEA_{suffix} está obsoleta y se retirará: usa ATENEA_ONE_{suffix}', file=sys.stderr)
-        return os.environ[f'ATENEA_{suffix}']
-    return default
+    """Valor de ATENEA_ONE_<sufijo>."""
+    return os.environ.get(f'ATENEA_ONE_{suffix}', default)
 days_ca, days_cert = env('CA_DAYS', '2'), env('CERT_DAYS', '2')
 dex_email = env('DEX_EMAIL', 'admin@example.test')
 relay_name = env('RELAY_NAME', 'lab')
@@ -63,11 +57,6 @@ oauth2:
 enablePasswordDB: true
 staticClients:
   - id: atenea-one-control-plane
-    name: Atenea One
-    secret: {passwords['oidc']}
-    redirectURIs: ['https://{panel}/auth/callback']
-  # ADR-042: id anterior, para volver a 0.1.45; se retira en N+1.
-  - id: atenea-control-plane
     name: Atenea One
     secret: {passwords['oidc']}
     redirectURIs: ['https://{panel}/auth/callback']

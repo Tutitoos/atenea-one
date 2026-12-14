@@ -16,7 +16,7 @@ vi.mock('./lib/bridge', () => ({ invoke: vi.fn() }));
 
 const NET_ID = '0199ab12-3456-7def-8abc-0123456789ab';
 const info = { name: 'casa', server: 'control.example.test', network_id: NET_ID, root_fingerprint: '6c4b-fd0b-2585-9aae', has_token: false };
-const pending = { network_id: NET_ID, name: 'casa', server: 'control.example.test', url: 'https://control.example.test', interface: 'atenea0', listen_port: 51821, join_status: 'pendiente', state: 'iniciada_sin_configuracion' };
+const pending = { network_id: NET_ID, name: 'casa', server: 'control.example.test', url: 'https://control.example.test', interface: 'atenea-one0', listen_port: 51821, join_status: 'pendiente', state: 'iniciada_sin_configuracion' };
 const linux = { os: 'linux', supported: true, can_join: true, installed: true };
 
 type World = {
@@ -80,7 +80,7 @@ it('un sistema no soportado no ofrece unirse ni consulta redes', async () => {
 });
 
 it.each([
-  ['linux', 'sudo apt install ./atenea-one-cli-*-linux-*.deb ./atenea-desktop-*-linux-*.deb'],
+  ['linux', 'sudo apt install ./atenea-one-cli-*-linux-*.deb ./atenea-one-desktop-*-linux-*.deb'],
   ['darwin', 'sudo installer -pkg atenea-one-*-macos-*.pkg -target /'],
 ])('sin cliente (%s) enseña la orden para copiar y no ofrece unirse', async (os, command) => {
   serve({ client: { os, supported: true, can_join: true, installed: false } });

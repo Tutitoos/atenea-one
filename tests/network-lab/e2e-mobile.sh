@@ -47,18 +47,18 @@ ip -n a link set va up
 
 psql "$ADMIN_URL" -qc "CREATE ROLE atenea_app LOGIN PASSWORD 'app-pass'" >/dev/null
 python3 -c "import secrets;print(secrets.token_hex(32))" > $LAB/issuer.key; chmod 600 $LAB/issuer.key
-export ATENEA_CP_PUBLIC_URL=$CP_URL
-export ATENEA_CP_OIDC_ISSUER=http://dex:5556/dex
-export ATENEA_CP_OIDC_CLIENT_ID=atenea-control-plane
-export ATENEA_CP_OIDC_CLIENT_SECRET=dev-only-secret-not-for-production
-export ATENEA_CP_OIDC_REDIRECT_URL=$CP_URL/auth/callback
-export ATENEA_CP_ISSUER_KEY_FILE=$LAB/issuer.key
-export ATENEA_CP_CONFIG_VALIDITY_SECS=40
-export ATENEA_CP_DEV_INSECURE_COOKIES=true
-export ATENEA_CP_LISTEN=0.0.0.0:8080
-ATENEA_CP_DATABASE_URL=$ADMIN_URL ATENEA_CP_APPLICATION_ROLE=atenea_app atenea-one-control-plane --migrate > $LAB/migrate.log 2>&1
+export ATENEA_ONE_CP_PUBLIC_URL=$CP_URL
+export ATENEA_ONE_CP_OIDC_ISSUER=http://dex:5556/dex
+export ATENEA_ONE_CP_OIDC_CLIENT_ID=atenea-one-control-plane
+export ATENEA_ONE_CP_OIDC_CLIENT_SECRET=dev-only-secret-not-for-production
+export ATENEA_ONE_CP_OIDC_REDIRECT_URL=$CP_URL/auth/callback
+export ATENEA_ONE_CP_ISSUER_KEY_FILE=$LAB/issuer.key
+export ATENEA_ONE_CP_CONFIG_VALIDITY_SECS=40
+export ATENEA_ONE_CP_DEV_INSECURE_COOKIES=true
+export ATENEA_ONE_CP_LISTEN=0.0.0.0:8080
+ATENEA_ONE_CP_DATABASE_URL=$ADMIN_URL ATENEA_ONE_CP_APPLICATION_ROLE=atenea_app atenea-one-control-plane --migrate > $LAB/migrate.log 2>&1
 check "migraciones aplicadas" test $? -eq 0
-export ATENEA_CP_DATABASE_URL=postgres://atenea_app:app-pass@postgres/atenea
+export ATENEA_ONE_CP_DATABASE_URL=postgres://atenea_app:app-pass@postgres/atenea
 atenea-one-control-plane > $LAB/cp.log 2>&1 & CPPID=$!
 for _ in $(seq 1 30); do python3 -c "import urllib.request;urllib.request.urlopen('$CP_URL/healthz',timeout=2)" 2>/dev/null && break; sleep 1; done
 check "control plane en /healthz" python3 -c "import urllib.request;urllib.request.urlopen('$CP_URL/healthz',timeout=2)"
@@ -93,7 +93,7 @@ echo "interval_secs = 10" >> $LAB/a.toml
 ip netns exec a atenea-one up --config $LAB/a.toml --log $LAB/a.log > /dev/null && ok "agente A arrancado" || { bad "arranque de A"; cat $LAB/a.log; }
 for _ in $(seq 1 30); do [ "$(field a config.lease_active)" = true ] && break; sleep 1; done
 expect_eq "A obtuvo una configuración vigente" "$(field a config.lease_active)" true
-IP_A=$(ip -n a -4 -o addr show dev atenea0 | python3 -c "import sys,re;print(re.search(r'inet (\S+?)/',sys.stdin.read()).group(1))")
+IP_A=$(ip -n a -4 -o addr show dev atenea-one0 | python3 -c "import sys,re;print(re.search(r'inet (\S+?)/',sys.stdin.read()).group(1))")
 
 section "Núcleo móvil: alta, aprobación, túnel por canales y ping a A"
 token m

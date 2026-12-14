@@ -64,7 +64,7 @@ func main() {
 	// Primera ejecución del usuario (ADR-021): se abre la ventana una vez; en macOS, sin Dock, sería lo único que
 	// delata que la aplicación arrancó. El humo no toca la carpeta de configuración real.
 	first := !smoke && core.ClaimFirstRun()
-	// ADR-042: el ejecutable cambió de nombre; la entrada de inicio de sesión, si existe, pasa a apuntar al nuevo.
+	// La entrada de inicio de sesión, si existe, apunta al ejecutable actual (p. ej. tras mover la carpeta).
 	if !smoke {
 		if err := core.AutostartRefresh(); err != nil {
 			core.Log("no se pudo actualizar el inicio con la sesión: " + err.Error())

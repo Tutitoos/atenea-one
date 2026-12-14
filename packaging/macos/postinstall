@@ -5,9 +5,6 @@ set -eu
 # No habilitar servicios en un volumen distinto del sistema arrancado.
 [ "${3:-/}" = / ] || exit 0
 bin='/Library/Atenea One/bin'
-here=$(dirname "$0")
-# ADR-042: con estado en la ruta antigua y en la nueva no se toca nada (ni se paran servicios).
-/bin/sh "$here/migrate-names" --check
 # `bootout` es asíncrono: si el proceso anterior aún no ha salido, `bootstrap` falla con «5: Input/output error».
 reload() {
     launchctl bootout "system/$1" 2>/dev/null || :
@@ -25,7 +22,7 @@ for path in /Library '/Library/Atenea One' "$bin" "$bin/atenea-network.sh"; do
     case "$1 $2" in '0 '?????-??-*) ;; *) exit 78 ;; esac
 done
 . "$bin/atenea-network.sh"
-# Las redes cargadas se descargan antes de mover su estado y se vuelven a cargar después; las detenidas siguen así.
+# Las redes cargadas se descargan para volver a cargarlas con este código; las detenidas siguen detenidas.
 loaded=
 for plist in /Library/LaunchDaemons/one.atenea.network.*.plist; do
     [ -e "$plist" ] || continue
@@ -37,7 +34,6 @@ for plist in /Library/LaunchDaemons/one.atenea.network.*.plist; do
     fi
 done
 stop_service one.atenea.agent
-/bin/sh "$here/migrate-names"
 # 0711: atravesable (no listable) para que `atenea-one network list` y la app lean `networks/<uuid>/network.json`
 # sin root (ADR-013 fase 4). Las claves y el agent.toml conservan sus propios modos restrictivos.
 install -d -o root -g wheel -m 0711 '/Library/Application Support/Atenea One'

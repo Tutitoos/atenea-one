@@ -31,7 +31,7 @@ epoch = int(git('show', '-s', '--format=%ct', commit))
 os.environ['SOURCE_DATE_EPOCH'] = str(epoch)
 # Resolve the archived lockfile/manifests, never uncommitted local changes.
 archive = git('archive', '--format=tar', commit)
-with tempfile.TemporaryDirectory(prefix='atenea-audit-') as temp:
+with tempfile.TemporaryDirectory(prefix='atenea-one-audit-') as temp:
     tree = Path(temp)
     with tarfile.open(fileobj=io.BytesIO(archive)) as src:
         # git archive contains tracked paths; reject links before extraction.
@@ -72,7 +72,7 @@ def json_bytes(value):
 deps = json_bytes({'commit': commit, 'packages': condensed,
                    'scope': 'cargo metadata; incluye desarrollo y todas las plataformas; excluye pnpm, SO y Wintun'})
 provenance = json_bytes({'commit': commit, 'source_date_epoch': epoch,
-                         'format': 'atenea-audit-snapshot/1'})
+                         'format': 'atenea-one-audit-snapshot/1'})
 prefix = 'atenea-one-' + commit + '/'
 raw = io.BytesIO()
 with tarfile.open(fileobj=io.BytesIO(archive)) as src, tarfile.open(fileobj=raw, mode='w', format=tarfile.USTAR_FORMAT) as dst:

@@ -121,7 +121,7 @@ mod tests {
 
     #[test]
     fn interface_names() {
-        assert!(valid_name("atenea0"));
+        assert!(valid_name("atenea-one0"));
         assert!(!valid_name(""));
         assert!(!valid_name("0123456789abcdef")); // 16 bytes
         assert!(!valid_name("a b"));

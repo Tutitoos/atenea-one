@@ -80,7 +80,7 @@ usan `--pull=never --network none`; la compilación usa `CARGO_BUILD_JOBS=2`.
 `multi-network.sh` dentro del contenedor con systemd como PID 1. Genera claves y
 configuraciones firmadas efímeras para legacy y dos redes, cada una con un peer
 en su namespace y tráfico TCP local real. Una red usa la raíz por defecto y la
-otra `/opt/atenea-sintetico/networks`, para probar también el dropin `--root`
+otra `/opt/atenea-one-sintetico/networks`, para probar también el dropin `--root`
 bajo `ProtectSystem=strict`. Comprueba restricciones iguales a legacy, UUID,
 condición sin configuración, sockets, interfaces y puertos distintos; down,
 restart y disable de una red sin cambiar PIDs, sockets, interfaces ni cortar

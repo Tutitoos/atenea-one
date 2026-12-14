@@ -25,7 +25,7 @@ func useTempRunKey(t *testing.T) {
 
 func TestWindowsRegistryRoundTripWritesTheQuotedCommandAndIsIdempotent(t *testing.T) {
 	useTempRunKey(t)
-	exe := `C:\Users\equipo-a\AppData\Local\Programs\Atenea One\atenea-desktop.exe`
+	exe := `C:\Users\equipo-a\AppData\Local\Programs\Atenea One\atenea-one-desktop.exe`
 
 	if got, err := getFor("windows", "", ""); err != nil || got == nil || *got {
 		t.Fatalf("al principio debe estar desactivado (la clave ni existe): %v, %v", got, err)

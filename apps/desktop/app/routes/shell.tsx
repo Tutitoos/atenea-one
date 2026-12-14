@@ -7,7 +7,6 @@ import { readAgent } from '../lib/agent';
 import { ago, levelTone } from '../lib/format';
 import { readNetworks, stateText, stateTone } from '../lib/networks';
 import { saveSection } from '../lib/section';
-import { storageKey } from '../lib/storage-key';
 import { groupServers } from '../lib/servers';
 import { useShortcuts } from '../lib/shortcuts';
 import { ShortcutsHelp } from '../shortcuts-help';
@@ -15,7 +14,7 @@ import { useToast } from '../toast';
 import type { Agent } from '../lib/live';
 import { Dot, Pill } from '../ui';
 
-const NETWORK_KEY = storageKey('atenea-one.network', 'atenea.network');
+const NETWORK_KEY = 'atenea-one.network';
 const link = ({ isActive }: { isActive: boolean }) => `cursor-default whitespace-nowrap px-1.5 py-2.5 text-center font-mono text-[0.6875rem] max-md:flex-1 md:px-2.5 md:py-1.5 md:text-left md:text-sm ${isActive ? 'bg-raise text-accent-200' : ''}`;
 
 export default function Shell() {

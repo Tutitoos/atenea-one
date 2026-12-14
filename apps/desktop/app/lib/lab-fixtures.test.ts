@@ -6,8 +6,8 @@ import { network } from './networks';
 import { reply } from './status';
 
 // La salida del núcleo móvil (Rust) debe cumplir los mismos esquemas que la del agente de escritorio. Los datos
-// salen del laboratorio: `tests/network-lab/run-e2e.sh e2e-mobile.sh > log` y `ATENEA_E2E_LOG=log pnpm test`.
-const log = process.env.ATENEA_E2E_LOG;
+// salen del laboratorio: `tests/network-lab/run-e2e.sh e2e-mobile.sh > log` y `ATENEA_ONE_E2E_LOG=log pnpm test`.
+const log = process.env.ATENEA_ONE_E2E_LOG;
 const fixture = (name: string): unknown => {
   const line = readFileSync(log ?? '', 'utf8').split('\n').find((l) => l.startsWith(`FIXTURE ${name} `));
   if (!line) throw new Error(`falta FIXTURE ${name} en el registro`);

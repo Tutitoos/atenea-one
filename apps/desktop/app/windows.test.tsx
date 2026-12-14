@@ -17,7 +17,7 @@ vi.mock('./lib/bridge', () => ({ invoke: vi.fn() }));
 const windows = { os: 'windows', supported: true, can_join: false, installed: true };
 const legacyNet: Network = {
   network_id: '00000000-0000-4000-8000-000000000001', name: 'Red de este equipo', server: 'panel.example.org', url: '',
-  interface: 'atenea0', listen_port: 0, join_status: 'aprobada', state: 'conectada',
+  interface: 'atenea-one0', listen_port: 0, join_status: 'aprobada', state: 'conectada',
 };
 const honest = /En Windows todavía no se puede unir ni gestionar redes desde la aplicación/;
 

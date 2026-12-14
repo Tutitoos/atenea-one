@@ -28,14 +28,13 @@ function urlOrigin(raw: string | undefined): string {
   return u.origin;
 }
 
-/** `ATENEA_ONE_<sufijo>` o, si falta, `ATENEA_<sufijo>` con aviso por la salida de error (ADR-042). */
-// shortcut: la lectura de ATENEA_<sufijo> se borra en la versión de retirada (renombrar-a-atenea-one, fase 11).
+/** `ATENEA_ONE_<sufijo>`. Una `ATENEA_<sufijo>` antigua sin sustituta se ignora con aviso por la salida de error (ADR-042). */
 function envVar(env: Record<string, string | undefined>, suffix: string): string | undefined {
   const value = env[`ATENEA_ONE_${suffix}`];
-  if (value) return value;
-  const old = env[`ATENEA_${suffix}`];
-  if (old) process.stderr.write(`aviso: ATENEA_${suffix} está obsoleta y se retirará: usa ATENEA_ONE_${suffix}\n`);
-  return old;
+  if (!value && env[`ATENEA_${suffix}`]) {
+    process.stderr.write(`aviso: ATENEA_${suffix} se ignora desde la versión de retirada: usa ATENEA_ONE_${suffix}\n`);
+  }
+  return value;
 }
 
 /** Ninguno de los errores incluye el valor del token. */

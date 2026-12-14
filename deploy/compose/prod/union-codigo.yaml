@@ -2,15 +2,11 @@
 # se comporta como la 0.1.8. Es independiente de anclas-remotas.yaml y no cambia en quién confía el coordinator.
 #  - El control plane anuncia en el código de unión el host STUN y el SHA-256 de la CA del relay, y sirve esa CA
 #    (pública) en GET /api/v1/relay-ca.
-# Requisitos: `ATENEA_STUN_HOST` (nombre o IPv4 del STUN, sin puerto) y la CA del relay en certs/ca.pem.
-# ADR-042: en la versión de transición cada variable de contenedor va con los dos nombres: la imagen nueva lee
-# ATENEA_ONE_*; la anterior, a la que se vuelve en un retroceso, ATENEA_*.
+# Requisitos: `ATENEA_ONE_STUN_HOST` (nombre o IPv4 del STUN, sin puerto) y la CA del relay en certs/ca.pem.
 services:
   control-plane:
     environment:
-      ATENEA_ONE_CP_STUN_HOST: ${ATENEA_ONE_STUN_HOST:-${ATENEA_STUN_HOST:?nombre o IPv4 del STUN, sin puerto}}
-      ATENEA_CP_STUN_HOST: ${ATENEA_ONE_STUN_HOST:-${ATENEA_STUN_HOST:?nombre o IPv4 del STUN, sin puerto}}
+      ATENEA_ONE_CP_STUN_HOST: ${ATENEA_ONE_STUN_HOST:?nombre o IPv4 del STUN, sin puerto}
       ATENEA_ONE_CP_RELAY_CA_FILE: /etc/atenea/relay-ca.pem
-      ATENEA_CP_RELAY_CA_FILE: /etc/atenea/relay-ca.pem
     volumes:
-      - '${ATENEA_ONE_RUNTIME_DIR:-${ATENEA_RUNTIME_DIR:?}}/certs/ca.pem:/etc/atenea/relay-ca.pem:ro'
+      - '${ATENEA_ONE_RUNTIME_DIR:?}/certs/ca.pem:/etc/atenea/relay-ca.pem:ro'

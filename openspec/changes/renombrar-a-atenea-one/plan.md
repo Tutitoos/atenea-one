@@ -328,9 +328,9 @@ Solo cuando el piloto entero esté en N. Quita alias, lecturas de variables anti
 - Las suites de variables de la fase 3 pasan a comprobar que la variable antigua se ignora con aviso.
 - `tests/macos` y `tests/windows`: N → N+1 sin uniones ni enlaces; salto directo rechazado.
 
-- [ ] Borrar las funciones de respaldo de variables, la segunda capa figment (cambiar el aviso a «ignorada»), las variables de contenedor antiguas de Compose y Ansible (los `ENV` de las imágenes pasan al nombre nuevo), el alias, los enlaces y uniones (los borra el instalador), la cookie antigua y los ficheros de traspaso antiguos.
-- [ ] Renombrar los paquetes Debian; quitar el artefacto `atenea.deb` y la aceptación de `atenea-cli-*.deb` en `wizard.ts`.
-- [ ] Vaciar la lista base de la guardia; dejar solo `scripts/nombre-permitidos.txt`. Actualizar ADR-042 (estado) y la documentación de operación.
+- [x] Borrar las funciones de respaldo de variables, la segunda capa figment (cambiar el aviso a «ignorada»), las variables de contenedor antiguas de Compose y Ansible (los `ENV` de las imágenes pasan al nombre nuevo), el alias, los enlaces y uniones (los borra el instalador), la cookie antigua y los ficheros de traspaso antiguos.
+- [x] Renombrar los paquetes Debian; quitar el artefacto `atenea.deb` y la aceptación de `atenea-cli-*.deb` en `wizard.ts`.
+- [x] Vaciar la lista base de la guardia; dejar solo `scripts/nombre-permitidos.txt`. Actualizar ADR-042 (estado) y la documentación de operación.
 - [ ] Verificar con `scripts/check.sh`, `tests/packaging/run.sh` y los jobs `macos`, `windows` y `desktop` de CI.
 
 ## Next step

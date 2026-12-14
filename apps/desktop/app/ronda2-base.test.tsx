@@ -16,7 +16,7 @@ vi.mock('./lib/bridge', () => ({ invoke: vi.fn() }));
 
 const ID = '0199ab12-3456-7def-8abc-0123456789ab';
 const HOST = 'panel.example.org';
-const net = (over: object = {}) => ({ network_id: ID, name: 'casa', server: HOST, url: `https://${HOST}`, interface: 'atenea0', listen_port: 51821, join_status: 'aprobada', state: 'conectada', ...over });
+const net = (over: object = {}) => ({ network_id: ID, name: 'casa', server: HOST, url: `https://${HOST}`, interface: 'atenea-one0', listen_port: 51821, join_status: 'aprobada', state: 'conectada', ...over });
 const now = Math.floor(Date.now() / 1000);
 const reply = (days = 6) => JSON.stringify({
   status: {

@@ -40,11 +40,6 @@
     dest: /etc/sudoers.d/atenea-one
     mode: '0440'
     validate: /usr/sbin/visudo -cf %s
-# ADR-042: los ficheros de nombre anterior se borran después de instalar los nuevos, para no perder el acceso.
-- name: Retirar la regla sudo de nombre anterior
-  ansible.builtin.file:
-    path: /etc/sudoers.d/atenea
-    state: absent
 - name: Endurecer SSH
   ansible.builtin.copy:
     content: |
@@ -57,11 +52,6 @@
       AllowUsers {{ base_admin_user }}
     dest: /etc/ssh/sshd_config.d/00-atenea-one.conf
     mode: '0644'
-  notify: Reiniciar SSH
-- name: Retirar el endurecimiento SSH de nombre anterior
-  ansible.builtin.file:
-    path: /etc/ssh/sshd_config.d/00-atenea.conf
-    state: absent
   notify: Reiniciar SSH
 - name: Configurar actualizaciones de seguridad
   ansible.builtin.copy:

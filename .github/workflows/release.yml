@@ -46,8 +46,8 @@ jobs:
           python3 -c 'import json, subprocess; p="dist/BUILD-INFO.json"; d=json.load(open(p)); d["toolchain"]=subprocess.check_output(["rustc","--version"],text=True).strip(); open(p,"w").write(json.dumps(d,sort_keys=True)+"\n")'
           arch=$(dpkg --print-architecture)
           packaging/deb/build.sh target/release "$ATENEA_ONE_VERSION" "$arch" "dist/atenea-one-cli-$ATENEA_ONE_VERSION-linux-$arch.deb"
-          # Alias: quien descargaba `atenea.deb` sigue recibiendo el mismo paquete (entra en manifiesto y atestación).
-          cp "dist/atenea-one-cli-$ATENEA_ONE_VERSION-linux-$arch.deb" dist/atenea.deb
+          # Nombre estable para la instalación de una línea del sitio (entra en manifiesto y atestación).
+          cp "dist/atenea-one-cli-$ATENEA_ONE_VERSION-linux-$arch.deb" dist/atenea-one.deb
           python3 scripts/release/sbom.py rust dist/cargo-metadata.json dist/rust.cdx.json --version "$ATENEA_ONE_VERSION" --commit "$ATENEA_ONE_BUILD_COMMIT" \
             --target "$host" --deb-depends packaging/deb/build.sh \
             --root atenea-one-cli --root atenea-one-agent --root atenea-one-control-plane --root atenea-one-coordinator --root atenea-one-relay
@@ -291,7 +291,7 @@ jobs:
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("apps/cli/Cargo.toml","rb"))["package"]["version"])')
           if [ "$GITHUB_REF" != "${GITHUB_REF#refs/tags/}" ]; then test "${GITHUB_REF#refs/tags/v}" = "$version"; fi
           mkdir -p dist
-          packaging/macos/build-suite-pkg.sh parts/atenea-cli-"$version"-macos-*.pkg parts/atenea-desktop-"$version"-macos-*.dmg "$version" dist
+          packaging/macos/build-suite-pkg.sh parts/atenea-cli-"$version"-macos-*.pkg parts/atenea-one-desktop-"$version"-macos-*.dmg "$version" dist
           packaging/macos/check-suite-pkg.sh dist/atenea-one-"$version"-macos-*.pkg "$version"
       - name: Atestar procedencia del instalador
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2

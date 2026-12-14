@@ -10,7 +10,7 @@ unit_a="atenea-one-network@$net_a.service"
 unit_b="atenea-one-network@$net_b.service"
 root_a=/var/lib/atenea-one/networks
 # Un --root real fuera del StateDirectory de la plantilla prueba el dropin y el sandbox.
-root_b=/opt/atenea-sintetico/networks
+root_b=/opt/atenea-one-sintetico/networks
 lab=/var/lib/atenea-one/packaging-lab
 mkdir -p "$lab"
 [ -x /usr/lib/atenea-one/network-agent ] || fail 'falta lanzador de red'
@@ -99,7 +99,7 @@ EOF
     local device
     device=$(python3 -c 'from pathlib import Path; import sys; print(dict(x.split("=",1) for x in Path(sys.argv[1]).read_text().splitlines() if "=" in x)["device_id"])' "$peer/device.info")
     cat > "$peer/agent.toml" <<EOF
-interface = "atenea0"
+interface = "atenea-one0"
 listen = "0.0.0.0:51820"
 ipc_socket = "$peer/control.sock"
 noise_key_file = "$peer/device/noise.key"
@@ -113,7 +113,7 @@ EOF
     systemd-run --unit="packaging-peer-$name" -- ip netns exec "pkg-$name" /usr/bin/atenea-one-agent run --config "$peer/agent.toml"
     local ready=no
     for ((attempt=0; attempt<50; attempt++)); do
-        if ip -n "pkg-$name" -o addr show dev atenea0 2>/dev/null | grep -F "$peer_ip/" | grep -qv ' tentative '; then ready=yes; break; fi
+        if ip -n "pkg-$name" -o addr show dev atenea-one0 2>/dev/null | grep -F "$peer_ip/" | grep -qv ' tentative '; then ready=yes; break; fi
         sleep 0.2
     done
     [ "$ready" = yes ] || fail "peer firmado $name no configuró el túnel"
@@ -144,8 +144,8 @@ EOF
 }
 fixture legacy "$net" /var/lib/atenea-one/device /var/lib/atenea-one/config.bin 10.77.0.1 10.77.0.2 10.77.0.0/24 51820
 atenea-one reload --socket /run/atenea-one/control.sock
-network_fixture "$root_a" "$net_a" a atenea1 51821 fd77::10:1 fd77::10:2 fd77::10:0/112
-network_fixture "$root_b" "$net_b" b atenea2 51822 fd77::20:1 fd77::20:2 fd77::20:0/112
+network_fixture "$root_a" "$net_a" a atenea-one1 51821 fd77::10:1 fd77::10:2 fd77::10:0/112
+network_fixture "$root_b" "$net_b" b atenea-one2 51822 fd77::20:1 fd77::20:2 fd77::20:0/112
 atenea-one network --backend system --root "$root_a" up "$net_a"
 atenea-one network --backend system --root "$root_b" up "$net_b"
 probe() { python3 tests/packaging/traffic.py probe "$1" >/dev/null; }
@@ -158,7 +158,7 @@ wait_traffic() {
 }
 all_traffic() { wait_traffic 10.77.0.2; wait_traffic fd77::10:2; wait_traffic fd77::20:2; }
 all_traffic
-for iface in atenea0 atenea1 atenea2; do ip link show "$iface" || fail "falta interfaz $iface"; done
+for iface in atenea-one0 atenea-one1 atenea-one2; do ip link show "$iface" || fail "falta interfaz $iface"; done
 for suffix in 00000001 00000002; do
     assert_mode "/run/atenea-one/$suffix" '750 root atenea-one'
     assert_mode "/run/atenea-one/$suffix/control.sock" '600 root atenea-one'
@@ -173,12 +173,12 @@ legacy_pid=$(systemctl show atenea-one-agent -p MainPID --value)
 b_pid=$(systemctl show "$unit_b" -p MainPID --value)
 legacy_inode=$(stat -c %i /run/atenea-one/control.sock)
 b_inode=$(stat -c %i /run/atenea-one/00000002/control.sock)
-legacy_ifindex=$(cat /sys/class/net/atenea0/ifindex)
-b_ifindex=$(cat /sys/class/net/atenea2/ifindex)
+legacy_ifindex=$(cat /sys/class/net/atenea-one0/ifindex)
+b_ifindex=$(cat /sys/class/net/atenea-one2/ifindex)
 python3 tests/packaging/traffic.py watch 10.77.0.2 > "$lab/legacy.traffic" 2> "$lab/legacy.error" & watch_legacy=$!
 python3 tests/packaging/traffic.py watch fd77::20:2 > "$lab/b.traffic" 2> "$lab/b.error" & watch_b=$!
 atenea-one network --backend system --root "$root_a" down "$net_a"
-[ ! -e /sys/class/net/atenea1 ] || fail 'down dejó interfaz A'
+[ ! -e /sys/class/net/atenea-one1 ] || fail 'down dejó interfaz A'
 [ ! -S /run/atenea-one/00000001/control.sock ] || fail 'down dejó socket A'
 atenea-one network --backend system --root "$root_a" up "$net_a"
 wait_traffic fd77::10:2
@@ -190,8 +190,8 @@ sleep 2
 [ "$b_pid" = "$(systemctl show "$unit_b" -p MainPID --value)" ] || fail 'cambió PID B'
 [ "$legacy_inode" = "$(stat -c %i /run/atenea-one/control.sock)" ] || fail 'cambió socket legacy'
 [ "$b_inode" = "$(stat -c %i /run/atenea-one/00000002/control.sock)" ] || fail 'cambió socket B'
-[ "$legacy_ifindex" = "$(cat /sys/class/net/atenea0/ifindex)" ] || fail 'cambió interfaz legacy'
-[ "$b_ifindex" = "$(cat /sys/class/net/atenea2/ifindex)" ] || fail 'cambió interfaz B'
+[ "$legacy_ifindex" = "$(cat /sys/class/net/atenea-one0/ifindex)" ] || fail 'cambió interfaz legacy'
+[ "$b_ifindex" = "$(cat /sys/class/net/atenea-one2/ifindex)" ] || fail 'cambió interfaz B'
 for watcher in "$watch_legacy" "$watch_b"; do kill -0 "$watcher" || fail 'se interrumpió tráfico de otra red'; done
 kill "$watch_legacy" "$watch_b"
 wait "$watch_legacy" 2>/dev/null || true
@@ -210,7 +210,7 @@ PY
 systemctl enable "$unit_a" "$unit_b" atenea-one-agent.service
 old_legacy=$legacy_pid
 old_b=$b_pid
-dpkg -i /tmp/atenea.deb
+dpkg -i /tmp/atenea-one.deb
 wait_traffic 10.77.0.2
 wait_traffic fd77::20:2
 if systemctl is-active --quiet "$unit_a"; then fail 'upgrade arrancó red inactiva'; fi
@@ -222,7 +222,7 @@ all_traffic
 old_a=$(systemctl show "$unit_a" -p MainPID --value)
 old_b=$(systemctl show "$unit_b" -p MainPID --value)
 old_legacy=$(systemctl show atenea-one-agent -p MainPID --value)
-dpkg -i /tmp/atenea.deb
+dpkg -i /tmp/atenea-one.deb
 all_traffic
 [ "$old_a" != "$(systemctl show "$unit_a" -p MainPID --value)" ] || fail 'upgrade no reinició A'
 [ "$old_b" != "$(systemctl show "$unit_b" -p MainPID --value)" ] || fail 'upgrade no reinició B'
@@ -246,7 +246,7 @@ all_traffic
 # Guardar contenido, no solo existencia: remove/purge no pueden alterar claves ni configuración.
 find /var/lib/atenea-one/device "$root_a/$net_a" "$root_b/$net_b" -type f \( -name '*.key' -o -name agent.toml -o -name network.json -o -name bundle.bin \) -print0 | sort -z | xargs -0 sha256sum > "$lab/preserved.sha256"
 assert_networks_removed() {
-    for iface in atenea1 atenea2; do
+    for iface in atenea-one1 atenea-one2; do
         [ ! -e "/sys/class/net/$iface" ] || fail "interfaz residual $iface"
         if nft list table inet "atenea_$iface" 2>/dev/null; then fail "tabla residual $iface"; fi
     done

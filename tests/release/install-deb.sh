@@ -18,14 +18,14 @@ done
 docker exec -e EXPECTED_COMMIT="$commit" "$name" bash -c '
     set -euo pipefail
     # Esta base de infraestructura carece de resolved (el paquete solo lo sugiere), no se descarga.
-    dpkg -i /release/atenea.deb
-    [ "$(dpkg-query -W -f='"'"'${X-Atenea-Commit}'"'"' atenea)" = "$EXPECTED_COMMIT" ]
+    dpkg -i /release/atenea-one-cli-*-linux-"$(dpkg --print-architecture)".deb
+    [ "$(dpkg-query -W -f='"'"'${X-Atenea-Commit}'"'"' atenea-one)" = "$EXPECTED_COMMIT" ]
     version=$(python3 -c "import json; print(json.load(open(\"/release/release-manifest.json\"))[\"version\"])")
     [ "$(atenea-one --version)" = "atenea-one $version ($EXPECTED_COMMIT)" ]
-    [ "$(atenea --version 2>/dev/null)" = "atenea-one $version ($EXPECTED_COMMIT)" ] # alias de la transición (ADR-042)
+    [ ! -e /usr/bin/atenea ] # la versión de retirada no instala el alias (ADR-042)
     [ "$(atenea-one-agent --version)" = "atenea-one-agent $version ($EXPECTED_COMMIT)" ]
-    systemd-analyze verify /usr/lib/systemd/system/atenea-agent.service
-    ! systemctl is-active --quiet atenea-agent
-    ! systemctl is-enabled --quiet atenea-agent
+    systemd-analyze verify /usr/lib/systemd/system/atenea-one-agent.service
+    ! systemctl is-active --quiet atenea-one-agent
+    ! systemctl is-enabled --quiet atenea-one-agent
     echo "PASS .deb instalado en Debian con systemd; versión y commit del manifiesto"
 '

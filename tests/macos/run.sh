@@ -8,7 +8,7 @@ set -euo pipefail
 }
 cd "$(dirname "$0")/../.."
 # /private/tmp es atravesable por nobody; el TMPDIR de root puede tener padres 0700.
-work=$(mktemp -d /private/tmp/atenea-macos.XXXXXXXX)
+work=$(mktemp -d /private/tmp/atenea-one-macos.XXXXXXXX)
 smoke=''
 watchdog=''
 finish() {

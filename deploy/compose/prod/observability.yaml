@@ -1,11 +1,8 @@
 # Combinar desde la raíz con -f deploy/compose/prod/compose.yaml -f deploy/compose/prod/observability.yaml.
-# ADR-042: en la versión de transición cada variable de contenedor va con los dos nombres: la imagen nueva lee
-# ATENEA_ONE_*; la anterior, a la que se vuelve en un retroceso, ATENEA_*.
 services:
   control-plane:
     environment:
       ATENEA_ONE_CP_METRICS_LISTEN: 0.0.0.0:9100
-      ATENEA_CP_METRICS_LISTEN: 0.0.0.0:9100
     networks: [backend, edge, monitoring]
     logging: &logs
       driver: json-file
@@ -16,20 +13,18 @@ services:
   coordinator:
     environment:
       ATENEA_ONE_COORD_METRICS_LISTEN: 0.0.0.0:9100
-      ATENEA_COORD_METRICS_LISTEN: 0.0.0.0:9100
     networks: [backend, edge, monitoring]
     logging: *logs
   relay:
     environment:
       ATENEA_ONE_RELAY_METRICS_LISTEN: 0.0.0.0:9100
-      ATENEA_RELAY_METRICS_LISTEN: 0.0.0.0:9100
     logging: *logs
   netns:
     networks: [backend, edge, monitoring]
   caddy:
     networks: [backend, edge, monitoring]
     environment:
-      ATENEA_ONE_GRAFANA_HOST: ${ATENEA_ONE_GRAFANA_HOST:-${ATENEA_GRAFANA_HOST:?Configure el nombre DNS privado de Grafana}}
+      ATENEA_ONE_GRAFANA_HOST: ${ATENEA_ONE_GRAFANA_HOST:?Configure el nombre DNS privado de Grafana}
     volumes:
       - ../../observability/grafana.caddy:/etc/caddy/extra/grafana.caddy:ro
   prometheus:
@@ -68,7 +63,7 @@ services:
     image: grafana/grafana@sha256:62d2b9d20a19714ebfe48d1bb405086081bc602aa053e28cf6d73c7537640dfb
     environment:
       GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_password
-      GF_SERVER_ROOT_URL: https://${ATENEA_ONE_GRAFANA_HOST:-${ATENEA_GRAFANA_HOST}}/
+      GF_SERVER_ROOT_URL: https://${ATENEA_ONE_GRAFANA_HOST}/
       GF_AUTH_ANONYMOUS_ENABLED: 'false'
       GF_USERS_ALLOW_SIGN_UP: 'false'
       GF_ANALYTICS_REPORTING_ENABLED: 'false'
@@ -95,11 +90,11 @@ networks:
   monitoring:
     internal: true
 volumes:
-  # Nombres fijos del proyecto atenea anterior (ADR-042).
+  # Volúmenes con nombre fijo (ADR-042): conservan sus datos al renombrar el proyecto.
   prometheus-data: {name: atenea_prometheus-data}
   loki-data: {name: atenea_loki-data}
   alloy-data: {name: atenea_alloy-data}
   grafana-data: {name: atenea_grafana-data}
 secrets:
   grafana_admin_password:
-    file: ${ATENEA_ONE_RUNTIME_DIR:-${ATENEA_RUNTIME_DIR:?Directorio runtime}}/secrets/grafana-admin-password
+    file: ${ATENEA_ONE_RUNTIME_DIR:?Directorio runtime}/secrets/grafana-admin-password

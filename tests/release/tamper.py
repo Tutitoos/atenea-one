@@ -28,7 +28,7 @@ def mutate(name, label, transform):
         path.write_bytes(original)
 
 
-mutate('atenea-linux', 'un byte distinto en artefacto', lambda b: bytes([b[0] ^ 1]) + b[1:])
+mutate('atenea-one-linux', 'un byte distinto en artefacto', lambda b: bytes([b[0] ^ 1]) + b[1:])
 mutate(manifest['sboms'][0]['name'], 'SBOM alterado', lambda b: b + b' ')
 reject('firma de otra clave', key=other)
 reject('commit distinto', expected='0' * 40 if commit != '0' * 40 else '1' * 40)

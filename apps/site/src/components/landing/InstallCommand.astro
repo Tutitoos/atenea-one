@@ -14,7 +14,7 @@ interface Props {
 const { where, class: className = "" } = Astro.props;
 
 // La release publica paquetes, no scripts de instalación (ADR-022 y ADR-023).
-// Solo `atenea.deb` tiene nombre estable (alias del `.deb` del CLI, amd64); los
+// Solo `atenea-one.deb` tiene nombre estable (alias del `.deb` del CLI, amd64); los
 // demás llevan la versión en el nombre y no hay una URL fija que descargar.
 const releases = `${REPOSITORY_URL}/releases/latest`;
 
@@ -29,7 +29,7 @@ const platforms = [
     id: "linux",
     label: "Linux",
     prompt: "$",
-    command: `curl -fsSLO ${releases}/download/atenea.deb\nsudo apt install ./atenea.deb`,
+    command: `curl -fsSLO ${releases}/download/atenea-one.deb\nsudo apt install ./atenea-one.deb`,
   },
   {
     id: "windows",

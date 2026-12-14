@@ -21,7 +21,7 @@ import { CopyButton } from './ui';
 vi.mock('./lib/bridge', () => ({ invoke: vi.fn() }));
 
 const NET_ID = '0199ab12-3456-7def-8abc-0123456789ab';
-const net = { network_id: NET_ID, name: 'casa', server: 'panel.example.org', url: 'https://panel.example.org', interface: 'atenea0', listen_port: 51821, join_status: 'aprobada', state: 'conectada' };
+const net = { network_id: NET_ID, name: 'casa', server: 'panel.example.org', url: 'https://panel.example.org', interface: 'atenea-one0', listen_port: 51821, join_status: 'aprobada', state: 'conectada' };
 const key = (c: string) => c.repeat(64);
 const peer = (k: string, name: string, path: string, addrs: string[]) => ({
   public_key: k, addrs, name, endpoint: '198.51.100.7:51820', session: 'activa 5s', last_handshake_secs_ago: 5,

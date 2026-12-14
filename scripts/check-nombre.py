@@ -3,10 +3,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """El nombre técnico es `atenea-one` (ADR-042): no aparecen nombres `atenea` nuevos.
 
-Cuenta, por fichero, `atenea` y `ATENEA_` que no sigan de `-one`, `_one`, `.one` ni `_ONE`. Lo que se queda para
-siempre está en `scripts/nombre-permitidos.txt`; los recuentos previos al cambio, en `scripts/nombre-baseline.txt`,
-que solo se encoge: falla si un recuento sube y también si baja sin actualizar la lista (`--shrink` la actualiza).
-Uso: check-nombre.py [--self-test | --shrink]
+Cuenta, por fichero, `atenea` y `ATENEA_` que no sigan de `-one`, `_one`, `.one` ni `_ONE`, y falla si encuentra
+alguno. Lo que se queda para siempre está en `scripts/nombre-permitidos.txt`, con su motivo.
+Uso: check-nombre.py [--self-test]
 """
 import re
 import subprocess
@@ -15,15 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ALLOWED = ROOT / "scripts" / "nombre-permitidos.txt"
-BASELINE = ROOT / "scripts" / "nombre-baseline.txt"
 NAME = re.compile(r"(?<![a-z])atenea(?![-_.]?one(?![a-z]))|ATENEA_(?!ONE(?![A-Z]))")
-HEADER = (
-    "# Copyright 2026 Tutitoos\n# SPDX-License-Identifier: Apache-2.0\n"
-    "# <recuento> <ruta>; solo se encoge (scripts/check-nombre.py --shrink). Excepción: la compatibilidad temporal de la\n"
-    "# versión de transición (ADR-042, fases 3 a 10 de renombrar-a-atenea-one) la sube a mano en su PR; la retirada la quita.\n"
-)
-
-
 def count(text: str, tokens: list[str]) -> int:
     for token in tokens:
         text = text.replace(token, "")
@@ -58,15 +49,6 @@ def counts() -> dict[str, int]:
     return found
 
 
-def read_baseline() -> dict[str, int]:
-    base = {}
-    for line in BASELINE.read_text().splitlines():
-        if line.strip() and not line.startswith("#"):
-            n, f = line.split(" ", 1)
-            base[f] = int(n)
-    return base
-
-
 def self_test() -> None:
     assert count("atenea atenea-cli ATENEA_CP_X /etc/atenea", []) == 4
     assert count("atenea-one atenea_one_core ATENEA_ONE_X atenea.one ai-atenea-one", []) == 0
@@ -80,29 +62,18 @@ def main() -> int:
     if "--self-test" in sys.argv:
         self_test()
         return 0
-    found, base = counts(), read_baseline()
-    grew = sorted(f for f, n in found.items() if n > base.get(f, 0))
+    found = counts()
     tokens = allowed()[0]
-    for f in grew:
+    for f in sorted(found):
         lines = [str(i) for i, line in enumerate((ROOT / f).read_text().splitlines(), 1) if count(line, tokens)]
         print(
-            f"{f}:{','.join(lines)}: {found[f]} nombres `atenea` (lista base: {base.get(f, 0)}); usa `atenea-one` "
-            "o, si debe quedarse, añádelo con su motivo a scripts/nombre-permitidos.txt (ADR-042); "
-            "si solo se ha movido el fichero, mueve su línea en scripts/nombre-baseline.txt",
+            f"{f}:{','.join(lines)}: {found[f]} nombres `atenea`; usa `atenea-one` o, si debe quedarse, añádelo con su "
+            "motivo a scripts/nombre-permitidos.txt (ADR-042)",
             file=sys.stderr,
         )
-    if grew:
+    if found:
         return 1
-    shrunk = sorted(f for f, n in base.items() if found.get(f, 0) < n)
-    if "--shrink" in sys.argv:
-        BASELINE.write_text(HEADER + "".join(f"{n} {f}\n" for f, n in sorted(found.items())))
-        print(f"check-nombre: lista base actualizada ({len(shrunk)} ficheros encogidos)")
-        return 0
-    for f in shrunk:
-        print(f"{f}: baja de {base[f]} a {found.get(f, 0)}; ejecuta scripts/check-nombre.py --shrink", file=sys.stderr)
-    if shrunk:
-        return 1
-    print(f"check-nombre: ok ({sum(base.values())} nombres pendientes en {len(base)} ficheros)")
+    print("check-nombre: ok")
     return 0
 
 

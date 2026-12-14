@@ -5,6 +5,7 @@ package backend
 
 import (
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -23,7 +24,7 @@ func fakeCLI(t *testing.T, body string) string {
 	}
 	dir := t.TempDir()
 	args := filepath.Join(dir, "args")
-	path := filepath.Join(dir, "atenea")
+	path := filepath.Join(dir, "atenea-one")
 	script := "#!/bin/sh\nprintf '%s' \"$*\" > '" + args + "'\n" + body + "\n"
 	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
@@ -192,7 +193,7 @@ func TestSafePromptNameBoundaries(t *testing.T) {
 
 func TestClientInfoSaysWhetherTheCLIIsThereWithoutRunningIt(t *testing.T) {
 	dir := t.TempDir()
-	exe := filepath.Join(dir, "atenea")
+	exe := filepath.Join(dir, "atenea-one")
 	notExe := filepath.Join(dir, "sin-permiso")
 	// Un «CLI» que, si se ejecutase, dejaría rastro: la comprobación no debe lanzarlo.
 	marker := filepath.Join(dir, "ejecutado")
@@ -239,7 +240,7 @@ func TestClientInfoUsesTheFixedCLIPathAndExposesNoPath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(b), "/") || strings.Contains(string(b), "atenea") {
+	if strings.Contains(string(b), "/") || strings.Contains(string(b), "atenea-one") {
 		t.Errorf("ClientInfo no debe llevar rutas: %s", b)
 	}
 	if string(b) != `{"os":"`+runtime.GOOS+`","supported":`+strconv.FormatBool(got.Supported)+`,"can_join":`+strconv.FormatBool(got.CanJoin)+`,"installed":`+strconv.FormatBool(got.Installed)+`}` {
@@ -295,16 +296,44 @@ func TestApplyOtherOperationsUseTheCallerNetworkAndTheirOwnPrompt(t *testing.T) 
 	}
 }
 
-// ADR-042: ATENEA_ONE_CLI gana; sin ella vale ATENEA_CLI (versión de transición).
-func TestCLIPathReadsTheNewNameFirst(t *testing.T) {
+// La variable antigua ATENEA_CLI se ignora: CLIPath no la usa aunque sea la única definida.
+func TestCLIPathIgnoresTheOldName(t *testing.T) {
 	t.Setenv("ATENEA_CLI", "/antigua")
 	t.Setenv("ATENEA_ONE_CLI", "")
-	if got := CLIPath(); got != "/antigua" {
+	if got := CLIPath(); got == "/antigua" {
 		t.Fatalf("CLIPath = %q con solo la antigua", got)
 	}
 	t.Setenv("ATENEA_ONE_CLI", "/nueva")
 	if got := CLIPath(); got != "/nueva" {
 		t.Fatalf("CLIPath = %q con las dos", got)
+	}
+}
+
+// Avisa una sola vez, por la salida de error, de que la variable antigua se ignora. El sufijo es propio de este test
+// porque el aviso es global al proceso.
+func TestEnvVarWarnsOnceAboutTheIgnoredOldName(t *testing.T) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	stderr := os.Stderr
+	os.Stderr = w
+	t.Cleanup(func() { os.Stderr = stderr })
+	t.Setenv("ATENEA_PRUEBA_RETIRADA", "/antigua")
+	t.Setenv("ATENEA_ONE_PRUEBA_RETIRADA", "")
+	if got := envVar("PRUEBA_RETIRADA"); got != "" {
+		t.Fatalf("envVar = %q con solo la antigua", got)
+	}
+	envVar("PRUEBA_RETIRADA")
+	w.Close()
+	os.Stderr = stderr
+	out, err := io.ReadAll(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "aviso: ATENEA_PRUEBA_RETIRADA se ignora desde la versión de retirada: usa ATENEA_ONE_PRUEBA_RETIRADA\n"
+	if string(out) != want {
+		t.Fatalf("aviso = %q, quiero %q", out, want)
 	}
 }
 

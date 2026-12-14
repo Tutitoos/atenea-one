@@ -15,7 +15,7 @@ vi.mock('./lib/bridge', () => ({ invoke: vi.fn() }));
 
 const A = '0199ab12-3456-7def-8abc-0123456789aa';
 const B = '0199ab12-3456-7def-8abc-0123456789bb';
-const net = (id: string, name: string) => ({ network_id: id, name, server: 'panel.example.org', url: 'https://panel.example.org', interface: 'atenea0', listen_port: 51821, join_status: 'aprobada', state: 'conectada' });
+const net = (id: string, name: string) => ({ network_id: id, name, server: 'panel.example.org', url: 'https://panel.example.org', interface: 'atenea-one0', listen_port: 51821, join_status: 'aprobada', state: 'conectada' });
 const key = (c: string) => c.repeat(64);
 const peer = (k: string, path: string) => ({
   public_key: k, addrs: ['10.99.0.3'], name: 'equipo-a', endpoint: '198.51.100.7:51820', session: 'activa 5s', last_handshake_secs_ago: 5,

@@ -66,12 +66,12 @@ func fakeCLI(t *testing.T) (listFile string) {
 	skipWindows(t)
 	dir := t.TempDir()
 	listFile = filepath.Join(dir, "list.json")
-	cli := filepath.Join(dir, "atenea")
+	cli := filepath.Join(dir, "atenea-one")
 	if err := os.WriteFile(cli, []byte("#!/bin/sh\ncat '"+listFile+"'\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("ATENEA_ONE_CLI", cli)
-	t.Setenv("ATENEA_ONE_RUN_DIR", "/run/atenea-prueba")
+	t.Setenv("ATENEA_ONE_RUN_DIR", "/run/atenea-one-prueba")
 	return listFile
 }
 
@@ -262,7 +262,7 @@ func TestAutostartRoundTripWritesOnlyUnderTheUsersHome(t *testing.T) {
 	home := t.TempDir()
 	a := &App{
 		HomeDir: func() (string, error) { return home, nil },
-		Exe:     func() (string, error) { return "/usr/local/bin/atenea-desktop", nil },
+		Exe:     func() (string, error) { return "/usr/local/bin/atenea-one-desktop", nil },
 		Getenv:  func(string) string { return "" },
 	}
 	if on, err := a.AutostartGet(); err != nil || on == nil || *on {
@@ -424,35 +424,25 @@ func TestPollDropsTheNotificationHistoryOfNetworksNoLongerJoined(t *testing.T) {
 	}
 }
 
-// ADR-042: el alias `atenea-desktop` (enlace o copia) se resuelve al ejecutable nuevo de la misma carpeta, pasando
-// también por una carpeta enlazada.
-func TestCanonicalExeResolvesTheOldNameToTheNewBinary(t *testing.T) {
+// La entrada de inicio apunta al fichero real: una carpeta enlazada se resuelve a su destino.
+func TestCanonicalExeResolvesLinksToTheRealFile(t *testing.T) {
 	real := t.TempDir()
-	for _, name := range []string{"atenea-one-desktop", "atenea-desktop"} {
-		if err := os.WriteFile(filepath.Join(real, name), []byte("x"), 0o755); err != nil {
-			t.Fatal(err)
-		}
+	exe := filepath.Join(real, "atenea-one-desktop")
+	if err := os.WriteFile(exe, []byte("x"), 0o755); err != nil {
+		t.Fatal(err)
 	}
 	linked := filepath.Join(t.TempDir(), "Atenea")
 	if err := os.Symlink(real, linked); err != nil {
 		t.Skip("sin enlaces simbólicos:", err)
 	}
-	resolved, err := filepath.EvalSymlinks(real)
+	resolved, err := filepath.EvalSymlinks(exe)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := filepath.Join(resolved, "atenea-one-desktop")
-	for _, exe := range []string{filepath.Join(linked, "atenea-desktop"), filepath.Join(real, "atenea-one-desktop")} {
-		if got := CanonicalExe(exe); got != want {
-			t.Errorf("CanonicalExe(%s) = %s; esperado %s", exe, got, want)
-		}
+	if got := CanonicalExe(filepath.Join(linked, "atenea-one-desktop")); got != resolved {
+		t.Errorf("CanonicalExe por enlace = %s; esperado %s", got, resolved)
 	}
-	// Sin el binario nuevo junto a él, el nombre anterior se queda (una instalación sin actualizar).
-	alone := filepath.Join(t.TempDir(), "atenea-desktop")
-	if err := os.WriteFile(alone, []byte("x"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if got, _ := filepath.EvalSymlinks(alone); CanonicalExe(alone) != got {
-		t.Errorf("CanonicalExe sin binario nuevo = %s", CanonicalExe(alone))
+	if got := CanonicalExe(exe); got != resolved {
+		t.Errorf("CanonicalExe del fichero real = %s; esperado %s", got, resolved)
 	}
 }

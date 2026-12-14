@@ -22,8 +22,8 @@ timeout_spec.loader.exec_module(load_timeout)
 def sample(at,ticks,rss=4096):
     fields=['S']+['0']*20
     fields[11]=str(ticks)
-    return dict(service='coordinator',pid=1,name='atenea-coordina',sample_unix=at,
-                clock_ticks=100,stat='1 (atenea-coordina) '+' '.join(fields),status=f'VmRSS:\t{rss} kB\n',fds=12)
+    return dict(service='coordinator',pid=1,name='atenea-one-coor',sample_unix=at,
+                clock_ticks=100,stat='1 (atenea-one-coor) '+' '.join(fields),status=f'VmRSS:\t{rss} kB\n',fds=12)
 
 
 class Measurements(unittest.TestCase):
@@ -155,9 +155,9 @@ class Measurements(unittest.TestCase):
         self.assertEqual(summarize.log_error_count('x | {"level":"error","msg":"failed"}\nx | ERROR: failed'),2)
 
     def test_postgres_uri_sets_remote_libpq_parameters(self):
-        with patch.dict(control.os.environ,{'DATABASE_URL':'postgres://u:escaped%40value@db.example:5439/atenea'}):
+        with patch.dict(control.os.environ,{'DATABASE_URL':'postgres://u:escaped%40value@db.example:5439/atenea-one'}):
             values=control.pg_env()
         self.assertEqual({k:values[k] for k in ('PGHOST','PGPORT','PGUSER','PGPASSWORD','PGDATABASE')},
-            dict(PGHOST='db.example',PGPORT='5439',PGUSER='u',PGPASSWORD='escaped@value',PGDATABASE='atenea'))
+            dict(PGHOST='db.example',PGPORT='5439',PGUSER='u',PGPASSWORD='escaped@value',PGDATABASE='atenea-one'))
 
 if __name__=='__main__':unittest.main()

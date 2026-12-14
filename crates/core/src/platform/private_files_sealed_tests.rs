@@ -33,7 +33,7 @@ fn with_a_storage_key_files_are_sealed_and_plaintext_is_rejected() {
     // Proceso hijo: aquí sí se instala la clave.
     atenea_one_crypto::vault::install(&[9; 32]).unwrap();
     let suffix = atenea_one_crypto::hex::encode(&atenea_one_identity::generate_seed()[..16]);
-    let dir = std::env::temp_dir().join(format!("atenea-sealed-{suffix}"));
+    let dir = std::env::temp_dir().join(format!("atenea-one-sealed-{suffix}"));
     std::fs::create_dir(&dir).unwrap();
 
     PrivateFiles::replace_state(&dir, b"estado secreto").unwrap();

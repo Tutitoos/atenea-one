@@ -4,7 +4,7 @@
 # Laboratorio efímero: sin puertos de host, sin cambios en imágenes/volúmenes anteriores.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-export OBS_ID="atenea-obs-$$"
+export OBS_ID="atenea-one-obs-$$"
 NET="$OBS_ID"
 cleanup() {
   local status=$?

@@ -40,7 +40,8 @@ struct Lab {
 }
 impl Lab {
     async fn start(edit: impl FnOnce(&mut Config)) -> Self {
-        let dir = std::env::temp_dir().join(format!("atenea-relay-test-{}", rand::random::<u64>()));
+        let dir =
+            std::env::temp_dir().join(format!("atenea-one-relay-test-{}", rand::random::<u64>()));
         std::fs::create_dir(&dir).unwrap();
         let cert = rcgen::generate_simple_self_signed(vec!["localhost".into()]).unwrap();
         std::fs::write(dir.join("cert.pem"), cert.cert.pem()).unwrap();

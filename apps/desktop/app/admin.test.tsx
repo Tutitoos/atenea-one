@@ -20,7 +20,7 @@ const ME = '0199ab12-3456-7def-8abc-0123456789cd';
 const NEW = '0199ab12-3456-7def-8abc-0123456789ce';
 const OTHER = '0199ab12-3456-7def-8abc-0123456789cf';
 const FP = '1234-5678-9abc-def0-1234-5678-9abc-def0';
-const net = { network_id: NET_ID, name: 'casa', server: 'panel.example.org', url: 'https://panel.example.org', interface: 'atenea0', listen_port: 51821, join_status: 'aprobada', state: 'conectada' };
+const net = { network_id: NET_ID, name: 'casa', server: 'panel.example.org', url: 'https://panel.example.org', interface: 'atenea-one0', listen_port: 51821, join_status: 'aprobada', state: 'conectada' };
 const linux = { os: 'linux', supported: true, can_join: true, installed: true };
 const windows = { os: 'windows', supported: true, can_join: true, installed: true };
 const dev = (id: string, name: string, status: string, in_scope: boolean, extra = {}) => ({ id, name, role: 'device', status, fingerprint: id === NEW ? FP : `0000-0000-0000-0000-0000-0000-0000-000${id.slice(-1)}`, ipv4: '10.9.0.2', ipv6: null, enrolled_by_device: null, in_scope, ...extra });

@@ -31,7 +31,7 @@ sh tests/ci/uuid-v7.sh
 # El nombre técnico es atenea-one (ADR-042): sin nombres antiguos nuevos; la lista previa solo se encoge.
 sh tests/ci/nombre.sh
 # Migración de nombres de los paquetes Linux (ADR-042) sobre una raíz temporal, sin systemd ni root.
-bash tests/packaging/migrate-names.sh
+bash tests/packaging/retire-names.sh
 # `expect(` de producción: permitidos, pero su número no puede crecer (scripts/expect-used.limit).
 sh tests/ci/expect-ratchet.sh
 # Enlaces e higiene de docs/audit (y la prueba del propio comprobador).

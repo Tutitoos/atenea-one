@@ -356,7 +356,7 @@ mod tests {
         for bad in [
             "",
             "\n",
-            "atenea",
+            "atenea-one",
             "atenea-one 0.1.31",
             "atenea-one 0.1.31 ()",
             "atenea-one  0.1.31 (abcdef0)",
@@ -429,7 +429,7 @@ mod tests {
         impl Dir {
             fn new(name: &str) -> Self {
                 let path = std::env::temp_dir()
-                    .join(format!("atenea-versions-{name}-{}", std::process::id()));
+                    .join(format!("atenea-one-versions-{name}-{}", std::process::id()));
                 let _ = std::fs::remove_dir_all(&path);
                 std::fs::create_dir_all(&path).unwrap();
                 Self(path)
@@ -454,7 +454,10 @@ mod tests {
         #[test]
         fn a_well_behaved_binary_is_detected_and_the_rest_are_left_out() {
             let dir = Dir::new("detect");
-            let cli = dir.script("atenea", &format!("echo 'atenea-one 0.1.31 ({COMMIT})'"));
+            let cli = dir.script(
+                "atenea-one",
+                &format!("echo 'atenea-one 0.1.31 ({COMMIT})'"),
+            );
             let found_cli = found(&cli, Component::Cli);
             assert_eq!(found_cli.len(), 1);
             assert_eq!(found_cli[0].version, "0.1.31");
@@ -483,7 +486,7 @@ mod tests {
             let dir = Dir::new("trust");
             let marker = dir.0.join("ejecutado");
             let script = dir.script(
-                "atenea",
+                "atenea-one",
                 &format!(
                     "touch '{}'; echo 'atenea-one 0.1.31 (abcdef0)'",
                     marker.display()
@@ -532,7 +535,7 @@ mod tests {
             // Con el entorno heredado de la prueba habría decenas de variables; con `env_clear` solo quedan las que
             // añade el propio intérprete de órdenes.
             let script = dir.script(
-                "atenea",
+                "atenea-one",
                 "[ \"$(/usr/bin/env | /usr/bin/wc -l)\" -le 5 ] && echo 'atenea-one 0.1.31 (abcdef0)'",
             );
             assert!(
@@ -570,7 +573,7 @@ mod tests {
             // La marca solo se exige a la aplicación: la CLI nunca la necesita.
             assert_eq!(
                 found(
-                    &dir.script("atenea", "echo 'atenea-one 0.1.31 (abcdef0)'"),
+                    &dir.script("atenea-one", "echo 'atenea-one 0.1.31 (abcdef0)'"),
                     Component::Cli
                 )
                 .len(),
@@ -649,7 +652,7 @@ mod tests {
         #[test]
         fn the_real_check_rejects_symlinks_and_files_the_current_user_owns() {
             let dir = Dir::new("real");
-            let script = dir.script("atenea", "echo 'atenea-one 0.1.31 (abcdef0)'");
+            let script = dir.script("atenea-one", "echo 'atenea-one 0.1.31 (abcdef0)'");
             // Un fichero de un usuario sin privilegios nunca es de confianza (salvo que la prueba corra como root).
             let root = std::fs::metadata(&script)
                 .map(|m| std::os::unix::fs::MetadataExt::uid(&m) == 0)
@@ -660,8 +663,8 @@ mod tests {
             let link = dir.0.join("enlace");
             symlink(&script, &link).unwrap();
             assert!(!is_trusted(&link));
-            assert!(!is_trusted(Path::new("atenea")), "ruta relativa");
-            assert!(!is_trusted(&dir.0.join("../atenea")), "con ..");
+            assert!(!is_trusted(Path::new("atenea-one")), "ruta relativa");
+            assert!(!is_trusted(&dir.0.join("../atenea-one")), "con ..");
             assert!(!is_trusted(&dir.0.join("no-existe")));
         }
     }

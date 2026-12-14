@@ -11,7 +11,7 @@ const launcher = fileURLToPath(new URL("../scripts/launch-codex-mcp.ts", import.
 
 describe("launch-codex-mcp", () => {
   it("sin node_modules ni lockfile no instala libremente y falla con un mensaje claro", () => {
-    const dir = mkdtempSync(join(tmpdir(), "atenea-launch-"));
+    const dir = mkdtempSync(join(tmpdir(), "atenea-one-launch-"));
     writeFileSync(join(dir, "package.json"), "{}");
     const r = spawnSync(process.execPath, [launcher, "mcp/server.ts"], { cwd: dir, encoding: "utf8" });
     expect(r.status).toBe(1);

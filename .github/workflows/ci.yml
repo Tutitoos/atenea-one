@@ -245,7 +245,8 @@ jobs:
           cargo run -p atenea-one-tunnel --example two_adapters
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Aceptación elevada en VM desechable
-        timeout-minutes: 35
+        # El instalador se ensaya desde 0.1.45 (rechazo) y desde la transición, dos veces (ADR-042).
+        timeout-minutes: 40
         run: tests/windows/run.ps1
   # Aplicación de escritorio (Go + Wails v3, módulo propio): solo si cambia ella o crates/windows.
   desktop:

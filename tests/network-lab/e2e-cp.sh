@@ -48,18 +48,18 @@ done
 
 psql "$ADMIN_URL" -qc "CREATE ROLE atenea_app LOGIN PASSWORD 'app-pass'" >/dev/null
 python3 -c "import secrets;print(secrets.token_hex(32))" > $LAB/issuer.key; chmod 600 $LAB/issuer.key
-export ATENEA_CP_PUBLIC_URL=$CP_URL
-export ATENEA_CP_OIDC_ISSUER=http://dex:5556/dex
-export ATENEA_CP_OIDC_CLIENT_ID=atenea-control-plane
-export ATENEA_CP_OIDC_CLIENT_SECRET=dev-only-secret-not-for-production
-export ATENEA_CP_OIDC_REDIRECT_URL=$CP_URL/auth/callback
-export ATENEA_CP_ISSUER_KEY_FILE=$LAB/issuer.key
-export ATENEA_CP_CONFIG_VALIDITY_SECS=40
-export ATENEA_CP_DEV_INSECURE_COOKIES=true
-export ATENEA_CP_LISTEN=0.0.0.0:8080
-ATENEA_CP_DATABASE_URL=$ADMIN_URL ATENEA_CP_APPLICATION_ROLE=atenea_app atenea-one-control-plane --migrate > $LAB/migrate.log 2>&1
+export ATENEA_ONE_CP_PUBLIC_URL=$CP_URL
+export ATENEA_ONE_CP_OIDC_ISSUER=http://dex:5556/dex
+export ATENEA_ONE_CP_OIDC_CLIENT_ID=atenea-one-control-plane
+export ATENEA_ONE_CP_OIDC_CLIENT_SECRET=dev-only-secret-not-for-production
+export ATENEA_ONE_CP_OIDC_REDIRECT_URL=$CP_URL/auth/callback
+export ATENEA_ONE_CP_ISSUER_KEY_FILE=$LAB/issuer.key
+export ATENEA_ONE_CP_CONFIG_VALIDITY_SECS=40
+export ATENEA_ONE_CP_DEV_INSECURE_COOKIES=true
+export ATENEA_ONE_CP_LISTEN=0.0.0.0:8080
+ATENEA_ONE_CP_DATABASE_URL=$ADMIN_URL ATENEA_ONE_CP_APPLICATION_ROLE=atenea_app atenea-one-control-plane --migrate > $LAB/migrate.log 2>&1
 check "migraciones aplicadas con el rol de aplicación limitado" test $? -eq 0
-export ATENEA_CP_DATABASE_URL=postgres://atenea_app:app-pass@postgres/atenea
+export ATENEA_ONE_CP_DATABASE_URL=postgres://atenea_app:app-pass@postgres/atenea
 start_cp() { atenea-one-control-plane > $LAB/cp.log 2>&1 & CPPID=$!; }
 start_cp
 for _ in $(seq 1 30); do python3 -c "import urllib.request;urllib.request.urlopen('$CP_URL/healthz',timeout=2)" 2>/dev/null && break; sleep 1; done
@@ -111,9 +111,9 @@ ip netns exec a atenea-one up --config $LAB/a.toml --log $LAB/a.log >/dev/null &
 for _ in $(seq 1 30); do [ "$(field a config.lease_active)" = true ] && [ "$(field b config.lease_active)" = true ] && break; sleep 1; done
 expect_eq "A obtuvo una configuración vigente del control plane" "$(field a config.lease_active)" true
 expect_eq "B obtuvo una configuración vigente del control plane" "$(field b config.lease_active)" true
-IP_A4=$(ip -n a -4 -o addr show dev atenea0 | python3 -c "import sys,re;print(re.search(r'inet (\S+?)/',sys.stdin.read()).group(1))")
-IP_B4=$(ip -n b -4 -o addr show dev atenea0 | python3 -c "import sys,re;print(re.search(r'inet (\S+?)/',sys.stdin.read()).group(1))")
-IP_B6=$(ip -n b -6 -o addr show dev atenea0 scope global | python3 -c "import sys,re;print(re.search(r'inet6 (\S+?)/',sys.stdin.read()).group(1))")
+IP_A4=$(ip -n a -4 -o addr show dev atenea-one0 | python3 -c "import sys,re;print(re.search(r'inet (\S+?)/',sys.stdin.read()).group(1))")
+IP_B4=$(ip -n b -4 -o addr show dev atenea-one0 | python3 -c "import sys,re;print(re.search(r'inet (\S+?)/',sys.stdin.read()).group(1))")
+IP_B6=$(ip -n b -6 -o addr show dev atenea-one0 scope global | python3 -c "import sys,re;print(re.search(r'inet6 (\S+?)/',sys.stdin.read()).group(1))")
 echo "       direcciones asignadas por IPAM: A=$IP_A4  B=$IP_B4 / $IP_B6"
 check "ping IPv4 A→B" ip netns exec a ping -c 3 -W 3 $IP_B4
 check "ping IPv6 A→B" ip netns exec a ping -6 -c 3 -W 3 $IP_B6
@@ -177,7 +177,7 @@ echo "interval_secs = 10" >> $LAB/c.toml
 ip netns exec c atenea-one up --config $LAB/c.toml --log $LAB/c.log >/dev/null && ok "agente de C arrancado" || { bad "arranque de C"; cat $LAB/c.log; }
 for _ in $(seq 1 30); do [ "$(field c config.lease_active)" = true ] && break; sleep 1; done
 expect_eq "C obtuvo una configuración vigente" "$(field c config.lease_active)" true
-IP_C4=$(ip -n c -4 -o addr show dev atenea0 | python3 -c "import sys,re;print(re.search(r'inet (\S+?)/',sys.stdin.read()).group(1))")
+IP_C4=$(ip -n c -4 -o addr show dev atenea-one0 | python3 -c "import sys,re;print(re.search(r'inet (\S+?)/',sys.stdin.read()).group(1))")
 reaches() { for _ in $(seq 1 25); do ip netns exec "$1" ping -c 1 -W 2 "$2" >/dev/null 2>&1 && return 0; done; return 1; }
 peers_of() { atenea-one status --socket "$LAB/$1.sock" | python3 -c "import json,sys;print(len(json.load(sys.stdin)['peers']))"; }
 check "con ICMP any↔any el dispositivo recién aprobado alcanza a A" reaches c $IP_A4
@@ -192,7 +192,7 @@ done
 settled() { local n=0; for _ in $(seq 1 50); do if ip netns exec c ping -c 1 -W 1 $IP_A4 >/dev/null 2>&1; then n=0; else n=$((n + 1)); fi; [ $n -ge 3 ] && return 0; sleep 1; done; return 1; }
 check "sin any↔any, C deja de alcanzar a A" settled
 check "sin any↔any, A no alcanza a C" bash -c "! ip netns exec a ping -c 2 -W 2 $IP_C4"
-check "sin any↔any, C no alcanza a B" bash -c "! ip netns exec c ping -c 2 -W 2 $(ip -n b -4 -o addr show dev atenea0 | python3 -c "import sys,re;print(re.search(r'inet (\S+?)/',sys.stdin.read()).group(1))")"
+check "sin any↔any, C no alcanza a B" bash -c "! ip netns exec c ping -c 2 -W 2 $(ip -n b -4 -o addr show dev atenea-one0 | python3 -c "import sys,re;print(re.search(r'inet (\S+?)/',sys.stdin.read()).group(1))")"
 for _ in $(seq 1 30); do [ "$(peers_of c)" = 0 ] && [ "$(peers_of a)" = 1 ] && break; sleep 1; done
 expect_eq "C no recibe ningún par en su configuración" "$(peers_of c)" 0
 expect_eq "A solo conserva a B como par" "$(peers_of a)" 1

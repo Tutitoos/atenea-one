@@ -46,7 +46,7 @@ def login(user="admin@example.test", password="password"):
     except urllib.error.HTTPError as e:
         if e.code not in (404, 405):  # el destino final tras el callback puede no existir
             raise SystemExit(f"login: HTTP {e.code} en {e.url}")
-    if not any(c.name == "atenea_session" for c in jar):
+    if not any(c.name == "atenea_one_session" for c in jar):
         raise SystemExit("login: el control plane no creó la sesión")
     jar.save(ignore_discard=True, ignore_expires=True)
     status, text = call("GET", "/api/v1/session")

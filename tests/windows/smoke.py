@@ -151,22 +151,22 @@ def service_snapshot():
 
 
 def interface_addrs():
-    return parse_strings(ps("$values = [string[]]@(Get-NetIPAddress -InterfaceAlias atenea0 | ForEach-Object {[string]$_.IPAddress}); ConvertTo-Json -InputObject @($values) -Compress"))
+    return parse_strings(ps("$values = [string[]]@(Get-NetIPAddress -InterfaceAlias atenea-one0 | ForEach-Object {[string]$_.IPAddress}); ConvertTo-Json -InputObject @($values) -Compress"))
 
 
 def adapter_names():
-    return parse_strings(ps("$values = [string[]]@(Get-NetAdapter -Name atenea0 -IncludeHidden -ErrorAction SilentlyContinue | ForEach-Object {[string]$_.Name}); ConvertTo-Json -InputObject @($values) -Compress"))
+    return parse_strings(ps("$values = [string[]]@(Get-NetAdapter -Name atenea-one0 -IncludeHidden -ErrorAction SilentlyContinue | ForEach-Object {[string]$_.Name}); ConvertTo-Json -InputObject @($values) -Compress"))
 
 
 def assert_clean_network(before):
     assert not nrpt(), 'Quedan reglas NRPT de la prueba'
-    assert not adapter_names(), 'Queda el adaptador atenea0'
+    assert not adapter_names(), 'Queda el adaptador atenea-one0'
     routes = parse_count(ps("[int](@(Get-NetRoute | Where-Object {$_.DestinationPrefix -in @('10.88.0.0/24','fd88::/64')}).Count)"))
     assert routes == 0, f'Quedan {routes} rutas de subred de la prueba'
     assert snapshot() == before, 'La limpieza alteró rutas por defecto o DNS global'
 
 
-temp = tempfile.TemporaryDirectory(prefix='atenea-windows-')
+temp = tempfile.TemporaryDirectory(prefix='atenea-one-windows-')
 work = Path(temp.name)
 peer = None
 peerlog = None
@@ -197,7 +197,7 @@ try:
     config = DATA / 'agent.toml'
     def toml_path(path):
         return str(path).replace('\\', '/')
-    config.write_text(f'''interface = "atenea0"
+    config.write_text(f'''interface = "atenea-one0"
 listen = "127.0.0.1:{AGENT_PORT}"
 ipc_socket = '\\\\.\\pipe\\atenea-one-control'
 status_socket = '\\\\.\\pipe\\atenea-one-status'
@@ -254,7 +254,7 @@ dst = "any"
         until(lambda: ask(CONTROL, 'status'))
         until(lambda: '10.77.0.2' in interface_addrs())
         assert 'fd77::2' in interface_addrs()
-        assert parse_count(ps("[int](@(Get-NetIPInterface -InterfaceAlias atenea0 | Where-Object {$_.NlMtu -ne 1280}).Count)")) == 0
+        assert parse_count(ps("[int](@(Get-NetIPInterface -InterfaceAlias atenea-one0 | Where-Object {$_.NlMtu -ne 1280}).Count)")) == 0
         for private in (config, DATA / 'device/noise.key', DATA / 'device/identity.key', DATA / 'state/state.bin'):
             sddl = ps(f"(Get-Acl -LiteralPath '{private}').Sddl")
             allowed = parse_private_principals(sddl)
@@ -274,18 +274,18 @@ dst = "any"
         assert {r['prefix'] for r in status['routes'] if r['state'] == 'installed'} == {'10.88.0.0/24', 'fd88::/64'}, status
         for prefix in ('10.88.0.0/24', 'fd88::/64'):
             aliases = parse_strings(ps(f"$values = [string[]]@(Get-NetRoute -DestinationPrefix '{prefix}' | ForEach-Object {{[string]$_.InterfaceAlias}}); ConvertTo-Json -InputObject @($values) -Compress"))
-            assert aliases == ['atenea0'], f'Ruta {prefix}: interfaces inesperadas {aliases!r}'
+            assert aliases == ['atenea-one0'], f'Ruta {prefix}: interfaces inesperadas {aliases!r}'
         rules = nrpt()
         assert len(rules) == 1, f'NRPT: se esperaba una regla; encontradas {len(rules)}'
         rule = rules[0]
         assert rule['NameServers'] == ['10.77.0.1'], f"NRPT: servidores inesperados {rule['NameServers']!r}"
         assert rule['Namespace'] == ['.lab.internal'], f"NRPT: namespace inesperado {rule['Namespace']!r}"
-        assert rule['Comment'] == 'Atenea One: NRPT administrado (atenea0)', 'NRPT: propietario incorrecto'
+        assert rule['Comment'] == 'Atenea One: NRPT administrado (atenea-one0)', 'NRPT: propietario incorrecto'
         assert not root_nrpt(), 'Se creó una regla NRPT para el dominio raíz'
         # El adaptador nuevo no debe alterar las rutas por defecto ni los DNS de otros enlaces.
         current = snapshot()
         original = before
-        own_index = parse_count(ps('[int]((Get-NetAdapter -Name atenea0).ifIndex)'))
+        own_index = parse_count(ps('[int]((Get-NetAdapter -Name atenea-one0).ifIndex)'))
         assert own_index > 0, 'Índice del adaptador inválido'
         current['dns'] = [r for r in current['dns'] if r['InterfaceIndex'] != own_index]
         assert current == original, (current, original)

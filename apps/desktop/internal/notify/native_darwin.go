@@ -54,7 +54,7 @@ func deliverNative(text string) error {
 		return ready
 	}
 	return service.SendNotification(notifications.NotificationOptions{
-		ID:    "atenea-" + strconv.FormatUint(sequence.Add(1), 10),
+		ID:    "atenea-one-" + strconv.FormatUint(sequence.Add(1), 10),
 		Title: "Atenea One",
 		Body:  text,
 	})

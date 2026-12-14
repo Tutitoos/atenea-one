@@ -424,7 +424,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn windows_toml_with_inherited_acl_is_rejected() {
-        let path = std::env::temp_dir().join(format!("atenea-cfg-{}.toml", std::process::id()));
+        let path = std::env::temp_dir().join(format!("atenea-one-cfg-{}.toml", std::process::id()));
         std::fs::write(&path, GOOD).unwrap();
         let result = Config::load(&path);
         std::fs::remove_file(&path).unwrap();
@@ -435,7 +435,7 @@ mod tests {
     #[test]
     fn unix_toml_writable_by_group_or_others_is_rejected() {
         use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!("atenea-cfg-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("atenea-one-cfg-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("agent.toml");
         std::fs::write(&path, GOOD).unwrap();
@@ -451,7 +451,7 @@ mod tests {
     }
 
     const GOOD: &str = r#"
-interface = "atenea0"
+interface = "atenea-one0"
 listen = "0.0.0.0:51820"
 ipc_socket = "/s"
 noise_key_file = "/n"
@@ -466,7 +466,7 @@ trust_anchor = "0000000000000000000000000000000000000000000000000000000000000001
     #[test]
     fn parses_valid() {
         let c = Config::parse(GOOD).unwrap();
-        assert_eq!(c.interface, "atenea0");
+        assert_eq!(c.interface, "atenea-one0");
         assert_eq!(c.device_id[0], 0xff);
         assert!(c.advertise_routes.is_empty());
         assert!(c.status_socket.is_none());
@@ -535,7 +535,8 @@ trust_anchor = "0000000000000000000000000000000000000000000000000000000000000001
     #[cfg(unix)]
     #[test]
     fn services_reload_adopts_only_valid_services_and_keeps_the_rest_on_error() {
-        let dir = std::env::temp_dir().join(format!("atenea-svc-reload-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("atenea-one-svc-reload-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("agent.toml");
@@ -652,7 +653,7 @@ trust_anchor = "0000000000000000000000000000000000000000000000000000000000000001
             "abcdefghijklmnop",
         ] {
             assert!(
-                Config::parse(&GOOD.replace("atenea0", interface)).is_err(),
+                Config::parse(&GOOD.replace("atenea-one0", interface)).is_err(),
                 "{interface}"
             );
         }
@@ -714,7 +715,7 @@ mod phase7_tests {
 
     #[test]
     fn credentials_resolve_without_changing_environment() {
-        let directory = Path::new("/run/credentials/atenea");
+        let directory = Path::new("/run/credentials/atenea-one");
         assert_eq!(
             resolve_key_path(Path::new("credential:noise.key"), Some(directory)).unwrap(),
             directory.join("noise.key")
@@ -752,8 +753,10 @@ mod phase7_tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let directory =
-            std::env::temp_dir().join(format!("atenea-credential-{}-{unique}", std::process::id()));
+        let directory = std::env::temp_dir().join(format!(
+            "atenea-one-credential-{}-{unique}",
+            std::process::id()
+        ));
         std::fs::create_dir(&directory).unwrap();
         let path = directory.join("noise.key");
         let mut file = std::fs::OpenOptions::new()

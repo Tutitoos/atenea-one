@@ -128,10 +128,10 @@ impl Runtime {
         let snapshot = self.snapshot();
         let mut out = String::new();
         for (name, key) in [
-            ("atenea_relay_allocations", "allocations"),
-            ("atenea_relay_udp_sessions", "bound_udp"),
-            ("atenea_relay_tls_sessions", "bound_tcp"),
-            ("atenea_relay_tls_connections", "tcp_connections"),
+            ("atenea_one_relay_allocations", "allocations"),
+            ("atenea_one_relay_udp_sessions", "bound_udp"),
+            ("atenea_one_relay_tls_sessions", "bound_tcp"),
+            ("atenea_one_relay_tls_connections", "tcp_connections"),
         ] {
             let _ = writeln!(out, "# TYPE {name} gauge\n{name} {}", snapshot[key]);
         }
@@ -155,7 +155,7 @@ impl Runtime {
         ] {
             let _ = writeln!(
                 out,
-                "atenea_relay_packets_total{{transport=\"{transport}\",direction=\"{direction}\"}} {packets}\natenea_relay_bytes_total{{transport=\"{transport}\",direction=\"{direction}\"}} {bytes}"
+                "atenea_one_relay_packets_total{{transport=\"{transport}\",direction=\"{direction}\"}} {packets}\natenea_one_relay_bytes_total{{transport=\"{transport}\",direction=\"{direction}\"}} {bytes}"
             );
         }
         for reason in [
@@ -175,18 +175,18 @@ impl Runtime {
         ] {
             let _ = writeln!(
                 out,
-                "atenea_relay_drops_total{{reason=\"{reason}\"}} {}",
+                "atenea_one_relay_drops_total{{reason=\"{reason}\"}} {}",
                 c.drops.get(reason).unwrap_or(&0)
             );
         }
         for code in 1..=11 {
             let _ = writeln!(
                 out,
-                "atenea_relay_rejects_total{{code=\"{code}\"}} {}",
+                "atenea_one_relay_rejects_total{{code=\"{code}\"}} {}",
                 c.rejects.get(&code).unwrap_or(&0)
             );
         }
-        let _ = writeln!(out, "atenea_relay_allocations_total {}", c.allocations);
+        let _ = writeln!(out, "atenea_one_relay_allocations_total {}", c.allocations);
         out
     }
 }
@@ -371,7 +371,8 @@ mod tests {
     #[tokio::test]
     async fn accept_errors_do_not_stop_the_relay() {
         use std::{os::fd::OwnedFd, time::Duration};
-        let dir = std::env::temp_dir().join(format!("atenea-relay-test-{}", rand::random::<u64>()));
+        let dir =
+            std::env::temp_dir().join(format!("atenea-one-relay-test-{}", rand::random::<u64>()));
         std::fs::create_dir(&dir).unwrap();
         let cert = rcgen::generate_simple_self_signed(vec!["localhost".into()]).unwrap();
         std::fs::write(dir.join("cert.pem"), cert.cert.pem()).unwrap();

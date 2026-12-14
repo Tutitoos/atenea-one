@@ -29,7 +29,7 @@ VERIFY = ROOT / 'scripts' / 'release' / 'verify.sh'
 
 def deb(version, commit, control_name='control.tar.gz'):
     """Un .deb mínimo con el mismo formato ar que produce nfpm."""
-    control = f'Package: atenea-desktop\nVersion: {version}\nX-Atenea-Commit: {commit}\n'
+    control = f'Package: atenea-one-desktop\nVersion: {version}\nX-Atenea-Commit: {commit}\n'
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode='w') as tar:
         data = control.encode()
@@ -66,9 +66,9 @@ class DesktopManifest(unittest.TestCase):
         for system, target in (('Linux', 'linux/amd64'), ('macOS', 'darwin/arm64'), ('Windows', 'windows/amd64')):
             sbom.emit('go', str(listing), str(self.dist / f'go-desktop-{system}.cdx.json'), VERSION, COMMIT, target=target, gosum=str(gosum))
             (self.dist / f'desktop-{system}.build-info.json').write_text(identity)
-        (self.dist / f'atenea-desktop-{VERSION}-linux-amd64.deb').write_bytes(deb(VERSION, COMMIT))
-        (self.dist / f'atenea-desktop-{VERSION}-linux-amd64.rpm').write_bytes(b'rpm')
-        (self.dist / f'atenea-desktop-{VERSION}-macos-arm64.dmg').write_bytes(b'dmg')
+        (self.dist / f'atenea-one-desktop-{VERSION}-linux-amd64.deb').write_bytes(deb(VERSION, COMMIT))
+        (self.dist / f'atenea-one-desktop-{VERSION}-linux-amd64.rpm').write_bytes(b'rpm')
+        (self.dist / f'atenea-one-desktop-{VERSION}-macos-arm64.dmg').write_bytes(b'dmg')
 
     def create(self):
         manifest.create(self.dist, str(self.key), VERSION, COMMIT)
@@ -89,9 +89,9 @@ class DesktopManifest(unittest.TestCase):
 
     def test_each_package_is_tied_to_the_go_sbom_of_its_operating_system(self):
         by_name = {a['name']: a.get('sboms') for a in self.create()['artifacts']}
-        self.assertEqual(by_name[f'atenea-desktop-{VERSION}-linux-amd64.deb'], ['go-desktop-Linux.cdx.json'])
-        self.assertEqual(by_name[f'atenea-desktop-{VERSION}-linux-amd64.rpm'], ['go-desktop-Linux.cdx.json'])
-        self.assertEqual(by_name[f'atenea-desktop-{VERSION}-macos-arm64.dmg'], ['go-desktop-macOS.cdx.json'])
+        self.assertEqual(by_name[f'atenea-one-desktop-{VERSION}-linux-amd64.deb'], ['go-desktop-Linux.cdx.json'])
+        self.assertEqual(by_name[f'atenea-one-desktop-{VERSION}-linux-amd64.rpm'], ['go-desktop-Linux.cdx.json'])
+        self.assertEqual(by_name[f'atenea-one-desktop-{VERSION}-macos-arm64.dmg'], ['go-desktop-macOS.cdx.json'])
 
     def test_the_single_macos_installer_is_tied_to_both_the_rust_and_the_go_sbom(self):
         # El inventario Rust de macOS se simula con el de Go: solo importa que exista, sea válido y lleve la identidad.
@@ -111,21 +111,21 @@ class DesktopManifest(unittest.TestCase):
         manifest.check(self.dist, json.loads((self.dist / 'release-manifest.json').read_text()), COMMIT, VERSION)
 
     def test_a_deb_built_for_another_commit_is_rejected(self):
-        (self.dist / f'atenea-desktop-{VERSION}-linux-amd64.deb').write_bytes(deb(VERSION, 'f' * 40))
+        (self.dist / f'atenea-one-desktop-{VERSION}-linux-amd64.deb').write_bytes(deb(VERSION, 'f' * 40))
         with self.assertRaisesRegex(AssertionError, 'Identidad no coincide'):
             self.create()
 
     def test_a_deb_without_a_control_member_is_rejected(self):
-        (self.dist / f'atenea-desktop-{VERSION}-linux-amd64.deb').write_bytes(deb(VERSION, COMMIT, control_name='otro.tar.gz'))
+        (self.dist / f'atenea-one-desktop-{VERSION}-linux-amd64.deb').write_bytes(deb(VERSION, COMMIT, control_name='otro.tar.gz'))
         with self.assertRaises(AssertionError):
             self.create()
 
     def test_a_modified_package_or_an_extra_file_breaks_verification(self):
         manifest_data = self.create()
-        (self.dist / f'atenea-desktop-{VERSION}-macos-arm64.dmg').write_bytes(b'alterado')
+        (self.dist / f'atenea-one-desktop-{VERSION}-macos-arm64.dmg').write_bytes(b'alterado')
         with self.assertRaises(AssertionError):
             manifest.check(self.dist, manifest_data, COMMIT, VERSION)
-        (self.dist / f'atenea-desktop-{VERSION}-macos-arm64.dmg').write_bytes(b'dmg')
+        (self.dist / f'atenea-one-desktop-{VERSION}-macos-arm64.dmg').write_bytes(b'dmg')
         manifest.check(self.dist, manifest_data, COMMIT, VERSION)
         (self.dist / 'intruso.exe').write_bytes(b'x')
         with self.assertRaises(AssertionError):
@@ -181,10 +181,10 @@ class DesktopManifest(unittest.TestCase):
 
     def test_a_tampered_installer_fails_in_published_mode(self):
         out = self.published()
-        (out / f'atenea-desktop-{VERSION}-macos-arm64.dmg').write_bytes(b'alterado')
+        (out / f'atenea-one-desktop-{VERSION}-macos-arm64.dmg').write_bytes(b'alterado')
         result = self.verify(out, '--published')
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn(f'atenea-desktop-{VERSION}-macos-arm64.dmg', result.stderr)
+        self.assertIn(f'atenea-one-desktop-{VERSION}-macos-arm64.dmg', result.stderr)
 
     def test_a_foreign_file_or_a_tampered_checksum_list_fails_in_published_mode(self):
         out = self.published()
@@ -196,7 +196,7 @@ class DesktopManifest(unittest.TestCase):
         self.assertEqual(self.verify(out, '--published').returncode, 0)
         # Un release anterior no lleva SHA256SUMS.sig: la lista alterada sigue cayendo por no coincidir con el manifiesto firmado.
         (out / 'SHA256SUMS.sig').unlink()
-        (out / 'SHA256SUMS').write_text('0' * 64 + '  atenea-desktop.exe\n')
+        (out / 'SHA256SUMS').write_text('0' * 64 + '  atenea-one-desktop.exe\n')
         result = self.verify(out, '--published')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('SHA256SUMS alterado', result.stderr)

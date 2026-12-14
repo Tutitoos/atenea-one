@@ -23,8 +23,103 @@ token atenea_prometheus-data
 token atenea_loki-data
 token atenea_alloy-data
 token atenea_grafana-data
-# Cliente OIDC anterior: dex lo sigue declarando para volver a 0.1.45 y para los laboratorios; se retira en N+1.
-token atenea-control-plane
+# uid de los paneles de Grafana (ADR-042 §7): enlaces y marcadores guardados apuntan a ellos.
+token "uid": "atenea-control-plane"
+token "uid": "atenea-coordinator"
+token "uid": "atenea-relay"
+# Herramientas MCP del plugin ya publicadas (atenea_search…): los clientes conectados las llaman por ese nombre.
+token atenea_search
+token atenea_get
+token atenea_api_get
+token atenea_probe
+token atenea_\w+
+# Contratos del control plane: la cookie del flujo OIDC (vive minutos) y el dominio de derivación del token CSRF, que
+# invalidaría todas las sesiones abiertas.
+token atenea_oidc
+token atenea-csrf-v1
+# Prefijo del código de unión publicado (ATENEA1-…): lo llevan los códigos ya repartidos.
+token ATENEA1
+token atenea1
+# Tabla nftables por interfaz `atenea_<interfaz>` y las interfaces `atenea<N>` de redes migradas desde 0.1.45: estado
+# del kernel en equipos en marcha; renombrar el prefijo dejaría reglas huérfanas.
+token atenea_atenea
+token atenea_INTERFAZ
+token atenea_{}
+token atenea_$iface
+token atenea_<interfaz>
+token atenea<N>
+token "atenea0"
+# Base de datos y stanza `atenea` (ADR-042 §7), en URLs, comprobaciones y repositorio de pgBackRest.
+token @postgres/atenea
+token 127.0.0.1/atenea
+token POSTGRES_DB: atenea
+token POSTGRES_DB=atenea
+token -d, atenea
+token '-d','atenea'
+token -d atenea
+token [atenea]
+token backup/atenea
+token archive/atenea
+token atenea_migrator
+# Rol del PostgreSQL de pruebas (apps/control-plane/tests/run.sh): lo llevan los contenedores locales ya creados.
+token atenea_test
+token DATABASE atenea
+token connect atenea
+# Rutas dentro de los contenedores: las configuraciones ya generadas en cada despliegue las nombran (relay.toml).
+token /etc/atenea/relay.pem
+token /etc/atenea/relay.toml
+token /etc/atenea/coordinator.toml
+token /etc/atenea/stun.toml
+token /etc/atenea/relay-ca.pem
+token :/var/lib/atenea]
+# ALPN del relay v1, retirado y rechazado a propósito.
+token atenea-relay/1
+# Propiedades del SBOM (como atenea:commit).
+token "atenea:" + kind
+# Variables del arnés de ensayos móviles (crates/mobile), fuera de este cambio.
+token ATENEA_E2E_
+# Versión de retirada (ADR-042): los avisos de variables `ATENEA_*` ignoradas y sus pruebas, la cookie y las líneas de
+# versión anteriores rechazadas, y los alias y rutas de la transición que se comprueba que ya no existen.
+token ATENEA_{suffix}
+token ATENEA_${suffix}
+token "ATENEA_"+suffix
+token ATENEA_%s
+token ATENEA_<sufijo>
+token ATENEA_<X>
+token ${!ATENEA_@}
+token ${v#ATENEA_}
+token ATENEA_CP_PUBLIC_URL
+token ATENEA_CP_*
+token ATENEA_RUNTIME_DIR=/opt/atenea
+token /opt/atenea
+token ATENEA_CP_DATABASE_URL_FILE
+token ATENEA_CLI
+token ATENEA_PRUEBA_RETIRADA
+token ATENEA_AI_URL
+token ATENEA_AI_TOKEN
+token ATENEA_AI_*
+token ATENEA_WINTUN_DLL
+token atenea_session
+token atenea 0.1.31
+token atenea-desktop 0.1.31
+token /usr/bin/atenea
+token getent passwd atenea
+token [ -e /run/atenea ] || [ -L /run/atenea ]
+token /var/run/atenea
+token atenea-desktop.exe
+token atenea-agent.exe
+token atenea.exe
+token atenea.deb
+token $OLD/atenea
+token /usr/local/bin/atenea-$1
+# Ficheros instalados en macOS que nombran los plists de cada red ya cargada (`…/atenea-launchd.sh`): renombrarlos
+# exige reescribir esos plists; y el nombre del .pkg del CLI, que sigue igual en las releases.
+token atenea-launchd.sh
+token atenea-network.sh
+token atenea-uninstall.sh
+token atenea-cli-
+# Esquema OpenSpec propio (ADR-038), citado por los cambios archivados.
+token atenea-spec-plan
 # Secreto del environment `release` en GitHub: renombrarlo exige cambiarlo en los ajustes del repositorio.
 token ATENEA_RELEASE_ED25519_PEM
 # Móvil: fuera de este cambio; se renombra en el cambio de identificadores móviles.
@@ -48,3 +143,52 @@ ruta scripts/nombre-
 ruta tests/ci/nombre.sh
 ruta docs/operations/migracion-atenea-one.md
 ruta tests/network-lab/upgrade-rename.
+# Retiran o rechazan el estado de 0.1.45 y de la transición, así que lo nombran (ADR-042 §6).
+ruta packaging/deb/retire-names
+ruta packaging/deb/preinst
+ruta packaging/macos/retire-names
+ruta packaging/macos/preinstall
+ruta tests/packaging/retire-names.sh
+ruta tests/packaging/refuse-0145.sh
+ruta tests/packaging/upgrade-rename.sh
+ruta tests/macos/test_retire_names.py
+ruta tests/windows/installer-checks.ps1
+ruta packaging/deb/build.sh
+ruta packaging/deb/prerm
+ruta packaging/deb/postrm
+ruta packaging/desktop/linux/nfpm.yaml
+ruta packaging/macos/check-suite-pkg.sh
+ruta infra/ansible/roles/atenea_one_stack/tasks/move.yml
+ruta tests/infra/check.py
+ruta tests/infra/compose-env.sh
+ruta tests/macos/smoke.py
+ruta tests/macos/test_suite_pkg.py
+ruta tests/macos/test_run_dir.py
+# Avisan de que una variable `ATENEA_*` se ignora, o lo prueban.
+ruta crates/observability/src/env.rs
+ruta apps/cli/tests/variables.rs
+# Ensayos que compilan revisiones anteriores con los nombres de su época.
+ruta tests/stack/rollback-
+ruta tests/stack/upgrade.sh
+ruta tests/infra/rehearsal-images.sh
+# Móvil: scripts de compilación y ensayo del cliente móvil, fuera de este cambio.
+ruta scripts/mobile/
+ruta tests/mobile/
+# Registros: decisiones (ADR) y resultados con fecha, con los nombres de su época.
+ruta docs/architecture/
+ruta docs/audit/
+ruta docs/operations/caidas-y-leases.md
+ruta docs/operations/diagnostico-
+ruta docs/operations/e2e-
+ruta docs/operations/lab-fase
+ruta docs/operations/movil-spike-resultados.md
+ruta docs/operations/rendimiento-y-presupuestos.md
+# Guías que explican el cambio de nombre o mezclan la guía vigente con registros de versiones pasadas; lo vigente ya
+# usa los nombres nuevos.
+ruta docs/operations/infraestructura.md
+ruta docs/operations/stack-produccion.md
+ruta docs/operations/release.md
+ruta docs/operations/instalacion-
+ruta docs/operations/matriz-de-aceptacion.md
+ruta docs/operations/soporte-limites-y-recuperacion.md
+ruta docs/operations/copias-y-recuperacion.md

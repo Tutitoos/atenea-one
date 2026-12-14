@@ -129,7 +129,7 @@ test('aprobar con SNAT explícito, configurar DNS dividido y revocar una ruta de
   }
   await expect(detail(page, 'r')).toContainText('Forwarding: correcto', { timeout: 90_000 });
   await expect(detail(page, 'c')).toContainText('192.168.50.0/24: instalada', { timeout: 90_000 });
-  expect(lab('subnet-route')).toContain('dev atenea0');
+  expect(lab('subnet-route')).toContain('dev atenea-one0');
   await expect.poll(() => labOk('ping', 'c', '192.168.50.20'), { timeout: 120_000, intervals: [2000] }).toBe(true);
   const transfer = JSON.parse(lab('subnet-transfer')) as { bytes: number; source: string; sha256: string };
   expect(transfer.bytes).toBe(1_000_000);
@@ -145,9 +145,9 @@ test('aprobar con SNAT explícito, configurar DNS dividido y revocar una ruta de
   await page.getByRole('button', { name: 'Añadir dominio' }).click();
   await expect(page.getByRole('button', { name: 'Quitar lab.internal' })).toBeVisible();
   await expect(saved).toHaveText('DNS actualizado.');
-  await expect.poll(() => labOk('dns-log', 'c') ? lab('dns-log', 'c') : '', { timeout: 90_000 }).toContain('domain atenea0 ~lab.internal');
+  await expect.poll(() => labOk('dns-log', 'c') ? lab('dns-log', 'c') : '', { timeout: 90_000 }).toContain('domain atenea-one0 ~lab.internal');
   const dns = lab('dns-log', 'c');
-  expect(dns).toContain('dns atenea0 192.168.50.1');
+  expect(dns).toContain('dns atenea-one0 192.168.50.1');
   expect(dns).not.toMatch(/~\.(?:\s|$)/);
   await open(page, 'Dispositivos');
   await device(page, 'c').getByRole('button', { name: 'Ver detalle de host-c' }).click();

@@ -127,7 +127,7 @@ enum Cmd {
         #[arg(long)]
         agent: Option<PathBuf>,
         /// Fichero de registro del agente.
-        #[arg(long, default_value = "atenea-agent.log")]
+        #[arg(long, default_value = "atenea-one-agent.log")]
         log: PathBuf,
     },
     /// Varias redes por dispositivo: unirse con un código, listar, arrancar, parar y salir (ADR-013).
@@ -172,11 +172,6 @@ enum Cmd {
 }
 
 fn main() -> ExitCode {
-    // ADR-042: en la versión de transición también se instala como `atenea`; la salida estándar no cambia.
-    // shortcut: el alias se retira en la versión de retirada (renombrar-a-atenea-one, fase 11).
-    if invoked_as_alias() {
-        eprintln!("aviso: el comando `atenea` está obsoleto y se retirará: usa `atenea-one`");
-    }
     if build_info::print_version("atenea-one") {
         return ExitCode::SUCCESS;
     }
@@ -187,15 +182,6 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
-}
-
-/// El ejecutable se llama `atenea` (el alias de la transición), con o sin `.exe`.
-fn invoked_as_alias() -> bool {
-    std::env::args_os().next().is_some_and(|arg0| {
-        Path::new(&arg0)
-            .file_stem()
-            .is_some_and(|stem| stem == "atenea")
-    })
 }
 
 fn run(cmd: Cmd) -> Result<(), String> {
@@ -486,7 +472,7 @@ mod tests {
             .unwrap()
             .as_nanos();
         let directory =
-            Path::new("/tmp").join(format!("atenea-cli-{}-{unique}", std::process::id()));
+            Path::new("/tmp").join(format!("atenea-one-cli-{}-{unique}", std::process::id()));
         std::fs::create_dir(&directory).unwrap();
         for (name, request, response, succeeds) in [
             ("control", "status", r#"{"running":true}"#, true),

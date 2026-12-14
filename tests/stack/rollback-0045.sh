@@ -85,13 +85,19 @@ printf '%s\n' "$ISSUER_SEED" > "$TMP/issuer.key"
 printf '%s\n' "$WRAP_KEY" > "$TMP/wrap.key"
 
 sql() { docker exec -i "$PG" psql -X -U postgres -d atenea -v ON_ERROR_STOP=1 -At "$@"; }
-cp_vars=(ATENEA_CP_ISSUER_KEY_FILE="$TMP/issuer.key" ATENEA_CP_LISTEN="127.0.0.1:$CP_PORT"
-  ATENEA_CP_PUBLIC_URL=https://control.example.invalid ATENEA_CP_APPLICATION_ROLE=atenea_app
-  ATENEA_CP_ROOT_WRAP_KEY_FILE="$TMP/wrap.key" ATENEA_CP_REGISTRATION_OPEN=true
-  RUST_LOG=atenea_one_control_plane=info)
-migrate() { env "${cp_vars[@]}" ATENEA_CP_DATABASE_URL="postgres://postgres:$PG_PASSWORD@127.0.0.1:$PORT/atenea" "$1" --migrate; }
+# N+1 (bin/n1) lee ATENEA_ONE_CP_*; las versiones anteriores al renombrado, ATENEA_CP_* (ADR-042).
+cp_vars() { # $1 = binario; $2 = URL de la base de datos
+  local p=ATENEA_CP
+  if [[ $1 == "$TMP/bin/n1" ]]; then p=ATENEA_ONE_CP; fi
+  cp_env=("${p}_ISSUER_KEY_FILE=$TMP/issuer.key" "${p}_LISTEN=127.0.0.1:$CP_PORT"
+    "${p}_PUBLIC_URL=https://control.example.invalid" "${p}_APPLICATION_ROLE=atenea_app"
+    "${p}_ROOT_WRAP_KEY_FILE=$TMP/wrap.key" "${p}_REGISTRATION_OPEN=true" "${p}_DATABASE_URL=$2"
+    RUST_LOG=atenea_one_control_plane=info)
+}
+migrate() { cp_vars "$1" "postgres://postgres:$PG_PASSWORD@127.0.0.1:$PORT/atenea"; env "${cp_env[@]}" "$1" --migrate; }
 start() {
-  env "${cp_vars[@]}" ATENEA_CP_DATABASE_URL="postgres://atenea_app:$APP_PASSWORD@127.0.0.1:$PORT/atenea" "$1" > "$TMP/cp.log" 2>&1 &
+  cp_vars "$1" "postgres://atenea_app:$APP_PASSWORD@127.0.0.1:$PORT/atenea"
+  env "${cp_env[@]}" "$1" > "$TMP/cp.log" 2>&1 &
   CP_PID=$!
   sleep 1
   kill -0 "$CP_PID"
@@ -142,7 +148,7 @@ def call(method, path, body=None, session=None, csrf=None, device=None, raw=Fals
     data = body if isinstance(body, bytes) else (json.dumps(body).encode() if body is not None else b'')
     headers = {'Content-Type': 'application/octet-stream' if raw else 'application/json'}
     if session:
-        headers['Cookie'] = 'atenea_session='+s['tok'][session]
+        headers['Cookie'] = ('atenea_one_session' if stage in ('nuevo', 'login', 'reupgrade') else 'atenea_session')+'='+s['tok'][session]
     if csrf:
         headers['X-CSRF-Token'] = csrf
     if device:
@@ -181,7 +187,7 @@ def status_of(path, body=None, method=None, **kw):
     csrf = kw['csrf'] if 'csrf' in kw else csrf_of(session)
     return call(method, path, body, session, csrf)[0]
 def cookie_of(headers):
-    # ADR-042: N emite atenea_one_session; 0.1.45, atenea_session. El valor sirve a las dos (N acepta la anterior).
+    # ADR-042: las versiones anteriores al renombrado emiten atenea_session; N+1, atenea_one_session. Se aceptan ambas.
     for h in headers.get_all('Set-Cookie') or []:
         name, _, rest = h.partition('=')
         if name in ('atenea_one_session', 'atenea_session') and not rest.startswith(';'):

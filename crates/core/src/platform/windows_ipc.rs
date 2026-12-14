@@ -76,7 +76,7 @@ mod tests {
     use super::*;
     #[tokio::test]
     async fn bind_retries_while_the_name_is_busy_and_then_gives_up() {
-        let path = PathBuf::from(format!(r"\\.\pipe\atenea-test-{}", std::process::id()));
+        let path = PathBuf::from(format!(r"\\.\pipe\atenea-one-test-{}", std::process::id()));
         let busy = atenea_one_windows::create_pipe(&path, None, true).unwrap();
         let freed = std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(500));

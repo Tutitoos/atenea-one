@@ -431,15 +431,15 @@ mod tests {
     }
     #[test]
     fn tunnel_routes_keep_only_other_tunnel_links() {
-        let links = br#"[{"ifname":"lo"},{"ifname":"eth0","linkinfo":{"info_kind":"veth"}},{"ifname":"atenea0","linkinfo":{"info_kind":"tun"}},{"ifname":"atenea1","linkinfo":{"info_kind":"tun"}},{"ifname":"wg0","linkinfo":{"info_kind":"wireguard"}}]"#;
+        let links = br#"[{"ifname":"lo"},{"ifname":"eth0","linkinfo":{"info_kind":"veth"}},{"ifname":"atenea-one0","linkinfo":{"info_kind":"tun"}},{"ifname":"atenea-one1","linkinfo":{"info_kind":"tun"}},{"ifname":"wg0","linkinfo":{"info_kind":"wireguard"}}]"#;
         assert_eq!(
             parse_tunnel_links(links).unwrap(),
-            ["atenea0", "atenea1", "wg0"]
+            ["atenea-one0", "atenea-one1", "wg0"]
         );
-        let routes = br#"[{"dst":"default","dev":"eth0"},{"dst":"192.0.2.0/24","dev":"eth0"},{"dst":"10.99.1.0/24","dev":"atenea1"},{"dst":"10.77.0.0/24","dev":"atenea0"},{"dst":"10.9.0.0/24","dev":"wg0"}]"#;
-        let tunnels = ["atenea0", "atenea1", "wg0"];
+        let routes = br#"[{"dst":"default","dev":"eth0"},{"dst":"192.0.2.0/24","dev":"eth0"},{"dst":"10.99.1.0/24","dev":"atenea-one1"},{"dst":"10.77.0.0/24","dev":"atenea-one0"},{"dst":"10.9.0.0/24","dev":"wg0"}]"#;
+        let tunnels = ["atenea-one0", "atenea-one1", "wg0"];
         let found = parse_routes_by(routes, |dev| {
-            dev.is_some_and(|d| d != "atenea0" && tunnels.contains(&d))
+            dev.is_some_and(|d| d != "atenea-one0" && tunnels.contains(&d))
         })
         .unwrap();
         let found: Vec<_> = found

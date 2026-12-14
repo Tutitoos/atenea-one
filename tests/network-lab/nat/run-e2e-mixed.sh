@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 OLD_TAG=${ATENEA_ONE_OLD_TAG:-v0.1.42}
-OLD=$(mktemp -d "${TMPDIR:-/tmp}/atenea-old.XXXXXX")
+OLD=$(mktemp -d "${TMPDIR:-/tmp}/atenea-one-old.XXXXXX")
 trap 'git worktree remove --force "$OLD" >/dev/null 2>&1 || rm -rf "$OLD"' EXIT
 git worktree add --detach "$OLD" "$OLD_TAG" >/dev/null
 docker run --rm --pull=never --privileged \

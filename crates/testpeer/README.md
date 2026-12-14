@@ -6,7 +6,7 @@ Crear ambos directorios con `atenea-one device-init --dir DIR`. El agente debe t
 
 ```sh
 cargo run -p atenea-one-testpeer -- \
-  --device-dir /tmp/atenea-peer \
+  --device-dir /tmp/atenea-one-peer \
   --agent-bundle /tmp/atenea-one-agent/bundle.bin \
   --listen 127.0.0.1:51821 \
   --own-addr 10.77.0.1 --own-addr6 fd77::1 \

@@ -10,12 +10,12 @@ exclusiva para relay en el coordinator (no reutilizar claves de identidad/anclas
 `atenea-one-coordinator --print-relay-key` imprime su clave pública, que se configura
 como `COORDINATOR_KEYS` en este proceso. La semilla privada permanece en el coordinator.
 
-En el equipo del coordinator, con el directorio `/etc/atenea` preparado:
+En el equipo del coordinator, con el directorio `/etc/atenea-one` preparado:
 
 ```sh
 umask 077
-openssl rand -hex 32 > /etc/atenea/relay-signing-key.hex
-ATENEA_ONE_COORD_RELAY_SIGNING_KEY_FILE=/etc/atenea/relay-signing-key.hex \
+openssl rand -hex 32 > /etc/atenea-one/relay-signing-key.hex
+ATENEA_ONE_COORD_RELAY_SIGNING_KEY_FILE=/etc/atenea-one/relay-signing-key.hex \
   atenea-one-coordinator --print-relay-key
 ```
 
@@ -50,13 +50,13 @@ relay_id = "11111111111111111111111111111111" # sintético: generar uno propio
 udp_listen = "0.0.0.0:443"
 tcp_listen = "127.0.0.1:8443"
 coordinator_keys = ["<clave-pública-Ed25519-hex-de-64-caracteres>"]
-tls_cert_file = "/etc/atenea/relay-cert.pem"
-tls_key_file = "/etc/atenea/relay-key.pem"
-status_socket = "/run/atenea/relay.sock"
+tls_cert_file = "/etc/atenea-one/relay-cert.pem"
+tls_key_file = "/etc/atenea-one/relay-key.pem"
+status_socket = "/run/atenea-one/relay.sock"
 proxy_protocol = true
 ```
 
-`ATENEA_ONE_RELAY_CONFIG=/etc/atenea/relay.toml atenea-one-relay` carga valores por defecto,
+`ATENEA_ONE_RELAY_CONFIG=/etc/atenea-one/relay.toml atenea-one-relay` carga valores por defecto,
 TOML y entorno, en ese orden. Crear previamente el directorio del socket de estado
 con permisos de acceso apropiados. Una ruta de socket preexistente impide arrancar:
 no se borra automáticamente un socket de otro proceso. SIGINT/SIGTERM detienen
@@ -80,7 +80,7 @@ TCP_TOTAL más los listeners; el relay no lo ajusta.
 
 ## Variables y límites
 
-Todas tienen el prefijo `ATENEA_RELAY_`; el nombre del campo TOML es el sufijo en
+Todas tienen el prefijo `ATENEA_ONE_RELAY_`; el nombre del campo TOML es el sufijo en
 minúsculas. Listas de entorno usan sintaxis Figment, por ejemplo
 `ATENEA_ONE_RELAY_COORDINATOR_KEYS='["<hex>"]'`.
 
@@ -94,7 +94,7 @@ minúsculas. Listas de entorno usan sintaxis Figment, por ejemplo
 | `COORDINATOR_KEYS` | `[]` (obligatorio) | 1–32 claves públicas Ed25519 hex, no débiles |
 | `TLS_CERT_FILE`, `TLS_KEY_FILE` | vacíos (obligatorios) | PEM del servidor |
 | `PROXY_PROTOCOL` | `false` | Cabecera v2 obligatoria cuando se activa; listener loopback |
-| `STATUS_SOCKET` | `/tmp/atenea-relay.sock` | Socket Unix de lectura |
+| `STATUS_SOCKET` | `/tmp/atenea-one-relay.sock` | Socket Unix de lectura |
 | `MAX_ALLOCATIONS` | 4096 | Total de asignaciones, máximo 1.000.000 |
 | `MAX_PER_NETWORK` | 1024 | Por red, no mayor que el total |
 | `MAX_PER_IP` | 32 | Por IP de vinculación, no mayor que el total |

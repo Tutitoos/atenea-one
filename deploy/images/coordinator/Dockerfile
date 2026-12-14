@@ -30,6 +30,6 @@ ENTRYPOINT ["/usr/local/bin/atenea-one"]
 
 FROM tools AS runtime
 COPY --from=build /out/healthcheck /usr/local/bin/healthcheck
-ENV ATENEA_COORD_LISTEN=0.0.0.0:8081
+ENV ATENEA_ONE_COORD_LISTEN=0.0.0.0:8081
 EXPOSE 8081 3478/udp 3479/udp
 ENTRYPOINT ["/usr/local/bin/atenea-one-coordinator"]
