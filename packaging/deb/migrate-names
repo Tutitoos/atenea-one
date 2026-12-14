@@ -42,8 +42,11 @@ for dir in "${dirs[@]}"; do
             # Un enlace en la ruta nueva lo deja la vuelta a 0.1.45 (prerm); un directorio, ya está vacío.
             if [ -L "$new" ]; then rm -f "$new"; elif [ -d "$new" ]; then rmdir "$new"; fi
             mv -T "$old" "$new"
-        else
+        elif [ -e "$new" ] || [ -L "$new" ]; then
             rmdir "$old"
+        else
+            # Sin estado ni ruta nueva: el directorio vacío pasa tal cual (dueño y modo) para que el enlace no falte.
+            mv -T "$old" "$new"
         fi
     fi
     if [ -d "$new" ] && [ ! -e "$old" ] && [ ! -L "$old" ]; then ln -s atenea-one "$old"; fi
