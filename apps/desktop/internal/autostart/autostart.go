@@ -62,6 +62,20 @@ func Set(home, xdgConfig, exe string, on bool) error {
 	return setFor(runtime.GOOS, home, xdgConfig, exe, on)
 }
 
+// Refresh vuelve a escribir la entrada de inicio de sesión, solo si existe, con el ejecutable dado (ADR-042: el binario
+// de la versión anterior se llamaba `atenea-desktop`). Misma ruta o valor: nunca deja dos entradas.
+func Refresh(home, xdgConfig, exe string) error {
+	return refreshFor(runtime.GOOS, home, xdgConfig, exe)
+}
+
+func refreshFor(goos, home, xdgConfig, exe string) error {
+	on, err := getFor(goos, home, xdgConfig)
+	if err != nil || on == nil || !*on {
+		return err
+	}
+	return setFor(goos, home, xdgConfig, exe, true)
+}
+
 func setFor(goos, home, xdgConfig, exe string, on bool) error {
 	if goos == "windows" {
 		if !on {

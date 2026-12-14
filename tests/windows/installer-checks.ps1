@@ -18,7 +18,7 @@ $data = Join-Path $env:ProgramData 'Atenea One'
 $oldBin = Join-Path $env:ProgramFiles 'Atenea'
 $oldData = Join-Path $env:ProgramData 'Atenea'
 $key = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\AteneaOne'
-$appExe = Join-Path $bin 'atenea-desktop.exe'
+$appExe = Join-Path $bin 'atenea-one-desktop.exe'
 $shortcut = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Atenea One.lnk'
 
 function Invoke-Setup([string]$Path, [string[]]$Arguments) {
@@ -127,7 +127,7 @@ $dll = Join-Path $bin 'wintun.dll'
 $signature = Get-AuthenticodeSignature -FilePath $dll
 Assert-True ($signature.Status -eq 'Valid') "firma de wintun.dll: $($signature.Status)"
 Write-Output "wintun.dll SHA-256 $((Get-FileHash -Algorithm SHA256 $dll).Hash)"
-foreach ($f in 'atenea-one.exe', 'atenea-one-agent.exe', 'atenea.exe', 'atenea-desktop.exe', 'WINTUN-LICENSE.txt', 'BUILD-INFO.json', 'uninstall.exe') {
+foreach ($f in 'atenea-one.exe', 'atenea-one-agent.exe', 'atenea.exe', 'atenea-one-desktop.exe', 'atenea-desktop.exe', 'WINTUN-LICENSE.txt', 'BUILD-INFO.json', 'uninstall.exe') {
     Assert-True (Test-Path (Join-Path $bin $f)) "falta $f"
 }
 # Solo SYSTEM y Administradores controlan los datos (el SDDL de ADR-017/023).

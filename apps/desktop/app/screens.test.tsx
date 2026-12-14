@@ -145,7 +145,7 @@ it('un alias local gana al nombre de la red y vaciarlo lo devuelve', async () =>
   await userEvent.click(await screen.findByRole('button', { name: 'servidor-vps' }));
   await userEvent.type(screen.getByRole('textbox', { name: 'Nombre local' }), 'portátil{Enter}');
   expect(await screen.findByRole('link', { name: /portátil/ })).toBeInTheDocument();
-  expect(JSON.parse(localStorage.getItem('atenea-names') ?? '{}')).toEqual({ ['a'.repeat(64)]: 'portátil' });
+  expect(JSON.parse(localStorage.getItem('atenea-one-names') ?? '{}')).toEqual({ ['a'.repeat(64)]: 'portátil' });
   expect(within(screen.getByRole('main')).getByText('servidor-vps')).toBeInTheDocument();
   // Vaciar el alias devuelve el nombre de la red.
   await userEvent.click(screen.getByRole('button', { name: 'portátil' }));
@@ -194,7 +194,7 @@ it('las redes cuelgan de Dispositivos: solo reales, abre con la primera y pide e
   await userEvent.click(nets.getByRole('button', { name: 'trabajo' }));
   await waitFor(() => expect(calls('status').at(-1)![1]).toEqual({ network: OTHER_ID }));
   expect(nets.getByRole('button', { name: 'trabajo' })).toHaveAttribute('aria-pressed', 'true');
-  expect(localStorage.getItem('atenea.network')).toBe(OTHER_ID);
+  expect(localStorage.getItem('atenea-one.network')).toBe(OTHER_ID);
 });
 
 it('con ancho de teléfono la red se elige en un selector y pide el estado de la elegida', async () => {
@@ -204,7 +204,7 @@ it('con ancho de teléfono la red se elige en un selector y pide el estado de la
   expect(select).toHaveValue(NET_ID);
   await userEvent.selectOptions(select, OTHER_ID);
   await waitFor(() => expect(calls('status').at(-1)![1]).toEqual({ network: OTHER_ID }));
-  expect(localStorage.getItem('atenea.network')).toBe(OTHER_ID);
+  expect(localStorage.getItem('atenea-one.network')).toBe(OTHER_ID);
 });
 
 it('la lista de redes solo se ve dentro de Dispositivos y se despliega al abrirlo', async () => {
@@ -219,7 +219,7 @@ it('la lista de redes solo se ve dentro de Dispositivos y se despliega al abrirl
 });
 
 it('la red guardada se respeta y, si desaparece, se pasa a la primera', async () => {
-  localStorage.setItem('atenea.network', OTHER_ID);
+  localStorage.setItem('atenea-one.network', OTHER_ID);
   serve(agent(), [net(), net({ network_id: OTHER_ID, name: 'trabajo' })]);
   const { unmount } = app();
   expect(await within(await screen.findByRole('group', { name: 'Elegir red' })).findByRole('button', { name: 'trabajo' })).toHaveAttribute('aria-pressed', 'true');
@@ -415,7 +415,7 @@ it('sin una red que responda no inventa servicios; permite conectar y ver dispos
   await userEvent.click(trabajo.getByRole('link', { name: 'Ver dispositivos' }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Dispositivos' })).toBeInTheDocument();
   expect(within(screen.getByRole('group', { name: 'Elegir red' })).getByRole('button', { name: 'trabajo' })).toHaveAttribute('aria-pressed', 'true');
-  expect(localStorage.getItem('atenea.network')).toBe(OTHER_ID);
+  expect(localStorage.getItem('atenea-one.network')).toBe(OTHER_ID);
 });
 
 it('si ningún socket de las redes conectadas responde muestra el estado vacío del servidor', async () => {

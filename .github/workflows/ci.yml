@@ -221,20 +221,20 @@ jobs:
         timeout-minutes: 10
         env:
           ATENEA_ONE_BUILD_COMMIT: ${{ github.sha }}
-        run: packaging/desktop/build-binary.sh "$RUNNER_TEMP/atenea-desktop.exe"
+        run: packaging/desktop/build-binary.sh "$RUNNER_TEMP/atenea-one-desktop.exe"
       # ADR-025: el binario de producción es del subsistema gráfico; `--version` debe escribir igualmente en la tubería.
       - name: La aplicación imprime su versión (subsistema gráfico)
         shell: bash
         timeout-minutes: 2
         env:
           ATENEA_ONE_BUILD_COMMIT: ${{ github.sha }}
-        run: packaging/desktop/check-version.sh "$RUNNER_TEMP/atenea-desktop.exe"
+        run: packaging/desktop/check-version.sh "$RUNNER_TEMP/atenea-one-desktop.exe"
       - name: Construir el instalador único y uno de versión anterior (prueba de retroceso)
         env:
           ATENEA_ONE_BUILD_COMMIT: ${{ github.sha }}
         run: |
           $version = (Select-String -Path apps/cli/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
-          $app = "$env:RUNNER_TEMP/atenea-desktop.exe"
+          $app = "$env:RUNNER_TEMP/atenea-one-desktop.exe"
           packaging/windows/build-installer.ps1 -BinDir "$PWD/target/debug" -AppBinary $app -Version $version -OutDir "$PWD/target/windows-installer"
           packaging/windows/build-installer.ps1 -BinDir "$PWD/target/debug" -AppBinary $app -Version 0.0.1 -OutDir "$PWD/target/windows-installer-older"
       - name: Dos adaptadores Wintun simultáneos con GUID propio (ADR-017)
@@ -304,18 +304,18 @@ jobs:
           go install golang.org/x/vuln/cmd/govulncheck@v1.9.0
           "$(go env GOPATH)/bin/govulncheck" -tags production ./...
       - name: Compilar
-        run: go build -trimpath -o atenea-desktop${{ runner.os == 'Windows' && '.exe' || '' }} .
+        run: go build -trimpath -o atenea-one-desktop${{ runner.os == 'Windows' && '.exe' || '' }} .
       - name: Versión (sin pantalla ni ventana)
-        run: test "$(./atenea-desktop${{ runner.os == 'Windows' && '.exe' || '' }} --version | tr -d '\r')" = 'atenea-desktop 0.0.0-dev (unknown)'
+        run: test "$(./atenea-one-desktop${{ runner.os == 'Windows' && '.exe' || '' }} --version | tr -d '\r')" = 'atenea-one-desktop 0.0.0-dev (unknown)'
       - name: Prueba de humo (interfaz embebida, CSP, filtro y puente)
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
             # El sandbox de WebKitGTK (bubblewrap + xdg-dbus-proxy) no arranca en el runner: «Failed to fully launch
             # dbus-proxy». Se desactiva solo en esta prueba de humo; no afecta a lo que se distribuye.
             WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 GDK_BACKEND=x11 WEBKIT_DISABLE_DMABUF_RENDERER=1 LIBGL_ALWAYS_SOFTWARE=1 \
-              python3 scripts/smoke.py 120 xvfb-run -a dbus-run-session -- ./atenea-desktop
+              python3 scripts/smoke.py 120 xvfb-run -a dbus-run-session -- ./atenea-one-desktop
           else
-            python3 scripts/smoke.py 120 ./atenea-desktop*
+            python3 scripts/smoke.py 120 ./atenea-one-desktop*
           fi
       - name: "Instalar wails3 a la versión de go.mod (solo Linux, para .deb y .rpm)"
         if: runner.os == 'Linux'

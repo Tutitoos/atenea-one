@@ -48,11 +48,11 @@ class SuitePackage(unittest.TestCase):
     def make_app(root, version):
         app = root / 'Atenea One.app'
         (app / 'Contents/MacOS').mkdir(parents=True)
-        binary = app / 'Contents/MacOS/atenea-desktop'
+        binary = app / 'Contents/MacOS/atenea-one-desktop'
         binary.write_text('#!/bin/sh\nexit 0\n')
         binary.chmod(0o755)
         with (app / 'Contents/Info.plist').open('wb') as f:
-            plistlib.dump({'CFBundleIdentifier': 'one.atenea.desktop', 'CFBundleExecutable': 'atenea-desktop',
+            plistlib.dump({'CFBundleIdentifier': 'one.atenea.desktop', 'CFBundleExecutable': 'atenea-one-desktop',
                            'CFBundleShortVersionString': version, 'CFBundleVersion': version}, f)
         run('codesign', '--force', '--deep', '--sign', '-', str(app))
         return app

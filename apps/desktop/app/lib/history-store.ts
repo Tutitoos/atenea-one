@@ -1,9 +1,10 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
 import { z } from 'zod';
+import { storageKey } from './storage-key';
 
 // Solo transiciones de camino (red, clave pública del par, instante, camino anterior y nuevo): ni tráfico ni nombres.
-const KEY = 'atenea.history.v1';
+const KEY = storageKey('atenea-one.history.v1', 'atenea.history.v1');
 export const MAX_EVENTS_PER_NETWORK = 200;
 export const MAX_AGE_MS = 30 * 24 * 3600 * 1000;
 export const SAVE_DELAY_MS = 2000;

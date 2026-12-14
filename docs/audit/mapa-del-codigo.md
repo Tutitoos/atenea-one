@@ -118,7 +118,7 @@ Notas:
 | Coordinator | [`apps/coordinator/src/main.rs`](../../apps/coordinator/src/main.rs); rutas en [`lib.rs`](../../apps/coordinator/src/lib.rs) | STUN en [`stun.rs`](../../apps/coordinator/src/stun.rs). |
 | Relay | [`apps/relay/src/main.rs`](../../apps/relay/src/main.rs); UDP/TLS en [`lib.rs`](../../apps/relay/src/lib.rs), [`tcp.rs`](../../apps/relay/src/tcp.rs), lógica en [`state.rs`](../../apps/relay/src/state.rs) | Máquina de estados separada de los sockets. |
 | Herramientas de prueba | [`crates/testpeer/src`](../../crates/testpeer/src) (`atenea-one-ipc-probe`, `atenea-one-load-sign`) | No forman parte del producto. |
-| `atenea-desktop` | [`apps/desktop/service.go`](../../apps/desktop/service.go), [`internal/`](../../apps/desktop/internal); frontend [`app/`](../../apps/desktop/app) | Módulo Go (Wails v3) y React; lectura de estado sin privilegios, cambios mediante CLI elevado. |
+| `atenea-one-desktop` | [`apps/desktop/service.go`](../../apps/desktop/service.go), [`internal/`](../../apps/desktop/internal); frontend [`app/`](../../apps/desktop/app) | Módulo Go (Wails v3) y React; lectura de estado sin privilegios, cambios mediante CLI elevado. |
 
 ### Superficie nueva desde a0f8ac7 (VERIFICADO — lectura)
 

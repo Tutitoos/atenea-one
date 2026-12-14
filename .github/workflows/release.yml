@@ -227,7 +227,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$GITHUB_REF" != "${GITHUB_REF#refs/tags/}" ]; then test "${GITHUB_REF#refs/tags/v}" = "$ATENEA_ONE_VERSION"; fi
-          binary="$RUNNER_TEMP/atenea-desktop"
+          binary="$RUNNER_TEMP/atenea-one-desktop"
           if [ "$RUNNER_OS" = Windows ]; then binary="$binary.exe"; fi
           packaging/desktop/build-binary.sh "$binary"
           packaging/desktop/check-version.sh "$binary"
@@ -258,12 +258,12 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           mkdir parts
-          cp "$ATENEA_ONE_DESKTOP_BINARY" parts/atenea-desktop.exe
+          cp "$ATENEA_ONE_DESKTOP_BINARY" parts/atenea-one-desktop.exe
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: runner.os == 'Windows'
         with:
           name: desktop-bin-Windows
-          path: parts/atenea-desktop.exe
+          path: parts/atenea-one-desktop.exe
           if-no-files-found: error
 
   # Instalador único de macOS (ADR-022): reempaqueta, sin recompilar, el `.pkg` del cliente y la aplicación ya probados
@@ -337,8 +337,8 @@ jobs:
         run: |
           $version = (Select-String -Path apps/cli/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
           if ($env:GITHUB_REF.StartsWith('refs/tags/')) { if ($env:GITHUB_REF -ne "refs/tags/v$version") { throw 'El tag no coincide con la versión' } }
-          packaging/windows/build-installer.ps1 -BinDir "$PWD/parts/native" -AppBinary "$PWD/parts/app/atenea-desktop.exe" -Version $version -OutDir "$PWD/dist"
-          packaging/windows/build-installer.ps1 -BinDir "$PWD/parts/native" -AppBinary "$PWD/parts/app/atenea-desktop.exe" -Version 0.0.1 -OutDir "$PWD/older"
+          packaging/windows/build-installer.ps1 -BinDir "$PWD/parts/native" -AppBinary "$PWD/parts/app/atenea-one-desktop.exe" -Version $version -OutDir "$PWD/dist"
+          packaging/windows/build-installer.ps1 -BinDir "$PWD/parts/native" -AppBinary "$PWD/parts/app/atenea-one-desktop.exe" -Version 0.0.1 -OutDir "$PWD/older"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Instalar, actualizar, desinstalar el instalador construido
         timeout-minutes: 10

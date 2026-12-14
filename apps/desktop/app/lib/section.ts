@@ -1,7 +1,8 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
+import { storageKey } from './storage-key';
 
-const KEY = 'atenea.section';
+const KEY = storageKey('atenea-one.section', 'atenea.section');
 /** Secciones que se recuerdan; la primera es la de por defecto. No incluye la bienvenida ni dispositivos concretos. */
 const SECTIONS = ['/devices', '/overview', '/servers', '/networks', '/diagnostics'];
 

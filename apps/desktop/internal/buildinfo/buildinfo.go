@@ -3,7 +3,7 @@
 
 // Package buildinfo da a la aplicación su versión y su commit (ADR-025). Se incrustan al compilar con `-X`
 // (`packaging/desktop/build-binary.sh`); sin ellos valen los valores de desarrollo. El agente de cada equipo ejecuta
-// `atenea-desktop --version` desde una ruta fija para informar qué versión de la aplicación hay instalada.
+// `atenea-one-desktop --version` desde una ruta fija para informar qué versión de la aplicación hay instalada.
 package buildinfo
 
 import (
@@ -12,7 +12,7 @@ import (
 )
 
 // Name es el nombre que imprime la línea de versión, igual que `atenea-one --version` y `atenea-one-agent --version`.
-const Name = "atenea-desktop"
+const Name = "atenea-one-desktop"
 
 // Marker es una cadena que solo llevan las aplicaciones que entienden `--version`. El agente la busca en el binario
 // instalado ANTES de ejecutarlo: una aplicación anterior a esta opción la ignoraría y arrancaría entera (bandeja y
@@ -28,7 +28,7 @@ var (
 	Commit  = "unknown"
 )
 
-// Line es `atenea-desktop <versión> (<commit>)`, el mismo formato que los binarios de Rust.
+// Line es `atenea-one-desktop <versión> (<commit>)`, el mismo formato que los binarios de Rust.
 func Line() string {
 	return fmt.Sprintf("%s %s (%s)", Name, Version, Commit)
 }

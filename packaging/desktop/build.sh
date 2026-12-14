@@ -30,7 +30,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 binary=${ATENEA_ONE_DESKTOP_BINARY:-}
 if [ -z "$binary" ]; then
-    binary="$work/atenea-desktop"
+    binary="$work/atenea-one-desktop"
     [ "$system" = Windows ] && binary="$binary.exe"
     "$root/packaging/desktop/build-binary.sh" "$binary"
 fi

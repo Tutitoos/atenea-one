@@ -140,8 +140,9 @@ function Get-JoinedNetworks {
 # se cierra solo la copia de este directorio (la bandeja la mantiene abierta sin ventana). NSIS es de 32 bits y lanza
 # este script con el PowerShell de 32 bits, que no puede leer `Process.Path` de un proceso de 64 bits: la ruta sale de CIM.
 function Stop-App {
-    $exes = @((Join-Path $Bin 'atenea-desktop.exe'), (Join-Path $oldBin 'atenea-desktop.exe'))
-    foreach ($process in @(Get-CimInstance -ClassName Win32_Process -Filter "Name = 'atenea-desktop.exe'")) {
+    # ADR-042: el ejecutable nuevo y su alias de la transición, en la carpeta actual y en la anterior.
+    $exes = foreach ($dir in $Bin, $oldBin) { foreach ($name in 'atenea-one-desktop.exe', 'atenea-desktop.exe') { Join-Path $dir $name } }
+    foreach ($process in @(Get-CimInstance -ClassName Win32_Process -Filter "Name = 'atenea-one-desktop.exe' OR Name = 'atenea-desktop.exe'")) {
         $exe = $process.ExecutablePath
         if ($exes -contains $exe) {
             Stop-Process -Id $process.ProcessId -Force

@@ -9,7 +9,7 @@ import { ranges, errorText } from './domain';
 
 type NetworkRole = Model<'NewInvitation'>['role'];
 const roleLabels: Record<NetworkRole, string> = { viewer: 'Solo ver', enroller: 'Ver, generar códigos y aprobar' };
-const STORAGE = 'atenea-invitacion';
+const STORAGE = 'atenea-one-invitacion';
 
 // El servidor responde con códigos; aquí se traducen a frases que dicen qué hacer.
 function explain(error: unknown) {

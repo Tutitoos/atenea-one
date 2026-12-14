@@ -236,7 +236,7 @@ function Rename-NetworkServices { } # recuerda Running/Stopped e inicio, recrea 
 
 - [x] `installer.nsi` (`InstallDir`, `APP_NAME` técnico, clave `AteneaOne` sin cambio), `installer-ops.ps1` (regex de servicios con ambos prefijos, migración), `apps/cli/src/network_windows.rs` (rutas y prefijo de servicio), `crates/enroll/src/lib.rs`, `crates/windows/src/security.rs` y `apps/desktop/internal/backend/networks.go` (tuberías), `apps/desktop/internal/backend/result.go`. Nota: la migración es la acción `Migrate` (la lanza el instalador siempre, también sin entrada de desinstalación, tras `Stop` y antes de `Prepare`); los servicios nuevos se crean con `New-Service` y la línea de órdenes exacta de la CLI (que `up` verifica), el mismo inicio y el disparador de primera IP, y `Start` traduce los nombres anteriores; `AteneaAgent` conserva su nombre pero pasa a las rutas nuevas (una unión no pasa `check_trusted_binary`); `atenea-agent.exe` deja de instalarse. `security.rs` solo tenía nombres de tubería de sus pruebas, sin cambio. Las rutas del CLI y del resultado de la aplicación (`paths_windows.go`, `trust_windows.go`) y `versions.rs` también pasan a «Atenea One».
 - [x] `docs/operations` de Windows y `apps/agent/README.md` (también `instalacion-escritorio.md` y `release.md`).
-- [ ] Verificar con `scripts/check.sh` (target msvc si está instalado) y el job `windows` de CI.
+- [x] Verificar con `scripts/check.sh` (target msvc si está instalado) y el job `windows` de CI. Nota: el job `windows` de #562 instaló el `.exe` 0.1.45 publicado y migró la heredada y dos redes (`MIGRACION DESDE 0.1.45: OK`); sin probar en un Windows real.
 
 ### Phase 8: escritorio
 
@@ -258,9 +258,9 @@ El escritorio actualizado conserva historial, nombres locales, última sección 
 - `apps/desktop/app/lib/*.test.ts`: clave antigua presente → valor en la nueva y antigua borrada; ambas → gana la nueva.
 - `apps/desktop/internal/autostart/autostart_test.go`: entrada que apunta a `atenea-desktop` → reescrita a `atenea-one-desktop`, una sola entrada.
 
-- [ ] Migración de claves de `localStorage` y `sessionStorage` (`apps/web/app/sharing.tsx`, `panel.tsx`: clave nueva, la antigua es efímera y no se migra).
-- [ ] Binario `atenea-one-desktop` (venía de la fase 4): `apps/desktop` (`buildinfo.Name`, `go build -o`), `crates/core/src/versions.rs` (`Component::Desktop` y sus rutas fijas), `packaging/desktop` (`nfpm.yaml`, `check-version.sh`, `.desktop`, icono), `installer.nsi` (acceso directo) y `release.yml`/`ci.yml`; el instalador de Windows y el paquete de macOS quitan `atenea-desktop.exe` y el ejecutable antiguo del `.app`.
-- [ ] Reescritura de la entrada de autoarranque; `.desktop` e icono `atenea-one-desktop` en `packaging/desktop/linux`.
+- [x] Migración de claves de `localStorage` y `sessionStorage` (`apps/web/app/sharing.tsx`, `panel.tsx`: clave nueva, la antigua es efímera y no se migra). Nota: `apps/desktop/app/lib/storage-key.ts` adopta y borra la clave anterior al cargar cada módulo; también pasan la red elegida (`atenea-one.network`), el filtro de dispositivos y el evento interno `atenea-one:buscar`.
+- [x] Binario `atenea-one-desktop` (venía de la fase 4): `apps/desktop` (`buildinfo.Name`, `go build -o`), `crates/core/src/versions.rs` (`Component::Desktop` y sus rutas fijas), `packaging/desktop` (`nfpm.yaml`, `check-version.sh`, `.desktop`, icono), `installer.nsi` (acceso directo) y `release.yml`/`ci.yml`; el instalador de Windows y el paquete de macOS quitan `atenea-desktop.exe` y el ejecutable antiguo del `.app`. Nota: no se quitan en N; quedan como alias (enlace en el `.deb`/`.rpm` y en el `.app`, copia en Windows) porque la entrada de inicio de sesión de la versión anterior los cita y la aplicación solo la reescribe al arrancar; se retiran en la fase 11. Los nombres de los artefactos (`atenea-desktop-<v>-*`) y del paquete Linux no cambian hasta N+1.
+- [x] Reescritura de la entrada de autoarranque; `.desktop` e icono `atenea-one-desktop` en `packaging/desktop/linux`. Nota: `autostart.Refresh` reescribe la entrada solo si existe; `app.CanonicalExe` resuelve enlaces y uniones y cambia el alias por el ejecutable nuevo.
 - [ ] Verificar con `scripts/check.sh` y el job `desktop` de CI; abrir el escritorio en Linux con un perfil que tenga las claves antiguas.
 
 ### Phase 9: servidor

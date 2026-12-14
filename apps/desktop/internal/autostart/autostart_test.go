@@ -169,3 +169,32 @@ func TestWindowsCommandQuotesTheExecutableAndRejectsAnythingThatChangesTheLine(t
 		}
 	}
 }
+
+// ADR-042: una entrada que apunta al ejecutable anterior pasa al nuevo; sin entrada, refrescar no crea ninguna.
+func TestRefreshRewritesAnExistingEntryAndNeverCreatesOne(t *testing.T) {
+	skipWindows(t)
+	for _, goos := range []string{"darwin", "linux"} {
+		h := t.TempDir()
+		if err := refreshFor(goos, h, "", "/usr/bin/atenea-one-desktop"); err != nil {
+			t.Fatal(err)
+		}
+		want(t, goos, h, false)
+		if err := setFor(goos, h, "", "/usr/bin/atenea-desktop", true); err != nil {
+			t.Fatal(err)
+		}
+		if err := refreshFor(goos, h, "", "/usr/bin/atenea-one-desktop"); err != nil {
+			t.Fatal(err)
+		}
+		b, err := os.ReadFile(entryPath(goos, h, ""))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(b), "/usr/bin/atenea-one-desktop") || strings.Contains(string(b), "/usr/bin/atenea-desktop") {
+			t.Fatalf("%s: entrada sin actualizar:\n%s", goos, b)
+		}
+		entries, err := os.ReadDir(filepath.Dir(entryPath(goos, h, "")))
+		if err != nil || len(entries) != 1 {
+			t.Fatalf("%s: se esperaba una sola entrada: %v %v", goos, entries, err)
+		}
+	}
+}

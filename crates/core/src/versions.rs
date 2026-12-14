@@ -35,7 +35,7 @@ impl Component {
         match self {
             Self::Agent => "atenea-one-agent",
             Self::Cli => "atenea-one",
-            Self::Desktop => "atenea-desktop",
+            Self::Desktop => "atenea-one-desktop",
         }
     }
 
@@ -224,7 +224,7 @@ fn fixed_path(component: Component) -> Option<PathBuf> {
     match component {
         Component::Agent => None,
         Component::Cli => Some("/usr/bin/atenea-one".into()),
-        Component::Desktop => Some("/usr/bin/atenea-desktop".into()),
+        Component::Desktop => Some("/usr/bin/atenea-one-desktop".into()),
     }
 }
 
@@ -234,7 +234,7 @@ fn fixed_path(component: Component) -> Option<PathBuf> {
         Component::Agent => None,
         Component::Cli => Some("/Library/Atenea One/bin/atenea-one".into()),
         Component::Desktop => {
-            Some("/Applications/Atenea One.app/Contents/MacOS/atenea-desktop".into())
+            Some("/Applications/Atenea One.app/Contents/MacOS/atenea-one-desktop".into())
         }
     }
 }
@@ -246,7 +246,7 @@ fn fixed_path(component: Component) -> Option<PathBuf> {
     match component {
         Component::Agent => None,
         Component::Cli => Some(base.join("atenea-one.exe")),
-        Component::Desktop => Some(base.join("atenea-desktop.exe")),
+        Component::Desktop => Some(base.join("atenea-one-desktop.exe")),
     }
 }
 
@@ -345,11 +345,11 @@ mod tests {
             (cli.component, cli.version.as_str(), cli.commit.as_str()),
             (Component::Cli, "0.1.31", COMMIT)
         );
-        assert!(ok(Component::Desktop, "atenea-desktop 0.0.0-dev (unknown)").is_some());
+        assert!(ok(Component::Desktop, "atenea-one-desktop 0.0.0-dev (unknown)").is_some());
         assert!(
             ok(
                 Component::Desktop,
-                "atenea-desktop 1.2.3-rc.1+b2 (abcdef0)\r\n"
+                "atenea-one-desktop 1.2.3-rc.1+b2 (abcdef0)\r\n"
             )
             .is_some()
         );
@@ -548,9 +548,9 @@ mod tests {
             let ran = dir.0.join("ejecutado");
             // Una aplicación anterior a `--version`: ignoraría la opción y arrancaría entera.
             let old = dir.script(
-                "atenea-desktop",
+                "atenea-one-desktop",
                 &format!(
-                    "touch '{}'; echo 'atenea-desktop 0.1.31 (abcdef0)'",
+                    "touch '{}'; echo 'atenea-one-desktop 0.1.31 (abcdef0)'",
                     ran.display()
                 ),
             );
@@ -558,9 +558,9 @@ mod tests {
             assert!(!ran.exists(), "se ejecutó una aplicación sin la marca");
             // Con la marca dentro del binario, sí se ejecuta y se informa.
             let new = dir.script(
-                "atenea-desktop",
+                "atenea-one-desktop",
                 &format!(
-                    "# {}\necho 'atenea-desktop 0.1.32 (abcdef0)'",
+                    "# {}\necho 'atenea-one-desktop 0.1.32 (abcdef0)'",
                     String::from_utf8_lossy(DESKTOP_MARKER)
                 ),
             );

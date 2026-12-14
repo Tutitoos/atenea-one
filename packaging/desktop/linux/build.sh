@@ -25,9 +25,9 @@ mkdir -p "$out"
 out=$(cd "$out" && pwd)
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-install -m 0755 "$binary" "$stage/atenea-desktop"
-install -m 0644 "$root/packaging/desktop/linux/atenea-desktop.desktop" "$stage/atenea-desktop.desktop"
-install -m 0644 "$root/apps/desktop/icons/icon.png" "$stage/atenea-desktop.png"
+install -m 0755 "$binary" "$stage/atenea-one-desktop"
+install -m 0644 "$root/packaging/desktop/linux/atenea-one-desktop.desktop" "$stage/atenea-one-desktop.desktop"
+install -m 0644 "$root/apps/desktop/icons/icon.png" "$stage/atenea-one-desktop.png"
 export ATENEA_ONE_ARCH=$arch ATENEA_ONE_VERSION=$version ATENEA_ONE_BUILD_COMMIT=$commit
 for format in deb rpm; do
     (cd "$stage" && wails3 tool package -format "$format" -config "$root/packaging/desktop/linux/nfpm.yaml" -name atenea-desktop -out "$stage")

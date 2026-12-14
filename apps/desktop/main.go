@@ -37,7 +37,7 @@ var assets embed.FS
 var trayPNG []byte
 
 func main() {
-	// ADR-025: el agente del equipo ejecuta `atenea-desktop --version` desde una ruta fija. Se atiende antes de crear
+	// ADR-025: el agente del equipo ejecuta `atenea-one-desktop --version` desde una ruta fija. Se atiende antes de crear
 	// la aplicación, la ventana, la bandeja o cualquier servicio, y no necesita pantalla.
 	if buildinfo.Handle(os.Args[1:], os.Stdout) {
 		return
@@ -64,6 +64,12 @@ func main() {
 	// Primera ejecución del usuario (ADR-021): se abre la ventana una vez; en macOS, sin Dock, sería lo único que
 	// delata que la aplicación arrancó. El humo no toca la carpeta de configuración real.
 	first := !smoke && core.ClaimFirstRun()
+	// ADR-042: el ejecutable cambió de nombre; la entrada de inicio de sesión, si existe, pasa a apuntar al nuevo.
+	if !smoke {
+		if err := core.AutostartRefresh(); err != nil {
+			core.Log("no se pudo actualizar el inicio con la sesión: " + err.Error())
+		}
+	}
 	// Tamaño recordado (solo el tamaño, no la posición). El humo no lee ni escribe la carpeta de configuración real.
 	var saved winstate.Size
 	haveSaved := false

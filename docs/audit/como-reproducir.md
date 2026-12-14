@@ -69,11 +69,11 @@ gofmt -l .
 go mod verify
 go vet ./...
 go test ./...
-go build -trimpath -o atenea-desktop .
-python3 scripts/smoke.py 120 ./atenea-desktop
+go build -trimpath -o atenea-one-desktop .
+python3 scripts/smoke.py 120 ./atenea-one-desktop
 ```
 
-En Linux sin pantalla, el humo se lanza con `xvfb-run -a dbus-run-session -- ./atenea-desktop`. `go mod verify` y la descarga de módulos necesitan red la primera vez. **Todos estos comandos: SIN COMPROBAR aquí.** El humo solo demuestra que la interfaz embebida carga bajo la CSP y el filtro y llama a un método vinculado; no demuestra diálogos de elevación, notificaciones, autostart real ni conectividad del sistema.
+En Linux sin pantalla, el humo se lanza con `xvfb-run -a dbus-run-session -- ./atenea-one-desktop`. `go mod verify` y la descarga de módulos necesitan red la primera vez. **Todos estos comandos: SIN COMPROBAR aquí.** El humo solo demuestra que la interfaz embebida carga bajo la CSP y el filtro y llama a un método vinculado; no demuestra diálogos de elevación, notificaciones, autostart real ni conectividad del sistema.
 
 ## 3. Alternativa sin red, macOS (`--offline --locked`, `CARGO_BUILD_JOBS=2`)
 

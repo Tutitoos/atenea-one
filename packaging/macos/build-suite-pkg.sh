@@ -58,7 +58,7 @@ case "$app" in
         ditto --norsrc --noextattr --noqtn "$app" "$stage/Atenea One.app"
         ;;
 esac
-[ -x "$stage/Atenea One.app/Contents/MacOS/atenea-desktop" ] || { echo 'Falta Contents/MacOS/atenea-desktop' >&2; exit 1; }
+[ -x "$stage/Atenea One.app/Contents/MacOS/atenea-one-desktop" ] || { echo 'Falta Contents/MacOS/atenea-one-desktop' >&2; exit 1; }
 app_version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$stage/Atenea One.app/Contents/Info.plist")
 [ "$app_version" = "$version" ] || { echo "La aplicación es la $app_version y se pidió la $version" >&2; exit 1; }
 codesign --verify --deep --strict "$stage/Atenea One.app"

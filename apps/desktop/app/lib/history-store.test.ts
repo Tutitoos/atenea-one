@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushHistory, getEvents, MAX_AGE_MS, recordEvents, resetHistoryStore } from './history-store';
 
-const KEY = 'atenea.history.v1';
+const KEY = 'atenea-one.history.v1';
 const ev = (key: string, at: number, to = 'relay') => ({ key, at, from: 'direct', to });
 beforeEach(() => { localStorage.clear(); resetHistoryStore(); vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });

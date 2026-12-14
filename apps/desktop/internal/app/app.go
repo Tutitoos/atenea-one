@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -290,7 +291,40 @@ func (a *App) AutostartSet(on bool) error {
 	if err != nil {
 		return err
 	}
-	return autostart.Set(home, a.Getenv("XDG_CONFIG_HOME"), exe, on)
+	return autostart.Set(home, a.Getenv("XDG_CONFIG_HOME"), CanonicalExe(exe), on)
+}
+
+// AutostartRefresh apunta la entrada de inicio de sesión, si existe, al ejecutable actual con su nombre nuevo.
+func (a *App) AutostartRefresh() error {
+	home, err := a.HomeDir()
+	if err != nil {
+		return err
+	}
+	exe, err := a.Exe()
+	if err != nil {
+		return err
+	}
+	return autostart.Refresh(home, a.Getenv("XDG_CONFIG_HOME"), CanonicalExe(exe))
+}
+
+// CanonicalExe es la ruta real del ejecutable con el nombre de ADR-042. En la transición `atenea-desktop` es un alias
+// (enlace en Linux y macOS, copia en Windows) y la carpeta de Windows puede llegar por una unión: la entrada de inicio
+// de sesión debe sobrevivir a que la versión de retirada quite ambos.
+// shortcut: el alias desaparece en la versión de retirada (renombrar-a-atenea-one, fase 11).
+func CanonicalExe(exe string) string {
+	if real, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = real
+	}
+	dir, base := filepath.Split(exe)
+	for _, old := range []string{"atenea-desktop", "atenea-desktop.exe"} {
+		if strings.EqualFold(base, old) {
+			next := filepath.Join(dir, strings.Replace(strings.ToLower(base), "atenea-", "atenea-one-", 1))
+			if _, err := os.Stat(next); err == nil {
+				return next
+			}
+		}
+	}
+	return exe
 }
 
 // TrayState es lo que recuerda el sondeo de la bandeja entre lecturas.

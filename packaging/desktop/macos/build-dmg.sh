@@ -32,7 +32,9 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT HUP INT TERM
 app="$work/dmg/Atenea One.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-install -m 0755 "$binary" "$app/Contents/MacOS/atenea-desktop"
+install -m 0755 "$binary" "$app/Contents/MacOS/atenea-one-desktop"
+# Alias de la versión de transición (ADR-042): el arranque al iniciar sesión de la versión anterior lo cita.
+ln -s atenea-one-desktop "$app/Contents/MacOS/atenea-desktop"
 sed "s/@VERSION@/$version/g" "$repo/packaging/desktop/macos/Info.plist" > "$app/Contents/Info.plist"
 # El icono sale del PNG de la aplicación; el conjunto es parcial (sin 512 ni 1024) porque el original mide 256 px.
 iconset="$work/AteneaOne.iconset"
