@@ -119,6 +119,18 @@ class MigrateNames(unittest.TestCase):
             self.assertIn("Atenea y en /Library/Application Support/Atenea One", result.stderr)
             self.assertEqual(self.snapshot(root), before)
 
+    def test_an_empty_old_directory_moves_and_leaves_the_link(self):
+        root = Path(self.tmp.name) / "vacia"
+        (root / OLD[1:]).mkdir(parents=True)
+        (root / OLD[1:]).chmod(0o750)
+        self.assertEqual(self.migrate(root).returncode, 0)
+        self.assertEqual(os.readlink(root / OLD[1:]), "Atenea One")
+        self.assertTrue((root / NEW[1:]).is_dir() and not (root / NEW[1:]).is_symlink())
+        self.assertEqual(stat.S_IMODE((root / NEW[1:]).stat().st_mode), 0o750)
+        before = self.snapshot(root)
+        self.assertEqual(self.migrate(root).returncode, 0)
+        self.assertEqual(self.snapshot(root), before)
+
     def test_check_alone_changes_nothing_and_a_new_install_is_left_alone(self):
         root = self.old_install()
         before = self.snapshot(root)

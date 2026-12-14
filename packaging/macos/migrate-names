@@ -40,8 +40,11 @@ move() {
         if has_state "$old"; then
             if [ -L "$new" ]; then rm -f "$new"; elif [ -d "$new" ]; then rmdir "$new"; fi
             mv "$old" "$new"
-        else
+        elif [ -e "$new" ] || [ -L "$new" ]; then
             rmdir "$old"
+        else
+            # Sin estado ni ruta nueva: el directorio vacío pasa tal cual (dueño y modo) para que el enlace no falte.
+            mv "$old" "$new"
         fi
     fi
     if [ -d "$new" ] && [ ! -e "$old" ] && [ ! -L "$old" ]; then ln -s "${new##*/}" "$old"; fi
