@@ -4,7 +4,7 @@
 set -euo pipefail
 umask 077
 mkdir -p /lab
-cp -a /src/infra /lab/
+cp -a /src/infra /src/deploy /lab/
 cd /lab/infra/ansible
 # Todo el material privado vive en el filesystem desechable del nodo.
 age-keygen -o /lab/identity.age
@@ -42,18 +42,25 @@ public = Path('/lab/public')
 public.mkdir()
 for name in ['config', 'certs']:
  shutil.copytree(Path('/runtime')/name, public/name)
-vars = {'atenea_node_role': 'principal', 'atenea_admin_user': 'operador',
- 'atenea_admin_public_key': Path('/lab/admin.pub').read_text().strip(),
- 'atenea_ssh_sources': ['192.0.2.0/24', '2001:db8::/32'],
- 'atenea_apt_update_cache': False,
- 'atenea_extra_udp_ports': [51820],
- 'atenea_secrets_source': '/lab/secrets.sops.yaml', 'atenea_config_source': str(public),
- 'atenea_compose_source': '/src/deploy/compose/prod',
- 'atenea_stack_images': {k: v for k,v in images.items() if k != 'tools'},
- 'atenea_env': {'ATENEA_RUNTIME_DIR': '/opt/atenea', 'PANEL_HOST': 'panel.stack.test',
+vars = {'atenea_one_node_role': 'principal', 'atenea_one_admin_user': 'operador',
+ 'atenea_one_admin_public_key': Path('/lab/admin.pub').read_text().strip(),
+ 'atenea_one_ssh_sources': ['192.0.2.0/24', '2001:db8::/32'],
+ 'atenea_one_apt_update_cache': False,
+ 'atenea_one_extra_udp_ports': [51820],
+ 'atenea_one_secrets_source': '/lab/secrets.sops.yaml', 'atenea_one_config_source': str(public),
+ 'atenea_one_compose_source': '/src/deploy/compose/prod',
+ 'atenea_one_stack_images': {k: v for k,v in images.items() if k != 'tools'},
+ 'atenea_one_env': {'ATENEA_ONE_RUNTIME_DIR': '/opt/atenea-one', 'PANEL_HOST': 'panel.stack.test',
                 'RELAY_HOST': 'relay.stack.test', 'CADDY_TLS': 'internal'}}
 inv = {'all': {'children': {'principal': {'hosts': {'localhost': {'ansible_connection': 'local'}}}, 'relays': {'hosts': {}}}, 'vars': vars}}
 Path('/lab/inventory.yml').write_text(yaml.safe_dump(inv))
+# ADR-042: el mismo inventario con los nombres de 0.1.45, como lo tiene un despliegue anterior. Despliega 0.1.45 y después
+# lo migra N; el valor por defecto de atenea_one_stack_dir (/opt/atenea-one) recoge su /opt/atenea.
+old = {k.replace('atenea_one_', 'atenea_'): v for k, v in vars.items()}
+old['atenea_compose_source'] = '{{ playbook_dir }}/../../deploy/compose/prod'
+old['atenea_env'] = {**{k: v for k, v in vars['atenea_one_env'].items() if k != 'ATENEA_ONE_RUNTIME_DIR'}, 'ATENEA_RUNTIME_DIR': '/opt/atenea'}
+inv['all']['vars'] = old
+Path('/lab/old-inventory.yml').write_text(yaml.safe_dump(inv))
 PY
 sops encrypt --age "$recipient" --input-type yaml --output-type yaml /lab/plain.yaml > /lab/secrets.sops.yaml
 printf 'creation_rules:\n  - path_regex: .*[.]sops[.]yaml$\n    age: %s\n' "$recipient" > /lab/rotation.yaml
@@ -66,26 +73,35 @@ PY
 for playbook in site relay upgrade; do ansible-playbook -i /lab/inventory.yml "$playbook.yml" --syntax-check; done
 ansible-lint --offline --profile production -p site.yml relay.yml upgrade.yml
 yamllint -c /src/tests/infra/yamllint.yml /lab/infra/ansible /lab/infra/secrets
+ansible-playbook -i /lab/old-inventory.yml /old/infra/ansible/site.yml
+cluster() { docker exec "$(docker compose --project-directory "$1" ps -q postgres)" psql -U postgres -tAc 'select system_identifier from pg_control_system()'; }
+before=$(cluster /opt/atenea)
+echo "PASS 0.1.45 desplegada (clúster $before)"
+ansible-playbook -i /lab/old-inventory.yml site.yml
+test "$(readlink /opt/atenea)" = atenea-one
+test "$(cluster /opt/atenea-one)" = "$before"
+python3 /src/tests/infra/check.py migrated
+echo 'PASS N con las variables de 0.1.45: /opt/atenea trasladado, mismo clúster PostgreSQL, unidad y tabla nuevas'
 start=$SECONDS
 ansible-playbook -i /lab/inventory.yml site.yml
-echo "PASS convergencia real en $((SECONDS-start)) s"
+echo "PASS convergencia con las variables nuevas en $((SECONDS-start)) s"
 ansible-playbook -i /lab/inventory.yml site.yml | tee /lab/second.log
 python3 /src/tests/infra/check.py principal /lab/second.log
 # Ansible reemplaza los ficheros con un inodo nuevo: el contenedor en ejecución debe verlos tras converger.
-coord=$(docker compose --project-directory /opt/atenea ps -q coordinator)
+coord=$(docker compose --project-directory /opt/atenea-one ps -q coordinator)
 seen() { cat "/proc/$(docker inspect -f '{{.State.Pid}}' "$1")/root/etc/atenea/coordinator.toml"; }
 started=$(docker inspect -f '{{.State.StartedAt}}' "$coord")
 if seen "$coord" | grep -q regresion-fichero-reemplazado; then echo 'ERROR: marca previa inesperada' >&2; exit 1; fi
 printf '# regresion-fichero-reemplazado\n' >> /lab/public/config/coordinator.toml
 ansible-playbook -i /lab/inventory.yml site.yml
-coord=$(docker compose --project-directory /opt/atenea ps -q coordinator)
+coord=$(docker compose --project-directory /opt/atenea-one ps -q coordinator)
 seen "$coord" | grep -q regresion-fichero-reemplazado
 test "$(docker inspect -f '{{.State.StartedAt}}' "$coord")" != "$started"
 python3 /src/tests/infra/check.py principal
 echo 'PASS fichero de configuración reemplazado visible en el contenedor tras recrearlo'
 python3 /src/tests/infra/restart-docker.py
 # CA interna copiada desde Caddy: verificación TLS, nunca --insecure.
-caddy=$(docker compose --project-directory /opt/atenea ps -q caddy)
+caddy=$(docker compose --project-directory /opt/atenea-one ps -q caddy)
 docker cp "$caddy:/data/caddy/pki/authorities/local/root.crt" /lab/caddy-root.crt
 curl --fail --silent --show-error --noproxy '*' --cacert /lab/caddy-root.crt --resolve panel.stack.test:443:127.0.0.1 https://panel.stack.test/ > /lab/panel.html
 test -s /lab/panel.html
@@ -131,20 +147,20 @@ python3 - "$next" <<'PY'
 import sys, yaml
 from pathlib import Path
 inv = yaml.safe_load(Path('/lab/inventory.yml').read_text())
-inv['all']['vars']['atenea_stack_images']['coordinator'] = sys.argv[1]
-inv['all']['vars']['atenea_backup_verified'] = True
-inv['all']['vars']['atenea_compose_source'] = '/lab/dist-next'
+inv['all']['vars']['atenea_one_stack_images']['coordinator'] = sys.argv[1]
+inv['all']['vars']['atenea_one_backup_verified'] = True
+inv['all']['vars']['atenea_one_compose_source'] = '/lab/dist-next'
 Path('/lab/upgrade.yml').write_text(yaml.safe_dump(inv))
 PY
 ansible-playbook -i /lab/upgrade.yml upgrade.yml
 python3 /src/tests/infra/check.py principal
-test "$(stat -c %a /opt/atenea/haproxy.cfg /opt/atenea/Caddyfile /opt/atenea/compose.yaml | sort -u)" = 644
+test "$(stat -c %a /opt/atenea-one/haproxy.cfg /opt/atenea-one/Caddyfile /opt/atenea-one/compose.yaml | sort -u)" = 644
 echo 'PASS distribución 0600 en el controlador desplegada como 0644'
-cp /opt/atenea/compose.override.yaml /lab/previous-map
-cp /opt/atenea/.env /lab/previous-env
+cp /opt/atenea-one/compose.override.yaml /lab/previous-map
+cp /opt/atenea-one/.env /lab/previous-env
 # Todo lo que el rol sobrescribe salvo secretos: contenido, permisos y propietario.
-deployed() { (cd /opt/atenea && find . -path ./secrets -prune -o -type f -exec stat -c '%a %u:%g %n' {} + -exec sha256sum {} + | sort); }
-in_haproxy() { cat "/proc/$(docker inspect -f '{{.State.Pid}}' "$(docker compose --project-directory /opt/atenea ps -q haproxy)")/root/usr/local/etc/haproxy/haproxy.cfg"; }
+deployed() { (cd /opt/atenea-one && find . -path ./secrets -prune -o -type f -exec stat -c '%a %u:%g %n' {} + -exec sha256sum {} + | sort); }
+in_haproxy() { cat "/proc/$(docker inspect -f '{{.State.Pid}}' "$(docker compose --project-directory /opt/atenea-one ps -q haproxy)")/root/usr/local/etc/haproxy/haproxy.cfg"; }
 deployed > /lab/previous-files
 # Caddy existe localmente pero no puede arrancar como coordinator; falla salud, no pull.
 # El intento fallido trae además distribución y configuración distintas, que el rescue debe deshacer.
@@ -156,10 +172,10 @@ python3 - "$(image caddy)" <<'PY'
 import sys, yaml
 from pathlib import Path
 inv = yaml.safe_load(Path('/lab/upgrade.yml').read_text())
-inv['all']['vars']['atenea_stack_images']['coordinator'] = sys.argv[1]
-inv['all']['vars']['atenea_stack_health_timeout'] = 25
-inv['all']['vars']['atenea_compose_source'] = '/lab/dist-fail'
-inv['all']['vars']['atenea_config_source'] = '/lab/public-fail'
+inv['all']['vars']['atenea_one_stack_images']['coordinator'] = sys.argv[1]
+inv['all']['vars']['atenea_one_stack_health_timeout'] = 25
+inv['all']['vars']['atenea_one_compose_source'] = '/lab/dist-fail'
+inv['all']['vars']['atenea_one_config_source'] = '/lab/public-fail'
 Path('/lab/failure.yml').write_text(yaml.safe_dump(inv))
 PY
 if ansible-playbook -i /lab/failure.yml upgrade.yml | tee /lab/failure.log; then
@@ -171,8 +187,8 @@ text = Path('/lab/failure.log').read_text()
 assert 'rollback al mapa de digests anterior saludable' in text, text
 assert 'El stack no alcanzó salud' in text, text
 PY
-cmp /lab/previous-map /opt/atenea/compose.override.yaml
-cmp /lab/previous-env /opt/atenea/.env
+cmp /lab/previous-map /opt/atenea-one/compose.override.yaml
+cmp /lab/previous-env /opt/atenea-one/.env
 deployed | diff /lab/previous-files -
 in_haproxy | grep -q ensayo-distribucion-nueva
 if in_haproxy | grep -q ensayo-distribucion-fallida; then echo 'ERROR: HAProxy sigue con la distribución fallida' >&2; exit 1; fi
@@ -185,7 +201,7 @@ if [ -f /tmp/infra-next-images ]; then
   # INFRA_NEXT_MIGRATIONS; p. ej. 0.1.25 → 0.1.26 (migración 0011): 1,…,10, 2 y 1,…,11.
   next_migrations=${INFRA_NEXT_MIGRATIONS:-1,2,3,4,5,6,7,8}
   next_image() { while read -r service digest; do [[ $service != "$1" ]] || { echo "$digest"; return; }; done < /tmp/infra-next-images; return 1; }
-  stack() { docker compose --project-directory /opt/atenea "$@"; }
+  stack() { docker compose --project-directory /opt/atenea-one "$@"; }
   running() { docker inspect -f '{{.Image}}' "$(stack ps -q "$1")"; }
   sql() { stack exec -T postgres psql -U postgres -d atenea -At "$@"; }
   versions() { sql -c 'SELECT string_agg(version::text, '"','"' ORDER BY version) FROM _sqlx_migrations WHERE success'; }
@@ -200,9 +216,9 @@ import sys, yaml
 from pathlib import Path
 inv = yaml.safe_load(Path('/lab/inventory.yml').read_text())
 v = inv['all']['vars']
-v['atenea_stack_images'].update({'control-plane': sys.argv[2], 'coordinator': sys.argv[3], 'relay': sys.argv[4]})
-v['atenea_backup_verified'] = True
-v['atenea_stack_health_timeout'] = 40
+v['atenea_one_stack_images'].update({'control-plane': sys.argv[2], 'coordinator': sys.argv[3], 'relay': sys.argv[4]})
+v['atenea_one_backup_verified'] = True
+v['atenea_one_stack_health_timeout'] = 40
 Path(sys.argv[1]).write_text(yaml.safe_dump(inv))
 PY
   }
@@ -216,8 +232,8 @@ PY
   sql -c "INSERT INTO users(id,oidc_issuer,oidc_subject,email,display_name) VALUES ('00000000-0000-0000-0000-000000000001','https://rehearsal.invalid','owner','owner@example.invalid','Propietario sintético'),('00000000-0000-0000-0000-000000000007','https://rehearsal.invalid','member','member@example.invalid','Miembro sintético')" >/dev/null
   witness=$(fingerprint)
   [ -n "$witness" ] && echo 'PASS testigos de datos sembrados en N'
-  cp /opt/atenea/compose.override.yaml /lab/rehearsal-previous-map
-  cp /opt/atenea/.env /lab/rehearsal-previous-env
+  cp /opt/atenea-one/compose.override.yaml /lab/rehearsal-previous-map
+  cp /opt/atenea-one/.env /lab/rehearsal-previous-env
   # Fallo tras migrar: control-plane N+1 migra y arranca; el coordinator es Caddy y no llega a healthy.
   inventory /lab/rehearsal-fail.yml "$(next_image control-plane)" "$(image caddy)" "$(image relay)"
   if ansible-playbook -i /lab/rehearsal-fail.yml upgrade.yml | tee /lab/rehearsal-fail.log; then
@@ -230,8 +246,8 @@ assert 'rollback al mapa de digests anterior saludable' in text, text
 assert 'El stack no alcanzó salud' in text, text
 PY
   echo 'PASS el upgrade forzado falló y ejecutó el rescue'
-  cmp /lab/rehearsal-previous-map /opt/atenea/compose.override.yaml
-  cmp /lab/rehearsal-previous-env /opt/atenea/.env
+  cmp /lab/rehearsal-previous-map /opt/atenea-one/compose.override.yaml
+  cmp /lab/rehearsal-previous-env /opt/atenea-one/.env
   echo 'PASS rescue restauró mapa de digests y entorno byte a byte'
   python3 /src/tests/infra/check.py principal
   for s in control-plane coordinator relay; do expect "rescue: $s vuelve a la imagen de la revisión anterior" "$(running "$s")" "$(image "$s")"; done
@@ -259,7 +275,7 @@ fi
 #  1) union-codigo.yaml: solo la conectividad del código (STUN y CA pública). No abre ningún listener interno.
 #  2) anclas-remotas.yaml: además, el listener interno de raíces que el coordinator consulta; NO debe alcanzarse
 #     por Caddy ni publicarse en el nodo.
-stack() { docker compose --project-directory /opt/atenea "$@"; }
+stack() { docker compose --project-directory /opt/atenea-one "$@"; }
 python3 - <<'PY'
 import json, subprocess, yaml
 from pathlib import Path
@@ -270,13 +286,13 @@ inv = yaml.safe_load(Path('/lab/inventory.yml').read_text())
 v = inv['all']['vars']
 next_images = Path('/tmp/infra-next-images')
 if next_images.exists():  # ensayo entre revisiones: los overlays solo existen en la revisión nueva
-    v['atenea_stack_images'].update(dict(line.split() for line in next_images.read_text().splitlines()))
-v['atenea_backup_verified'] = True
-base = '/opt/atenea/compose.yaml:/opt/atenea/compose.override.yaml'
-v['atenea_env'].update({'ATENEA_STUN_HOST': 'relay.stack.test', 'COMPOSE_FILE': f'{base}:/opt/atenea/union-codigo.yaml'})
+    v['atenea_one_stack_images'].update(dict(line.split() for line in next_images.read_text().splitlines()))
+v['atenea_one_backup_verified'] = True
+base = '/opt/atenea-one/compose.yaml:/opt/atenea-one/compose.override.yaml'
+v['atenea_one_env'].update({'ATENEA_ONE_STUN_HOST': 'relay.stack.test', 'COMPOSE_FILE': f'{base}:/opt/atenea-one/union-codigo.yaml'})
 Path('/lab/union.yml').write_text(yaml.safe_dump(inv))
-v['atenea_secrets_source'] = '/lab/union-secrets.sops.yaml'
-v['atenea_env']['COMPOSE_FILE'] = f'{base}:/opt/atenea/union-codigo.yaml:/opt/atenea/anclas-remotas.yaml'
+v['atenea_one_secrets_source'] = '/lab/union-secrets.sops.yaml'
+v['atenea_one_env']['COMPOSE_FILE'] = f'{base}:/opt/atenea-one/union-codigo.yaml:/opt/atenea-one/anclas-remotas.yaml'
 Path('/lab/anclas.yml').write_text(yaml.safe_dump(inv))
 PY
 sops encrypt --age "$recipient" --input-type yaml --output-type yaml /lab/union-plain.yaml > /lab/union-secrets.sops.yaml
@@ -286,7 +302,7 @@ second_root=$(tr -d '[:space:]' < /lab/second-root.pub)
 ansible-playbook -i /lab/union.yml site.yml
 python3 /src/tests/infra/check.py principal
 echo 'PASS overlay union-codigo: ocho servicios sanos y los puertos publicados no cambian'
-cp_ip=$(docker inspect -f '{{(index .NetworkSettings.Networks "atenea_backend").IPAddress}}' "$(stack ps -q control-plane)")
+cp_ip=$(docker inspect -f '{{(index .NetworkSettings.Networks "atenea-one_backend").IPAddress}}' "$(stack ps -q control-plane)")
 python3 - "$cp_ip" <<'PY'
 import socket, sys
 try:
@@ -297,7 +313,7 @@ else:
     sys.exit('ERROR: el 8082 responde sin el overlay de anclas remotas')
 PY
 curl --fail --silent --noproxy '*' --cacert /lab/caddy-root.crt --resolve panel.stack.test:443:127.0.0.1 https://panel.stack.test/api/v1/relay-ca > /lab/relay-ca-served.pem
-expect_ca=$(openssl x509 -in /opt/atenea/certs/ca.pem -outform DER | sha256sum | cut -c1-64)
+expect_ca=$(openssl x509 -in /opt/atenea-one/certs/ca.pem -outform DER | sha256sum | cut -c1-64)
 [ "$(openssl x509 -in /lab/relay-ca-served.pem -outform DER | sha256sum | cut -c1-64)" = "$expect_ca" ] || { echo 'ERROR: la CA servida no es la del relay' >&2; exit 1; }
 echo 'PASS GET /api/v1/relay-ca por HAProxy/Caddy sirve la CA del relay (mismo SHA-256, sin sesión)'
 # Etapa 2: además, las anclas remotas (secreto + anchors_source en la fuente de configuración).
@@ -308,7 +324,7 @@ echo 'PASS overlays union-codigo + anclas-remotas: ocho servicios sanos, solo lo
 # Una red con una raíz que el coordinator NO tiene en su configuración estática.
 stack exec -T postgres psql -U postgres -d atenea -At -c "INSERT INTO organizations(id,name) VALUES ('00000000-0000-0000-0000-0000000000a1','org ensayo union'); INSERT INTO networks(id,org_id,name,ipv4_cidr,ipv6_cidr,root_anchor) VALUES ('00000000-0000-0000-0000-0000000000b1','00000000-0000-0000-0000-0000000000a1','red ensayo union','10.99.0.0/24','fd99::/64',decode('$second_root','hex'))" >/dev/null
 sleep 12
-cp_ip=$(docker inspect -f '{{(index .NetworkSettings.Networks "atenea_backend").IPAddress}}' "$(stack ps -q control-plane)")
+cp_ip=$(docker inspect -f '{{(index .NetworkSettings.Networks "atenea-one_backend").IPAddress}}' "$(stack ps -q control-plane)")
 python3 - "$cp_ip" "$second_root" <<'PY'
 import json, sys, urllib.error, urllib.request
 ip, root = sys.argv[1:]
@@ -336,8 +352,8 @@ logs=$(stack logs --no-log-prefix coordinator 2>&1)
 grep -q 'anclas remotas actualizadas' <<<"$logs" || { echo "ERROR: el coordinator no actualizó las anclas: $logs" >&2; exit 1; }
 if grep -q 'se conserva la última lista' <<<"$logs"; then echo "ERROR: el coordinator avisó de fallos: $logs" >&2; exit 1; fi
 echo 'PASS el coordinator lee las raíces del control plane sin avisos'
-systemctl disable --now atenea-stack.service
-docker compose --project-directory /opt/atenea down -v
+systemctl disable --now atenea-one-stack.service
+docker compose --project-directory /opt/atenea-one down -v
 # Mismo nodo desechable, sin representar otro proveedor; reutiliza solo certificado/clave relay.
 python3 - <<'PY'
 import json, secrets, yaml
@@ -345,10 +361,10 @@ from pathlib import Path
 inv = yaml.safe_load(Path('/lab/inventory.yml').read_text())
 inv['all']['children'] = {'relays': {'hosts': {'localhost': {'ansible_connection': 'local'}}}}
 v = inv['all']['vars']
-v.update(atenea_node_role='relay', atenea_stack_dir='/opt/atenea-relay', atenea_secrets_source='/lab/relay.sops.yaml')
-v.pop('atenea_extra_udp_ports')  # el relay comprueba el comportamiento por defecto (solo 443, 3478 y 3479)
-v['atenea_env']['ATENEA_RUNTIME_DIR'] = '/opt/atenea-relay'
-v['atenea_stack_images'] = {'relay': v['atenea_stack_images']['relay'], 'stun': v['atenea_stack_images']['coordinator']}
+v.update(atenea_one_node_role='relay', atenea_one_stack_dir='/opt/atenea-one-relay', atenea_one_secrets_source='/lab/relay.sops.yaml')
+v.pop('atenea_one_extra_udp_ports')  # el relay comprueba el comportamiento por defecto (solo 443, 3478 y 3479)
+v['atenea_one_env']['ATENEA_ONE_RUNTIME_DIR'] = '/opt/atenea-one-relay'
+v['atenea_one_stack_images'] = {'relay': v['atenea_one_stack_images']['relay'], 'stun': v['atenea_one_stack_images']['coordinator']}
 p = Path('/lab/public/config/relay.toml')
 primary_id = Path('/runtime/config/relay-id').read_text().strip()
 secondary_id = secrets.token_hex(16)

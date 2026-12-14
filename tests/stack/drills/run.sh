@@ -44,6 +44,8 @@ bash deploy/compose/prod/bootstrap.sh
 docker run --pull=never --rm --network none --user 0 -v "$ATENEA_RUNTIME_DIR:/runtime" -v "$ROOT:/src:ro" atenea-one-panel-lab python3 /src/tests/stack/drills/prepare.py
 "${COMPOSE[@]}" up --pull never -d --wait postgres
 export COMPOSE_PROJECT_NAME="$PROJECT"
+# migrate.sh usa los mismos ficheros: los volúmenes con nombre de proyecto de tests/stack/compose.yaml.
+export COMPOSE_FILE=deploy/compose/prod/compose.yaml:tests/stack/compose.yaml:tests/stack/drills/compose.yaml
 bash deploy/compose/prod/migrate.sh "$ENV_FILE"
 "${COMPOSE[@]}" up --pull never -d --wait --wait-timeout 150
 EDGE_NETWORK=${PROJECT}_edge

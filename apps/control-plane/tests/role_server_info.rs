@@ -475,7 +475,7 @@ async fn server_info_solo_certificado_propio_y_query_no_cambia_red() {
             Request::builder()
                 .method("PUT")
                 .uri(format!("/api/v1/networks/{net}/issuer-cert"))
-                .header("cookie", format!("atenea_session={}", owner.token))
+                .header("cookie", format!("atenea_one_session={}", owner.token))
                 .header("x-csrf-token", &owner.csrf)
                 .header("content-type", "application/octet-stream")
                 .body(Body::from(cert.encode().to_vec()))

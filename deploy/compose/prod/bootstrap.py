@@ -62,6 +62,11 @@ oauth2:
   skipApprovalScreen: true
 enablePasswordDB: true
 staticClients:
+  - id: atenea-one-control-plane
+    name: Atenea One
+    secret: {passwords['oidc']}
+    redirectURIs: ['https://{panel}/auth/callback']
+  # ADR-042: id anterior, para volver a 0.1.45; se retira en N+1.
   - id: atenea-control-plane
     name: Atenea One
     secret: {passwords['oidc']}

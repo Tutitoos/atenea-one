@@ -47,8 +47,9 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
 volumes:
-  pgbackrest-repo:
-  pg-socket:
+  # Nombres fijos del proyecto atenea anterior (ADR-042): el repositorio de copias no se pierde al renombrar.
+  pgbackrest-repo: {name: atenea_pgbackrest-repo}
+  pg-socket: {name: atenea_pg-socket}
 secrets:
   pgbackrest_cipher:
     file: ${ATENEA_ONE_SECRETS_DIR:-${ATENEA_SECRETS_DIR:?Defina directorio de secretos}}/pgbackrest-cipher

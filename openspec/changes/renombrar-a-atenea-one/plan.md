@@ -261,7 +261,7 @@ El escritorio actualizado conserva historial, nombres locales, última sección 
 - [x] Migración de claves de `localStorage` y `sessionStorage` (`apps/web/app/sharing.tsx`, `panel.tsx`: clave nueva, la antigua es efímera y no se migra). Nota: `apps/desktop/app/lib/storage-key.ts` adopta y borra la clave anterior al cargar cada módulo; también pasan la red elegida (`atenea-one.network`), el filtro de dispositivos y el evento interno `atenea-one:buscar`.
 - [x] Binario `atenea-one-desktop` (venía de la fase 4): `apps/desktop` (`buildinfo.Name`, `go build -o`), `crates/core/src/versions.rs` (`Component::Desktop` y sus rutas fijas), `packaging/desktop` (`nfpm.yaml`, `check-version.sh`, `.desktop`, icono), `installer.nsi` (acceso directo) y `release.yml`/`ci.yml`; el instalador de Windows y el paquete de macOS quitan `atenea-desktop.exe` y el ejecutable antiguo del `.app`. Nota: no se quitan en N; quedan como alias (enlace en el `.deb`/`.rpm` y en el `.app`, copia en Windows) porque la entrada de inicio de sesión de la versión anterior los cita y la aplicación solo la reescribe al arrancar; se retiran en la fase 11. Los nombres de los artefactos (`atenea-desktop-<v>-*`) y del paquete Linux no cambian hasta N+1.
 - [x] Reescritura de la entrada de autoarranque; `.desktop` e icono `atenea-one-desktop` en `packaging/desktop/linux`. Nota: `autostart.Refresh` reescribe la entrada solo si existe; `app.CanonicalExe` resuelve enlaces y uniones y cambia el alias por el ejecutable nuevo.
-- [ ] Verificar con `scripts/check.sh` y el job `desktop` de CI; abrir el escritorio en Linux con un perfil que tenga las claves antiguas.
+- [x] Verificar con `scripts/check.sh` y el job `desktop` de CI; abrir el escritorio en Linux con un perfil que tenga las claves antiguas. Nota: CI de #563 en verde en todos los jobs; la lectura de las claves antiguas la cubren los tests de `storage-key.ts`. No se abrió el escritorio con un perfil antiguo real, ni en macOS o Windows reales, ni se probó el `.dmg` de release.
 
 ### Phase 9: servidor
 
@@ -293,10 +293,10 @@ volumes:
 - `tests/infra`: `docker compose config` de N resuelve los mismos nombres de volumen que 0.1.45; `ansible-playbook --check` del inventario de ejemplo con variables antiguas y nuevas.
 - `tests/backup` y `tests/stack`: copia y restauración sobre la pila N con la stanza `atenea`.
 
-- [ ] Compose prod y relay con `name: atenea-one` y volúmenes con nombre fijo; `ATENEA_RUNTIME_DIR`/`atenea_one_stack_dir` por defecto `/opt/atenea-one` y tarea de `upgrade.yml` que mueve `/opt/atenea` si existe (conservando permisos de `secrets/`).
-- [ ] Rol y variables Ansible, unidad del host, `sudoers.d`, drop-in de sshd y tabla nftables con retirada de los antiguos.
-- [ ] Cliente OIDC `atenea-one-control-plane` en `deploy/compose/dev/dex.yaml`, `deploy/compose/prod/bootstrap.py` y compose; cookie de sesión.
-- [ ] `docs/operations/infraestructura.md`, `copias-y-recuperacion.md` y READMEs del servidor.
+- [x] Compose prod y relay con `name: atenea-one` y volúmenes con nombre fijo; `ATENEA_RUNTIME_DIR`/`atenea_one_stack_dir` por defecto `/opt/atenea-one` y tarea de `upgrade.yml` que mueve `/opt/atenea` si existe (conservando permisos de `secrets/`).
+- [x] Rol y variables Ansible, unidad del host, `sudoers.d`, drop-in de sshd y tabla nftables con retirada de los antiguos.
+- [x] Cliente OIDC `atenea-one-control-plane` en `deploy/compose/dev/dex.yaml`, `deploy/compose/prod/bootstrap.py` y compose; cookie de sesión.
+- [x] `docs/operations/infraestructura.md`, `copias-y-recuperacion.md` y READMEs del servidor.
 - [ ] Verificar con `scripts/check.sh --completo` y `tests/infra/run.sh`, `tests/stack`, `tests/backup` sobre una pila 0.1.45 de laboratorio actualizada a N.
 
 ### Phase 10: ensayo completo y guía del piloto

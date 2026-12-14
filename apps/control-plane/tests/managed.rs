@@ -199,7 +199,7 @@ async fn el_certificado_de_una_red_gestionada_no_se_sube_a_mano() {
     let request = axum::http::Request::builder()
         .method("PUT")
         .uri(format!("/api/v1/networks/{net}/issuer-cert"))
-        .header("cookie", format!("atenea_session={}", owner.token))
+        .header("cookie", format!("atenea_one_session={}", owner.token))
         .header("x-csrf-token", &owner.csrf)
         .header("content-type", "application/octet-stream")
         .body(axum::body::Body::from(c.encode().to_vec()))

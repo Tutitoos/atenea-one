@@ -1,5 +1,10 @@
 ---
-base_admin_user: "{{ atenea_admin_user | default('operador') }}"
-base_ssh_sources: "{{ atenea_ssh_sources | default([]) }}"
+# ADR-042: el inventario usa atenea_one_*; en la versión de transición, si falta, vale la atenea_* anterior. La versión de
+# retirada deja de leerlas.
+base_node_role: "{{ atenea_one_node_role | default(atenea_node_role) }}"
+base_admin_user: "{{ atenea_one_admin_user | default(atenea_admin_user | default('operador')) }}"
+base_admin_public_key: "{{ atenea_one_admin_public_key | default(atenea_admin_public_key) }}"
+base_ssh_sources: "{{ atenea_one_ssh_sources | default(atenea_ssh_sources | default([])) }}"
 # Puertos UDP adicionales de entrada (p. ej. 51820 si el propio nodo ejecuta un agente y quiere camino directo).
-base_extra_udp_ports: "{{ atenea_extra_udp_ports | default([]) }}"
+base_extra_udp_ports: "{{ atenea_one_extra_udp_ports | default(atenea_extra_udp_ports | default([])) }}"
+base_apt_update_cache: "{{ atenea_one_apt_update_cache | default(atenea_apt_update_cache | default(true)) }}"

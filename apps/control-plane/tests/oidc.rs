@@ -200,7 +200,7 @@ async fn oidc_discovery_jwks_pkce_sesion_y_reutilizacion() {
         .get_all("set-cookie")
         .iter()
         .map(|s| s.to_str().unwrap())
-        .find(|s| s.starts_with("atenea_session="))
+        .find(|s| s.starts_with("atenea_one_session="))
         .unwrap();
     for flag in ["HttpOnly", "Secure", "SameSite=Lax", "Path=/"] {
         assert!(cookie.contains(flag), "{cookie}");

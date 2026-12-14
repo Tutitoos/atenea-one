@@ -205,7 +205,7 @@ impl TestApp {
             .header("content-type", "application/json");
         if let Some(s) = session {
             builder = builder
-                .header("cookie", format!("atenea_session={}", s.token))
+                .header("cookie", format!("atenea_one_session={}", s.token))
                 .header("x-csrf-token", &s.csrf);
         }
         let mut request = builder
@@ -271,7 +271,7 @@ impl TestApp {
         let request = Request::builder()
             .method("PUT")
             .uri(format!("/api/v1/networks/{net}/issuer-cert"))
-            .header("cookie", format!("atenea_session={}", session.token))
+            .header("cookie", format!("atenea_one_session={}", session.token))
             .header("x-csrf-token", &session.csrf)
             .header("content-type", "application/octet-stream")
             .body(Body::from(cert.encode().to_vec()))

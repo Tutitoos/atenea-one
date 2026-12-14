@@ -17,6 +17,14 @@ token stanza=atenea
 token atenea_pgdata
 token atenea_caddy-data
 token atenea_atenea-state
+token atenea_pgbackrest-repo
+token atenea_pg-socket
+token atenea_prometheus-data
+token atenea_loki-data
+token atenea_alloy-data
+token atenea_grafana-data
+# Cliente OIDC anterior: dex lo sigue declarando para volver a 0.1.45 y para los laboratorios; se retira en N+1.
+token atenea-control-plane
 # Secreto del environment `release` en GitHub: renombrarlo exige cambiarlo en los ajustes del repositorio.
 token ATENEA_RELEASE_ED25519_PEM
 # Móvil: fuera de este cambio; se renombra en el cambio de identificadores móviles.

@@ -395,7 +395,7 @@ async fn aprobaciones_concurrentes_numeran_sin_repetir_y_conectan_todos() {
         let request = Request::builder()
             .method("POST")
             .uri(format!("/api/v1/networks/{net}/devices/{}/approve", d.id))
-            .header("cookie", format!("atenea_session={}", s.token))
+            .header("cookie", format!("atenea_one_session={}", s.token))
             .header("x-csrf-token", &s.csrf)
             .body(Body::empty())
             .unwrap();

@@ -10,7 +10,7 @@ import time
 
 stage = sys.argv[1] if len(sys.argv) == 2 else 'after'
 assert stage in ('before', 'after')
-compose = ['docker', 'compose', '--project-directory', '/opt/atenea']
+compose = ['docker', 'compose', '--project-directory', '/opt/atenea-one']
 expected = {'netns', 'haproxy', 'relay', 'caddy', 'caddy-data-init', 'control-plane', 'coordinator', 'dex', 'postgres'}
 
 
@@ -58,7 +58,7 @@ if stage == 'after':
     state = snapshot()
     assert all(state[n]['probe_exit'] != 0 for n in ('haproxy', 'relay')), state
     print('STALE-NAMESPACE ' + json.dumps({'elapsed': round(time.time()-began, 3), 'services': state}), flush=True)
-    subprocess.run(['systemctl', 'restart', 'atenea-stack.service'], check=True)
+    subprocess.run(['systemctl', 'restart', 'atenea-one-stack.service'], check=True)
     assert_healthy(snapshot())
     print('PASS namespace obsoleto: probes fallan; unidad reconstruye entrada', flush=True)
 
@@ -78,7 +78,7 @@ for repetition in range(1, 4):
         assert_healthy(snapshot())
     else:
         # Espera el job ya arrancado por docker.service; no repara contenedores desde la prueba.
-        subprocess.run(['systemctl', 'start', 'atenea-stack.service'], check=True)
+        subprocess.run(['systemctl', 'start', 'atenea-one-stack.service'], check=True)
         state = snapshot()
         assert_healthy(state)
         print('DOCKER-RESTART ' + json.dumps({'stage': stage, 'repetition': repetition,

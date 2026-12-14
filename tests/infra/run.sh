@@ -54,6 +54,11 @@ for ((i=0; i<60; i++)); do
     sleep 1
 done
 docker exec "$name" systemctl start docker
+# ADR-042: el ensayo despliega primero la infraestructura de 0.1.45 (rol, playbooks y Compose de esa etiqueta) y la
+# migra con la de este árbol. En un clon superficial (CI) la etiqueta se trae del remoto.
+old_ref=${INFRA_OLD_REF:-v0.1.45}
+git -C "$root" rev-parse -q --verify "$old_ref^{commit}" >/dev/null || git -C "$root" fetch -q --depth 1 origin tag "$old_ref"
+git -C "$root" archive "$old_ref" infra/ansible deploy/compose/prod | docker exec -i "$name" sh -c 'mkdir /old && tar -x -C /old'
 # save/load transfiere exclusivamente bytes locales, sin registro ni socket del host.
 docker save "${images[@]}" ${next[@]+"${next[@]}"} | docker exec -i "$name" docker load
 for service in control-plane coordinator relay tools postgres haproxy caddy dex; do

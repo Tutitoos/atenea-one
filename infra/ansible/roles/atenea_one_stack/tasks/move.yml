@@ -1,0 +1,55 @@
+---
+# ADR-042: el directorio /opt/atenea de la versión anterior pasa a /opt/atenea-one y queda como enlace. Mover no corta
+# el servicio (los contenedores montan inodos, no rutas); el proyecto Compose anterior se retira en apply.yml, que corre
+# en esta misma ejecución porque compose.yaml cambia de nombre de proyecto.
+- name: Ver el directorio anterior a ADR-042
+  ansible.builtin.stat:
+    path: /opt/atenea
+    follow: false
+  register: atenea_one_old_dir
+- name: Ver el directorio nuevo
+  ansible.builtin.stat:
+    path: "{{ atenea_one_stack_dir }}"
+    follow: false
+  register: atenea_one_new_dir
+- name: Trasladar /opt/atenea
+  when:
+    - atenea_one_stack_dir == '/opt/atenea-one'
+    - atenea_one_old_dir.stat.isdir | default(false)
+    - not (atenea_one_old_dir.stat.islnk | default(false))
+  block:
+    - name: Negarse si los dos directorios existen
+      ansible.builtin.assert:
+        that: not atenea_one_new_dir.stat.exists
+        fail_msg: Existen /opt/atenea y /opt/atenea-one; deje solo uno y repita. No se ha cambiado nada.
+    - name: Renombrar el directorio (mismo sistema de ficheros; conserva propietarios y modos de secrets/)
+      ansible.builtin.command:
+        argv: [mv, -T, /opt/atenea, /opt/atenea-one]
+      register: atenea_one_moved
+      changed_when: true
+- name: Dejar /opt/atenea como enlace al directorio nuevo
+  ansible.builtin.file:
+    path: /opt/atenea
+    src: atenea-one
+    state: link
+  when:
+    - atenea_one_stack_dir == '/opt/atenea-one'
+    - atenea_one_moved is changed or (atenea_one_old_dir.stat.islnk | default(false))
+- name: Ver la unidad anterior
+  ansible.builtin.stat:
+    path: /etc/systemd/system/atenea-stack.service
+  register: atenea_one_old_unit
+- name: Parar y deshabilitar la unidad anterior
+  ansible.builtin.systemd_service:
+    name: atenea-stack
+    enabled: false
+    state: stopped
+  when: atenea_one_old_unit.stat.exists
+- name: Borrar la unidad anterior
+  ansible.builtin.file:
+    path: /etc/systemd/system/atenea-stack.service
+    state: absent
+- name: Recargar systemd sin la unidad anterior
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: atenea_one_old_unit.stat.exists

@@ -248,7 +248,7 @@ fn schemas() -> ComponentsBuilder {
         c = c.schema(name, schema);
     }
     c.security_scheme("session", SecurityScheme::ApiKey(ApiKey::Cookie(ApiKeyValue::with_description(
-        "atenea_session", "Sesión OIDC; HttpOnly, SameSite=Lax, Secure salvo desarrollo explícito. 8 h absolutas y 1 h de inactividad.",
+        "atenea_one_session", "Sesión OIDC (ADR-042: la versión de transición acepta también la cookie anterior `atenea_session`); HttpOnly, SameSite=Lax, Secure salvo desarrollo explícito. 8 h absolutas y 1 h de inactividad.",
     ))))
     .security_scheme("csrf", SecurityScheme::ApiKey(ApiKey::Header(ApiKeyValue::with_description(
         "X-CSRF-Token", "Token de GET /api/v1/session; obligatorio junto a la cookie en toda escritura de sesión.",

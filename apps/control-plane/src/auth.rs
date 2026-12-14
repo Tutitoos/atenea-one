@@ -55,6 +55,17 @@ fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     found
 }
 
+/// Cookie de sesión del panel (ADR-042). La versión de transición emite `atenea_one_session` y sigue aceptando
+/// `atenea_session`, que `get_session` sustituye por la nueva; la de retirada solo leerá la nueva.
+const SESSION_COOKIE: &str = "atenea_one_session";
+// shortcut: se deja de aceptar en la versión de retirada (renombrar-a-atenea-one, fase 11).
+const OLD_SESSION_COOKIE: &str = "atenea_session";
+
+/// Token de sesión del navegador: el de la cookie nueva o, si falta, el de la anterior.
+fn session_cookie(headers: &HeaderMap) -> Option<&str> {
+    cookie(headers, SESSION_COOKIE).or_else(|| cookie(headers, OLD_SESSION_COOKIE))
+}
+
 pub(crate) fn set_cookie(
     state: &AppState,
     name: &str,
@@ -97,7 +108,7 @@ pub(crate) async fn start_session(
     user: Uuid,
 ) -> Result<HeaderValue, ApiError> {
     let token = CsrfToken::new_random_len(32);
-    if let Some(previous) = cookie(headers, "atenea_session") {
+    if let Some(previous) = session_cookie(headers) {
         sqlx::query("DELETE FROM sessions WHERE id = $1")
             .bind(hash(previous).as_slice())
             .execute(&mut *tx)
@@ -124,7 +135,7 @@ pub(crate) async fn start_session(
     .bind(MAX_SESSIONS_PER_USER)
     .execute(&mut *tx)
     .await?;
-    set_cookie(state, "atenea_session", token.secret(), "/", 28800)
+    set_cookie(state, SESSION_COOKIE, token.secret(), "/", 28800)
 }
 
 async fn discover(state: &AppState) -> Result<(CoreProviderMetadata, reqwest::Client), ApiError> {
@@ -382,7 +393,7 @@ pub fn bearer_service(headers: &HeaderMap) -> bool {
 
 /// Solo la cookie del navegador: rechaza al usuario interno de un token de servicio (eventos, sesión).
 pub fn browser_only(headers: &HeaderMap) -> Result<(), ApiError> {
-    cookie(headers, "atenea_session")
+    session_cookie(headers)
         .map(|_| ())
         .ok_or_else(|| ApiError::forbidden("forbidden"))
 }
@@ -464,7 +475,7 @@ async fn authenticated(
     write: bool,
 ) -> Result<(Uuid, String), ApiError> {
     // Sesión y token a la vez: gana la cookie. Un token nunca autoriza escrituras (`api::read_only_token` las corta antes).
-    let Some(token) = cookie(headers, "atenea_session") else {
+    let Some(token) = session_cookie(headers) else {
         if write && bearer_service(headers) {
             return Err(ApiError::forbidden("service_token_read_only"));
         }
@@ -511,7 +522,7 @@ pub fn limit_session(
     operation: &'static str,
     per_minute: u32,
 ) -> Result<(), ApiError> {
-    let token = cookie(headers, "atenea_session")
+    let token = session_cookie(headers)
         .or_else(|| service_token(headers))
         .ok_or_else(|| unauthorized("invalid_session"))?;
     crate::take(&state.session_rate, (hash(token), operation), per_minute)
@@ -522,17 +533,18 @@ pub async fn logout(
     headers: HeaderMap,
 ) -> Result<Response, ApiError> {
     session(&state, &headers, true).await?;
-    let token =
-        cookie(&headers, "atenea_session").ok_or_else(|| unauthorized("invalid_session"))?;
+    let token = session_cookie(&headers).ok_or_else(|| unauthorized("invalid_session"))?;
     sqlx::query("DELETE FROM sessions WHERE id = $1")
         .bind(hash(token).as_slice())
         .execute(&state.pool)
         .await?;
     let mut response = private_response(StatusCode::NO_CONTENT.into_response());
-    response.headers_mut().insert(
-        header::SET_COOKIE,
-        set_cookie(&state, "atenea_session", "", "/", 0)?,
-    );
+    // Se borran las dos: un navegador que aún no pasó por `get_session` conserva la anterior.
+    for name in [SESSION_COOKIE, OLD_SESSION_COOKIE] {
+        response
+            .headers_mut()
+            .append(header::SET_COOKIE, set_cookie(&state, name, "", "/", 0)?);
+    }
     Ok(response)
 }
 
@@ -560,7 +572,7 @@ pub async fn get_session(
         Ok(json!({"org_id": row.try_get::<Uuid, _>("org_id")?, "role": row.try_get::<String, _>("role")?}))
     })
     .collect::<Result<Vec<_>, _>>()?;
-    Ok(private_response(
+    let mut response = private_response(
         Json(json!({
             "user": {
                 "id": user_id,
@@ -571,7 +583,22 @@ pub async fn get_session(
             "memberships": memberships,
         }))
         .into_response(),
-    ))
+    );
+    // Sesión abierta con la versión anterior: pasa a la cookie nueva con el mismo token (el CSRF no cambia).
+    if cookie(&headers, SESSION_COOKIE).is_none()
+        && let Some(token) = cookie(&headers, OLD_SESSION_COOKIE)
+    {
+        let headers = response.headers_mut();
+        headers.append(
+            header::SET_COOKIE,
+            set_cookie(&state, SESSION_COOKIE, token, "/", 28800)?,
+        );
+        headers.append(
+            header::SET_COOKIE,
+            set_cookie(&state, OLD_SESSION_COOKIE, "", "/", 0)?,
+        );
+    }
+    Ok(response)
 }
 
 #[cfg(test)]

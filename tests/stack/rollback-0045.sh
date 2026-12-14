@@ -181,9 +181,11 @@ def status_of(path, body=None, method=None, **kw):
     csrf = kw['csrf'] if 'csrf' in kw else csrf_of(session)
     return call(method, path, body, session, csrf)[0]
 def cookie_of(headers):
+    # ADR-042: N emite atenea_one_session; 0.1.45, atenea_session. El valor sirve a las dos (N acepta la anterior).
     for h in headers.get_all('Set-Cookie') or []:
-        if h.startswith('atenea_session=') and not h.startswith('atenea_session=;'):
-            return h.split(';')[0].split('=', 1)[1]
+        name, _, rest = h.partition('=')
+        if name in ('atenea_one_session', 'atenea_session') and not rest.startswith(';'):
+            return rest.split(';')[0]
     return None
 def local(path, password):
     return call('POST', '/auth/local/'+path, {'login': LOGIN, 'password': password})

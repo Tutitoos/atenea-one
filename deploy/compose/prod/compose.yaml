@@ -1,6 +1,7 @@
 # ADR-042: en la versión de transición cada variable de contenedor va con los dos nombres: la imagen nueva lee
 # ATENEA_ONE_*; la anterior, a la que se vuelve en un retroceso, ATENEA_*.
-name: atenea
+# El proyecto se llama atenea-one; los volúmenes conservan el nombre fijo que les dio el proyecto atenea (sus datos).
+name: atenea-one
 x-hardening: &hardening
   restart: unless-stopped
   read_only: true
@@ -118,7 +119,7 @@ services:
     command: [dex, serve, /run/secrets/dex.yaml]
     user: '65532:65532'
     secrets: [dex.yaml]
-    volumes: [atenea-state:/var/lib/atenea]
+    volumes: [atenea-one-state:/var/lib/atenea]
     networks: [backend]
     healthcheck:
       <<: *health
@@ -137,8 +138,8 @@ services:
       ATENEA_CP_OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc-client-secret
       ATENEA_ONE_CP_OIDC_ISSUER: https://${PANEL_HOST:?}/dex
       ATENEA_CP_OIDC_ISSUER: https://${PANEL_HOST:?}/dex
-      ATENEA_ONE_CP_OIDC_CLIENT_ID: atenea-control-plane
-      ATENEA_CP_OIDC_CLIENT_ID: atenea-control-plane
+      ATENEA_ONE_CP_OIDC_CLIENT_ID: atenea-one-control-plane
+      ATENEA_CP_OIDC_CLIENT_ID: atenea-one-control-plane
       ATENEA_ONE_CP_OIDC_REDIRECT_URL: https://${PANEL_HOST:?}/auth/callback
       ATENEA_CP_OIDC_REDIRECT_URL: https://${PANEL_HOST:?}/auth/callback
       ATENEA_ONE_CP_PUBLIC_URL: https://${PANEL_HOST:?}
@@ -217,9 +218,9 @@ secrets:
   relay.key: {file: '${ATENEA_ONE_RUNTIME_DIR:-${ATENEA_RUNTIME_DIR:?}}/secrets/relay.key'}
   dex.yaml: {file: '${ATENEA_ONE_RUNTIME_DIR:-${ATENEA_RUNTIME_DIR:?}}/secrets/dex.yaml'}
 volumes:
-  pgdata: {}
-  caddy-data: {}
-  atenea-state: {}
+  pgdata: {name: atenea_pgdata}
+  caddy-data: {name: atenea_caddy-data}
+  atenea-one-state: {name: atenea_atenea-state}
 networks:
   backend: {internal: true}
   edge: {}

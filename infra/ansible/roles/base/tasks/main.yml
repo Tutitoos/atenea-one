@@ -2,16 +2,16 @@
 - name: Validar acceso administrativo antes de endurecer
   ansible.builtin.assert:
     that:
-      - atenea_node_role in ['principal', 'relay']
+      - base_node_role in ['principal', 'relay']
       - base_ssh_sources | length > 0
-      - atenea_admin_public_key is match('ssh-(ed25519|rsa) ')
+      - base_admin_public_key is match('ssh-(ed25519|rsa) ')
 - name: Instalar paquetes base
   ansible.builtin.apt:
     name: [openssh-server, sudo, nftables, chrony, unattended-upgrades, ca-certificates]
     state: present
-    update_cache: "{{ atenea_apt_update_cache | default(true) }}"
+    update_cache: "{{ base_apt_update_cache }}"
     # cache_valid_time implica update_cache=yes: se omite cuando la actualización está desactivada (ensayo sin red).
-    cache_valid_time: "{{ 86400 if (atenea_apt_update_cache | default(true) | bool) else omit }}"
+    cache_valid_time: "{{ 86400 if (base_apt_update_cache | bool) else omit }}"
 - name: Crear administrador
   ansible.builtin.user:
     name: "{{ base_admin_user }}"
@@ -27,7 +27,7 @@
     mode: '0700'
 - name: Instalar clave pública administrativa
   ansible.builtin.copy:
-    content: "{{ atenea_admin_public_key }}
+    content: "{{ base_admin_public_key }}
 "
     dest: "/home/{{ base_admin_user }}/.ssh/authorized_keys"
     owner: "{{ base_admin_user }}"
@@ -37,9 +37,14 @@
   ansible.builtin.copy:
     content: "{{ base_admin_user }} ALL=(ALL) NOPASSWD: ALL
 "
-    dest: /etc/sudoers.d/atenea
+    dest: /etc/sudoers.d/atenea-one
     mode: '0440'
     validate: /usr/sbin/visudo -cf %s
+# ADR-042: los ficheros de nombre anterior se borran después de instalar los nuevos, para no perder el acceso.
+- name: Retirar la regla sudo de nombre anterior
+  ansible.builtin.file:
+    path: /etc/sudoers.d/atenea
+    state: absent
 - name: Endurecer SSH
   ansible.builtin.copy:
     content: |
@@ -50,8 +55,13 @@
       X11Forwarding no
       AllowTcpForwarding no
       AllowUsers {{ base_admin_user }}
-    dest: /etc/ssh/sshd_config.d/00-atenea.conf
+    dest: /etc/ssh/sshd_config.d/00-atenea-one.conf
     mode: '0644'
+  notify: Reiniciar SSH
+- name: Retirar el endurecimiento SSH de nombre anterior
+  ansible.builtin.file:
+    path: /etc/ssh/sshd_config.d/00-atenea.conf
+    state: absent
   notify: Reiniciar SSH
 - name: Configurar actualizaciones de seguridad
   ansible.builtin.copy:
