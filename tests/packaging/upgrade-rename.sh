@@ -141,3 +141,22 @@ online "/run/atenea/${net_a: -8}/status.sock"
 online "/run/atenea/${net_b: -8}/status.sock"
 identity /var/lib/atenea-one | diff /tmp/identity.before - || fail 'cambió la identidad al repetir'
 echo 'Actualización tras volver atrás: OK'
+
+# La versión de retirada se llama atenea-one y sustituye a este paquete (Conflicts/Replaces): dpkg lo quita con
+# `remove in-favour atenea-one`, no con `upgrade`. Simulación: este mismo paquete con ese nombre.
+dpkg-deb -R /tmp/new.deb /tmp/renamed
+sed -i 's/^Package: atenea$/Package: atenea-one/' /tmp/renamed/DEBIAN/control
+printf 'Conflicts: atenea\nReplaces: atenea\nProvides: atenea\n' >> /tmp/renamed/DEBIAN/control
+dpkg-deb -b /tmp/renamed /tmp/renamed.deb >/dev/null
+dpkg -i /tmp/renamed.deb
+# shellcheck disable=SC2016 # formato de dpkg-query
+if [ "$(dpkg-query -W -f '${Status}' atenea 2>/dev/null)" = 'install ok installed' ]; then fail 'sigue instalado el paquete atenea'; fi
+for unit in atenea-one-agent.service "atenea-one-network@$net_a.service" "atenea-one-network@$net_b.service"; do
+    active "$unit"
+    systemctl is-enabled --quiet "$unit" || fail "$unit no quedó habilitada al cambiar de paquete"
+done
+online /run/atenea-one/status.sock
+online "/run/atenea-one/${net_a: -8}/status.sock"
+online "/run/atenea-one/${net_b: -8}/status.sock"
+identity /var/lib/atenea-one | diff /tmp/identity.before - || fail 'cambió la identidad al cambiar de paquete'
+echo 'Paquete renombrado atenea-one: mismas redes en marcha y habilitadas: OK'

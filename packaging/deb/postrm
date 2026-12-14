@@ -2,6 +2,12 @@
 # Copyright 2026 Tutitoos
 # SPDX-License-Identifier: Apache-2.0
 set -eu
+# ADR-042: sustituido por atenea-one, que trae las mismas unidades (marca de prerm): se conservan habilitaciones y
+# ficheros de traspaso.
+if [ "${1:-}" = remove ] && [ -e /run/atenea.replaced-by-atenea-one ]; then
+    rm -f /run/atenea.replaced-by-atenea-one
+    exit 0
+fi
 case "${1:-}" in
     remove|purge)
         if [ -d /run/systemd/system ]; then
