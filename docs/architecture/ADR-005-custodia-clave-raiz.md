@@ -1,6 +1,6 @@
 # ADR-005 — Custodia de la clave raíz de firma y emisores delegados
 
-- **Estado:** Aceptado (2026-10-24, por el responsable del proyecto). La firma con token se hace con un firmante externo ([ADR-043](ADR-043-firma-externa-de-la-raiz.md)). Pendiente: elección del token hardware antes del piloto (vencido: ver [pendientes](../operations/pendientes.md), P1).
+- **Estado:** Aceptado (2026-10-24, por el responsable del proyecto). La firma con token se hace con un firmante externo ([ADR-043](ADR-043-firma-externa-de-la-raiz.md)). **Token hardware: no adoptado.** El 2026-12-15 el responsable del proyecto aceptó por escrito mantener la custodia de laboratorio (fichero cifrado con `age`/`scrypt`, raíz fuera de todos los nodos y dos copias cifradas fuera de línea) en lugar de un token, con el piloto ya en marcha. Riesgo asumido: la pérdida o el compromiso de la raíz exige reincorporar cada dispositivo (sección «Rotación y pérdida de la raíz»). Se puede pasar a un token más adelante sin tocar agentes ni formato, con el firmante externo de ADR-043.
 - **Fecha:** 2026-10-24
 - **Debe resolverse antes de:** fase 3
 - **Relacionados:** ADR-002
@@ -65,4 +65,4 @@ Configuración firmada por emisor cuyo certificado caducó o con serial menor re
 
 ## Pendiente del usuario
 
-Elegir el token hardware y confirmar los 30 días de validez de laboratorio. Seguimiento, responsable y condición de cierre: [pendientes](../operations/pendientes.md), P1.
+Confirmar los 30 días de validez de laboratorio. El token hardware queda sin adoptar por decisión del responsable (2026-12-15); ver el estado de este ADR.

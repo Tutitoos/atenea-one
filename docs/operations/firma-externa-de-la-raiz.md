@@ -40,4 +40,4 @@ exec mi-token sign --algorithm ed25519 --raw --key raiz
 
 ## Sin comprobar
 
-Ningún token real: solo se ha ensayado con un firmante software. Antes de usar un token en producción hay que ensayar la emisión y la rotación de la raíz con él (P1 de [pendientes](pendientes.md)).
+Ningún token real: solo se ha ensayado con un firmante software. Antes de usar un token en producción hay que ensayar la emisión y la rotación de la raíz con él. Hoy no hay token adoptado: el responsable aceptó la custodia de laboratorio ([ADR-005](../architecture/ADR-005-custodia-clave-raiz.md), 2026-12-15).

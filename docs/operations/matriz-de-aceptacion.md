@@ -40,7 +40,7 @@ Fuente normativa de detalle y condiciones de salida: [modelo de amenazas T1–T3
 | T3 | Mitigado por identidad Noise/configuración; coordinator puede degradar conectividad y observar presencia. |
 | T4 | Parcial; MFA depende del IdP/operador; cuenta administradora robada puede autorizar hasta detección/lease. |
 | T5 | Parcial; emisor puede autorizar hasta caducidad; recuperar con serial superior no invalida instantáneamente agentes aislados. |
-| T6 | Pendiente de ensayo de raíz y token hardware; pérdida/compromiso requiere reincorporación manual. |
+| T6 | Token hardware no adoptado (aceptado por el responsable, 2026-12-15, ADR-005); pérdida/compromiso requiere reincorporación manual. El ensayo de rotación de la raíz sigue pendiente de hacerse con la custodia actual. |
 | T7 | Mitigación probada internamente; revisión independiente del handshake pendiente. |
 | T8 | Replay/reordenación probados en lab v2; código propio y rekey requieren auditoría. |
 | T9 | Límites wire-v2/STUN y CI propia; MAC1 público, STUN puede responder bajo cuota; no protección de enlace saturado. |
