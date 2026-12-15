@@ -20,19 +20,19 @@ import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
 import com.getcapacitor.PermissionState
-import uniffi.atenea_mobile.notificationsGet
-import uniffi.atenea_mobile.notificationsSet
-import uniffi.atenea_mobile.MobileException
-import uniffi.atenea_mobile.adminApply
-import uniffi.atenea_mobile.clientStatus
-import uniffi.atenea_mobile.networkInspect
-import uniffi.atenea_mobile.networkJoin
-import uniffi.atenea_mobile.networkLeave
-import uniffi.atenea_mobile.networkList
-import uniffi.atenea_mobile.networkPanelUrl
-import uniffi.atenea_mobile.networkServiceUrl
-import uniffi.atenea_mobile.servicesPublishSet
-import uniffi.atenea_mobile.networkStatus
+import uniffi.atenea_one_mobile.notificationsGet
+import uniffi.atenea_one_mobile.notificationsSet
+import uniffi.atenea_one_mobile.MobileException
+import uniffi.atenea_one_mobile.adminApply
+import uniffi.atenea_one_mobile.clientStatus
+import uniffi.atenea_one_mobile.networkInspect
+import uniffi.atenea_one_mobile.networkJoin
+import uniffi.atenea_one_mobile.networkLeave
+import uniffi.atenea_one_mobile.networkList
+import uniffi.atenea_one_mobile.networkPanelUrl
+import uniffi.atenea_one_mobile.networkServiceUrl
+import uniffi.atenea_one_mobile.servicesPublishSet
+import uniffi.atenea_one_mobile.networkStatus
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -42,13 +42,13 @@ import java.util.concurrent.Executors
  * el texto que se muestra al usuario. Nunca sale una clave privada: el núcleo no las devuelve.
  */
 @CapacitorPlugin(
-    name = "Atenea",
+    name = "AteneaOne",
     permissions = [Permission(strings = [Manifest.permission.POST_NOTIFICATIONS], alias = "notifications")],
 )
-class AteneaPlugin : Plugin() {
+class AteneaOnePlugin : Plugin() {
     // Pool que reutiliza hilos sin tope: una llamada bloqueante (p. ej. `device_ping`, 5 s) no debe retrasar a las demás.
     // Hilos daemon, que no retienen el proceso.
-    private val calls = Executors.newCachedThreadPool { r -> Thread(r, "atenea-call").apply { isDaemon = true } }
+    private val calls = Executors.newCachedThreadPool { r -> Thread(r, "atenea-one-call").apply { isDaemon = true } }
 
     private val root: String
         get() = File(context.filesDir, "atenea").apply { mkdirs() }.absolutePath
@@ -91,7 +91,7 @@ class AteneaPlugin : Plugin() {
                 servicesPublishSet(root, args.getString("network") ?: "", args.optBoolean("on", false))
                 done(call, JSObject.NULL)
             }
-            "device_ping" -> done(call, AteneaVpnService.ping(args.getString("address") ?: ""))
+            "device_ping" -> done(call, AteneaOneVpnService.ping(args.getString("address") ?: ""))
             "admin_apply" -> done(
                 call,
                 adminApply(root, args.getString("network") ?: "", args.getString("op") ?: "", args.optJSONObject("params")?.toString() ?: "{}"),
@@ -147,7 +147,7 @@ class AteneaPlugin : Plugin() {
             "leave" -> done(call, networkLeave(root, network, false))
             "up" -> up(call, network)
             "down" -> {
-                context.startService(Intent(context, AteneaVpnService::class.java).setAction(AteneaVpnService.ACTION_STOP))
+                context.startService(Intent(context, AteneaOneVpnService::class.java).setAction(AteneaOneVpnService.ACTION_STOP))
                 done(call, "")
             }
             else -> call.reject("Operación desconocida.")
@@ -177,7 +177,7 @@ class AteneaPlugin : Plugin() {
 
     /** Resuelve cuando el túnel está establecido y rechaza con el motivo real si el servicio no consigue levantarlo. */
     private fun launch(call: PluginCall, network: String) {
-        AteneaVpnService.start(context, network) { error ->
+        AteneaOneVpnService.start(context, network) { error ->
             if (error == null) done(call, "") else call.reject(error)
         }
     }

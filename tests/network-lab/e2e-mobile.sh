@@ -2,7 +2,7 @@
 # Copyright 2026 Tutitoos
 # SPDX-License-Identifier: Apache-2.0
 # E2E de la fase 4 del móvil (ADR-036) dentro del contenedor del laboratorio (ver run-e2e.sh): el núcleo móvil
-# (`atenea-mobile`, el mismo código que van a usar las apps) se une a una red con control plane real, se aprueba
+# (`atenea-one-mobile`, el mismo código que van a usar las apps) se une a una red con control plane real, se aprueba
 # desde el panel de laboratorio, levanta el túnel por canales (sin TUN del sistema) y hace ping a un agente real.
 # Al final imprime el JSON del núcleo como `FIXTURE <nombre> <json>` para validarlo con los esquemas de la SPA.
 # La URL del código es http://127.0.0.1 (el código real exige https; el núcleo móvil solo admite http en loopback).
@@ -25,7 +25,7 @@ uuid_of() { python3 -c "import uuid,sys;print(uuid.UUID(sys.argv[1]))" "$1"; }
 
 section "Compilación"
 cargo build --release --locked -q 2>&1 | tail -3
-cargo test -p atenea-mobile --locked --lib --no-run -q 2>&1 | tail -3
+cargo test -p atenea-one-mobile --locked --lib --no-run -q 2>&1 | tail -3
 BIN=$CARGO_TARGET_DIR/release
 export PATH=$BIN:$PATH
 rm -rf "$LAB"; mkdir -p "$LAB" "$OUT"
@@ -97,9 +97,9 @@ IP_A=$(ip -n a -4 -o addr show dev atenea-one0 | python3 -c "import sys,re;print
 
 section "Núcleo móvil: alta, aprobación, túnel por canales y ping a A"
 token m
-export ATENEA_E2E_OUT=$OUT ATENEA_E2E_ROOT=$OUT/data ATENEA_E2E_NET=$NETHEX ATENEA_E2E_ANCHOR=$ROOT_PUB
-export ATENEA_E2E_URL=http://127.0.0.1:8080 ATENEA_E2E_TOKEN=$(tokfield m token) ATENEA_E2E_PEER=$IP_A
-cargo test -p atenea-mobile --locked --lib lab_join_approve_tunnel_and_ping -- --ignored --nocapture > $LAB/mobile-test.log 2>&1 &
+export ATENEA_ONE_E2E_OUT=$OUT ATENEA_ONE_E2E_ROOT=$OUT/data ATENEA_ONE_E2E_NET=$NETHEX ATENEA_ONE_E2E_ANCHOR=$ROOT_PUB
+export ATENEA_ONE_E2E_URL=http://127.0.0.1:8080 ATENEA_ONE_E2E_TOKEN=$(tokfield m token) ATENEA_ONE_E2E_PEER=$IP_A
+cargo test -p atenea-one-mobile --locked --lib lab_join_approve_tunnel_and_ping -- --ignored --nocapture > $LAB/mobile-test.log 2>&1 &
 TESTPID=$!
 for _ in $(seq 1 120); do [ -s $OUT/joined.txt ] && break; sleep 1; done
 [ -s $OUT/joined.txt ] && ok "el núcleo móvil se unió con el token ($(tr '\n' ' ' < $OUT/joined.txt | cut -c1-60)...)" || bad "el núcleo móvil no se unió"

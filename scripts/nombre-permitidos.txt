@@ -76,8 +76,6 @@ token :/var/lib/atenea]
 token atenea-relay/1
 # Propiedades del SBOM (como atenea:commit).
 token "atenea:" + kind
-# Variables del arnés de ensayos móviles (crates/mobile), fuera de este cambio.
-token ATENEA_E2E_
 # Versión de retirada (ADR-042): los avisos de variables `ATENEA_*` ignoradas y sus pruebas, la cookie y las líneas de
 # versión anteriores rechazadas, y los alias y rutas de la transición que se comprueba que ya no existen.
 token ATENEA_{suffix}
@@ -118,18 +116,16 @@ token atenea-launchd.sh
 token atenea-network.sh
 token atenea-uninstall.sh
 token atenea-cli-
+# Móvil: directorio de datos de la app en Android (`files/atenea/<red>/`, con la configuración y la clave sellada de las
+# instalaciones existentes) e interfaz `atenea0` de los ensayos; renombrarlos dejaría los datos huérfanos.
+token File(context.filesDir, "atenea")
+token File(filesDir, "atenea")
+token `files/atenea/<red>/`
+token interface = \"atenea0\"
 # Esquema OpenSpec propio (ADR-038), citado por los cambios archivados.
 token atenea-spec-plan
 # Secreto del environment `release` en GitHub: renombrarlo exige cambiarlo en los ajustes del repositorio.
 token ATENEA_RELEASE_ED25519_PEM
-# Móvil: fuera de este cambio; se renombra en el cambio de identificadores móviles.
-token @atenea/mobile
-token atenea-mobile
-token atenea_mobile
-ruta apps/android/
-ruta apps/ios/
-ruta apps/mobile/
-ruta crates/mobile/
 
 # Histórico: conserva los nombres de su época.
 ruta docs/superpowers/
@@ -171,9 +167,6 @@ ruta apps/cli/tests/variables.rs
 ruta tests/stack/rollback-
 ruta tests/stack/upgrade.sh
 ruta tests/infra/rehearsal-images.sh
-# Móvil: scripts de compilación y ensayo del cliente móvil, fuera de este cambio.
-ruta scripts/mobile/
-ruta tests/mobile/
 # Registros: decisiones (ADR) y resultados con fecha, con los nombres de su época.
 ruta docs/architecture/
 ruta docs/audit/

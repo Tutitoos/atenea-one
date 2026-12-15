@@ -12,12 +12,12 @@ function reason(e: unknown): string {
   return 'La operación falló.';
 }
 
-/** Móvil: cada orden es una llamada al plugin nativo `Atenea`, que la resuelve con el núcleo Rust (`atenea-mobile`).
+/** Móvil: cada orden es una llamada al plugin nativo `Atenea`, que la resuelve con el núcleo Rust (`atenea-one-mobile`).
  * Rechaza con el texto del error (no con un objeto), como la de escritorio. */
 export const capacitorBridge: Bridge = async <T = string>(cmd: string, args: Record<string, unknown> = {}): Promise<T> => {
   const native: Native = Reflect.get(globalThis, 'Capacitor'); // inyectado por la carcasa; sin él esta implementación no se elige
   try {
-    return (await native.nativePromise('Atenea', 'call', { cmd, args })).value as T;
+    return (await native.nativePromise('AteneaOne', 'call', { cmd, args })).value as T;
   } catch (e) {
     throw reason(e);
   }

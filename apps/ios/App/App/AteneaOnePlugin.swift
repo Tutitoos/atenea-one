@@ -6,12 +6,12 @@ import UIKit
 import UserNotifications
 
 /// Puente de la SPA (ADR-036): `call({cmd, args})` es la misma orden que el escritorio manda a Go, y la resuelve
-/// el núcleo Rust (`atenea-mobile`) por UniFFI. Las respuestas son el texto JSON que la SPA ya valida; los
+/// el núcleo Rust (`atenea-one-mobile`) por UniFFI. Las respuestas son el texto JSON que la SPA ya valida; los
 /// errores, el texto que se muestra al usuario. El motor no corre aquí: lo arranca la extensión del túnel.
-@objc(AteneaPlugin)
-public class AteneaPlugin: CAPPlugin, CAPBridgedPlugin {
-    public let identifier = "AteneaPlugin"
-    public let jsName = "Atenea"
+@objc(AteneaOnePlugin)
+public class AteneaOnePlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "AteneaOnePlugin"
+    public let jsName = "AteneaOne"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "call", returnType: CAPPluginReturnPromise),
     ]
@@ -154,7 +154,7 @@ public class AteneaPlugin: CAPPlugin, CAPBridgedPlugin {
     /// La raíz del App Group: el núcleo guarda cada red en `<raíz>/<id>/`. Debe ser la raíz y no una subcarpeta,
     /// para que el socket de cada red quepa en `sun_path`.
     private static func appRoot() throws -> String {
-        guard let group = Bundle.main.object(forInfoDictionaryKey: "AteneaAppGroup") as? String,
+        guard let group = Bundle.main.object(forInfoDictionaryKey: "AteneaOneAppGroup") as? String,
               let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
         else { throw AppGroupError() }
         return url.path

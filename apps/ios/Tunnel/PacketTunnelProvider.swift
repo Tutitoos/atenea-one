@@ -6,7 +6,7 @@ import NetworkExtension
 import os
 import UserNotifications
 
-/// Spike del ADR-035, ya en la app de Capacitor: el motor de `atenea-mobile` corre en este proceso y esta
+/// Spike del ADR-035, ya en la app de Capacitor: el motor de `atenea-one-mobile` corre en este proceso y esta
 /// clase es el puente entre `packetFlow` y los canales de `TunChannels`.
 ///
 /// La red la elige la app al encender el túnel (`providerConfiguration["network"]`); su configuración sale de
@@ -21,7 +21,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private let counters = OSAllocatedUnfairLock(initialState: (UInt64(0), UInt64(0)))
 
     override func startTunnel(options: [String: NSObject]?) async throws {
-        guard let group = Bundle.main.object(forInfoDictionaryKey: "AteneaAppGroup") as? String
+        guard let group = Bundle.main.object(forInfoDictionaryKey: "AteneaOneAppGroup") as? String
         else { throw TunnelError.noGroupKey }
         guard let base = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
         else { throw TunnelError.noContainer(group) }
@@ -93,14 +93,14 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
         readLoop(tun)
         let writer = Thread { [weak self] in self?.writeLoop(tun) }
-        writer.name = "atenea-tun-out"
+        writer.name = "atenea-one-tun-out"
         writer.start()
         let applied = net
         let monitor = Thread { [weak self] in self?.monitorLoop(s, applied: applied) }
-        monitor.name = "atenea-monitor"
+        monitor.name = "atenea-one-monitor"
         monitor.start()
         let notices = Thread { [weak self] in self?.noticesLoop(s, root: root) }
-        notices.name = "atenea-notices"
+        notices.name = "atenea-one-notices"
         notices.start()
     }
 
@@ -299,7 +299,7 @@ enum TunnelError: LocalizedError, CustomNSError {
 
     var errorDescription: String? {
         switch self {
-        case .noGroupKey: "falta AteneaAppGroup en el Info.plist de la extensión"
+        case .noGroupKey: "falta AteneaOneAppGroup en el Info.plist de la extensión"
         case .noNetwork: "falta la red en la configuración del túnel"
         case let .noContainer(group): "sin contenedor para el App Group \(group)"
         case let .engine(reason): "motor: \(reason)"

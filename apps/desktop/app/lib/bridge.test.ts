@@ -38,7 +38,7 @@ describe('bridge', () => {
     try {
       const { invoke } = await import('./bridge');
       expect(await invoke('network_list')).toBe('[]');
-      expect(nativePromise).toHaveBeenCalledWith('Atenea', 'call', { cmd: 'network_list', args: {} });
+      expect(nativePromise).toHaveBeenCalledWith('AteneaOne', 'call', { cmd: 'network_list', args: {} });
       expect(byName).not.toHaveBeenCalled();
       nativePromise.mockRejectedValueOnce({ message: 'código no válido' });
       await expect(invoke('network_inspect', { code: 'x' })).rejects.toBe('código no válido');

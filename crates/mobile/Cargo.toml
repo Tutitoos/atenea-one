@@ -1,5 +1,5 @@
 [package]
-name = "atenea-mobile"
+name = "atenea-one-mobile"
 version = "0.1.47"
 publish = false
 edition.workspace = true

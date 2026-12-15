@@ -249,24 +249,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "atenea-mobile"
-version = "0.1.47"
-dependencies = [
- "atenea-one-core",
- "atenea-one-crypto",
- "atenea-one-enroll",
- "atenea-one-identity",
- "axum",
- "base64 0.23.1",
- "chacha20poly1305 0.11.0",
- "serde",
- "serde_json",
- "tokio",
- "toml 1.2.3+spec-1.1.0",
- "uniffi",
-]
-
-[[package]]
 name = "atenea-one-agent"
 version = "0.1.47"
 dependencies = [
@@ -421,6 +403,24 @@ dependencies = [
  "ed25519-dalek 3.0.0",
  "getrandom 0.4.3",
  "proptest",
+]
+
+[[package]]
+name = "atenea-one-mobile"
+version = "0.1.47"
+dependencies = [
+ "atenea-one-core",
+ "atenea-one-crypto",
+ "atenea-one-enroll",
+ "atenea-one-identity",
+ "axum",
+ "base64 0.23.1",
+ "chacha20poly1305 0.11.0",
+ "serde",
+ "serde_json",
+ "tokio",
+ "toml 1.2.3+spec-1.1.0",
+ "uniffi",
 ]
 
 [[package]]

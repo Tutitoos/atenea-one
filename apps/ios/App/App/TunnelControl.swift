@@ -4,7 +4,7 @@ import Foundation
 import NetworkExtension
 
 /// Enciende y apaga el túnel de una red unida. La app no arranca el motor (ADR-035): entrega la red al
-/// proveedor de la extensión, que la lee con `networkStartConfig` y arranca `atenea-mobile` allí.
+/// proveedor de la extensión, que la lee con `networkStartConfig` y arranca `atenea-one-mobile` allí.
 enum TunnelControl {
     static func up(root: String, network: String) async throws {
         // Falla con el texto del núcleo si la red no existe, antes de tocar los ajustes de VPN.
@@ -28,7 +28,7 @@ enum TunnelControl {
         let manager = existing ?? NETunnelProviderManager()
         let proto = NETunnelProviderProtocol()
         proto.providerBundleIdentifier = tunnelBundleId
-        proto.serverAddress = "atenea"
+        proto.serverAddress = "atenea-one"
         proto.providerConfiguration = ["network": network]
         manager.protocolConfiguration = proto
         manager.localizedDescription = "Atenea"
@@ -122,7 +122,7 @@ enum TunnelControl {
     }
 
     private static var tunnelBundleId: String? {
-        Bundle.main.object(forInfoDictionaryKey: "AteneaTunnelBundleId") as? String
+        Bundle.main.object(forInfoDictionaryKey: "AteneaOneTunnelBundleId") as? String
     }
 
     /// El gestor de Atenea en los ajustes del sistema, si ya existe.

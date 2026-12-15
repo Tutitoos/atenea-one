@@ -1,4 +1,4 @@
-# Generado por scripts/mobile/android-build.sh y `cap copy` (pnpm --filter @atenea/mobile run copy:android)
+# Generado por scripts/mobile/android-build.sh y `cap copy` (pnpm --filter @atenea-one/mobile run copy:android)
 /app/src/main/jniLibs/
 /app/src/main/java/uniffi/
 /app/src/main/assets/public/

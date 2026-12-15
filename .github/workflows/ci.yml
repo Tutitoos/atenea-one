@@ -156,9 +156,9 @@ jobs:
         run: rustup toolchain install --profile minimal && rustc --version
       - name: Enlaces de Kotlin
         run: |
-          cargo build -p atenea-mobile --locked
-          cargo run -q -p atenea-mobile --bin uniffi-bindgen --locked -- generate \
-            --library target/debug/libatenea_mobile.so --language kotlin --no-format --out-dir apps/android/app/src/main/java
+          cargo build -p atenea-one-mobile --locked
+          cargo run -q -p atenea-one-mobile --bin uniffi-bindgen --locked -- generate \
+            --library target/debug/libatenea_one_mobile.so --language kotlin --no-format --out-dir apps/android/app/src/main/java
       - name: Pruebas unitarias
         working-directory: apps/android
         run: |

@@ -1,7 +1,7 @@
 # E2E del núcleo móvil (fase 4, tarea 6 parcial)
 
-- **Entorno:** laboratorio de la fase 3B (`tests/network-lab/run-e2e.sh e2e-mobile.sh`): PostgreSQL 17, Dex, control plane real y un agente real (A) con TUN en un espacio de red. El cliente es `atenea-mobile` (el mismo código que llevarán las apps) con el TUN sustituido por canales, tal como en el móvil.
-- **Reproducir:** `tests/network-lab/run-e2e.sh e2e-mobile.sh > registro.txt` (salida distinta de cero si falla un caso). La imagen `atenea-one-lab` y el volumen del registro de Cargo deben existir (README del laboratorio). Después, `ATENEA_E2E_LOG=registro.txt pnpm --filter @atenea-one/desktop test` valida con los esquemas zod de la SPA la salida del núcleo.
+- **Entorno:** laboratorio de la fase 3B (`tests/network-lab/run-e2e.sh e2e-mobile.sh`): PostgreSQL 17, Dex, control plane real y un agente real (A) con TUN en un espacio de red. El cliente es `atenea-one-mobile` (el mismo código que llevarán las apps) con el TUN sustituido por canales, tal como en el móvil.
+- **Reproducir:** `tests/network-lab/run-e2e.sh e2e-mobile.sh > registro.txt` (salida distinta de cero si falla un caso). La imagen `atenea-one-lab` y el volumen del registro de Cargo deben existir (README del laboratorio). Después, `ATENEA_ONE_E2E_LOG=registro.txt pnpm --filter @atenea-one/desktop test` valida con los esquemas zod de la SPA la salida del núcleo.
 
 ## Resultados (última ejecución)
 
