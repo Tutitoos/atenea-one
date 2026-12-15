@@ -4,6 +4,8 @@ atenea_one_stack_secrets_source: "{{ atenea_one_secrets_source }}"
 atenea_one_stack_config_source: "{{ atenea_one_config_source | default('') }}"
 atenea_one_stack_dir: /opt/atenea-one
 atenea_one_stack_health_timeout: 180
+# Plazo del aplicador async (tasks/apply.yml): hasta tres `up --wait` con el plazo de salud, más la migración.
+atenea_one_stack_apply_timeout: "{{ (atenea_one_stack_health_timeout | int) * 3 + 600 }}"
 atenea_one_stack_source: >-
   {{ playbook_dir + '/relay-compose' if atenea_one_stack_node_role == 'relay'
      else atenea_one_compose_source | default(playbook_dir + '/../../deploy/compose/prod') }}

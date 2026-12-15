@@ -92,7 +92,8 @@ function Stop-App {
     foreach ($process in @(Get-CimInstance -ClassName Win32_Process -Filter "Name = 'atenea-one-desktop.exe' OR Name = 'atenea-desktop.exe'")) {
         $exe = $process.ExecutablePath
         if ($exes -contains $exe) {
-            Stop-Process -Id $process.ProcessId -Force
+            # Puede haber salido ya entre la consulta CIM y aquí; si sigue vivo, lo detecta la comprobación de abajo.
+            Stop-Process -Id $process.ProcessId -Force -ErrorAction SilentlyContinue
             Wait-Process -Id $process.ProcessId -Timeout 10 -ErrorAction SilentlyContinue
             if (Get-Process -Id $process.ProcessId -ErrorAction SilentlyContinue) { throw "No se pudo cerrar $exe (proceso $($process.ProcessId))." }
         }

@@ -1,58 +1,48 @@
 ---
-- name: Detectar contenedores ya creados del proyecto
-  ansible.builtin.command:
-    argv: [docker, compose, --project-directory, "{{ atenea_one_stack_dir }}", ps, --all, -q]
-  register: atenea_one_stack_existing
-  changed_when: false
-- name: Migrar antes de reemplazar aplicaciones
-  when: atenea_one_stack_node_role != 'relay'
+# La secuencia (retirar el proyecto con el otro nombre, migrar, arrancar y recrear) se ejecuta en el nodo como un solo
+# trabajo async: si la sesión SSH se corta a mitad (porque entra por la red de Atenea que este paso reinicia), el nodo la
+# termina igual y Ansible espera reconectando. Incidente del 2026-12-14, docs/operations/v0.1.46.md §6.
+- name: Instalar el aplicador del stack en el nodo
+  ansible.builtin.copy:
+    src: apply-stack.sh
+    dest: /usr/local/libexec/atenea-one/
+    owner: root
+    group: root
+    mode: '0755'
+    directory_mode: '0755'
+- name: Aplicar la distribución sin depender de la sesión SSH
   block:
-    - name: Arrancar PostgreSQL y esperar disponibilidad
+    - name: Lanzar el aplicador en el nodo
       ansible.builtin.command:
         argv:
-          - docker
-          - compose
-          - --project-directory
+          - /usr/local/libexec/atenea-one/apply-stack.sh
           - "{{ atenea_one_stack_dir }}"
-          - up
-          - -d
-          - --wait
-          - --wait-timeout
           - "{{ atenea_one_stack_health_timeout | string }}"
-          - postgres
+          - "{{ atenea_one_stack_node_role }}"
+          - "{{ 'yes' if (atenea_one_stack_distribution.changed or atenea_one_stack_config.changed or atenea_one_stack_secrets.changed) else 'no' }}"
+      async: "{{ atenea_one_stack_apply_timeout }}"
+      poll: 0
+      register: atenea_one_stack_apply_job
       changed_when: true
-    - name: Ejecutar migrador efímero con credencial separada
-      ansible.builtin.command:
-        argv:
-          - docker
-          - compose
-          - --project-directory
-          - "{{ atenea_one_stack_dir }}"
-          - run
-          - --rm
-          - --no-deps
-          - -v
-          - "{{ atenea_one_stack_dir }}/secrets/migration-database-url:/run/secrets/migration-database-url:ro"
-          - -e
-          - ATENEA_ONE_CP_DATABASE_URL_FILE=/run/secrets/migration-database-url
-          - -e
-          - ATENEA_ONE_CP_APPLICATION_ROLE=atenea_app
-          - control-plane
-          - --migrate
-      changed_when: true
-- name: Arrancar distribución y esperar todos los healthchecks
-  block:
-    - name: Aplicar Compose con plazo de salud
-      ansible.builtin.command:
-        argv:
-          [docker, compose, --project-directory, "{{ atenea_one_stack_dir }}", up, -d, --wait, --wait-timeout, "{{ atenea_one_stack_health_timeout | string }}"]
-      changed_when: true
+    - name: Esperar el final del aplicador reconectando si se corta la sesión
+      ansible.builtin.async_status:
+        jid: "{{ atenea_one_stack_apply_job.ansible_job_id }}"
+      register: atenea_one_stack_apply
+      until: atenea_one_stack_apply.finished
+      retries: "{{ (atenea_one_stack_apply_timeout | int / 5) | round(0, 'ceil') | int }}"
+      delay: 5
+      when: not ansible_check_mode
+      vars:
+        # Con pausas de 2^n-1 s (máximo 30) entre intentos, 30 reintentos aguantan más de 12 minutos sin conexión.
+        ansible_ssh_retries: 30
   rescue:
     - name: Obtener estado de todos los servicios
       ansible.builtin.command:
         argv: [docker, compose, --project-directory, "{{ atenea_one_stack_dir }}", ps, --all]
       register: atenea_one_failed_status
       changed_when: false
+      vars:
+        ansible_ssh_retries: 30
     - name: Obtener últimas líneas de registro
       ansible.builtin.command:
         argv: [docker, compose, --project-directory, "{{ atenea_one_stack_dir }}", logs, --no-color, --tail, "15"]
@@ -63,25 +53,7 @@
       ansible.builtin.fail:
         msg: >-
           El stack no alcanzó salud en {{ atenea_one_stack_health_timeout }} s.
+          Aplicador: {{ (atenea_one_stack_apply | default({})).stderr | default('') | regex_replace('\n', ' ') | truncate(600) }}.
           {{ atenea_one_failed_status.stdout }}.
           Últimos registros: {{ atenea_one_failed_logs.stdout | default('') }}.
           Consultar docker compose logs en {{ atenea_one_stack_dir }}.
-- name: Recrear servicios para que vean los ficheros reemplazados
-  # copy sustituye cada fichero de forma atómica (inodo nuevo) y los contenedores siguen montando el antiguo;
-  # Compose no recrea nada si su definición no cambia. Se recrean todos juntos para reunir netns/HAProxy/relay.
-  ansible.builtin.command:
-    argv:
-      - docker
-      - compose
-      - --project-directory
-      - "{{ atenea_one_stack_dir }}"
-      - up
-      - -d
-      - --force-recreate
-      - --wait
-      - --wait-timeout
-      - "{{ atenea_one_stack_health_timeout | string }}"
-  when:
-    - atenea_one_stack_existing.stdout | length > 0
-    - atenea_one_stack_distribution.changed or atenea_one_stack_config.changed or atenea_one_stack_secrets.changed
-  changed_when: true

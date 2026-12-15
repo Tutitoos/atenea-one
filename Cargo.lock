@@ -250,7 +250,7 @@ dependencies = [
 
 [[package]]
 name = "atenea-mobile"
-version = "0.1.45"
+version = "0.1.46"
 dependencies = [
  "atenea-one-core",
  "atenea-one-crypto",
@@ -268,14 +268,14 @@ dependencies = [
 
 [[package]]
 name = "atenea-one-agent"
-version = "0.1.45"
+version = "0.1.46"
 dependencies = [
  "atenea-one-core",
 ]
 
 [[package]]
 name = "atenea-one-cli"
-version = "0.1.45"
+version = "0.1.46"
 dependencies = [
  "atenea-one-crypto",
  "atenea-one-enroll",
@@ -293,7 +293,7 @@ dependencies = [
 
 [[package]]
 name = "atenea-one-control-plane"
-version = "0.1.45"
+version = "0.1.46"
 dependencies = [
  "argon2",
  "atenea-one-identity",
@@ -329,7 +329,7 @@ dependencies = [
 
 [[package]]
 name = "atenea-one-coordinator"
-version = "0.1.45"
+version = "0.1.46"
 dependencies = [
  "atenea-one-identity",
  "atenea-one-nat-traversal",
@@ -352,7 +352,7 @@ dependencies = [
 
 [[package]]
 name = "atenea-one-core"
-version = "0.1.45"
+version = "0.1.46"
 dependencies = [
  "atenea-one-coordinator",
  "atenea-one-crypto",
@@ -398,7 +398,7 @@ dependencies = [
 
 [[package]]
 name = "atenea-one-enroll"
-version = "0.1.45"
+version = "0.1.46"
 dependencies = [
  "atenea-one-crypto",
  "atenea-one-identity",
@@ -457,7 +457,7 @@ dependencies = [
 
 [[package]]
 name = "atenea-one-relay"
-version = "0.1.45"
+version = "0.1.46"
 dependencies = [
  "atenea-one-identity",
  "atenea-one-observability",
