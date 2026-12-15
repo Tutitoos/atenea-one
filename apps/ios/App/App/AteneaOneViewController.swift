@@ -3,8 +3,8 @@
 import Capacitor
 
 /// Registra el plugin `Atenea` cuando Capacitor ya ha creado el puente con la SPA.
-final class AteneaViewController: CAPBridgeViewController {
+final class AteneaOneViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
-        bridge?.registerPluginInstance(AteneaPlugin())
+        bridge?.registerPluginInstance(AteneaOnePlugin())
     }
 }

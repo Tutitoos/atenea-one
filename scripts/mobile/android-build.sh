@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Copyright 2026 Tutitoos
 # SPDX-License-Identifier: Apache-2.0
-# Compila atenea-mobile para Android, genera los enlaces de Kotlin y construye el APK de depuración.
+# Compila atenea-one-mobile para Android, genera los enlaces de Kotlin y construye el APK de depuración.
 #
 #   scripts/mobile/android-build.sh [--abis "arm64-v8a x86_64"]
 #
@@ -34,18 +34,18 @@ mkdir -p "$app/jniLibs"
 
 targets=()
 for abi in $abis; do targets+=(-t "$abi"); done
-log "compilando atenea-mobile para: $abis"
-cargo ndk "${targets[@]}" -o "$app/jniLibs" build -p atenea-mobile --release --locked
+log "compilando atenea-one-mobile para: $abis"
+cargo ndk "${targets[@]}" -o "$app/jniLibs" build -p atenea-one-mobile --release --locked
 
 log "generando enlaces de Kotlin"
 # La librería de la que se leen los metadatos de UniFFI: cualquiera de las compiladas.
 first=${abis%% *}
-lib=$(find "$app/jniLibs/$first" -name 'libatenea_mobile.so' | head -1)
-cargo run -q -p atenea-mobile --bin uniffi-bindgen --locked -- generate \
+lib=$(find "$app/jniLibs/$first" -name 'libatenea_one_mobile.so' | head -1)
+cargo run -q -p atenea-one-mobile --bin uniffi-bindgen --locked -- generate \
   --library "$lib" --language kotlin --no-format --out-dir "$app/java"
 
 log "empaquetando la SPA (Capacitor) y construyendo el APK de depuración"
-pnpm --filter @atenea/mobile run copy:android
+pnpm --filter @atenea-one/mobile run copy:android
 (cd apps/android && ./gradlew --no-daemon -q assembleDebug)
 apk=apps/android/app/build/outputs/apk/debug/app-debug.apk
 log "listo: $apk"

@@ -1,11 +1,11 @@
-# Todo lo que sigue se genera: el proyecto sale de project.yml, los bindings de atenea-mobile y la SPA de `cap copy ios`.
+# Todo lo que sigue se genera: el proyecto sale de project.yml, los bindings de atenea-one-mobile y la SPA de `cap copy ios`.
 *.xcodeproj/
 App/Info.plist
 App/*.entitlements
 Tunnel/Info.plist
 Tunnel/*.entitlements
 Generated/
-# Capacitor copia aquí la SPA y su configuración (`pnpm --filter @atenea/mobile run copy:ios`).
+# Capacitor copia aquí la SPA y su configuración (`pnpm --filter @atenea-one/mobile run copy:ios`).
 App/App/public/
 App/App/capacitor.config.json
 App/App/config.xml

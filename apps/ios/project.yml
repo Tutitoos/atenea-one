@@ -1,8 +1,8 @@
 # App de Atenea en iPhone (ADR-036): la SPA de apps/desktop dentro de un WKWebView de Capacitor 9, y la
-# extensión de túnel que ejecuta `atenea-mobile` (ADR-035). El proyecto se genera con XcodeGen
+# extensión de túnel que ejecuta `atenea-one-mobile` (ADR-035). El proyecto se genera con XcodeGen
 # (`scripts/mobile/ios-build.sh --scheme Atenea`); no se versiona el .xcodeproj.
-# Los datos de la cuenta de Apple no viven aquí: llegan por ATENEA_TEAM_ID y ATENEA_BUNDLE_PREFIX.
-# La versión tampoco: ATENEA_VERSION y ATENEA_BUILD salen de crates/mobile/Cargo.toml (`ios-build.sh`).
+# Los datos de la cuenta de Apple no viven aquí: llegan por ATENEA_ONE_TEAM_ID y ATENEA_ONE_BUNDLE_PREFIX.
+# La versión tampoco: ATENEA_ONE_APP_VERSION y ATENEA_ONE_APP_BUILD salen de crates/mobile/Cargo.toml (`ios-build.sh`).
 name: Atenea
 options:
   deploymentTarget:
@@ -14,10 +14,10 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    DEVELOPMENT_TEAM: ${ATENEA_TEAM_ID}
-    ATENEA_BUNDLE_PREFIX: ${ATENEA_BUNDLE_PREFIX}
-    MARKETING_VERSION: ${ATENEA_VERSION}
-    CURRENT_PROJECT_VERSION: ${ATENEA_BUILD}
+    DEVELOPMENT_TEAM: ${ATENEA_ONE_TEAM_ID}
+    ATENEA_ONE_BUNDLE_PREFIX: ${ATENEA_ONE_BUNDLE_PREFIX}
+    MARKETING_VERSION: ${ATENEA_ONE_APP_VERSION}
+    CURRENT_PROJECT_VERSION: ${ATENEA_ONE_APP_BUILD}
 targets:
   Atenea:
     type: application
@@ -37,13 +37,13 @@ targets:
     dependencies:
       - package: Capacitor
         product: Capacitor
-      - framework: ../../build/AteneaMobile.xcframework
+      - framework: ../../build/AteneaOneMobile.xcframework
         embed: false
-      - target: AteneaTunnel
+      - target: AteneaOneTunnel
         embed: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(ATENEA_BUNDLE_PREFIX).spike
+        PRODUCT_BUNDLE_IDENTIFIER: $(ATENEA_ONE_BUNDLE_PREFIX).spike
         # App de iPhone: sin variante de iPad no hay que declarar sus orientaciones.
         TARGETED_DEVICE_FAMILY: "1"
         # Sin la dylib de vista previa de Xcode: es de depuración y no enlaza con este proyecto.
@@ -60,15 +60,15 @@ targets:
         # Sin estas dos, XcodeGen escribe 1.0 y 1 aunque se pasen MARKETING_VERSION y CURRENT_PROJECT_VERSION.
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        AteneaAppGroup: group.$(ATENEA_BUNDLE_PREFIX).spike
-        AteneaTunnelBundleId: $(ATENEA_BUNDLE_PREFIX).spike.tunnel
+        AteneaOneAppGroup: group.$(ATENEA_ONE_BUNDLE_PREFIX).spike
+        AteneaOneTunnelBundleId: $(ATENEA_ONE_BUNDLE_PREFIX).spike.tunnel
     entitlements:
       path: App/Atenea.entitlements
       properties:
         com.apple.developer.networking.networkextension: [packet-tunnel-provider]
-        com.apple.security.application-groups: [group.$(ATENEA_BUNDLE_PREFIX).spike]
-        keychain-access-groups: ["$(AppIdentifierPrefix)$(ATENEA_BUNDLE_PREFIX).spike.shared"]
-  AteneaTunnel:
+        com.apple.security.application-groups: [group.$(ATENEA_ONE_BUNDLE_PREFIX).spike]
+        keychain-access-groups: ["$(AppIdentifierPrefix)$(ATENEA_ONE_BUNDLE_PREFIX).spike.shared"]
+  AteneaOneTunnel:
     type: app-extension
     platform: iOS
     sources:
@@ -77,11 +77,11 @@ targets:
       - path: Generated
       - path: Shared
     dependencies:
-      - framework: ../../build/AteneaMobile.xcframework
+      - framework: ../../build/AteneaOneMobile.xcframework
         embed: false
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(ATENEA_BUNDLE_PREFIX).spike.tunnel
+        PRODUCT_BUNDLE_IDENTIFIER: $(ATENEA_ONE_BUNDLE_PREFIX).spike.tunnel
         # El motor de Rust usa resolv (DNS) y Security (TLS); son los del sistema.
         OTHER_LDFLAGS: -lresolv
     info:
@@ -91,17 +91,17 @@ targets:
         # La extensión debe llevar la misma versión que la app que la contiene.
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        AteneaAppGroup: group.$(ATENEA_BUNDLE_PREFIX).spike
+        AteneaOneAppGroup: group.$(ATENEA_ONE_BUNDLE_PREFIX).spike
         NSExtension:
           NSExtensionPointIdentifier: com.apple.networkextension.packet-tunnel
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PacketTunnelProvider
     entitlements:
-      path: Tunnel/AteneaTunnel.entitlements
+      path: Tunnel/AteneaOneTunnel.entitlements
       properties:
         com.apple.developer.networking.networkextension: [packet-tunnel-provider]
-        com.apple.security.application-groups: [group.$(ATENEA_BUNDLE_PREFIX).spike]
+        com.apple.security.application-groups: [group.$(ATENEA_ONE_BUNDLE_PREFIX).spike]
         # Grupo de acceso del Keychain compartido por la app y la extensión (clave de almacenamiento, ADR-037).
-        keychain-access-groups: ["$(AppIdentifierPrefix)$(ATENEA_BUNDLE_PREFIX).spike.shared"]
+        keychain-access-groups: ["$(AppIdentifierPrefix)$(ATENEA_ONE_BUNDLE_PREFIX).spike.shared"]
 schemes:
   Atenea:
     build:

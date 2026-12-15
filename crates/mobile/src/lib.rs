@@ -415,7 +415,7 @@ pub fn start(config: MobileConfig, tun: Arc<TunChannels>) -> Result<Arc<Session>
         let shared = shared.clone();
         let net = shared.net.clone();
         std::thread::Builder::new()
-            .name("atenea-engine".into())
+            .name("atenea-one-engine".into())
             .spawn(move || {
                 let _guard = guard;
                 let result = tokio::runtime::Builder::new_multi_thread()

@@ -9,7 +9,7 @@ use tokio::sync::{
 };
 
 /// Capacidad de los canales de un TUN por canales; la fija quien los crea.
-#[allow(dead_code)] // lo usa `atenea-mobile` (ADR-035)
+#[allow(dead_code)] // lo usa `atenea-one-mobile` (ADR-035)
 pub const CHANNEL_DEPTH: usize = 256;
 
 /// Dispositivo L3. Hay dos orígenes: el adaptador nativo del sistema o un par de canales (iOS

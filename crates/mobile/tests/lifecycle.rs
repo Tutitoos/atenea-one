@@ -4,7 +4,7 @@
 #![cfg(unix)]
 #![allow(clippy::unwrap_used)] // prueba de integración: un fallo de preparación debe abortar la prueba
 
-use atenea_mobile::{MobileConfig, MobileError, StatusSnapshot, TunChannels, start};
+use atenea_one_mobile::{MobileConfig, MobileError, StatusSnapshot, TunChannels, start};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;

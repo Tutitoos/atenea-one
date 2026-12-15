@@ -10,7 +10,7 @@ import java.util.concurrent.Executors
  * anterior ya ha soltado la plaza, que es única por proceso.
  */
 internal class StopQueue {
-    private val executor = Executors.newSingleThreadExecutor { work -> Thread(work, "atenea-stop").apply { isDaemon = true } }
+    private val executor = Executors.newSingleThreadExecutor { work -> Thread(work, "atenea-one-stop").apply { isDaemon = true } }
 
     /** Encola [work] y vuelve al momento. Un fallo de [work] no impide las paradas siguientes. */
     fun submit(work: () -> Unit) {

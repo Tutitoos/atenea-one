@@ -16,26 +16,26 @@ import android.system.Os
 import android.system.OsConstants
 import android.system.StructPollfd
 import android.util.Log
-import uniffi.atenea_mobile.MobileException
-import uniffi.atenea_mobile.NetworkSnapshot
-import uniffi.atenea_mobile.Session
-import uniffi.atenea_mobile.StatusSnapshot
-import uniffi.atenea_mobile.TunChannels
-import uniffi.atenea_mobile.networkStartConfig
-import uniffi.atenea_mobile.notificationsGet
-import uniffi.atenea_mobile.start
+import uniffi.atenea_one_mobile.MobileException
+import uniffi.atenea_one_mobile.NetworkSnapshot
+import uniffi.atenea_one_mobile.Session
+import uniffi.atenea_one_mobile.StatusSnapshot
+import uniffi.atenea_one_mobile.TunChannels
+import uniffi.atenea_one_mobile.networkStartConfig
+import uniffi.atenea_one_mobile.notificationsGet
+import uniffi.atenea_one_mobile.start
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
 /**
- * Spike del ADR-035: el motor de `atenea-mobile` corre en este proceso con un TUN por canales y
+ * Spike del ADR-035: el motor de `atenea-one-mobile` corre en este proceso con un TUN por canales y
  * esta clase hace de puente entre el descriptor de `VpnService` y esos canales.
  *
  * La configuración la deja el alta de la SPA (`network_join`) en `files/atenea/<red>/`.
  */
-class AteneaVpnService : VpnService() {
+class AteneaOneVpnService : VpnService() {
     // El estado de «qué arranque vive y qué recursos tiene» está en `TunnelLifecycle` (con tests de JVM): aquí solo se
     // ejecuta lo que decide.
     private val lifecycle = TunnelLifecycle<Session, ParcelFileDescriptor>()
@@ -69,7 +69,7 @@ class AteneaVpnService : VpnService() {
     }
 
     private fun launch(run: TunnelLifecycle.Run<Session, ParcelFileDescriptor>) {
-        thread(name = "atenea-start") {
+        thread(name = "atenea-one-start") {
             val error = try {
                 bringUp(run)
             } catch (e: MobileException) {
@@ -219,7 +219,7 @@ class AteneaVpnService : VpnService() {
 
         // `Os.read` y `Os.write` en vez de FileInputStream: el descriptor del TUN puede ser no
         // bloqueante, y `FileInputStream` lo tomó por fin de fichero (devolvió 0 al instante).
-        thread(name = "atenea-tun-in") {
+        thread(name = "atenea-one-tun-in") {
             val buf = ByteArray(65_535)
             var ended = false
             try {
@@ -248,7 +248,7 @@ class AteneaVpnService : VpnService() {
             }
             if (!run.stopped) tun.endInput() // el descriptor murió: el motor pasa a Failed
         }
-        thread(name = "atenea-tun-out") {
+        thread(name = "atenea-one-tun-out") {
             pumpOutbound(
                 next = { tun.nextOutbound() },
                 write = { p ->
@@ -268,7 +268,7 @@ class AteneaVpnService : VpnService() {
                 },
             )
         }
-        thread(name = "atenea-status") {
+        thread(name = "atenea-one-status") {
             var last: Any? = null
             var tick = 0
             var applied = net
@@ -322,7 +322,7 @@ class AteneaVpnService : VpnService() {
     }
 
     companion object {
-        const val TAG = "atenea"
+        const val TAG = "atenea-one"
         const val ACTION_STOP = "one.atenea.spike.STOP"
         private const val FOREGROUND_CHANNEL = "vpn"
 
@@ -351,7 +351,7 @@ class AteneaVpnService : VpnService() {
             val request = nextRequest.incrementAndGet()
             pendingResults[request] = onResult
             context.startService(
-                Intent(context, AteneaVpnService::class.java).putExtra(EXTRA_NETWORK, network).putExtra(EXTRA_REQUEST, request)
+                Intent(context, AteneaOneVpnService::class.java).putExtra(EXTRA_NETWORK, network).putExtra(EXTRA_REQUEST, request)
             )
         }
     }

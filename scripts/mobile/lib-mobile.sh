@@ -20,21 +20,21 @@ require_tool() {
 
 # El repositorio es público: el alias del Mac nunca se escribe aquí, siempre llega por entorno.
 require_mac() {
-  [ -n "${ATENEA_MAC_SSH:-}" ] && return 0
-  log "define ATENEA_MAC_SSH con el alias o usuario@host del Mac (ssh sin contraseña)"
+  [ -n "${ATENEA_ONE_MAC_SSH:-}" ] && return 0
+  log "define ATENEA_ONE_MAC_SSH con el alias o usuario@host del Mac (ssh sin contraseña)"
   return 1
 }
 
 # Ejecuta un comando en el Mac sin pedir nada: si hace falta una contraseña, falla.
 mac() {
-  ssh -o BatchMode=yes -o ConnectTimeout=10 "$ATENEA_MAC_SSH" "$@"
+  ssh -o BatchMode=yes -o ConnectTimeout=10 "$ATENEA_ONE_MAC_SSH" "$@"
 }
 
 # Comprueba lo que la compilación necesita, sin tocar nada del Mac. Un mensaje por causa.
 mac_preflight() {
   local free_kb
   mac true >/dev/null 2>&1 || {
-    log "Mac no responde por SSH (ATENEA_MAC_SSH=$ATENEA_MAC_SSH)"
+    log "Mac no responde por SSH (ATENEA_ONE_MAC_SSH=$ATENEA_ONE_MAC_SSH)"
     return 1
   }
   mac 'command -v xcodebuild >/dev/null 2>&1' || {
@@ -65,5 +65,5 @@ with_lock() {
 sync_tree() {
   mac "rm -rf '$MAC_WORK' && mkdir -p '$MAC_WORK'"
   git ls-files -z | rsync -a --from0 --files-from=- -e 'ssh -o BatchMode=yes -o ConnectTimeout=10' \
-    ./ "$ATENEA_MAC_SSH:$MAC_WORK/"
+    ./ "$ATENEA_ONE_MAC_SSH:$MAC_WORK/"
 }

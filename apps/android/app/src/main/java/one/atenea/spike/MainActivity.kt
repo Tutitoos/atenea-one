@@ -9,7 +9,7 @@ import com.getcapacitor.BridgeActivity
 class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // Antes de `super.onCreate`: Capacitor carga los plugins registrados ahí.
-        registerPlugin(AteneaPlugin::class.java)
+        registerPlugin(AteneaOnePlugin::class.java)
         super.onCreate(savedInstanceState)
     }
 }

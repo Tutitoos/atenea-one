@@ -2,7 +2,7 @@
 # Copyright 2026 Tutitoos
 # SPDX-License-Identifier: Apache-2.0
 # E2E de la fase 5 del móvil (ADR-036) dentro del contenedor del laboratorio (ver run-mobile-red.sh): el núcleo
-# móvil (`atenea-mobile`) con una configuración firmada recibe rutas aprobadas y DNS dividido de un router de
+# móvil (`atenea-one-mobile`) con una configuración firmada recibe rutas aprobadas y DNS dividido de un router de
 # subred real, cede ante una LAN local solapada, retira las rutas con una configuración nueva y sigue en pie al
 # cambiar su dirección de origen. Sin control plane: la configuración la firma `atenea-one issue`, como en subnet/lab.sh.
 # La orquesta la prueba ignorada `lab_routes_dns_conflict_and_roaming` (crates/mobile/src/ops.rs) con ficheros de señal.
@@ -20,7 +20,7 @@ wait_file() { for _ in $(seq 1 "$2"); do [ -e "$OUT/$1" ] && return 0; sleep 1; 
 
 section "Compilación"
 cargo build --release --locked -q 2>&1 | tail -3
-cargo test -p atenea-mobile --locked --lib --no-run -q 2>&1 | tail -3
+cargo test -p atenea-one-mobile --locked --lib --no-run -q 2>&1 | tail -3
 export PATH=$CARGO_TARGET_DIR/release:$PATH
 rm -rf "$LAB"; mkdir -p "$LAB/bin" "$OUT"
 printf '#!/bin/sh\necho "$@" >> %s/resolvectl.log\n' "$LAB" > $LAB/bin/resolvectl; chmod +x $LAB/bin/resolvectl
@@ -102,12 +102,12 @@ ISSUER=$!
 ip netns exec r atenea-one up --config $LAB/r.toml --log $LAB/r.log > /dev/null && ok "router de subred arrancado" || { bad "arranque de r"; cat $LAB/r.log; exit 1; }
 
 section "Núcleo móvil: rutas, DNS, conflicto con la LAN local, cambio de red y retirada"
-export ATENEA_E2E_OUT=$OUT ATENEA_E2E_STATE=$M ATENEA_E2E_LAN_HOST=192.168.50.20 ATENEA_E2E_ROUTER=10.77.0.2
-export ATENEA_E2E_CONFIG_TOML="listen = \"0.0.0.0:51931\"
+export ATENEA_ONE_E2E_OUT=$OUT ATENEA_ONE_E2E_STATE=$M ATENEA_ONE_E2E_LAN_HOST=192.168.50.20 ATENEA_ONE_E2E_ROUTER=10.77.0.2
+export ATENEA_ONE_E2E_CONFIG_TOML="listen = \"0.0.0.0:51931\"
 network_id = \"$NET\"
 device_id = \"$(sed -n 's/^device_id=//p' $LAB/m.info)\"
 trust_anchor = \"$ROOT_PUB\""
-ip netns exec m cargo test -p atenea-mobile --locked --lib lab_routes_dns_conflict_and_roaming -- --ignored --nocapture > $LAB/mobile-test.log 2>&1 &
+ip netns exec m cargo test -p atenea-one-mobile --locked --lib lab_routes_dns_conflict_and_roaming -- --ignored --nocapture > $LAB/mobile-test.log 2>&1 &
 TESTPID=$!
 wait_file routed 150 && ok "rutas aprobadas y DNS llegan a la capa nativa y hay eco de la VM de la LAN" || bad "no se alcanzó la VM por la ruta aprobada"
 wait_file conflict-checked 200 && ok "una LAN local solapada deja la ruta en conflicto y al desaparecer vuelve" || bad "la prueba de conflicto no terminó"

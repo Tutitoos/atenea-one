@@ -5,8 +5,8 @@
 #![cfg(unix)]
 #![allow(clippy::unwrap_used)] // prueba de integración: un fallo de preparación debe abortar la prueba
 
-use atenea_mobile::{MobileError, install_storage_key};
 use atenea_one_crypto::vault;
+use atenea_one_mobile::{MobileError, install_storage_key};
 use chacha20poly1305::aead::{AeadInOut, KeyInit};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
 use std::path::PathBuf;
@@ -30,7 +30,7 @@ fn sealed_with(key: &[u8; 32], name: &str, plain: &[u8]) -> Vec<u8> {
 
 #[test]
 fn otra_clave_no_se_instala_sobre_redes_ya_cifradas() {
-    let root = PathBuf::from(format!("/tmp/atenea-skm-{}", std::process::id()));
+    let root = PathBuf::from(format!("/tmp/atenea-one-skm-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let net = root.join(ID.replace('-', ""));
     std::fs::create_dir_all(&net).unwrap();

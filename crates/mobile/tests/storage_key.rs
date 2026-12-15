@@ -5,8 +5,8 @@
 #![cfg(unix)]
 #![allow(clippy::unwrap_used)] // prueba de integración: un fallo de preparación debe abortar la prueba
 
-use atenea_mobile::{MobileError, install_storage_key};
 use atenea_one_crypto::vault;
+use atenea_one_mobile::{MobileError, install_storage_key};
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
@@ -15,7 +15,7 @@ const ID: &str = "07070707-0707-0707-0707-070707070707";
 #[test]
 fn las_claves_de_las_redes_ya_unidas_se_cifran_una_sola_vez() {
     // Raíz corta: la carpeta de la red usa los 32 dígitos del identificador (`dir_name_len`).
-    let root = PathBuf::from(format!("/tmp/atenea-sk-{}", std::process::id()));
+    let root = PathBuf::from(format!("/tmp/atenea-one-sk-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let net = root.join(ID.replace('-', ""));
     std::fs::create_dir_all(&net).unwrap();

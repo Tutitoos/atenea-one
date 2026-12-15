@@ -44,7 +44,7 @@ impl Network {
     }
 
     /// Copia del estado actual; el cierre del `Mutex` es breve y nunca espera a la E/S.
-    #[allow(dead_code)] // lo lee `atenea-mobile` (ADR-035)
+    #[allow(dead_code)] // lo lee `atenea-one-mobile` (ADR-035)
     pub fn snapshot(&self) -> NetworkState {
         self.lock().clone()
     }

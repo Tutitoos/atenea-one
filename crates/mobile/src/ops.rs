@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Operaciones que la interfaz (la SPA de escritorio dentro de un WebView, ADR-036) pide al núcleo.
 //!
-//! Cada una devuelve el mismo JSON que la orden equivalente del escritorio (`atenea … --json` o el
+//! Cada una devuelve el mismo JSON que la orden equivalente del escritorio (`atenea-one … --json` o el
 //! estado del agente con su salud), de modo que la SPA las valida con los mismos esquemas. Ninguna
 //! devuelve ni escribe fuera de `root` una clave privada.
 //!
@@ -335,7 +335,7 @@ pub fn network_status(root: String, network: String) -> Res<String> {
 /// Une el dispositivo a la red de un código. `device_name` es el nombre que verá el administrador
 /// (la app lo pasa: el sistema no siempre lo expone).
 ///
-/// Devuelve las mismas líneas `clave=valor` que `atenea network join` (la SPA lee `huella_dispositivo`).
+/// Devuelve las mismas líneas `clave=valor` que `atenea-one network join` (la SPA lee `huella_dispositivo`).
 /// Si el servidor ya aceptó la solicitud y algo falla después, se conservan las claves y el error lo dice.
 #[uniffi::export]
 pub fn network_join(root: String, code: String, device_name: Option<String>) -> Res<String> {
@@ -814,7 +814,7 @@ mod tests {
         assert!(out.contains("huella_dispositivo="), "{out}");
         assert!(out.contains("estado=pendiente_de_aprobacion"), "{out}");
 
-        // Misma forma que `atenea network list --json` (esquema `network` de la SPA).
+        // Misma forma que `atenea-one network list --json` (esquema `network` de la SPA).
         let list = json(&network_list(root_s.clone()).unwrap());
         let [net] = list.as_array().unwrap().as_slice() else {
             panic!("{list}")
@@ -1076,15 +1076,15 @@ mod tests {
     #[test]
     #[ignore = "necesita el laboratorio: tests/network-lab/run-e2e.sh e2e-mobile.sh"]
     fn lab_join_approve_tunnel_and_ping() {
-        let out = PathBuf::from(env("ATENEA_E2E_OUT"));
-        let root = env("ATENEA_E2E_ROOT");
-        let net: [u8; 16] = hex::decode::<16>(&env("ATENEA_E2E_NET")).unwrap();
+        let out = PathBuf::from(env("ATENEA_ONE_E2E_OUT"));
+        let root = env("ATENEA_ONE_E2E_ROOT");
+        let net: [u8; 16] = hex::decode::<16>(&env("ATENEA_ONE_E2E_NET")).unwrap();
         let code = JoinCode {
-            url: env("ATENEA_E2E_URL"),
+            url: env("ATENEA_ONE_E2E_URL"),
             network_id: net,
-            root_anchor: hex::decode::<32>(&env("ATENEA_E2E_ANCHOR")).unwrap(),
+            root_anchor: hex::decode::<32>(&env("ATENEA_ONE_E2E_ANCHOR")).unwrap(),
             name: "lab".into(),
-            token: Some(env("ATENEA_E2E_TOKEN")),
+            token: Some(env("ATENEA_ONE_E2E_TOKEN")),
             connectivity: None,
         };
         let joined = join_code(Path::new(&root), &code, Some("movil-lab".into())).unwrap();
@@ -1123,7 +1123,7 @@ mod tests {
                         .unwrap()
                 })
         });
-        let peer: std::net::Ipv4Addr = env("ATENEA_E2E_PEER").parse().unwrap();
+        let peer: std::net::Ipv4Addr = env("ATENEA_ONE_E2E_PEER").parse().unwrap();
         let mut seq = 0u16;
         let ident = crate::ping::next_ident();
         until("eco ICMP del par", 60, || {
@@ -1228,22 +1228,22 @@ mod tests {
     /// Fase 5 (`tests/network-lab/e2e-mobile-red.sh`): un núcleo móvil con configuración firmada recibe rutas
     /// aprobadas y DNS dividido, las rutas ceden ante una LAN local que las solapa, una configuración sin ellas
     /// las retira y un cambio de dirección de origen (Wi-Fi → otra red) no corta el túnel. El guion marca cada
-    /// paso con ficheros en `ATENEA_E2E_OUT`.
+    /// paso con ficheros en `ATENEA_ONE_E2E_OUT`.
     #[test]
     #[ignore = "necesita el laboratorio: tests/network-lab/run-mobile-red.sh"]
     fn lab_routes_dns_conflict_and_roaming() {
         use std::sync::mpsc;
         use std::time::{Duration, Instant};
-        let out = PathBuf::from(env("ATENEA_E2E_OUT"));
-        let state_dir = env("ATENEA_E2E_STATE");
+        let out = PathBuf::from(env("ATENEA_ONE_E2E_OUT"));
+        let state_dir = env("ATENEA_ONE_E2E_STATE");
         let socket = Path::new(&state_dir).join(SOCKET_NAME);
-        let lan_host: std::net::Ipv4Addr = env("ATENEA_E2E_LAN_HOST").parse().unwrap();
-        let router: std::net::Ipv4Addr = env("ATENEA_E2E_ROUTER").parse().unwrap();
+        let lan_host: std::net::Ipv4Addr = env("ATENEA_ONE_E2E_LAN_HOST").parse().unwrap();
+        let router: std::net::Ipv4Addr = env("ATENEA_ONE_E2E_ROUTER").parse().unwrap();
         let tun = crate::TunChannels::new();
         let session = crate::start(
             MobileConfig {
                 state_dir,
-                config_toml: env("ATENEA_E2E_CONFIG_TOML"),
+                config_toml: env("ATENEA_ONE_E2E_CONFIG_TOML"),
             },
             tun.clone(),
         )
