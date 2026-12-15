@@ -30,12 +30,13 @@ $legacyAliases = @{ 'atenea.exe' = 'atenea-one.exe'; 'atenea-agent.exe' = 'atene
 # Versión del instalador a probar: build-installer.ps1 la pone en el nombre (atenea-one-<versión>-windows-amd64.exe).
 $installerVersion = [regex]::Match((Split-Path -Leaf $Installer), '^atenea-one-(.+)-windows-amd64\.exe$').Groups[1].Value
 
-# En silencio el instalador deja su motivo en este registro: UTF-16LE en NSIS Unicode (FileWrite), ANSI en otro caso.
+# En silencio el instalador deja su motivo en este registro: UTF-16LE o UTF-8 según el sistema (NSIS Unicode, FileWrite),
+# ANSI en otro caso. Los motivos con tilde («versión») se rompen si UTF-8 se lee como ANSI.
 function Read-InstallerLog {
     if (-not (Test-Path -LiteralPath $installerLog)) { return '' }
     $bytes = [IO.File]::ReadAllBytes($installerLog)
     if (($bytes.Length -ge 2 -and $bytes[0] -eq 0xFF -and $bytes[1] -eq 0xFE) -or ($bytes.Length -ge 2 -and $bytes[1] -eq 0)) { return [Text.Encoding]::Unicode.GetString($bytes) }
-    return [Text.Encoding]::Default.GetString($bytes)
+    try { return [Text.UTF8Encoding]::new($false, $true).GetString($bytes) } catch { return [Text.Encoding]::Default.GetString($bytes) }
 }
 function Invoke-Setup([string]$Path, [string[]]$Arguments) {
     # `_?=` hace que el desinstalador espere en lugar de copiarse a %TEMP% y volver al instante.
