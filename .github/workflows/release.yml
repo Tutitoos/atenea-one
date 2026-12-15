@@ -347,14 +347,20 @@ jobs:
         run: |
           $installer = (Get-ChildItem dist/atenea-one-*-windows-amd64.exe).FullName
           $older = (Get-ChildItem older/atenea-one-*-windows-amd64.exe).FullName
-          # Punto de partida de la migración de ADR-042, como en tests/windows/run.ps1: el 0.1.45 publicado y cotejado.
-          gh release download v0.1.45 --dir release0145 --pattern 'atenea-one-0.1.45-windows-amd64.exe' --pattern SHA256SUMS
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $release0145 = (Resolve-Path release0145/atenea-one-0.1.45-windows-amd64.exe).Path
-          $want = $null
-          foreach ($line in Get-Content release0145/SHA256SUMS) { if ($line -match '^([0-9a-f]{64})\s+\*?atenea-one-0\.1\.45-windows-amd64\.exe\s*$') { $want = $Matches[1] } }
-          if (-not $want -or (Get-FileHash -Algorithm SHA256 $release0145).Hash -ne $want.ToUpperInvariant()) { throw 'El instalador 0.1.45 no coincide con su SHA256SUMS.' }
-          tests/windows/installer-checks.ps1 -Installer $installer -OlderInstaller $older -Release0145 $release0145
+          # Puntos de partida de la migración de ADR-042, como en tests/windows/run.ps1: el 0.1.45 y la versión de
+          # transición (0.1.46) publicados y cotejados con su SHA256SUMS.
+          function Get-Published([string]$version) {
+              gh release download "v$version" --dir "release$version" --pattern "atenea-one-$version-windows-amd64.exe" --pattern SHA256SUMS | Out-Null
+              if ($LASTEXITCODE) { exit $LASTEXITCODE }
+              $file = (Resolve-Path "release$version/atenea-one-$version-windows-amd64.exe").Path
+              $want = $null
+              foreach ($line in Get-Content "release$version/SHA256SUMS") { if ($line -match ('^([0-9a-f]{64})\s+\*?' + [regex]::Escape("atenea-one-$version-windows-amd64.exe") + '\s*$')) { $want = $Matches[1] } }
+              if (-not $want -or (Get-FileHash -Algorithm SHA256 $file).Hash -ne $want.ToUpperInvariant()) { throw "El instalador $version no coincide con su SHA256SUMS." }
+              return $file
+          }
+          $release0145 = Get-Published '0.1.45'
+          $transition = Get-Published '0.1.46'
+          tests/windows/installer-checks.ps1 -Installer $installer -OlderInstaller $older -Transition $transition -Release0145 $release0145
       - name: Atestar procedencia del instalador
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
