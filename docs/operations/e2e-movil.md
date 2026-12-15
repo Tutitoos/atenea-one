@@ -42,4 +42,14 @@ iPhone 15 Pro Max con la app 0.1.46 (build 46, que ya lleva #537, #538 y #548–
 
 Durante las dos, la red conectada no se cayó (lo dice el operador; el servidor la mostraba `online` antes y después, pero sus registros no guardan eventos de presencia, así que no la prueban por sí solos).
 
-**Sin probar en dispositivo:** #537 (cambio a una LAN que solapa una ruta aprobada), #538 y #549 (fallo al aplicar o arrancar el túnel; difíciles de provocar y cubiertos por pruebas de lógica) y #548 (clave de almacenamiento perdida; exige borrar el Keychain). La compilación con Swift 6 (#592) tampoco está instalada en el teléfono.
+**Sin probar en dispositivo:** #537 (cambio a una LAN que solapa una ruta aprobada), #538 y #549 (fallo al aplicar o arrancar el túnel; difíciles de provocar y cubiertos por pruebas de lógica) y #548 (clave de almacenamiento perdida; exige borrar el Keychain).
+
+### Build con Swift 6 (#592), mismo día
+
+Compilado desde `main` (`a34a152`) en la sesión gráfica del Mac, firmado con el mismo equipo y bundle, e instalado con `devicectl` **encima de la 0.1.46, sin desinstalar** (queda 0.1.47, build 47, app y extensión).
+
+- Al reemplazar la extensión el túnel se cayó (`4mans` pasó a `stale` y el ping no respondía): es lo esperado al actualizar un túnel activo.
+- Tras pulsar Conectar en la app: conectó en unos 3 s (tiempo visto por el operador) y sin error; `4mans` volvió a `online` y el ping desde el servidor a su dirección de red respondió dos veces seguidas (rtt medio 85–103 ms).
+- `4mans` seguía unida: la app la mostró y conectó sin volver a unirla (la otra red del teléfono no se miró).
+
+Sin probar: que el túnel aguante un uso prolongado, un cambio de red o una suspensión con este build (P4), y las pruebas #537, #538, #548 y #549 de arriba.
