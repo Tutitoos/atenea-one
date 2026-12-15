@@ -44,6 +44,7 @@
 | [040](ADR-040-rotacion-clave-de-envoltura.md) | Rotación de la clave de envoltura de las raíces gestionadas: `rotate-wrap-key --old --new`, resellado offline en una transacción, todo o nada, sin cambio de formato | Aceptado el 2026-12-08 |
 | [041](ADR-041-dns-en-los-clientes-moviles.md) | DNS en los clientes móviles: si la red define servidores DNS, estos resuelven todo el teléfono mientras el túnel está activo (sin `matchDomains` en iOS ni dominios de enrutamiento en Android); divergencia deliberada de ADR-007 §5; sin formato firmado nuevo | Aceptado el 2026-12-11 (sin medir en dispositivo) |
 | [042](ADR-042-nombre-tecnico-atenea-one.md) | Nombre técnico `atenea-one` en dos versiones: la de transición usa los nombres nuevos, entiende los anteriores (alias, variables, enlaces) y migra el estado; la de retirada quita la compatibilidad. Quedan como están formatos, firmas, tokens, `one.atenea.*` y los nombres de datos del servidor | Aceptado el 2026-12-13 (sin implementar) |
+| [043](ADR-043-firma-externa-de-la-raiz.md) | Firma externa de la raíz: la CLI emite certificados de emisor con un firmante externo (stdin/stdout, 64 bytes Ed25519) y verifica la firma antes de escribir; sin atarse a un token. |
 
 Contratos: [Configuración firmada v1](../protocol/signed-config-v1.md) (aceptado). Seguridad: [Modelo de amenazas](../security/threat-model.md) (aceptado). [Inventario de dependencias](dependencies.md).
 
