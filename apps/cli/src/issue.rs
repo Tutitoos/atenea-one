@@ -11,9 +11,12 @@ use atenea_one_identity::{
 };
 use serde::Deserialize;
 use std::fs;
+use std::io::{Read, Write};
 use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::process::{Command, Stdio};
+use std::sync::mpsc;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 fn now_secs() -> u64 {
     SystemTime::now()
@@ -64,35 +67,151 @@ pub fn root_public(from: RootPublicSource, out: &Path) -> Result<(), String> {
     write_new(out, format!("{}\n", hex::encode(&public)).as_bytes())
 }
 
+/// Quién firma con la raíz: su semilla en fichero, o un firmante externo con la clave pública (ADR-043).
+#[derive(clap::Args)]
+#[command(group(clap::ArgGroup::new("raiz").required(true).args(["root", "root_signer"])))]
+pub struct RootArgs {
+    /// Semilla de la raíz (fichero). Excluyente con `--root-signer`.
+    #[arg(long, conflicts_with_all = ["root_public", "root_signer"])]
+    root: Option<PathBuf>,
+    /// Clave pública de la raíz (fichero hex, ver `root-public`), con la que se verifica la firma del firmante.
+    #[arg(long, requires = "root_signer")]
+    root_public: Option<PathBuf>,
+    /// Programa que firma: recibe por stdin los bytes a firmar y escribe en stdout 64 bytes (Ed25519 en bruto).
+    #[arg(long, requires = "root_public")]
+    root_signer: Option<PathBuf>,
+    /// Segundos que se espera al firmante (un token que pide confirmación puede tardar).
+    #[arg(long, default_value_t = 120, requires = "root_signer")]
+    root_signer_timeout: u64,
+}
+
+/// Firma con el firmante externo: la CLI no escribe nada si la firma no verifica contra la clave pública.
+fn sign_with_signer(
+    program: &Path,
+    timeout: Duration,
+    unsigned: IssuerCert,
+    root_public: &[u8; 32],
+) -> Result<IssuerCert, String> {
+    let signature = run_root_signer(program, &unsigned.signing_input(), timeout)?;
+    unsigned
+        .with_signature(root_public, signature)
+        .map_err(|_| {
+            "firmante: la firma no verifica con la clave pública raíz indicada".to_string()
+        })
+}
+
+/// Ejecuta el firmante y devuelve su firma de 64 bytes; cualquier otra cosa es un error.
+fn run_root_signer(program: &Path, input: &[u8], timeout: Duration) -> Result<[u8; 64], String> {
+    let name = program.display();
+    let mut child = Command::new(program)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .spawn()
+        .map_err(|e| format!("firmante {name}: {e}"))?;
+    let (Some(mut stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
+        return Err(format!("firmante {name}: sin tuberías"));
+    };
+    let data = input.to_vec();
+    // Hilos aparte: un firmante que no lee o no cierra su salida no debe bloquear a la CLI.
+    std::thread::spawn(move || stdin.write_all(&data));
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut out = Vec::new();
+        let r = stdout.take(65).read_to_end(&mut out).map(|_| out);
+        let _ = tx.send(r);
+    });
+    let Ok(read) = rx.recv_timeout(timeout) else {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(format!(
+            "firmante {name}: sin respuesta en {} s",
+            timeout.as_secs()
+        ));
+    };
+    let out = read.map_err(|e| format!("firmante {name}: {e}"))?;
+    let status = child.wait().map_err(|e| format!("firmante {name}: {e}"))?;
+    if !status.success() {
+        return Err(format!("firmante {name}: terminó con {status}"));
+    }
+    <[u8; 64]>::try_from(out.as_slice()).map_err(|_| {
+        format!(
+            "firmante {name}: debe devolver exactamente 64 bytes, devolvió {}{}",
+            out.len(),
+            if out.len() > 64 { " o más" } else { "" }
+        )
+    })
+}
+
+/// Emite un certificado de emisor con la raíz que indique el operador.
+#[allow(clippy::too_many_arguments)]
+fn issue_cert(
+    root: &RootArgs,
+    network: [u8; 16],
+    serial: u64,
+    not_before: u64,
+    not_after: u64,
+    issuer_pub: [u8; 32],
+    next: Option<[u8; 32]>,
+) -> Result<IssuerCert, String> {
+    if let Some(seed) = &root.root {
+        let key = read_seed(seed)?;
+        return IssuerCert::issue(
+            &key, network, serial, not_before, not_after, issuer_pub, next,
+        )
+        .map_err(|e| format!("certificado: {e:?}"));
+    }
+    let (Some(public), Some(signer)) = (&root.root_public, &root.root_signer) else {
+        return Err("indica --root, o --root-public con --root-signer".into());
+    };
+    let text = fs::read_to_string(public).map_err(|e| format!("{}: {e}", public.display()))?;
+    let root_public =
+        hex::decode::<32>(text.trim()).ok_or("root-public: se esperan 64 dígitos hex")?;
+    let unsigned = IssuerCert::unsigned(
+        &root_public,
+        network,
+        serial,
+        not_before,
+        not_after,
+        issuer_pub,
+        next,
+    )
+    .map_err(|e| format!("certificado: {e:?}"))?;
+    sign_with_signer(
+        signer,
+        Duration::from_secs(root.root_signer_timeout),
+        unsigned,
+        &root_public,
+    )
+}
+
 pub fn issuer_init(
-    root: &Path,
+    root: &RootArgs,
     network_id: &str,
     serial: u64,
     valid_days: u64,
     next_anchor: Option<&str>,
     out_dir: &Path,
 ) -> Result<(), String> {
-    let root = read_seed(root)?;
     let network_id =
         hex::decode::<16>(network_id).ok_or("network-id: se esperan 32 dígitos hex")?;
     let next = match next_anchor {
         Some(h) => Some(hex::decode::<32>(h).ok_or("next-anchor: se esperan 64 dígitos hex")?),
         None => None,
     };
-    fs::create_dir_all(out_dir).map_err(|e| e.to_string())?;
     let seed = generate_seed();
     let issuer_pub = signing_key(seed).verifying_key().to_bytes();
     let now = now_secs();
-    let cert = IssuerCert::issue(
-        &root,
+    let cert = issue_cert(
+        root,
         network_id,
         serial,
         now,
         now + valid_days * 86400,
         issuer_pub,
         next,
-    )
-    .map_err(|e| format!("certificado: {e:?}"))?;
+    )?;
+    fs::create_dir_all(out_dir).map_err(|e| e.to_string())?;
     write_secret(&out_dir.join("issuer.key"), &hex::encode(&seed))?;
     write_new(&out_dir.join("issuer.cert"), &cert.encode())?;
     println!("{}", hex::encode(&issuer_pub));
@@ -100,8 +219,8 @@ pub fn issuer_init(
 }
 #[derive(clap::Args)]
 pub struct IssuerCertArgs {
-    #[arg(long)]
-    root: PathBuf,
+    #[command(flatten)]
+    root: RootArgs,
     /// Semilla de la clave de emisor (fichero), si se tiene. Alternativa a `--issuer-pub`.
     #[arg(
         long,
@@ -126,7 +245,6 @@ pub struct IssuerCertArgs {
 }
 
 pub fn issuer_cert(args: IssuerCertArgs) -> Result<(), String> {
-    let root = read_seed(&args.root)?;
     let issuer_pub = match (&args.issuer_key, &args.issuer_pub) {
         (Some(path), _) => read_seed(path)?.verifying_key().to_bytes(),
         (None, Some(hex_pub)) => {
@@ -152,16 +270,15 @@ pub fn issuer_cert(args: IssuerCertArgs) -> Result<(), String> {
         .map(|s| hex::decode::<32>(s).ok_or("next-anchor: se esperan 64 dígitos hex"))
         .transpose()?;
     let now = now_secs();
-    let cert = IssuerCert::issue(
-        &root,
+    let cert = issue_cert(
+        &args.root,
         network,
         args.serial,
         now,
         now + args.valid_days * 86400,
         issuer_pub,
         next,
-    )
-    .map_err(|e| format!("certificado: {e:?}"))?;
+    )?;
     write_new(&args.out, &cert.encode())
 }
 

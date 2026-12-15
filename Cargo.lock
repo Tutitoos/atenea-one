@@ -265,6 +265,7 @@ dependencies = [
  "atenea-one-windows",
  "base64 0.23.1",
  "clap",
+ "ed25519-dalek 3.0.0",
  "serde",
  "serde_json",
  "sha2 0.10.9",

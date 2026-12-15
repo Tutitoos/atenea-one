@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # ADR-043: Firma externa de la clave raíz
 
-- **Estado:** **Aceptado** el 2026-12-15 por el responsable del proyecto, con la propuesta OpenSpec `firma-externa-de-la-raiz`. Pendiente de implementar.
+- **Estado:** **Aceptado** el 2026-12-15 por el responsable del proyecto, con la propuesta OpenSpec `firma-externa-de-la-raiz`. **Implementado:** `root-public` (#589) y `--root-signer` con `--root-public` y `--root-signer-timeout` en `issuer-init` e `issuer-cert`; uso en [firma-externa-de-la-raiz](../operations/firma-externa-de-la-raiz.md).
 - **Relacionados:** [ADR-005](ADR-005-custodia-clave-raiz.md) (custodia de la raíz; este ADR cumple su «token hardware antes del piloto» sin elegir token), [ADR-002](ADR-002-revocacion-lease.md), `docs/protocol/signed-config-v1.md`.
 
 ## Contexto

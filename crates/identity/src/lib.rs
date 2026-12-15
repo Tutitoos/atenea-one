@@ -191,6 +191,29 @@ impl IssuerCert {
         issuer_pubkey: PublicKey,
         next_anchor: Option<PublicKey>,
     ) -> Result<Self, Error> {
+        let mut c = Self::unsigned(
+            &root.verifying_key().to_bytes(),
+            network_id,
+            issuer_serial,
+            not_before,
+            not_after,
+            issuer_pubkey,
+            next_anchor,
+        )?;
+        c.signature = sign(root, CERT_DOMAIN, &c.encode()[..114]);
+        Ok(c)
+    }
+    /// Certificado con la firma a cero, para que la raíz lo firme fuera de este proceso (ADR-043).
+    #[allow(clippy::too_many_arguments)]
+    pub fn unsigned(
+        root: &PublicKey,
+        network_id: NetworkId,
+        issuer_serial: u64,
+        not_before: u64,
+        not_after: u64,
+        issuer_pubkey: PublicKey,
+        next_anchor: Option<PublicKey>,
+    ) -> Result<Self, Error> {
         let next_anchor = next_anchor.unwrap_or([0; 32]);
         if not_after <= not_before
             || not_after - not_before > MAX_CERT_VALIDITY_SECS
@@ -198,8 +221,8 @@ impl IssuerCert {
         {
             return Err(Error::InvalidStructure);
         }
-        let mut c = Self {
-            root_key_id: key_id(&root.verifying_key().to_bytes()),
+        Ok(Self {
+            root_key_id: key_id(root),
             network_id,
             issuer_serial,
             not_before,
@@ -207,9 +230,17 @@ impl IssuerCert {
             issuer_pubkey,
             next_anchor,
             signature: [0; 64],
-        };
-        c.signature = sign(root, CERT_DOMAIN, &c.encode()[..114]);
-        Ok(c)
+        })
+    }
+    /// Bytes exactos que la raíz debe firmar: prefijo de dominio y cuerpo del certificado.
+    pub fn signing_input(&self) -> Vec<u8> {
+        message(CERT_DOMAIN, &self.encode()[..114])
+    }
+    /// Cierra el certificado con una firma externa y la verifica contra la raíz: una firma ajena no sale de aquí.
+    pub fn with_signature(mut self, root: &PublicKey, signature: [u8; 64]) -> Result<Self, Error> {
+        check(root, CERT_DOMAIN, &self.encode()[..114], &signature)?;
+        self.signature = signature;
+        Ok(self)
     }
     pub fn encode(&self) -> [u8; 178] {
         let mut b = Vec::with_capacity(178);

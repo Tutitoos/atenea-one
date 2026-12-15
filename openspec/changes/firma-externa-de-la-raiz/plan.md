@@ -56,22 +56,23 @@ pub enum RootPublicSource { Seed(PathBuf), Hex(String) }
 // crates/identity/src/lib.rs
 impl IssuerCert {
     /// Bytes que la raíz debe firmar: dominio + 114 bytes del cuerpo.
-    pub fn signing_input(unsigned: &Self) -> Vec<u8>;
+    pub fn unsigned(root: &PublicKey, network_id: NetworkId, issuer_serial: u64, not_before: u64, not_after: u64, issuer_pubkey: PublicKey, next_anchor: Option<PublicKey>) -> Result<Self, Error>;
+    pub fn signing_input(&self) -> Vec<u8>;
     /// Cierra un certificado con una firma externa y la verifica contra la raíz.
-    pub fn with_signature(unsigned: Self, root: &PublicKey, sig: [u8; 64]) -> Result<Self, Error>;
+    pub fn with_signature(self, root: &PublicKey, sig: [u8; 64]) -> Result<Self, Error>;
 }
 // apps/cli/src/issue.rs
-pub fn run_root_signer(program: &Path, input: &[u8]) -> Result<[u8; 64], String>; // 120 s
+fn run_root_signer(program: &Path, input: &[u8], timeout: Duration) -> Result<[u8; 64], String>; // `--root-signer-timeout`, 120 s por defecto
 ```
 
 **Tests**
 
 - `crates/identity` (unitarias): certificado con firma externa de la raíz correcta es idéntico byte a byte al de `issue`; firma de otra clave o alterada → `Error`.
-- `apps/cli/tests/root_signer.rs` (aceptación, firmante = script de prueba con la clave de prueba): emisión correcta; firma de otra clave, salida de 63 bytes, código de salida ≠ 0 y cuelgue (con límite reducido por variable de prueba) no dejan fichero; `--root` con `--root-signer` se rechaza. Mutación de control: quitar la verificación hace fallar el caso de otra clave.
+- `apps/cli/tests/root_signer.rs` (aceptación, firmante = script de prueba con la clave de prueba): emisión correcta; firma de otra clave, salida de 63 bytes, código de salida ≠ 0 y cuelgue (con `--root-signer-timeout 1`) no dejan fichero; `--root` con `--root-signer` se rechaza. Mutación de control: quitar la verificación hace fallar el caso de otra clave.
 
-- [ ] Refactorizar `IssuerCert::issue` para reutilizar `signing_input`/`with_signature` sin cambiar su salida (hay pruebas existentes de `issue`).
-- [ ] Añadir `--root-public`/`--root-signer` a `IssuerInit` e `IssuerCert` (patrón de `read_seed(root)` en `issuer_init`), escribir con `write_atomic`.
-- [ ] Documentar en `docs/operations/` el contrato del firmante con un ejemplo sintético de envoltorio.
+- [x] Refactorizar `IssuerCert::issue` para reutilizar `signing_input`/`with_signature` sin cambiar su salida (hay pruebas existentes de `issue`).
+- [x] Añadir `--root-public`/`--root-signer` a `IssuerInit` e `IssuerCert` (patrón de `read_seed(root)` en `issuer_init`), escribir con `write_atomic`.
+- [x] Documentar en `docs/operations/` el contrato del firmante con un ejemplo sintético de envoltorio.
 - [ ] Verificar con `scripts/check.sh`. Sin comprobar: token real.
 
 ## Next step
