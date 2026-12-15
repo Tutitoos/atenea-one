@@ -1,6 +1,6 @@
 # ADR-005 — Custodia de la clave raíz de firma y emisores delegados
 
-- **Estado:** Aceptado (2026-10-24, por el responsable del proyecto). Pendiente: elección del token hardware antes del piloto (vencido: ver [pendientes](../operations/pendientes.md), P1).
+- **Estado:** Aceptado (2026-10-24, por el responsable del proyecto). La firma con token se hace con un firmante externo ([ADR-043](ADR-043-firma-externa-de-la-raiz.md)). Pendiente: elección del token hardware antes del piloto (vencido: ver [pendientes](../operations/pendientes.md), P1).
 - **Fecha:** 2026-10-24
 - **Debe resolverse antes de:** fase 3
 - **Relacionados:** ADR-002

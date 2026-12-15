@@ -86,6 +86,16 @@ enum Cmd {
         #[arg(long)]
         out: PathBuf,
     },
+    /// Escribe la clave pública raíz en un fichero, desde la semilla o desde un valor hexadecimal (ADR-043).
+    RootPublic {
+        #[arg(long, required_unless_present = "hex", conflicts_with = "hex")]
+        seed: Option<PathBuf>,
+        /// Clave pública en hexadecimal (64 dígitos), p. ej. la que exporta un token.
+        #[arg(long)]
+        hex: Option<String>,
+        #[arg(long)]
+        out: PathBuf,
+    },
     /// Genera la clave del emisor y su certificado firmado por la raíz.
     IssuerInit {
         #[arg(long)]
@@ -196,6 +206,14 @@ fn run(cmd: Cmd) -> Result<(), String> {
         Cmd::IssuerCert(args) => issue::issuer_cert(args),
         Cmd::AgentConfig(args) => enroll::agent_config(args),
         Cmd::RootInit { out } => issue::root_init(&out),
+        Cmd::RootPublic { seed, hex, out } => issue::root_public(
+            match (&seed, &hex) {
+                (Some(s), _) => issue::RootPublicSource::Seed(s),
+                (None, Some(h)) => issue::RootPublicSource::Hex(h),
+                (None, None) => return Err("indica --seed o --hex".into()),
+            },
+            &out,
+        ),
         Cmd::IssuerInit {
             root,
             network_id,
