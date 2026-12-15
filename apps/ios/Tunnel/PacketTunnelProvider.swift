@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import Darwin
 import Foundation
-import NetworkExtension
+// `NetworkExtension` aún no marca `Sendable` sus tipos (`startTunnel(options:)` recibe `[String: NSObject]?`).
+@preconcurrency import NetworkExtension
 import os
 import UserNotifications
 
@@ -20,7 +21,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     // Paquetes que entran al motor (`packetFlow` → motor) y que salen de él.
     private let counters = OSAllocatedUnfairLock(initialState: (UInt64(0), UInt64(0)))
 
-    override func startTunnel(options: [String: NSObject]?) async throws {
+    override nonisolated(nonsending) func startTunnel(options: [String: NSObject]?) async throws {
         guard let group = Bundle.main.object(forInfoDictionaryKey: "AteneaOneAppGroup") as? String
         else { throw TunnelError.noGroupKey }
         guard let base = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)

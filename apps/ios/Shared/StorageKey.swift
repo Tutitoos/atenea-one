@@ -1,6 +1,7 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
 import Foundation
+import os
 import Security
 
 /// Clave de almacenamiento del núcleo (ADR-037), común a la app y a la extensión de túnel. El núcleo cifra
@@ -12,24 +13,24 @@ import Security
 enum StorageKey {
     private static let service = "one.atenea.storage-key"
     private static let account = "storage"
-    private static let lock = NSLock()
-    private static var installed = false
+    // El cerrojo guarda el estado que protege: Swift 6 no puede comprobar un `static var` guardado por un `NSLock` aparte.
+    private static let installed = OSAllocatedUnfairLock(initialState: false)
 
     /// Entrega la clave al núcleo una vez por proceso. Si el Keychain tiene un elemento que no se puede
     /// leer falla: generar otra clave dejaría huérfanas las claves ya cifradas.
     static func ensure(root: String) throws {
-        lock.lock()
-        defer { lock.unlock() }
-        if installed { return }
-        var key = try load() ?? create()
-        defer { key.resetBytes(in: 0..<key.count) }
-        try installStorageKey(root: root, key: key)
-        // Mejor esfuerzo: los ficheros ya van cifrados con una clave que no sale de este iPhone.
-        var url = URL(fileURLWithPath: root)
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try? url.setResourceValues(values)
-        installed = true
+        try installed.withLock { done in
+            if done { return }
+            var key = try load() ?? create()
+            defer { key.resetBytes(in: 0..<key.count) }
+            try installStorageKey(root: root, key: key)
+            // Mejor esfuerzo: los ficheros ya van cifrados con una clave que no sale de este iPhone.
+            var url = URL(fileURLWithPath: root)
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try? url.setResourceValues(values)
+            done = true
+        }
     }
 
     private static func query() -> [String: Any] {

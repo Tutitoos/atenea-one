@@ -1,4 +1,4 @@
-// swift-tools-version:5.9
+// swift-tools-version:6.0
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
 import PackageDescription
@@ -7,7 +7,7 @@ import PackageDescription
 // sin dispositivo. Los mismos ficheros entran en el objetivo de la extensión (`project.yml`).
 let package = Package(
     name: "AteneaOneTunnelLogic",
-    platforms: [.macOS(.v13), .iOS(.v16)],
+    platforms: [.macOS(.v13), .iOS(.v17)],
     targets: [
         .target(name: "TunnelLogic"),
         .testTarget(name: "TunnelLogicTests", dependencies: ["TunnelLogic"]),

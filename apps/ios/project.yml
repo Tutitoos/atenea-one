@@ -13,7 +13,7 @@ packages:
     path: ../mobile/node_modules/@capacitor/ios
 settings:
   base:
-    SWIFT_VERSION: "5.0"
+    SWIFT_VERSION: "6.0"
     DEVELOPMENT_TEAM: ${ATENEA_ONE_TEAM_ID}
     ATENEA_ONE_BUNDLE_PREFIX: ${ATENEA_ONE_BUNDLE_PREFIX}
     MARKETING_VERSION: ${ATENEA_ONE_APP_VERSION}
