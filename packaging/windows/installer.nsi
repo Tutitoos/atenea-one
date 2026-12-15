@@ -71,6 +71,8 @@ Var Created
     ${If} $1 != 0
         ; Una instalación nueva a medias no queda como «anterior» que el siguiente intento rechazaría.
         ${If} $Existing == ""
+            ; SetOutPath deja $INSTDIR como directorio de trabajo, y NSIS no puede borrar el directorio de trabajo.
+            SetOutPath "$TEMP"
             RMDir /r "$INSTDIR"
         ${EndIf}
         !insertmacro Fail "Falló la operación ${action} (código $1).$\r$\n$\r$\n$0"
@@ -159,6 +161,8 @@ Section "Instalar"
         ; Como en Ops: no queda una instalación a medias, y la carpeta que creó esta ejecución se quita.
         ${If} $Created == 1
         ${OrIf} $Existing == ""
+            ; Directorio de trabajo fuera de $INSTDIR: si no, RMDir /r vacía la carpeta pero la deja (el rechazo cambiaría el disco).
+            SetOutPath "$TEMP"
             RMDir /r "$INSTDIR"
         ${EndIf}
         ${If} $1 == 10
