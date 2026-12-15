@@ -1,21 +1,26 @@
 #!/usr/bin/env bash
 # Copyright 2026 Tutitoos
 # SPDX-License-Identifier: Apache-2.0
-# Compila atenea-one-mobile para Android, genera los enlaces de Kotlin y construye el APK de depuración.
+# Compila atenea-one-mobile para Android, genera los enlaces de Kotlin y construye el APK de depuración
+# (o el de `release` con `--release`).
 #
-#   scripts/mobile/android-build.sh [--abis "arm64-v8a x86_64"]
+#   scripts/mobile/android-build.sh [--abis "arm64-v8a x86_64"] [--release]
 #
 # Necesita Rust con los targets de Android, cargo-ndk, el NDK y el SDK de Android (ANDROID_HOME,
-# ANDROID_NDK_HOME) y JDK 21. Solo desarrollo: no firma para distribución ni sube nada.
+# ANDROID_NDK_HOME) y JDK 21. `--release` minifica con R8 y firma solo si el entorno trae ATENEA_ONE_ANDROID_KEYSTORE,
+# ATENEA_ONE_ANDROID_KEYSTORE_PASSWORD, ATENEA_ONE_ANDROID_KEY_ALIAS y ATENEA_ONE_ANDROID_KEY_PASSWORD; sin ellos el APK
+# sale sin firmar. No sube nada.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 # shellcheck source=scripts/mobile/lib-mobile.sh
 source scripts/mobile/lib-mobile.sh
 
 abis="arm64-v8a x86_64"
+variant=Debug
 while [ $# -gt 0 ]; do
   case "$1" in
     --abis) abis=${2:?--abis necesita un valor}; shift ;;
+    --release) variant=Release ;;
     *) log "opción desconocida: $1"; exit 2 ;;
   esac
   shift
@@ -44,9 +49,14 @@ lib=$(find "$app/jniLibs/$first" -name 'libatenea_one_mobile.so' | head -1)
 cargo run -q -p atenea-one-mobile --bin uniffi-bindgen --locked -- generate \
   --library "$lib" --language kotlin --no-format --out-dir "$app/java"
 
-log "empaquetando la SPA (Capacitor) y construyendo el APK de depuración"
+log "empaquetando la SPA (Capacitor) y construyendo el APK de $variant"
 pnpm --filter @atenea-one/mobile run copy:android
-(cd apps/android && ./gradlew --no-daemon -q assembleDebug)
-apk=apps/android/app/build/outputs/apk/debug/app-debug.apk
+(cd apps/android && ./gradlew --no-daemon -q "assemble$variant")
+if [ "$variant" = Release ]; then
+  apk=apps/android/app/build/outputs/apk/release/app-release.apk
+  [ -f "$apk" ] || apk=apps/android/app/build/outputs/apk/release/app-release-unsigned.apk
+else
+  apk=apps/android/app/build/outputs/apk/debug/app-debug.apk
+fi
 log "listo: $apk"
 echo "$apk"

@@ -164,6 +164,12 @@ jobs:
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
           ./gradlew --no-daemon testDebugUnitTest
+      # Solo comprueba que R8 compila `release`; que las reglas bastan en ejecución se probó en un emulador (P5).
+      - name: Compilar release (R8)
+        working-directory: apps/android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          ./gradlew --no-daemon assembleRelease
   # Pruebas de la lógica de la extensión de túnel de iOS (swift test, sin dispositivo ni NetworkExtension).
   ios:
     needs: changes

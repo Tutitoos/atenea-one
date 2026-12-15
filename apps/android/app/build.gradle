@@ -2,6 +2,15 @@
 // SPDX-License-Identifier: Apache-2.0
 apply plugin: 'com.android.application'
 
+// La versión sale de crates/mobile/Cargo.toml, como en iOS (`scripts/mobile/ios-build.sh`). `versionCode` crece también entre
+// versiones menores: 0.1.47 -> 147.
+def mobileVersion = file('../../../crates/mobile/Cargo.toml').readLines().find { it.startsWith('version = ') }.split('"')[1]
+def (vMajor, vMinor, vPatch) = mobileVersion.tokenize('.').collect { it as int }
+
+// La firma de `release` solo existe si el entorno la aporta (nunca se versiona ni se escribe aquí). Sin ella,
+// `assembleRelease` produce un APK sin firmar, que no se puede instalar ni subir.
+def releaseKeystore = System.getenv('ATENEA_ONE_ANDROID_KEYSTORE')
+
 android {
     // Identificador provisional del spike; el definitivo lo fija el responsable (cuenta de Google Play).
     namespace = "one.atenea.spike"
@@ -11,18 +20,34 @@ android {
         applicationId "one.atenea.spike"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "0.0.1-spike"
+        versionCode vMajor * 10000 + vMinor * 100 + vPatch
+        versionName mobileVersion
         aaptOptions {
             // Como la plantilla de Capacitor: no se omiten los ficheros de una web moderna.
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
 
-    // Pendiente antes de publicar: no hay `release` (firma, minificado con reglas para JNA/UniFFI y `versionName` definitivo).
-    // Véase P5 en docs/operations/pendientes.md.
+    signingConfigs {
+        if (releaseKeystore) {
+            release {
+                storeFile file(releaseKeystore)
+                storePassword System.getenv('ATENEA_ONE_ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ATENEA_ONE_ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ATENEA_ONE_ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
+
     buildTypes {
         debug { debuggable = true }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            // JNA y UniFFI se resuelven por reflexión: sus reglas están en proguard-rules.pro.
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (releaseKeystore) { signingConfig signingConfigs.release }
+        }
     }
 
     compileOptions {
