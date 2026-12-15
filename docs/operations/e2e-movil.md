@@ -42,7 +42,7 @@ iPhone 15 Pro Max con la app 0.1.46 (build 46, que ya lleva #537, #538 y #548–
 
 Durante las dos, la red conectada no se cayó (lo dice el operador; el servidor la mostraba `online` antes y después, pero sus registros no guardan eventos de presencia, así que no la prueban por sí solos).
 
-**Sin probar en dispositivo:** #537 (cambio a una LAN que solapa una ruta aprobada), #538 y #549 (fallo al aplicar o arrancar el túnel; difíciles de provocar y cubiertos por pruebas de lógica) y #548 (clave de almacenamiento perdida; exige borrar el Keychain).
+**Sin probar en dispositivo:** #538 y #549 (fallo al aplicar o arrancar el túnel; difíciles de provocar y cubiertos por pruebas de lógica) y #548 (clave de almacenamiento perdida; exige borrar el Keychain).
 
 ### Build con Swift 6 (#592), mismo día
 
@@ -52,4 +52,6 @@ Compilado desde `main` (`a34a152`) en la sesión gráfica del Mac, firmado con e
 - Tras pulsar Conectar en la app: conectó en unos 3 s (tiempo visto por el operador) y sin error; `4mans` volvió a `online` y el ping desde el servidor a su dirección de red respondió dos veces seguidas (rtt medio 85–103 ms).
 - `4mans` seguía unida: la app la mostró y conectó sin volver a unirla (la otra red del teléfono no se miró).
 
-Sin probar: que el túnel aguante un uso prolongado, un cambio de red o una suspensión con este build (P4), y las pruebas #537, #538, #548 y #549 de arriba.
+**#537 (cambio a una LAN que solapa una ruta aprobada): solo probada en el banco, decisión del responsable.** Se intentó prepararla en el teléfono y no hay con qué: ninguna de las dos redes del iPhone tenía rutas (solo `kena`, a la que no está unido, tiene `10.40.1.0/24`), así que ni el wifi de casa (`192.168.1.0/24`) ni ningún otro solapa nada. Probarla exigiría crear y aprobar una ruta `192.168.1.0/24` en `4mans`, una red real, y el responsable decidió no hacerlo. Queda cubierta por la prueba con el motor real de #537 (instalada → conflicto → instalada) y el banco de la fase 5 de arriba, que no pasan por la tabla de rutas de iOS.
+
+Sin probar: que el túnel aguante un uso prolongado, un cambio de red o una suspensión con este build (P4), y las pruebas #538, #548 y #549 de arriba.
