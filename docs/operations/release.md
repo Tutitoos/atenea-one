@@ -198,8 +198,9 @@ ni al revés, así que una firma no sirve para el otro. `verify.sh` sin `--publi
 pública recibida junto al artefacto **no es confianza**: obtenga su huella por un canal independiente controlado por el
 responsable.
 
-La integración de un token hardware compatible con Ed25519 queda **pendiente**
-de elección por el responsable (ADR-005). El fichero actual no se sustituye por
+Un token hardware compatible con Ed25519 **no está adoptado**: el responsable aceptó
+la custodia de laboratorio (ADR-005, 2026-12-15) y el firmante externo de ADR-043 permite
+adoptarlo después. El fichero actual no se sustituye por
 una clave de raíz, ni se inventa un provider PKCS#11: tras elegir token/provider
 se deberá adaptar exclusivamente la operación de firma y ensayar su semántica
 raw Ed25519. La verificación por clave pública seguirá siendo independiente.

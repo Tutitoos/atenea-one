@@ -32,7 +32,7 @@ docker run --rm --entrypoint sh \
 
 El script tiene una lista cerrada de nombres; no archiva recursivamente ni incorpora la raíz aunque exista al lado. La identidad privada age nunca se guarda en el nodo ni junto a la copia. Dos custodios independientes pueden descifrar: múltiples destinatarios son OR, no un esquema de umbral. Guardar los archivos cifrados offline y comprobar periódicamente ambos destinatarios. La clave del repositorio pgBackRest requiere custodia offline propia; no forma parte de este archivo de claves online.
 
-**Raíz:** nunca reside ni se respalda en ningún nodo. ADR-005 ya decide para laboratorio fichero age/scrypt y dos copias cifradas offline en la estación de administración; la elección del token hardware antes del piloto sigue pendiente del responsable. Este runbook no elige hardware ni traslada esa raíz a la BD o al backup del nodo. Si se pierde o compromete la raíz, no existe recuperación automática: nueva raíz y reincorporación manual de cada dispositivo con nuevo trust anchor.
+**Raíz:** nunca reside ni se respalda en ningún nodo. ADR-005 ya decide para laboratorio fichero age/scrypt y dos copias cifradas offline en la estación de administración; el token hardware no está adoptado: el responsable aceptó esa custodia el 2026-12-15. Este runbook no elige hardware ni traslada esa raíz a la BD o al backup del nodo. Si se pierde o compromete la raíz, no existe recuperación automática: nueva raíz y reincorporación manual de cada dispositivo con nuevo trust anchor.
 
 ## Desastre de nodo
 
