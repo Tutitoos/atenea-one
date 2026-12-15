@@ -1,7 +1,17 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
 import Foundation
-import NetworkExtension
+// `NEVPNConnection` y el iterador de notificaciones no son `Sendable`; las usa una sola tarea cada vez.
+@preconcurrency import NetworkExtension
+
+/// Avisos de cambio de estado de una conexión. El iterador no es `Sendable` y se crea fuera de la tarea que lo consume
+/// (para no perder avisos); pasa a esa única tarea y no se vuelve a usar fuera de ella.
+private struct StatusChanges: @unchecked Sendable {
+    let iterator: NotificationCenter.Notifications.Iterator
+    init(_ connection: NEVPNConnection) {
+        iterator = NotificationCenter.default.notifications(named: .NEVPNStatusDidChange, object: connection).makeAsyncIterator()
+    }
+}
 
 /// Enciende y apaga el túnel de una red unida. La app no arranca el motor (ADR-035): entrega la red al
 /// proveedor de la extensión, que la lee con `networkStartConfig` y arranca `atenea-one-mobile` allí.
@@ -65,10 +75,10 @@ enum TunnelControl {
     /// antes de que el proveedor arranque: sin esta espera, un fallo del motor nunca llega a la app.
     private static func connect(_ connection: NEVPNConnection, start: Bool) async throws {
         // El iterador se crea antes de arrancar: así no se pierde ningún cambio de estado.
-        let changes = NotificationCenter.default.notifications(named: .NEVPNStatusDidChange, object: connection).makeAsyncIterator()
+        let changes = StatusChanges(connection)
         if start { try connection.startVPNTunnel() }
         try await within(60, "El túnel no ha conectado en 60 s.") { [changes] in
-            var changes = changes
+            let changes = changes.iterator
             // Se mira el estado actual en cada aviso, no el que trae: un fallo rápido puede llegar sin dejar ver
             // «conectando». Sin arrancar aquí, la red ya estaba conectando y su estado actual cuenta.
             var changed = !start
@@ -90,9 +100,9 @@ enum TunnelControl {
 
     /// Espera a que termine una desconexión en curso antes de arrancar otra vez.
     private static func waitStopped(_ connection: NEVPNConnection) async throws {
-        let changes = NotificationCenter.default.notifications(named: .NEVPNStatusDidChange, object: connection).makeAsyncIterator()
+        let changes = StatusChanges(connection)
         try await within(30, "La red anterior no ha terminado de desconectarse.") { [changes] in
-            var changes = changes
+            let changes = changes.iterator
             repeat {
                 if connection.status == .disconnected || connection.status == .invalid { return }
             } while await changes.next() != nil

@@ -1,15 +1,20 @@
 // Copyright 2026 Tutitoos
 // SPDX-License-Identifier: Apache-2.0
-import Capacitor
+// Capacitor aún no anota `Sendable` en `CAPPlugin` ni `CAPPluginCall`; el plugin los usa desde su cola global.
+@preconcurrency import Capacitor
 import Foundation
 import UIKit
 import UserNotifications
+
+// Capacitor documenta que una llamada se resuelve o rechaza desde cualquier hilo, pero no la marca `Sendable`.
+extension CAPPluginCall: @retroactive @unchecked Sendable {}
 
 /// Puente de la SPA (ADR-036): `call({cmd, args})` es la misma orden que el escritorio manda a Go, y la resuelve
 /// el núcleo Rust (`atenea-one-mobile`) por UniFFI. Las respuestas son el texto JSON que la SPA ya valida; los
 /// errores, el texto que se muestra al usuario. El motor no corre aquí: lo arranca la extensión del túnel.
 @objc(AteneaOnePlugin)
-public class AteneaOnePlugin: CAPPlugin, CAPBridgedPlugin {
+// El plugin no guarda estado mutable: sus métodos solo leen constantes y usan la llamada que reciben.
+public class AteneaOnePlugin: CAPPlugin, CAPBridgedPlugin, @unchecked Sendable {
     public let identifier = "AteneaOnePlugin"
     public let jsName = "AteneaOne"
     public let pluginMethods: [CAPPluginMethod] = [
