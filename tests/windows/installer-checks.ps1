@@ -172,8 +172,14 @@ $identity = @($nets | ForEach-Object { Join-Path $data "networks\$($_.Id)\device
 # La heredada, con la línea de órdenes de la versión de transición (su nombre no cambió).
 New-Service -Name AteneaAgent -DisplayName 'Atenea Client' -StartupType Manual -BinaryPathName ('"{0}" run --service --config "{1}"' -f (Join-Path $bin 'atenea-one-agent.exe'), (Join-Path $data 'agent.toml')) | Out-Null
 # Lo que deja la versión de transición: uniones en las carpetas anteriores y alias de binario.
-New-Item -ItemType Junction -Path $oldBin -Target $bin | Out-Null
-New-Item -ItemType Junction -Path $oldData -Target $data | Out-Null
+# Si la versión de transición ya las dejó, se comprueba que sean uniones; si no, se crean.
+foreach ($link in @(@($oldBin, $bin), @($oldData, $data))) {
+    if (Test-Path -LiteralPath $link[0]) {
+        Assert-True ((Get-Item -LiteralPath $link[0] -Force).LinkType -eq 'Junction') "$($link[0]) existe y no es una unión (la dejó la versión de transición)"
+    } else {
+        New-Item -ItemType Junction -Path $link[0] -Target $link[1] | Out-Null
+    }
+}
 foreach ($alias in $legacyAliases.Keys) { Copy-Item -LiteralPath (Join-Path $bin $legacyAliases[$alias]) -Destination (Join-Path $bin $alias) }
 $stateBefore = Get-State $identity
 Assert-True ((Install $Installer) -eq 0) 'actualización desde la versión de transición'
