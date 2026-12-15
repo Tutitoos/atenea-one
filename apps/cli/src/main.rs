@@ -98,8 +98,8 @@ enum Cmd {
     },
     /// Genera la clave del emisor y su certificado firmado por la raíz.
     IssuerInit {
-        #[arg(long)]
-        root: PathBuf,
+        #[command(flatten)]
+        root: issue::RootArgs,
         #[arg(long)]
         network_id: String,
         #[arg(long)]

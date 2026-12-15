@@ -34,6 +34,34 @@ fn certificate_verification_for_control_plane() {
     bad.signature[0] ^= 1;
     assert!(bad.verify(&anchor, cert.network_id, NOW).is_err());
 }
+#[test]
+fn external_signature_matches_local_issue_and_rejects_foreign_keys() {
+    let root = signing_key([1; 32]);
+    let root_pub = root.verifying_key().to_bytes();
+    let issuer = signing_key([2; 32]).verifying_key().to_bytes();
+    let local = IssuerCert::issue(&root, [4; 16], 2, 800, 2000, issuer, None).unwrap();
+    let unsigned = IssuerCert::unsigned(&root_pub, [4; 16], 2, 800, 2000, issuer, None).unwrap();
+    // Un firmante externo recibe `signing_input` y devuelve la firma Ed25519 en bruto.
+    let sig = |key: &SigningKey, input: &[u8]| key.sign(input).to_bytes();
+    let ok = unsigned
+        .clone()
+        .with_signature(&root_pub, sig(&root, &unsigned.signing_input()))
+        .unwrap();
+    assert_eq!(ok, local);
+    let other = signing_key([9; 32]);
+    assert_eq!(
+        unsigned
+            .clone()
+            .with_signature(&root_pub, sig(&other, &unsigned.signing_input())),
+        Err(Error::BadSignature)
+    );
+    let mut altered = unsigned.signing_input();
+    altered[30] ^= 1;
+    assert_eq!(
+        unsigned.with_signature(&root_pub, sig(&root, &altered)),
+        Err(Error::BadSignature)
+    );
+}
 fn setup() -> (
     SigningKey,
     SigningKey,
