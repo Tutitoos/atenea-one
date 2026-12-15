@@ -45,7 +45,7 @@ case "$gid" in
 '' | *[!0-9]*) install -d -o root -g wheel -m 0700 "$runtime" ;;
 *) install -d -o root -g "$gid" -m 0750 "$runtime" ;;
 esac
-# ADR-042: la ruta anterior lleva a la nueva durante la transición (/var/run se vacía al arrancar el sistema).
-if [ ! -e /var/run/atenea ] && [ ! -L /var/run/atenea ]; then ln -s atenea-one /var/run/atenea 2>/dev/null || :; fi
+# ADR-042, retirada: la versión de transición creaba aquí un enlace; si queda, se quita.
+if [ -L /var/run/atenea ]; then rm -f /var/run/atenea; fi
 "$bin/atenea-one-agent" cleanup --config "$config"
 exec "$bin/atenea-one-agent" run --config "$config"

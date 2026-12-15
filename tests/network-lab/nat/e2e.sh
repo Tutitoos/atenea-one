@@ -53,7 +53,7 @@ spec a 1 b 2; spec b 2 a 1
 
 agentcfg() {  # agentcfg <ns> <listen> <coord_url> <stun_host>
   cat > $LAB/$1.toml <<EOF
-interface = "atenea0"
+interface = "atenea-one0"
 listen = "$2"
 ipc_socket = "$LAB/$1.sock"
 noise_key_file = "$LAB/$1/noise.key"
@@ -82,7 +82,7 @@ run_case() {
   issue a; issue b
   agentcfg a "$listen" "$url" "$stun"; agentcfg b "$listen" "$url" "$stun"
 
-  ATENEA_COORD_LISTEN="[::]:8081" ATENEA_COORD_STUN_BIND="::" ATENEA_COORD_ANCHORS="[\"$ROOT_PUB\"]" \
+  ATENEA_ONE_COORD_LISTEN="[::]:8081" ATENEA_ONE_COORD_STUN_BIND="::" ATENEA_ONE_COORD_ANCHORS="[\"$ROOT_PUB\"]" \
     ip netns exec inet atenea-one-coordinator > $LAB/coord.log 2>&1 &
   sleep 1
   ( while true; do issue a; issue b; sleep $REFRESH; done ) &

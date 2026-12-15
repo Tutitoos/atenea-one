@@ -114,7 +114,7 @@ reissue_all || { cat $LAB/issue.err; exit 1; }
 
 agentcfg() { # agentcfg <ns> [extra]
   cat > $LAB/$1.toml <<EOF
-interface = "atenea0"
+interface = "atenea-one0"
 listen = "0.0.0.0:51820"
 ipc_socket = "$LAB/$1.sock"
 noise_key_file = "$LAB/$1/noise.key"
@@ -148,11 +148,11 @@ wait_for 20 test "$(field a config.lease_active)" = true
 wait_for 20 test "$(field r config.lease_active)" = true
 
 section "Rutas del cliente: instaladas, sin tocar la LAN ni la ruta por defecto"
-check "a tiene 192.168.50.0/24 por atenea0" bash -c "ip -n a route show 192.168.50.0/24 | grep -q 'dev atenea0'"
-check "a tiene fd50::/64 por atenea0" bash -c "ip -n a -6 route show fd50::/64 | grep -q 'dev atenea0'"
+check "a tiene 192.168.50.0/24 por atenea-one0" bash -c "ip -n a route show 192.168.50.0/24 | grep -q 'dev atenea-one0'"
+check "a tiene fd50::/64 por atenea-one0" bash -c "ip -n a -6 route show fd50::/64 | grep -q 'dev atenea-one0'"
 expect_eq "estado de la ruta IPv4 en a" "$(T field $LAB/a.sock routes.0.state 2>/dev/null)" installed
 expect_eq "la ruta por defecto de a no cambió" "$(ip -n a route show default; ip -n a -6 route show default)" "$DEF_A"
-check "DNS dividido: solo el dominio ~lab.internal por el enlace" bash -c "grep -q 'dns atenea0 10.77.0.2' $LAB/resolvectl.log && grep -q 'domain atenea0 ~lab.internal' $LAB/resolvectl.log"
+check "DNS dividido: solo el dominio ~lab.internal por el enlace" bash -c "grep -q 'dns atenea-one0 10.77.0.2' $LAB/resolvectl.log && grep -q 'domain atenea-one0 ~lab.internal' $LAB/resolvectl.log"
 check "DNS: nunca '~.' (no captura el DNS general)" bash -c "! grep -qE '~\\.( |\$)|~\\.\$' $LAB/resolvectl.log"
 expect_eq "dns informado por a" "$(field a dns)" applied
 
@@ -177,7 +177,7 @@ S=$!; sleep 0.5
 ip netns exec a python3 "$TOOLS" tcp-client fd50::20 9001 1000000 8 > $LAB/cli6.json
 wait $S
 expect_eq "TCP 1 MB íntegro a→h por IPv6" "$(python3 -c "import json;print(json.load(open('$LAB/srv6.json'))['sha256'])")" "$(python3 -c "import json;print(json.load(open('$LAB/cli6.json'))['sha256'])")"
-check "sin SNAT no existe la tabla nftables del agente" bash -c "! ip netns exec r nft list table inet atenea_atenea0"
+check "sin SNAT no existe la tabla nftables del agente" bash -c "! ip netns exec r nft list table inet atenea_atenea-one0"
 
 section "ACL conservada para la subred"
 D0=$(ctr a tx_acl_denied)
@@ -194,8 +194,8 @@ expect_eq "origen falsificado (IP de la VM) descartado por a" "$(( $(ctr a tx_ba
 section "Retorno ausente: sin SNAT no responde; con SNAT=true sí (decisión explícita por ruta)"
 check "h2 (sin ruta de retorno) no responde sin SNAT" bash -c '! ip netns exec a ping -c 2 -W 2 192.168.50.30'
 spec_router true; issue r
-wait_for 25 bash -c "ip netns exec r nft list table inet atenea_atenea0"
-check "con snat=true aparece la tabla nftables propia del agente" bash -c "ip netns exec r nft list table inet atenea_atenea0 | grep -q masquerade"
+wait_for 25 bash -c "ip netns exec r nft list table inet atenea_atenea-one0"
+check "con snat=true aparece la tabla nftables propia del agente" bash -c "ip netns exec r nft list table inet atenea_atenea-one0 | grep -q masquerade"
 check "h2 responde con SNAT (sin tocar la LAN)" ip netns exec a ping -c 3 -W 3 192.168.50.30
 ip netns exec h2 timeout 8 tcpdump -i eth0 -n -c 2 icmp > $LAB/h2.cap 2>/dev/null &
 CAP=$!; sleep 1
@@ -203,12 +203,12 @@ ip netns exec a ping -c 2 -W 2 192.168.50.30 >/dev/null 2>&1
 wait $CAP 2>/dev/null
 check "h2 ve el origen enmascarado (192.168.50.1), no el cliente real" bash -c "grep -q '192.168.50.1 > 192.168.50.30' $LAB/h2.cap && ! grep -q '10.77.0' $LAB/h2.cap"
 spec_router false; issue r
-wait_for 25 bash -c "! ip netns exec r nft list table inet atenea_atenea0"
-check "volver a snat=false retira la tabla nftables" bash -c "! ip netns exec r nft list table inet atenea_atenea0"
+wait_for 25 bash -c "! ip netns exec r nft list table inet atenea_atenea-one0"
+check "volver a snat=false retira la tabla nftables" bash -c "! ip netns exec r nft list table inet atenea_atenea-one0"
 
 section "Subredes solapadas: la LAN local gana, la ruta remota queda en conflicto"
 wait_for 20 test "$(field a2 config.lease_active)" = true
-check "a2 no instaló la ruta remota por atenea0" bash -c "! ip -n a2 route show 192.168.50.0/24 | grep -q 'dev atenea0'"
+check "a2 no instaló la ruta remota por atenea-one0" bash -c "! ip -n a2 route show 192.168.50.0/24 | grep -q 'dev atenea-one0'"
 check "a2 conserva su LAN local (192.168.50.0/24 por lan0)" bash -c "ip -n a2 route show 192.168.50.0/24 | grep -q 'dev lan0'"
 expect_eq "estado de la ruta en a2" "$(T field $LAB/a2.sock routes.0.state 2>/dev/null)" conflict
 check "a2 alcanza a su vecino local h3 (192.168.50.99)" ip netns exec a2 ping -c 2 -W 2 192.168.50.99
@@ -227,12 +227,12 @@ expect_eq "modo del socket de estado" "$(stat -c %a $LAB/r.status.sock)" 660
 
 section "Retirada de la ruta: una configuración nueva sin ella la elimina"
 spec_client a 1 0; issue a   # sin rutas ni las reglas de prefijo que dependen de ellas (el verificador las exige)
-wait_for 25 bash -c "! ip -n a route show 192.168.50.0/24 | grep -q atenea0"
-check "a retira la ruta de la subred" bash -c "! ip -n a route show 192.168.50.0/24 | grep -q atenea0"
+wait_for 25 bash -c "! ip -n a route show 192.168.50.0/24 | grep -q atenea-one0"
+check "a retira la ruta de la subred" bash -c "! ip -n a route show 192.168.50.0/24 | grep -q atenea-one0"
 check "sin ruta, a ya no alcanza la VM" bash -c '! ip netns exec a ping -c 1 -W 1 192.168.50.20'
 spec_client a 1; issue a
-wait_for 25 bash -c "ip -n a route show 192.168.50.0/24 | grep -q atenea0"
-check "una configuración posterior vuelve a instalarla" bash -c "ip -n a route show 192.168.50.0/24 | grep -q atenea0"
+wait_for 25 bash -c "ip -n a route show 192.168.50.0/24 | grep -q atenea-one0"
+check "una configuración posterior vuelve a instalarla" bash -c "ip -n a route show 192.168.50.0/24 | grep -q atenea-one0"
 
 section "Sin payload en claro en la red subyacente"
 MARK=ATENEA-SUBRED-9f3c1d
@@ -249,28 +249,28 @@ expect_eq "el marcador no aparece en la captura del puente subyacente" "$(T cont
 section "Restauración: caída brusca (kill -9), limpieza y parada limpia"
 # SNAT activo para comprobar la tabla huérfana
 spec_router true; issue r
-wait_for 25 bash -c "ip netns exec r nft list table inet atenea_atenea0"
+wait_for 25 bash -c "ip netns exec r nft list table inet atenea_atenea-one0"
 PID_R=$(pgrep -f "atenea-one-agent run --config $LAB/r.toml" | head -1)
 PID_A=$(pgrep -f "atenea-one-agent run --config $LAB/a.toml" | head -1)
 kill -9 $PID_A
 sleep 1
-check "kill -9 de a: la interfaz atenea0 desaparece con el proceso" bash -c '! ip -n a link show atenea0'
+check "kill -9 de a: la interfaz atenea-one0 desaparece con el proceso" bash -c '! ip -n a link show atenea-one0'
 check "kill -9 de a: sin rutas de la subred residuales" bash -c "! ip -n a route show | grep -q 192.168.50.0"
 kill -9 $PID_R
 sleep 1
-check "kill -9 de r: la tabla nftables queda huérfana (es lo esperado)" bash -c "ip netns exec r nft list table inet atenea_atenea0"
+check "kill -9 de r: la tabla nftables queda huérfana (es lo esperado)" bash -c "ip netns exec r nft list table inet atenea_atenea-one0"
 ip netns exec r atenea-one-agent cleanup --config $LAB/r.toml
-check "atenea-one-agent cleanup elimina la tabla huérfana" bash -c "! ip netns exec r nft list table inet atenea_atenea0"
+check "atenea-one-agent cleanup elimina la tabla huérfana" bash -c "! ip netns exec r nft list table inet atenea_atenea-one0"
 check "cleanup es idempotente (tabla ausente = éxito)" ip netns exec r atenea-one-agent cleanup --config $LAB/r.toml
 rm -f $LAB/r.sock $LAB/a.sock $LAB/r.status.sock
 up r; up a
 wait_for 30 test "$(field a config.lease_active)" = true
-wait_for 30 bash -c "ip -n a route show 192.168.50.0/24 | grep -q atenea0"
-check "tras reiniciar, el cliente recupera la ruta" bash -c "ip -n a route show 192.168.50.0/24 | grep -q atenea0"
+wait_for 30 bash -c "ip -n a route show 192.168.50.0/24 | grep -q atenea-one0"
+check "tras reiniciar, el cliente recupera la ruta" bash -c "ip -n a route show 192.168.50.0/24 | grep -q atenea-one0"
 check "tras reiniciar, vuelve el acceso a la VM" ip netns exec a ping -c 3 -W 3 192.168.50.30
 down a; down r
-check "parada limpia: sin tabla nftables" bash -c "! ip netns exec r nft list table inet atenea_atenea0"
-check "parada limpia: sin interfaz en a" bash -c '! ip -n a link show atenea0'
+check "parada limpia: sin tabla nftables" bash -c "! ip netns exec r nft list table inet atenea_atenea-one0"
+check "parada limpia: sin interfaz en a" bash -c '! ip -n a link show atenea-one0'
 
 rm -f $LAB/issuing; kill $ISSUER 2>/dev/null; kill $TCPDUMP 2>/dev/null
 echo

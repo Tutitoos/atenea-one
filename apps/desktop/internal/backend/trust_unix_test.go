@@ -15,7 +15,7 @@ import (
 func TestTrustedEntryAcceptsOnlyWhatItsOwnerAloneCanReplace(t *testing.T) {
 	dir := t.TempDir()
 	me := uint32(os.Getuid()) // el propietario esperado es quien ejecuta la prueba: no se puede crear un fichero de root
-	file := filepath.Join(dir, "atenea")
+	file := filepath.Join(dir, "atenea-one")
 	link := filepath.Join(dir, "enlace")
 	if err := os.WriteFile(file, []byte("#!/bin/sh\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -70,7 +70,7 @@ func TestTrustedPathAcceptsARootChainAndRefusesWhatItCannotTrust(t *testing.T) {
 	}
 
 	dir := t.TempDir()
-	file := filepath.Join(dir, "atenea")
+	file := filepath.Join(dir, "atenea-one")
 	if err := os.WriteFile(file, nil, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func TestTrustedPathAcceptsARootChainAndRefusesWhatItCannotTrust(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), file+": ruta no confiable") {
 		t.Errorf("un fichero escribible por todos debe rechazarse, nombrándolo: %v", err)
 	}
-	for _, bad := range []string{"", "atenea", "./atenea", "/usr/bin/../bin/env", "/usr/bin/env/", filepath.Join(dir, "no-existe")} {
+	for _, bad := range []string{"", "atenea-one", "./atenea-one", "/usr/bin/../bin/env", "/usr/bin/env/", filepath.Join(dir, "no-existe")} {
 		if err := trustedPath(bad); err == nil {
 			t.Errorf("%q aceptada", bad)
 		}

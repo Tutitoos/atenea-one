@@ -76,7 +76,7 @@ def request(args, phase, path, d=None, body=None, method="GET", expected=(200,))
         if d:
             headers["Authorization"] = authorization(args, d, method, path, payload)
         else:
-            headers["Cookie"] = "atenea_session=" + args.session
+            headers["Cookie"] = "atenea_one_session=" + args.session
             headers["X-CSRF-Token"] = args.csrf
         cls = http.client.HTTPSConnection if url.scheme == "https" else http.client.HTTPConnection
         kw = {"context": context(args)} if url.scheme == "https" else {}
@@ -329,7 +329,7 @@ def websocket(args, rows):
             key = base64.b64encode(secrets.token_bytes(16)).decode()
             path = f"/api/v1/networks/{net}/events"
             cookie = args.sessions[(index // 8) % len(args.sessions)]
-            header = f"GET {path} HTTP/1.1\r\nHost: {url.netloc}\r\nOrigin: {args.origin or args.url.rstrip('/')}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\nCookie: atenea_session={cookie}\r\n\r\n"
+            header = f"GET {path} HTTP/1.1\r\nHost: {url.netloc}\r\nOrigin: {args.origin or args.url.rstrip('/')}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\nCookie: atenea_one_session={cookie}\r\n\r\n"
             sock.sendall(header.encode())
             response = bytearray()
             while not response.endswith(b"\r\n\r\n"):

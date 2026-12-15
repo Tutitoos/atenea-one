@@ -1,0 +1,52 @@
+#!/bin/sh
+# Copyright 2026 Tutitoos
+# SPDX-License-Identifier: Apache-2.0
+# ADR-042, retirada: lo llama `preinstall` antes de copiar el paquete. Quita los enlaces que dejó la versión de transición
+# (la ruta antigua del estado, /Library/Atenea, el alias del binario y el de /var/run) y reescribe las rutas antiguas de los
+# agent.toml de las redes: los de App Support y los que fijan sus plists, también fuera de App Support. Si la ruta antigua
+# del estado existe y no es un enlace (0.1.45 o anterior, sin pasar por la transición) se detiene sin cambiar nada.
+# Repetirlo no cambia nada.
+#   retire-names [--root DIR]   (--root actúa sobre otra raíz, para las pruebas)
+# Salida 0: hecho. 1: estado de 0.1.45 en la ruta antigua. 2: uso.
+set -eu
+root=
+case "$#:${1:-}" in
+    0:) ;;
+    2:--root) root=${2%/} ;;
+    *) echo 'Uso: retire-names [--root DIR]' >&2; exit 2 ;;
+esac
+support="$root/Library/Application Support/Atenea"
+# Cualquier cosa que no sea un enlace cuenta como estado, también un directorio vacío: la 0.1.45 lo creaba siempre.
+if [ -e "$support" ] && [ ! -L "$support" ]; then
+    echo 'Atenea One no se puede instalar directamente sobre la 0.1.45 o anterior: hay estado en /Library/Application Support/Atenea. Instale antes la versión de transición 0.1.46 y después esta.' >&2
+    exit 1
+fi
+# Solo enlaces, también los colgantes (`-L` los ve; `-e` no). Un directorio real no se toca nunca.
+for link in "$support" "$root/Library/Atenea" "$root/Library/Atenea One/bin/atenea" "$root/var/run/atenea"; do
+    if [ -L "$link" ]; then rm -f "$link"; fi
+done
+
+# Sustituye las rutas antiguas entre comillas en un agent.toml conservando su modo y propietario (cp -p y luego se sobrescribe).
+# Si no hay nada que cambiar, el fichero queda como estaba.
+rewrite() {
+    tmp="$1.retire-names"
+    cp -p "$1" "$tmp"
+    sed -E -e "s#([\"'])/var/run/atenea/#\\1/var/run/atenea-one/#g" \
+        -e "s#([\"'])/Library/Application Support/Atenea/#\\1/Library/Application Support/Atenea One/#g" \
+        -e "s#([\"'])/Library/Atenea/#\\1/Library/Atenea One/#g" "$1" > "$tmp"
+    if cmp -s "$1" "$tmp"; then rm -f "$tmp"; else mv -f "$tmp" "$1"; fi
+}
+# Configuración de cada red: la que fija su plist en KeepAlive (PathState), esté donde esté (`--root` o fuera de App Support).
+# La versión de transición no las reescribía, y sin el enlace /var/run/atenea esa red no arrancaría.
+for plist in "$root"/Library/LaunchDaemons/one.atenea.network.*.plist; do
+    if [ ! -f "$plist" ] || [ -L "$plist" ]; then continue; fi
+    text=$(plutil -convert xml1 -o - "$plist" 2>/dev/null || cat "$plist")
+    case "$text" in *'<string>/Library/Atenea One/bin/atenea-launchd.sh</string>'*) ;; *) continue ;; esac
+    printf '%s\n' "$text" | sed -n 's#.*<key>\(/[^<]*/agent\.toml\)</key>.*#\1#p' | while IFS= read -r config; do
+        if [ -f "$root$config" ] && [ ! -L "$root$config" ]; then rewrite "$root$config"; fi
+    done
+done
+# Lo que vive en App Support (la configuración de cada red y la heredada): ya con su nombre nuevo tras la transición.
+if [ -d "$root/Library/Application Support/Atenea One" ]; then
+    find "$root/Library/Application Support/Atenea One" -name agent.toml -type f | while IFS= read -r config; do rewrite "$config"; done
+fi

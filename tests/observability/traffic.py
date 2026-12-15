@@ -71,11 +71,11 @@ for name in ['a','b']:
 cmd('bash', 'tests/e2e-panel/lab.sh', 'block', 'p2p')
 for attempt in range(80):
     addresses = cmd('ip', '-n', 'b', '-j', '-4', 'addr', 'show').strip()
-    ips = [entry['local'] for interface in json.loads(addresses) if interface['ifname']=='atenea0' for entry in interface['addr_info']]
+    ips = [entry['local'] for interface in json.loads(addresses) if interface['ifname']=='atenea-one0' for entry in interface['addr_info']]
     if ips:
         subprocess.run(['ip','netns','exec','a','ping','-c','1','-W','1',ips[0]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     metrics = urllib.request.urlopen('http://198.51.100.10:9103/metrics').read().decode()
-    if any(line.startswith('atenea_relay_packets_total{') and float(line.rsplit(' ',1)[1]) > 0 for line in metrics.splitlines()):
+    if any(line.startswith('atenea_one_relay_packets_total{') and float(line.rsplit(' ',1)[1]) > 0 for line in metrics.splitlines()):
         break
     time.sleep(1)
 else:
@@ -96,11 +96,11 @@ with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as udp:
 for origin in [cp.BASE, 'http://198.51.100.10:8081']:
     try:
         response = urllib.request.urlopen(origin+'/metrics', timeout=3)
-        assert b'atenea_http_requests_total' not in response.read()
+        assert b'atenea_one_http_requests_total' not in response.read()
     except urllib.error.HTTPError as error:
         assert error.code == 404
 # También se ejercita el arranque erróneo: Figment antes imprimía entradas privadas.
-for binary, prefix, field in [('atenea-one-control-plane','ATENEA_CP_','CONFIG_VALIDITY_SECS'), ('atenea-one-coordinator','ATENEA_COORD_','PRESENCE_TTL_SECS'), ('atenea-one-relay','ATENEA_RELAY_','UDP_LISTEN')]:
+for binary, prefix, field in [('atenea-one-control-plane','ATENEA_ONE_CP_','CONFIG_VALIDITY_SECS'), ('atenea-one-coordinator','ATENEA_ONE_COORD_','PRESENCE_TTL_SECS'), ('atenea-one-relay','ATENEA_ONE_RELAY_','UDP_LISTEN')]:
     env = dict(os.environ)
     env[prefix+field] = private[0]
     process = subprocess.run([binary], env=env, capture_output=True, text=True)
@@ -114,7 +114,7 @@ with socket.create_connection(('198.51.100.10',443), timeout=3) as connection:
     with context.wrap_socket(connection, server_hostname='relay.atenea.one') as tls:
         tls.sendall(b'GET /metrics HTTP/1.1\r\nHost: relay.atenea.one\r\n\r\n')
         try:
-            assert b'atenea_' not in tls.recv(4096)
+            assert b'atenea_one_' not in tls.recv(4096)
         except (ssl.SSLError, ConnectionResetError):
             pass
 

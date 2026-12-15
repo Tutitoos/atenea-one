@@ -91,7 +91,7 @@ export default function Welcome() {
         <Step title="Instala el cliente de Atenea One">
           {os === 'windows'
             ? <p>No se detecta el agente de este equipo. Instala y arranca el servicio AteneaAgent siguiendo la guía de instalación de Windows y vuelve aquí. La aplicación no lo instala ni lo descarga.</p>
-            : <p>Falta el programa que une este equipo a las redes (<code>atenea</code>). La aplicación no lo instala ni lo descarga: instálalo tú desde el paquete de la misma versión y vuelve aquí.</p>}
+            : <p>Falta el programa que une este equipo a las redes (<code>atenea-one</code>). La aplicación no lo instala ni lo descarga: instálalo tú desde el paquete de la misma versión y vuelve aquí.</p>}
           {installCommand(os) ? <><p className="mt-2">Desde la carpeta donde descargaste el paquete:</p><Command value={installCommand(os) ?? ''} /></> : null}
           <div className="mt-3 flex items-center gap-2">
             <button type="button" className={primary} disabled={client.isFetching} onClick={() => { setRechecked(false); void client.refetch().then(() => setRechecked(true)); }}>Comprobar de nuevo</button>

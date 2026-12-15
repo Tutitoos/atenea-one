@@ -217,7 +217,7 @@ def emit(kind, source, output, version, commit, lock="Cargo.lock", roots=(), tar
     else:
         components, dependencies = image(source)
     bom = {"bomFormat": "CycloneDX", "specVersion": "1.5", "version": 1,
-           "metadata": {"component": component("atenea-" + kind, version, "atenea:" + kind, type="application"),
+           "metadata": {"component": component("atenea-one-" + kind, version, "atenea:" + kind, type="application"),
                         "properties": properties},
            "components": sorted(components, key=lambda c: c["bom-ref"]), "dependencies": dependencies}
     validate(bom)

@@ -24,7 +24,7 @@ section() { echo; echo "== $*"; }
 uuid_of() { python3 -c "import uuid,sys;print(uuid.UUID(sys.argv[1]))" "$1"; }
 
 # --- cliente (todo `atenea-one network` se ejecuta dentro del namespace cli) ---
-cli() { ip netns exec cli env ATENEA_ONE_NETWORKS_DIR="$ROOT" ATENEA_ONE_RUN_DIR="$RUN" atenea "$@"; }
+cli() { ip netns exec cli env ATENEA_ONE_NETWORKS_DIR="$ROOT" ATENEA_ONE_RUN_DIR="$RUN" atenea-one "$@"; }
 # lj <red> <campo>: campo de `network list --json` para esa red
 lj() { cli network list --json | python3 -c 'import sys,json;r=[x for x in json.load(sys.stdin) if x["network_id"]==sys.argv[1]];print(r[0].get(sys.argv[2],"") if r else "")' "$1" "$2"; }
 id8() { local h=${1//-/}; echo "${h: -8}"; }  # últimos 8 hex: los UUIDv7 comparten el prefijo temporal
@@ -142,18 +142,18 @@ ip netns exec cli sysctl -qw net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=
 
 psql "$ADMIN_URL" -qc "CREATE ROLE atenea_app LOGIN PASSWORD 'app-pass'" >/dev/null
 python3 -c "import secrets;print(secrets.token_hex(32))" > $LAB/issuer.key; chmod 600 $LAB/issuer.key
-export ATENEA_CP_PUBLIC_URL=$CP_URL
-export ATENEA_CP_OIDC_ISSUER=http://dex:5556/dex
-export ATENEA_CP_OIDC_CLIENT_ID=atenea-control-plane
-export ATENEA_CP_OIDC_CLIENT_SECRET=dev-only-secret-not-for-production
-export ATENEA_CP_OIDC_REDIRECT_URL=$CP_URL/auth/callback
-export ATENEA_CP_ISSUER_KEY_FILE=$LAB/issuer.key
-export ATENEA_CP_CONFIG_VALIDITY_SECS=40
-export ATENEA_CP_DEV_INSECURE_COOKIES=true
-export ATENEA_CP_LISTEN=0.0.0.0:8080
-ATENEA_CP_DATABASE_URL=$ADMIN_URL ATENEA_CP_APPLICATION_ROLE=atenea_app atenea-one-control-plane --migrate > $LAB/migrate.log 2>&1
+export ATENEA_ONE_CP_PUBLIC_URL=$CP_URL
+export ATENEA_ONE_CP_OIDC_ISSUER=http://dex:5556/dex
+export ATENEA_ONE_CP_OIDC_CLIENT_ID=atenea-one-control-plane
+export ATENEA_ONE_CP_OIDC_CLIENT_SECRET=dev-only-secret-not-for-production
+export ATENEA_ONE_CP_OIDC_REDIRECT_URL=$CP_URL/auth/callback
+export ATENEA_ONE_CP_ISSUER_KEY_FILE=$LAB/issuer.key
+export ATENEA_ONE_CP_CONFIG_VALIDITY_SECS=40
+export ATENEA_ONE_CP_DEV_INSECURE_COOKIES=true
+export ATENEA_ONE_CP_LISTEN=0.0.0.0:8080
+ATENEA_ONE_CP_DATABASE_URL=$ADMIN_URL ATENEA_ONE_CP_APPLICATION_ROLE=atenea_app atenea-one-control-plane --migrate > $LAB/migrate.log 2>&1
 check "migraciones aplicadas con el rol de aplicación limitado" test $? -eq 0
-export ATENEA_CP_DATABASE_URL=postgres://atenea_app:app-pass@postgres/atenea
+export ATENEA_ONE_CP_DATABASE_URL=postgres://atenea_app:app-pass@postgres/atenea
 start_cp() { atenea-one-control-plane > $LAB/cp.log 2>&1 & CPPID=$!; for _ in $(seq 1 30); do python3 -c "import urllib.request;urllib.request.urlopen('$CP_URL/healthz',timeout=2)" 2>/dev/null && break; sleep 1; done; }
 start_cp
 check "control plane en /healthz" python3 -c "import urllib.request;urllib.request.urlopen('$CP_URL/healthz',timeout=2)"
@@ -163,7 +163,7 @@ expect_eq "inicio de sesión OIDC (Code + PKCE) completado" "$(cat $LAB/login.tx
 # El código de red exige PUBLIC_URL https: tras el login (cuyo redirect final usa PUBLIC_URL) se reinicia el
 # control plane con una URL https; la API del laboratorio sigue por http y el CLI sustituye el esquema (--insecure-http).
 kill $CPPID; wait $CPPID 2>/dev/null
-export ATENEA_CP_PUBLIC_URL=https://192.0.2.254:8080
+export ATENEA_ONE_CP_PUBLIC_URL=https://192.0.2.254:8080
 start_cp
 check "control plane de nuevo en /healthz con PUBLIC_URL https" python3 -c "import urllib.request;urllib.request.urlopen('$CP_URL/healthz',timeout=2)"
 
@@ -213,7 +213,7 @@ wait_metadata() {  # socket, peer esperado, rol, peers extra, validar server
 import json, re, subprocess, sys, time, uuid
 sock, peer, role, extra, server = sys.argv[1:]
 binary = subprocess.check_output(["atenea-one-control-plane", "--version"], text=True).strip()
-match = re.fullmatch(r"atenea-control-plane (\S+) \(([^()]+)\)", binary)
+match = re.fullmatch(r"atenea-one-control-plane (\S+) \(([^()]+)\)", binary)
 assert match, binary
 deadline = time.monotonic() + 65
 state, error = None, None
@@ -334,7 +334,7 @@ check "ping pb → cliente por B" ip netns exec pb ping -c 3 -W 3 $IP_CB
 
 section "Aislamiento: el cliente no reenvía entre A y B"
 expect_eq "reenvío IPv4 del kernel activo en el cliente (el aislamiento no depende del sysctl)" "$(ip netns exec cli sysctl -n net.ipv4.ip_forward)" 1
-ip -n pa route add 10.78.2.0/24 dev atenea0 2>/dev/null; ip -n pb route add 10.78.1.0/24 dev atenea0 2>/dev/null
+ip -n pa route add 10.78.2.0/24 dev atenea-one0 2>/dev/null; ip -n pb route add 10.78.1.0/24 dev atenea-one0 2>/dev/null
 ip netns exec cli tcpdump -l -ni $IF_A icmp > $LAB/dump-a.txt 2>&1 & TA=$!
 ip netns exec cli tcpdump -l -ni $IF_B icmp > $LAB/dump-b.txt 2>&1 & TB=$!
 sleep 1
@@ -450,8 +450,8 @@ CA_SHA=$(openssl x509 -in $LAB/relay-ca.pem -outform DER | sha256sum | cut -c1-6
 ( umask 077; python3 -c "import secrets;print(secrets.token_hex(24))" > $LAB/anchors-token )
 # El control plane anuncia STUN y CA, abre el listener interno y emite códigos con la URL del router de rutas (8443).
 kill $CPPID; wait $CPPID 2>/dev/null
-export ATENEA_CP_PUBLIC_URL=https://192.0.2.254:8443 ATENEA_CP_STUN_HOST=192.0.2.254 ATENEA_CP_RELAY_CA_FILE=$LAB/relay-ca.pem
-export ATENEA_CP_INTERNAL_LISTEN=127.0.0.1:8082 ATENEA_CP_INTERNAL_SECRET_FILE=$LAB/anchors-token
+export ATENEA_ONE_CP_PUBLIC_URL=https://192.0.2.254:8443 ATENEA_ONE_CP_STUN_HOST=192.0.2.254 ATENEA_ONE_CP_RELAY_CA_FILE=$LAB/relay-ca.pem
+export ATENEA_ONE_CP_INTERNAL_LISTEN=127.0.0.1:8082 ATENEA_ONE_CP_INTERNAL_SECRET_FILE=$LAB/anchors-token
 start_cp
 check "control plane de nuevo en /healthz con conectividad e interno activos" python3 -c "import urllib.request;urllib.request.urlopen('$CP_URL/healthz',timeout=2)"
 python3 tests/network-lab/path-proxy.py 8443 127.0.0.1:8080 127.0.0.1:8081 & PROXYPID=$!
@@ -460,7 +460,7 @@ start_coord() {  # start_coord with|without: ancla estática solo de la red A; w
   { echo 'listen = "0.0.0.0:8081"'; echo 'stun_bind = "0.0.0.0"'; echo "anchors = [\"$(cat $LAB/root-red-a.pub)\"]"
     if [ "$1" = with ]; then printf '[anchors_source]\nurl = "http://127.0.0.1:8082/internal/v1/root-anchors"\nsecret_file = "%s"\ninterval_secs = 5\n' $LAB/anchors-token; fi
   } > $LAB/coordinator.toml
-  RUST_LOG=info ATENEA_COORD_CONFIG=$LAB/coordinator.toml atenea-one-coordinator > $LAB/coord-$1.log 2>&1 & COORDPID=$!
+  RUST_LOG=info ATENEA_ONE_COORD_CONFIG=$LAB/coordinator.toml atenea-one-coordinator > $LAB/coord-$1.log 2>&1 & COORDPID=$!
   for _ in $(seq 1 20); do python3 -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8081/healthz',timeout=2)" 2>/dev/null && return 0; sleep 1; done; return 1
 }
 start_coord without
@@ -473,7 +473,7 @@ CODE_D=$(echo "$JC_D" | python3 -c 'import sys,json;print(json.load(sys.stdin)["
 expect_eq "el servidor anuncia STUN y hash de la CA en el código" "$(echo "$JC_D" | python3 -c 'import sys,json;c=json.load(sys.stdin)["connectivity"];print(c["stun_host"],c["relay_ca_sha256"])')" "192.0.2.254 $CA_SHA"
 expect_eq "GET /api/v1/relay-ca sirve la CA (mismo hash, sin sesión)" "$(python3 -c "import urllib.request;print(urllib.request.urlopen('$CP_URL/api/v1/relay-ca',timeout=3).read().decode())" | openssl x509 -outform DER | sha256sum | cut -c1-64)" "$CA_SHA"
 # Un dispositivo por namespace, con su propia raíz de redes y de sockets.
-dcli() { local n=$1; shift; ip netns exec $n env ATENEA_ONE_NETWORKS_DIR=$LAB/nets-$n ATENEA_ONE_RUN_DIR=$LAB/run-$n atenea "$@"; }
+dcli() { local n=$1; shift; ip netns exec $n env ATENEA_ONE_NETWORKS_DIR=$LAB/nets-$n ATENEA_ONE_RUN_DIR=$LAB/run-$n atenea-one "$@"; }
 dfield() { python3 "$TOOLS" field "$LAB/run-$1/$(id8 $NET_D)/status.sock" "$2" 2>/dev/null; }
 dwait() {  # dwait <ns> <campo> <valor> <segundos>
   local _; for _ in $(seq 1 "$4"); do [ "$(dfield "$1" "$2")" = "$3" ] && return 0; sleep 1; done; return 1

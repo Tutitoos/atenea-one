@@ -164,7 +164,7 @@ resultado parcial: la expectativa de entrada bloqueada y punch correcto se manti
 Los fixtures actuales exigen wire-v2/relay-v2 sin compatibilidad v1.
 `e2e-relay.sh` genera una audiencia aleatoria del SO al preparar `/tmp/lab`,
 la persiste en `relay-id` y reutiliza el mismo valor al arrancar servicios:
-`ATENEA_RELAY_ID` y `ATENEA_COORD_RELAYS[].relay_id` deben coincidir
+`ATENEA_ONE_RELAY_ID` y `ATENEA_ONE_COORD_RELAYS[].relay_id` deben coincidir
 (32 hex minúsculos, no cero). El montaje del panel en `tests/e2e-panel/lab.sh`
 aplica el mismo contrato. Relays distintos requieren IDs distintos y un token
 por audiencia; no se deriva el ID del certificado ni se renueva al reiniciar.

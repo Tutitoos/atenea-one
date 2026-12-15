@@ -21,23 +21,22 @@ done
 root=$(cd "$(dirname "$0")/../.." && pwd)
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-# El paquete sigue llamándose `atenea` hasta la versión de retirada (ADR-042), y su documentación con él. Conflicts y
-# Replaces con atenea-one permiten volver de esa versión a esta con dpkg -i, como una actualización.
-install -d "$stage/DEBIAN" "$stage/usr/bin" "$stage/usr/lib/atenea-one" "$stage/usr/lib/systemd/system" "$stage/usr/lib/tmpfiles.d" "$stage/usr/share/doc/atenea"
+# ADR-042: versión de transición desde la que se puede instalar esta. Breaks rechaza la 0.1.45 y anteriores antes de
+# ejecutar nada; Conflicts y Replaces sustituyen a la de transición, que se llamaba `atenea`.
+transition=0.1.46
+install -d "$stage/DEBIAN" "$stage/usr/bin" "$stage/usr/lib/atenea-one" "$stage/usr/lib/systemd/system" "$stage/usr/share/doc/atenea-one"
 install -m 0755 "$bin/atenea-one" "$bin/atenea-one-agent" "$stage/usr/bin/"
-# Alias de la versión de transición (ADR-042): el mismo binario, que avisa de que el nombre se retirará.
-ln -s atenea-one "$stage/usr/bin/atenea"
 install -m 0644 "$root/packaging/systemd/atenea-one-agent.service" "$root/packaging/systemd/atenea-one-network@.service" "$stage/usr/lib/systemd/system/"
-install -m 0644 "$root/packaging/systemd/atenea-one-tmpfiles.conf" "$stage/usr/lib/tmpfiles.d/atenea-one.conf"
-install -m 0755 "$root/packaging/systemd/network-agent" "$root/packaging/deb/migrate-names" "$stage/usr/lib/atenea-one/"
-install -m 0644 "$root/packaging/deb/agent.toml.example" "$root/packaging/deb/99-atenea-router.conf.example" "$stage/usr/share/doc/atenea/"
+install -m 0755 "$root/packaging/systemd/network-agent" "$root/packaging/deb/retire-names" "$stage/usr/lib/atenea-one/"
+install -m 0644 "$root/packaging/deb/agent.toml.example" "$root/packaging/deb/99-atenea-one-router.conf.example" "$stage/usr/share/doc/atenea-one/"
 chmod 0755 "$stage"
-install -m 0644 "$root/docs/operations/instalacion-linux.md" "$root/docs/operations/router-de-subred.md" "$stage/usr/share/doc/atenea/"
-for script in postinst prerm postrm; do
+install -m 0644 "$root/docs/operations/instalacion-linux.md" "$root/docs/operations/router-de-subred.md" "$stage/usr/share/doc/atenea-one/"
+for script in preinst postinst prerm postrm; do
     install -m 0755 "$root/packaging/deb/$script" "$stage/DEBIAN/"
 done
+sed -i "s/@TRANSITION@/$transition/" "$stage/DEBIAN/preinst"
 cat > "$stage/DEBIAN/control" <<EOF
-Package: atenea
+Package: atenea-one
 Version: $version
 Architecture: $arch
 X-Atenea-Commit: $commit
@@ -45,8 +44,10 @@ Maintainer: Equipo Atenea One <maintainers@example.invalid>
 Section: net
 Priority: optional
 Depends: libc6 (>= 2.39), libgcc-s1, libssl3t64, systemd, passwd, nftables, iproute2, ca-certificates
-Conflicts: atenea-one
-Replaces: atenea-one
+Conflicts: atenea (>= $transition~)
+Breaks: atenea (<< $transition~)
+Replaces: atenea
+Provides: atenea
 Suggests: systemd-resolved
 Description: Agente y CLI de Atenea One
  Red privada con configuración firmada, rutas aprobadas y DNS dividido.

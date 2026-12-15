@@ -53,8 +53,8 @@ $wrappedDns = [pscustomobject]@{InterfaceIndex = 7; AddressFamily = 2; ServerAdd
 Add-Fixture 'value-count' 'snapshot' ([pscustomobject]@{routes = [pscustomobject]@{value = [object[]]@($route); Count = 1}; dns = [pscustomobject]@{value = [object[]]@($wrappedDns); Count = 1}}) $expectedSnapshot
 $scalarDns = [pscustomobject]@{InterfaceIndex = 7; AddressFamily = 2; ServerAddresses = '192.0.2.53'}
 Add-Fixture 'servidor-escalar' 'snapshot' ([pscustomobject]@{routes = [object[]]@(); dns = [object[]]@($scalarDns)}) '{"routes":[],"dns":[{"InterfaceIndex":7,"AddressFamily":2,"ServerAddresses":["192.0.2.53"]}]}'
-$service = [pscustomobject]@{State = 'Running'; StartMode = 'Auto'; StartName = 'LocalSystem'; PathName = 'C:\Atenea\atenea-one-agent.exe'}
-$expectedService = '{"State":"Running","StartMode":"Auto","StartName":"LocalSystem","PathName":"C:\\Atenea\\atenea-one-agent.exe"}'
+$service = [pscustomobject]@{State = 'Running'; StartMode = 'Auto'; StartName = 'LocalSystem'; PathName = 'C:\Atenea One\atenea-one-agent.exe'}
+$expectedService = '{"State":"Running","StartMode":"Auto","StartName":"LocalSystem","PathName":"C:\\Atenea One\\atenea-one-agent.exe"}'
 Add-Fixture 'objeto' 'service' $service $expectedService
 Add-Fixture 'lista' 'service' ([object[]]@($service)) $expectedService
 Add-Fixture 'value-count' 'service' ([pscustomobject]@{value = [object[]]@($service); Count = 1}) $expectedService

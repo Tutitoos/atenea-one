@@ -21,7 +21,7 @@ const statusFor = (hostname: string, rx = 0) => JSON.stringify({
   status: { public_key: 'c'.repeat(64), hostname, config: { version: 1, lease_active: true }, peers: [{ public_key: KEY, path: 'direct', rx_bytes: rx, tx_bytes: 0 }] },
   health: { level: 'ok', text: 'Conectado', reasons: [] },
 });
-const net = (id: string, name: string) => ({ network_id: id, name, server: 'panel.example.org', url: 'https://panel.example.org', interface: 'atenea0', listen_port: 51821, join_status: 'aprobada', state: 'conectada' });
+const net = (id: string, name: string) => ({ network_id: id, name, server: 'panel.example.org', url: 'https://panel.example.org', interface: 'atenea-one0', listen_port: 51821, join_status: 'aprobada', state: 'conectada' });
 const deferred = <T,>() => { let resolve!: (v: T) => void; const promise = new Promise<T>((r) => { resolve = r; }); return { promise, resolve }; };
 
 beforeEach(() => { localStorage.clear(); vi.mocked(invoke).mockReset(); });

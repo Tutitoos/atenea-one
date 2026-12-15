@@ -3,8 +3,9 @@
 ; Instalador único de Windows (ADR-023): agente, CLI, aplicación de escritorio y Wintun, por equipo (administrador). No
 ; registra ningún servicio ni configura nada: cada red crea el suyo con `atenea-one network join/up` (ADR-017). Un servicio
 ; heredado `AteneaAgent` de una instalación anterior se respeta. Las comprobaciones privilegiadas están en installer-ops.ps1.
-; ADR-042: sobre una instalación con los nombres anteriores (`%ProgramFiles%\Atenea`, `%ProgramData%\Atenea`,
-; `AteneaNetwork-<id8>`) la acción Migrate lo traslada todo a «Atenea One» y deja uniones en las rutas antiguas.
+; ADR-042, versión de retirada: sobre una 0.1.45 o anterior (`%ProgramFiles%\Atenea`, `%ProgramData%\Atenea`,
+; `AteneaNetwork-<id8>`) no se instala nada: Check lo rechaza antes de tocar el estado. Sobre la versión de transición
+; quita sus uniones y alias.
 ;
 ; Variables de compilación (/D): VERSION, VIVERSION (a.b.c.d), BINDIR (atenea-one.exe y atenea-one-agent.exe), APPBIN
 ; (atenea-one-desktop.exe), WINTUNDIR (wintun.dll y WINTUN-LICENSE.txt de get-wintun.ps1), BUILDINFO, OUTFILE.
@@ -46,6 +47,7 @@ VIAddVersionKey "LegalCopyright" "Copyright 2026 Tutitoos"
 
 Var Running
 Var Existing
+Var Created
 !insertmacro un.GetParameters
 
 ; Muestra el motivo (nada en modo silencioso, pero sí código de salida 2) y detiene la instalación.
@@ -69,6 +71,8 @@ Var Existing
     ${If} $1 != 0
         ; Una instalación nueva a medias no queda como «anterior» que el siguiente intento rechazaría.
         ${If} $Existing == ""
+            ; SetOutPath deja $INSTDIR como directorio de trabajo, y NSIS no puede borrar el directorio de trabajo.
+            SetOutPath "$TEMP"
             RMDir /r "$INSTDIR"
         ${EndIf}
         !insertmacro Fail "Falló la operación ${action} (código $1).$\r$\n$\r$\n$0"
@@ -89,7 +93,7 @@ Function .onInit
     ReadRegStr $Existing HKLM "${UNINST_KEY}" "DisplayVersion"
     ${If} $Existing != ""
         ReadRegStr $INSTDIR HKLM "${UNINST_KEY}" "InstallLocation"
-        ; La carpeta anterior a ADR-042 pasa a «Atenea One» (Migrate); otra elegida con /D se respeta.
+        ; Una 0.1.45 registra su carpeta anterior a ADR-042: no es destino de esta versión, que no escribe en ella (Check la rechaza).
         ${If} $INSTDIR == "$PROGRAMFILES64\Atenea"
             StrCpy $INSTDIR "$PROGRAMFILES64\Atenea One"
         ${EndIf}
@@ -97,10 +101,9 @@ Function .onInit
     nsExec::Exec '"$SYSDIR\sc.exe" query AteneaAgent'
     Pop $1
     ${If} $Existing == ""
-        ; Un servicio o una carpeta que este instalador no creó (install.ps1 antiguo): no se adopta.
+        ; Un servicio o una carpeta que este instalador no creó (install.ps1 antiguo): no se adopta. Las de la 0.1.45 las rechaza Check.
         ${If} $1 == 0
         ${OrIf} ${FileExists} "$INSTDIR\*.*"
-        ${OrIf} ${FileExists} "$PROGRAMFILES64\Atenea\*.*"
             !insertmacro Fail "Hay una instalación anterior hecha con install.ps1. Ejecute su uninstall.ps1 (sin -Purge conserva la identidad) y vuelva a lanzar este instalador."
         ${EndIf}
     ${Else}
@@ -136,10 +139,10 @@ Section "Instalar"
     SetRegView 64
     SetShellVarContext all
     ; El asistente no se extrae a %TEMP% (un usuario podría sustituirlo antes de ejecutarse elevado): se crea el directorio
-    ; con la DACL protegida y se ejecuta desde allí. En una actualización el directorio ya es protegido, salvo la primera
-    ; tras ADR-042, que instala en «Atenea One».
+    ; con la DACL protegida y se ejecuta desde allí. En una actualización el directorio ya es protegido.
     ${IfNot} ${FileExists} "$INSTDIR\*.*"
         CreateDirectory "$INSTDIR"
+        StrCpy $Created 1
         nsExec::ExecToStack '"$SYSDIR\icacls.exe" "$INSTDIR" /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F'
         Pop $1
         Pop $0
@@ -150,22 +153,36 @@ Section "Instalar"
     ${EndIf}
     SetOutPath "$INSTDIR"
     File "/oname=installer-ops.ps1" "installer-ops.ps1"
-    !insertmacro Ops Check ""
+    ; ADR-042, versión de retirada: estado de la 0.1.45 o anterior. Se rechaza antes de parar, borrar o copiar nada.
+    nsExec::ExecToStack '${PS} -Action Check -Bin "$INSTDIR" -Data "$APPDATA\Atenea One"'
+    Pop $1
+    Pop $0
+    ${If} $1 != 0
+        ; Como en Ops: no queda una instalación a medias, y la carpeta que creó esta ejecución se quita.
+        ${If} $Created == 1
+        ${OrIf} $Existing == ""
+            ; Directorio de trabajo fuera de $INSTDIR: si no, RMDir /r vacía la carpeta pero la deja (el rechazo cambiaría el disco).
+            SetOutPath "$TEMP"
+            RMDir /r "$INSTDIR"
+        ${EndIf}
+        ${If} $1 == 10
+            ${TrimNewLines} "$0" $2
+            !insertmacro Fail "Atenea One no se puede instalar directamente sobre la 0.1.45 o anterior: hay estado en $2. Instale antes la versión de transición 0.1.46 y después esta."
+        ${EndIf}
+        !insertmacro Fail "Falló la operación Check (código $1).$\r$\n$\r$\n$0"
+    ${EndIf}
     StrCpy $Running ""
     !insertmacro Ops Stop ""
     ${TrimNewLines} "$0" $Running
-    ; También sin entrada de desinstalación: una 0.1.45 desinstalada sin /PURGE deja datos y servicios que migrar.
-    !insertmacro Ops Migrate ""
+    ; ADR-042, versión de retirada: los alias de la transición se borran; esta versión ya no los instala.
+    Delete "$INSTDIR\atenea.exe"
+    Delete "$INSTDIR\atenea-agent.exe"
+    Delete "$INSTDIR\atenea-desktop.exe"
     !insertmacro Ops Prepare ""
     SetOutPath "$INSTDIR"
     File "/oname=atenea-one.exe" "${BINDIR}\atenea-one.exe"
     File "/oname=atenea-one-agent.exe" "${BINDIR}\atenea-one-agent.exe"
-    ; ADR-042, versión de transición: `atenea.exe` es el alias de la CLI (un enlace exige privilegios).
-    File "/oname=atenea.exe" "${BINDIR}\atenea-one.exe"
     File "/oname=atenea-one-desktop.exe" "${APPBIN}"
-    ; Alias de la transición: el inicio con la sesión de la versión anterior cita atenea-desktop.exe; la aplicación
-    ; lo pasa al nombre nuevo la primera vez que arranca.
-    File "/oname=atenea-desktop.exe" "${APPBIN}"
     File "/oname=wintun.dll" "${WINTUNDIR}\wintun.dll"
     File "/oname=WINTUN-LICENSE.txt" "${WINTUNDIR}\WINTUN-LICENSE.txt"
     File "/oname=BUILD-INFO.json" "${BUILDINFO}"
@@ -226,10 +243,7 @@ Section "Uninstall"
     ${EndIf}
     Delete "$INSTDIR\atenea-one.exe"
     Delete "$INSTDIR\atenea-one-agent.exe"
-    Delete "$INSTDIR\atenea.exe"
-    Delete "$INSTDIR\atenea-agent.exe"
     Delete "$INSTDIR\atenea-one-desktop.exe"
-    Delete "$INSTDIR\atenea-desktop.exe"
     Delete "$SMPROGRAMS\${APP_SHORTCUT}.lnk"
     Delete "$INSTDIR\wintun.dll"
     Delete "$INSTDIR\WINTUN-LICENSE.txt"

@@ -12,14 +12,13 @@ services:
       CADDY_TLS: /etc/atenea/relay.pem /run/secrets/relay.key
     secrets: [relay.key]
     volumes:
-      - '${ATENEA_RUNTIME_DIR:?}/certs/relay.pem:/etc/atenea/relay.pem:ro'
+      - '${ATENEA_ONE_RUNTIME_DIR:?}/certs/relay.pem:/etc/atenea/relay.pem:ro'
   control-plane:
     environment:
       ATENEA_ONE_CP_OIDC_ISSUER: http://dex:5556/dex
-      ATENEA_CP_OIDC_ISSUER: http://dex:5556/dex
   coordinator:
     ports: !override []
-# Producción fija los nombres de volumen de 0.1.45 (ADR-042); cada laboratorio usa los de su proyecto para no compartir
+# Producción fija sus nombres de volumen; cada laboratorio usa los de su proyecto para no compartir
 # ni borrar volúmenes de otro.
 volumes:
   pgdata: {name: '${COMPOSE_PROJECT_NAME:?}_pgdata'}

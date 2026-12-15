@@ -58,20 +58,20 @@ sin argumentos, ni afirma haberlo repetido.
 
 **No se fabrican `.pkg` ni el instalador de Windows en local.** Esos instaladores se
 construyen en sus runners. El `.pkg` contiene
-`/usr/local/share/atenea/BUILD-INFO.json`; el `.exe` de Windows lleva `BUILD-INFO.json` en `%ProgramFiles%\Atenea One`.
+`/usr/local/share/atenea-one/BUILD-INFO.json`; el `.exe` de Windows lleva `BUILD-INFO.json` en `%ProgramFiles%\Atenea One`.
 Los runners comprueban `--version` antes de empaquetar y adjuntan binarios,
 metadatos y SBOM de cada plataforma. Es posible aportar esos ficheros a `dist/`
 antes de generar el manifiesto. No copiar paquetes de otro commit ni añadir
 ficheros después de firmar.
 
-**Nombres de los artefactos publicados:** `atenea-<componente>-<versión>-<os>-<arq>.<ext>` con `os` en `linux`, `macos`
+**Nombres de los artefactos publicados:** `atenea-one-<componente>-<versión>-<os>-<arq>.<ext>` con `os` en `linux`, `macos`
 o `windows` y `arq` en `amd64` o `arm64` (`atenea-one-cli-<v>-linux-<arq>.deb`, `atenea-one-<v>-macos-<arq>.pkg`,
-`atenea-one-<v>-windows-amd64.exe`: instalador único de Windows con cliente, agente, aplicación de escritorio y Wintun, ADR-023; el job `suite-windows` lo construye sin recompilar, lo instala, actualiza y desinstala en un runner desechable y lo atesta). `atenea.deb` se mantiene como alias del
-`.deb` del CLI para no romper descargas existentes; entra en el manifiesto y en la atestación como cualquier otro fichero.
+`atenea-one-<v>-windows-amd64.exe`: instalador único de Windows con cliente, agente, aplicación de escritorio y Wintun, ADR-023; el job `suite-windows` lo construye sin recompilar, lo instala, actualiza y desinstala en un runner desechable y lo atesta). `atenea-one.deb` es una copia del
+`.deb` del CLI con nombre estable, para la instalación de una línea del sitio; entra en el manifiesto y en la atestación como cualquier otro fichero. El alias `atenea.deb` de versiones anteriores ya no se publica (ADR-042).
 
 **Paquetes de escritorio** (`packaging/desktop/`, ver [instalacion-escritorio.md](instalacion-escritorio.md)): el job
 `desktop` del workflow de release construye en cada sistema el binario de producción, lo prueba con la prueba de humo,
-genera `atenea-desktop-<v>-linux-<arq>.deb`, `atenea-desktop-<v>-linux-<arq>.rpm` y `atenea-desktop-<v>-macos-<arq>.dmg`,
+genera `atenea-one-desktop-<v>-linux-<arq>.deb`, `atenea-one-desktop-<v>-linux-<arq>.rpm` y `atenea-one-desktop-<v>-macos-<arq>.dmg`,
 los instala (el DMG se monta), los arranca y los ateste. En Windows no hay paquete propio: el ejecutable probado se sube como
 artefacto **interno** `desktop-bin-Windows` (junto al `native-bin-Windows` del cliente y el agente) y entra en el instalador
 único; el job deja allí solo el inventario Go y la identidad. `manifest.py` ata cada

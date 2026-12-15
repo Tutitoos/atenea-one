@@ -13,7 +13,7 @@ import time
 import uuid
 
 ROOT = Path.cwd()
-PREFIX = 'atenea-backup-' + uuid.uuid4().hex[:8]
+PREFIX = 'atenea-one-backup-' + uuid.uuid4().hex[:8]
 IMAGE = 'atenea-one-backup-lab'
 results = []
 
@@ -57,23 +57,23 @@ def cycle(n):
         start_pg()
     def start_lab(migrate=False):
         env = {
-            'ATENEA_CP_DATABASE_URL':f'postgres://atenea_app:{password}@postgres/atenea',
-            'ATENEA_CP_LISTEN':'0.0.0.0:8080','ATENEA_CP_PUBLIC_URL':'http://localhost:8080',
-            'ATENEA_CP_OIDC_ISSUER':'http://dex:5556/dex','ATENEA_CP_OIDC_CLIENT_ID':'atenea-control-plane',
-            'ATENEA_CP_OIDC_CLIENT_SECRET':'dev-only-secret-not-for-production',
-            'ATENEA_CP_OIDC_REDIRECT_URL':'http://localhost:8080/auth/callback',
-            'ATENEA_CP_ISSUER_KEY_FILE':'/lab/keys/issuer.key','ATENEA_CP_DEV_INSECURE_COOKIES':'true',
+            'ATENEA_ONE_CP_DATABASE_URL':f'postgres://atenea_app:{password}@postgres/atenea',
+            'ATENEA_ONE_CP_LISTEN':'0.0.0.0:8080','ATENEA_ONE_CP_PUBLIC_URL':'http://localhost:8080',
+            'ATENEA_ONE_CP_OIDC_ISSUER':'http://dex:5556/dex','ATENEA_ONE_CP_OIDC_CLIENT_ID':'atenea-one-control-plane',
+            'ATENEA_ONE_CP_OIDC_CLIENT_SECRET':'dev-only-secret-not-for-production',
+            'ATENEA_ONE_CP_OIDC_REDIRECT_URL':'http://localhost:8080/auth/callback',
+            'ATENEA_ONE_CP_ISSUER_KEY_FILE':'/lab/keys/issuer.key','ATENEA_ONE_CP_DEV_INSECURE_COOKIES':'true',
             'CP_URL':'http://localhost:8080','CP_JAR':'/lab/cookies', 'PATH':'/cache/target/release:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'}
         args=[]
         for k,v in env.items(): args += ['-e',k+'='+v]
         run('run','-d','--privileged','--name',lab,'--network',tag,'-v',str(ROOT)+':/src:ro','-v','atenea-one-lab-target:/cache:ro','-v',state+':/lab',*args,'atenea-one-lab','sleep','infinity')
         if migrate:
-            run('exec','-e',f'ATENEA_CP_DATABASE_URL=postgres://postgres:{password}@postgres/atenea','-e','ATENEA_CP_APPLICATION_ROLE=atenea_app',lab,'atenea-one-control-plane','--migrate')
+            run('exec','-e',f'ATENEA_ONE_CP_DATABASE_URL=postgres://postgres:{password}@postgres/atenea','-e','ATENEA_ONE_CP_APPLICATION_ROLE=atenea_app',lab,'atenea-one-control-plane','--migrate')
         run('exec','-d',lab,'bash','-c','exec atenea-one-control-plane > /lab/control-plane.log 2>&1')
     def key_exec(script):
         return run('run','--rm','--entrypoint','sh','-v',str(ROOT)+':/src:ro','-v',state+':/lab',IMAGE,'-ec',script)
     password=secrets.token_hex(16)
-    with tempfile.TemporaryDirectory(prefix='atenea-backup-') as tmp:
+    with tempfile.TemporaryDirectory(prefix='atenea-one-backup-') as tmp:
         secret=str(Path(tmp)/'cipher')
         Path(secret).write_text(secrets.token_hex(32))
         Path(secret).chmod(0o444)  # Solo secreto efímero; necesita leerlo el uid postgres del contenedor.
@@ -123,7 +123,7 @@ def cycle(n):
             run('exec',pg,'pg_amcheck','-U','postgres','-d','atenea','--install-missing')
             # Un esquema futuro real (columna + migración 6) no se abre con el migrador 0001–0005.
             sql("ALTER TABLE devices ADD COLUMN restore_future boolean; INSERT INTO _sqlx_migrations(version,description,success,checksum,execution_time) VALUES(6,'esquema futuro del simulacro',true,decode('00','hex'),0)")
-            mismatch=run('exec','-e',f'ATENEA_CP_DATABASE_URL=postgres://postgres:{password}@postgres/atenea',lab,'atenea-one-control-plane','--migrate',check=False)
+            mismatch=run('exec','-e',f'ATENEA_ONE_CP_DATABASE_URL=postgres://postgres:{password}@postgres/atenea',lab,'atenea-one-control-plane','--migrate',check=False)
             assert mismatch.returncode != 0, mismatch.stdout
             started=destroy(); restore('--type=time','--target='+target,'--target-action=promote'); start_lab(); client('probe')
             pitr_rto=time.monotonic()-started

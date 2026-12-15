@@ -115,7 +115,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         &state.config.metrics_listen,
         std::sync::Arc::new(move || {
             format!(
-                "{}# TYPE atenea_websocket_connections gauge\natenea_websocket_connections {}\n",
+                "{}# TYPE atenea_one_websocket_connections gauge\natenea_one_websocket_connections {}\n",
                 metrics_state.metrics.encode(),
                 metrics_state.panel.connection_count()
             )

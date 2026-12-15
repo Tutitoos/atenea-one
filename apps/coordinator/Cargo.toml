@@ -1,6 +1,6 @@
 [package]
 name = "atenea-one-coordinator"
-version = "0.1.46"
+version = "0.1.47"
 publish = false
 edition.workspace = true
 license.workspace = true

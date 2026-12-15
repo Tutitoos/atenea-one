@@ -4,7 +4,7 @@
 # Compila clientes/agentes de carga actuales; cachés preexistentes solo lectura.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-name=atenea-load-build-$$
+name=atenea-one-load-build-$$
 output=${ATENEA_ONE_LOAD_OUTPUT:-$PWD/tests/load/results}
 mkdir -p "$output/bin"
 cleanup() { docker ps -a; docker rm -f "$name" >/dev/null 2>&1 || true; }

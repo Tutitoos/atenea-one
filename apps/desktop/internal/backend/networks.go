@@ -15,17 +15,19 @@ import (
 	"time"
 )
 
-// envVar devuelve ATENEA_ONE_<sufijo> o, si falta, ATENEA_<sufijo> con un aviso por la salida de error (ADR-042).
-// shortcut: la lectura de ATENEA_<sufijo> se borra en la versión de retirada (renombrar-a-atenea-one, fase 11).
+// envVar devuelve ATENEA_ONE_<sufijo>. La antigua ATENEA_<sufijo> se ignora y se avisa una vez por la salida de error.
+var avisadas sync.Map
+
 func envVar(suffix string) string {
 	if p := os.Getenv("ATENEA_ONE_" + suffix); p != "" {
 		return p
 	}
-	p := os.Getenv("ATENEA_" + suffix)
-	if p != "" {
-		fmt.Fprintf(os.Stderr, "aviso: ATENEA_%s está obsoleta y se retirará: usa ATENEA_ONE_%s\n", suffix, suffix)
+	if os.Getenv("ATENEA_"+suffix) != "" {
+		if _, dup := avisadas.LoadOrStore(suffix, true); !dup {
+			fmt.Fprintf(os.Stderr, "aviso: ATENEA_%s se ignora desde la versión de retirada: usa ATENEA_ONE_%s\n", suffix, suffix)
+		}
 	}
-	return p
+	return ""
 }
 
 // CLIPath es el binario del CLI que instala el paquete. ATENEA_ONE_CLI lo sustituye (desarrollo y pruebas), pero una

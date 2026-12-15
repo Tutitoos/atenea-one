@@ -616,65 +616,18 @@ async fn el_minimo_de_contrasena_es_configurable_pero_nunca_baja_de_ocho() {
     app.finish().await;
 }
 
-/// ADR-042: una sesión abierta con la versión anterior (`atenea_session`) sigue valiendo; `GET /session` la pasa a la
-/// cookie nueva con el mismo token y borra la anterior, y cerrar sesión borra las dos.
+/// Versión de retirada: la cookie anterior `atenea_session` ya no autentica y `GET /session` no emite cookies.
 #[tokio::test]
-async fn la_cookie_anterior_sigue_valiendo_y_se_sustituye_por_la_nueva() {
+async fn la_cookie_anterior_ya_no_autentica() {
     let Some(app) = app(true).await else { return };
     let new = cookie(&register(&app, "ana@example.test").await);
     let token = new.strip_prefix("atenea_one_session=").unwrap().to_owned();
     let old = format!("atenea_session={token}");
     let r = get(&app, "/api/v1/session", &old).await;
-    assert_eq!(r.status, StatusCode::OK, "{}", r.json);
-    let set: Vec<&str> = r
-        .headers
-        .get_all("set-cookie")
-        .iter()
-        .filter_map(|v| v.to_str().ok())
-        .collect();
-    assert!(
-        set.iter()
-            .any(|v| v.starts_with(&format!("atenea_one_session={token};"))),
-        "{set:?}"
-    );
-    assert!(
-        set.iter()
-            .any(|v| v.starts_with("atenea_session=;") && v.contains("Max-Age=0")),
-        "{set:?}"
-    );
-    // Con la cookie nueva no hay nada que sustituir.
-    let r = get(&app, "/api/v1/session", &new).await;
+    assert_eq!(r.status, StatusCode::UNAUTHORIZED, "{}", r.json);
     assert_eq!(r.headers.get_all("set-cookie").iter().count(), 0);
-    let csrf = r.json["csrf_token"].as_str().unwrap().to_owned();
-    let out = app
-        .send(
-            Request::builder()
-                .method("POST")
-                .uri("/auth/logout")
-                .header("cookie", &old)
-                .header("x-csrf-token", csrf)
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await;
-    assert_eq!(out.status, StatusCode::NO_CONTENT);
-    let cleared: Vec<&str> = out
-        .headers
-        .get_all("set-cookie")
-        .iter()
-        .filter_map(|v| v.to_str().ok())
-        .collect();
-    for name in ["atenea_one_session", "atenea_session"] {
-        assert!(
-            cleared
-                .iter()
-                .any(|v| v.starts_with(&format!("{name}=;")) && v.contains("Max-Age=0")),
-            "{cleared:?}"
-        );
-    }
-    assert_eq!(
-        get(&app, "/api/v1/session", &new).await.status,
-        StatusCode::UNAUTHORIZED
-    );
+    let r = get(&app, "/api/v1/session", &new).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.json);
+    assert_eq!(r.headers.get_all("set-cookie").iter().count(), 0);
     app.finish().await;
 }

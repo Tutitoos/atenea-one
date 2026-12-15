@@ -29,7 +29,7 @@ p.chmod(0o400)
 PY
 unset DEX_HASH
 docker run --rm --pull never --network none --user 0 -v /runtime:/runtime "$(image tools)" root-init --out /runtime/offline/root.key > /runtime/config/root.pub
-RELAY_PUB=$(docker run --rm --pull never --network none --user 0 -v /runtime:/runtime:ro -e ATENEA_COORD_RELAY_SIGNING_KEY_FILE=/runtime/secrets/relay-signing.hex --entrypoint /usr/local/bin/atenea-one-coordinator "$(image tools)" --print-relay-key)
+RELAY_PUB=$(docker run --rm --pull never --network none --user 0 -v /runtime:/runtime:ro -e ATENEA_ONE_COORD_RELAY_SIGNING_KEY_FILE=/runtime/secrets/relay-signing.hex --entrypoint /usr/local/bin/atenea-one-coordinator "$(image tools)" --print-relay-key)
 export RELAY_PUB
 python3 /src/deploy/compose/prod/bootstrap.py config
 python3 - <<'PY'
@@ -54,13 +54,9 @@ vars = {'atenea_one_node_role': 'principal', 'atenea_one_admin_user': 'operador'
                 'RELAY_HOST': 'relay.stack.test', 'CADDY_TLS': 'internal'}}
 inv = {'all': {'children': {'principal': {'hosts': {'localhost': {'ansible_connection': 'local'}}}, 'relays': {'hosts': {}}}, 'vars': vars}}
 Path('/lab/inventory.yml').write_text(yaml.safe_dump(inv))
-# ADR-042: el mismo inventario con los nombres de 0.1.45, como lo tiene un despliegue anterior. Despliega 0.1.45 y después
-# lo migra N; el valor por defecto de atenea_one_stack_dir (/opt/atenea-one) recoge su /opt/atenea.
-old = {k.replace('atenea_one_', 'atenea_'): v for k, v in vars.items()}
-old['atenea_compose_source'] = '{{ playbook_dir }}/../../deploy/compose/prod'
-old['atenea_env'] = {**{k: v for k, v in vars['atenea_one_env'].items() if k != 'ATENEA_ONE_RUNTIME_DIR'}, 'ATENEA_RUNTIME_DIR': '/opt/atenea'}
-inv['all']['vars'] = old
-Path('/lab/old-inventory.yml').write_text(yaml.safe_dump(inv))
+# ADR-042: N se despliega desde su propio árbol (/old) con el mismo inventario de nombres atenea_one_*.
+inv['all']['vars'] = dict(vars, atenea_one_compose_source='/old/deploy/compose/prod')
+Path('/lab/inventory-n.yml').write_text(yaml.safe_dump(inv))
 PY
 sops encrypt --age "$recipient" --input-type yaml --output-type yaml /lab/plain.yaml > /lab/secrets.sops.yaml
 printf 'creation_rules:\n  - path_regex: .*[.]sops[.]yaml$\n    age: %s\n' "$recipient" > /lab/rotation.yaml
@@ -73,45 +69,33 @@ PY
 for playbook in site relay upgrade; do ansible-playbook -i /lab/inventory.yml "$playbook.yml" --syntax-check; done
 ansible-lint --offline --profile production -p site.yml relay.yml upgrade.yml
 yamllint -c /src/tests/infra/yamllint.yml /lab/infra/ansible /lab/infra/secrets
-ansible-playbook -i /lab/old-inventory.yml /old/infra/ansible/site.yml
-cluster() { docker exec "$(docker compose --project-directory "$1" ps -q postgres)" psql -U postgres -tAc 'select system_identifier from pg_control_system()'; }
-before=$(cluster /opt/atenea)
-echo "PASS 0.1.45 desplegada (clúster $before)"
-# La migración entra por SSH, y el SSH se corta al retirar el proyecto anterior hasta que el relay nuevo está sano, como
-# en el piloto el 2026-12-14 (docs/operations/v0.1.46.md §6). El nodo debe terminar el cambio sin la sesión.
-systemctl start ssh
-python3 - <<'PY'
-import yaml
-from pathlib import Path
-inv = yaml.safe_load(Path('/lab/old-inventory.yml').read_text())
-# Otro nombre que localhost: las tareas delegadas en el controlador (descifrado SOPS) siguen siendo locales.
-inv['all']['children']['principal']['hosts'] = {'nodo': {
-    'ansible_connection': 'ssh', 'ansible_host': '127.0.0.1', 'ansible_user': 'operador',
-    'ansible_ssh_private_key_file': '/lab/admin',
-    'ansible_ssh_common_args': '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'}}
-Path('/lab/old-ssh-inventory.yml').write_text(yaml.safe_dump(inv))
-PY
-# El proyecto en marcha es el de la versión anterior; el corte empieza cuando desaparece. Si se llama igual que el nuevo
-# (ensayo desde una versión que ya usa atenea-one), no hay cambio de proyecto que cortar.
-previous=$(docker compose ls --format json | python3 -c 'import json, sys; [p] = json.load(sys.stdin); print(p["Name"])')
-if [[ $previous != atenea-one ]]; then
-    bash /src/tests/infra/corte-ssh.sh "$previous" atenea-one /lab/corte.log 900 &
-    corte=$!
-    ansible-playbook -i /lab/old-ssh-inventory.yml site.yml
-    wait "$corte"
-    grep -q '^corte ' /lab/corte.log && grep -q '^vuelta ' /lab/corte.log
-    echo "PASS migración por SSH con el SSH cortado $(( $(awk '/^vuelta/{print $2}' /lab/corte.log) - $(awk '/^corte/{print $2}' /lab/corte.log) )) s durante el cambio de proyecto"
-else
-    ansible-playbook -i /lab/old-ssh-inventory.yml site.yml
-    echo 'PASS migración por SSH (sin cambio de proyecto que cortar)'
+# ADR-042, versión de retirada: un principal con estado real de 0.1.45 (/opt/atenea que no es enlace) se rechaza antes de
+# tocar nada. El estado es sintético: las imágenes de 0.1.45 no están preaprovisionadas y el guardián solo mira la ruta.
+mkdir -m 0700 /opt/atenea
+mkdir -m 0700 /opt/atenea/secrets
+printf 'ATENEA_RUNTIME_DIR=/opt/atenea\n' > /opt/atenea/.env
+before_refusal=$(cd /opt/atenea && find . -type f -exec sha256sum {} + | sort)
+if ansible-playbook -i /lab/inventory.yml site.yml > /lab/refused.log 2>&1; then
+  echo 'ERROR: N+1 se instaló sobre el estado de 0.1.45' >&2; exit 1
 fi
-test "$(readlink /opt/atenea)" = atenea-one
-test "$(cluster /opt/atenea-one)" = "$before"
-python3 /src/tests/infra/check.py migrated
-echo 'PASS N con las variables de 0.1.45: /opt/atenea trasladado, mismo clúster PostgreSQL, unidad y tabla nuevas'
+grep -q 'no se puede instalar directamente sobre la 0.1.45 o anterior: hay estado en /opt/atenea' /lab/refused.log || { cat /lab/refused.log >&2; exit 1; }
+test "$(cd /opt/atenea && find . -type f -exec sha256sum {} + | sort)" = "$before_refusal"
+test -d /opt/atenea && test ! -L /opt/atenea
+rm -rf /opt/atenea
+echo 'PASS 0.1.45 rechazada por N+1 con el mensaje; /opt/atenea intacto'
+ansible-playbook -i /lab/inventory-n.yml /old/infra/ansible/site.yml
+cluster() { docker exec "$(docker compose --project-directory "$1" ps -q postgres)" psql -U postgres -tAc 'select system_identifier from pg_control_system()'; }
+before=$(cluster /opt/atenea-one)
+echo "PASS N desplegada (clúster $before)"
+# Lo que deja N al migrar desde 0.1.45 es /opt/atenea como enlace al directorio nuevo; N+1 debe borrarlo al converger.
+ln -s atenea-one /opt/atenea
 start=$SECONDS
 ansible-playbook -i /lab/inventory.yml site.yml
-echo "PASS convergencia con las variables nuevas en $((SECONDS-start)) s"
+echo "PASS convergencia N -> N+1 en $((SECONDS-start)) s"
+test ! -L /opt/atenea && test ! -e /opt/atenea
+test "$(cluster /opt/atenea-one)" = "$before"
+python3 /src/tests/infra/check.py migrated
+echo 'PASS N+1 borra el enlace /opt/atenea; mismo clúster PostgreSQL, unidad y tabla de N'
 ansible-playbook -i /lab/inventory.yml site.yml | tee /lab/second.log
 python3 /src/tests/infra/check.py principal /lab/second.log
 # Ansible reemplaza los ficheros con un inodo nuevo: el contenedor en ejecución debe verlos tras converger.
@@ -162,7 +146,7 @@ print(f'PASS cabecera lenta cerrada por Caddy a los {closed:.1f} s')
 PY
 # Nuevo digest real de la misma aplicación: solo metadatos de imagen, sin compilación/red.
 docker create --pull never --network none --name infra-next-build "$(image coordinator)" >/dev/null
-docker commit --change 'LABEL atenea.infra.upgrade=next' infra-next-build atenea-one-infra-next >/dev/null
+docker commit --change 'LABEL atenea-one.infra.upgrade=next' infra-next-build atenea-one-infra-next >/dev/null
 docker rm infra-next-build >/dev/null
 next=$(docker image inspect atenea-one-infra-next --format '{{.Id}}')
 test "$next" != "$(image coordinator)"

@@ -30,9 +30,9 @@ assert_resolv_conf() {
 assert_dns() {
     if [ "$no_dns" = 1 ]; then wait_dns none; return; fi
     wait_dns applied
-    resolvectl status atenea0 | tee /tmp/resolved-link.status
-    resolvectl dns atenea0 | tee /tmp/resolved-link.dns
-    resolvectl domain atenea0 | tee /tmp/resolved-link.domain
+    resolvectl status atenea-one0 | tee /tmp/resolved-link.status
+    resolvectl dns atenea-one0 | tee /tmp/resolved-link.dns
+    resolvectl domain atenea-one0 | tee /tmp/resolved-link.domain
     python3 - <<'PY'
 from pathlib import Path
 assert Path('/tmp/resolved-link.dns').read_text().split(':', 1)[1].split() == ['10.77.0.1']
@@ -41,13 +41,13 @@ status = Path('/tmp/resolved-link.status').read_text()
 assert '-DefaultRoute' in status or 'Default Route: no' in status, status
 assert '~.' not in status.split(), status
 PY
-    [ "$(resolvectl default-route atenea0 | cut -d: -f2 | xargs)" = no ] || fail 'enlace como ruta DNS predeterminada'
+    [ "$(resolvectl default-route atenea-one0 | cut -d: -f2 | xargs)" = no ] || fail 'enlace como ruta DNS predeterminada'
     assert_resolv_conf
 }
 wait_removed() {
     for ((i=0; i<100; i++)); do
         if [ "$no_dns" != 1 ]; then resolvectl status > /tmp/resolved-all.status; else : > /tmp/resolved-all.status; fi
-        if [ ! -e /sys/class/net/atenea0 ] && ! grep -q '(atenea0)' /tmp/resolved-all.status; then
+        if [ ! -e /sys/class/net/atenea-one0 ] && ! grep -q '(atenea-one0)' /tmp/resolved-all.status; then
             cat /tmp/resolved-all.status
             assert_resolv_conf
             return
@@ -57,7 +57,7 @@ wait_removed() {
     fail 'interfaz o configuración DNS residual en resolved'
 }
 cd /src
-scripts=(packaging/deb/build.sh packaging/deb/postinst packaging/deb/prerm packaging/deb/postrm packaging/deb/migrate-names packaging/systemd/network-agent tests/packaging/run.sh tests/packaging/in-container.sh tests/packaging/multi-network.sh tests/packaging/migrate-legacy.sh tests/packaging/migrate-names.sh tests/packaging/upgrade-rename.sh)
+scripts=(packaging/deb/build.sh packaging/deb/preinst packaging/deb/postinst packaging/deb/prerm packaging/deb/postrm packaging/deb/retire-names packaging/systemd/network-agent tests/packaging/run.sh tests/packaging/in-container.sh tests/packaging/multi-network.sh tests/packaging/migrate-legacy.sh tests/packaging/retire-names.sh tests/packaging/upgrade-rename.sh tests/packaging/refuse-0145.sh)
 bash -n "${scripts[@]}"
 if command -v shellcheck >/dev/null; then
     shellcheck "${scripts[@]}"
@@ -66,18 +66,16 @@ elif [ "$no_dns" = 1 ]; then
 else
     fail 'falta shellcheck'
 fi
-bash packaging/deb/build.sh /cache/target/release 0.7.0 "$(dpkg --print-architecture)" /tmp/atenea.deb
-dpkg-deb --info /tmp/atenea.deb
-dpkg-deb --contents /tmp/atenea.deb
-dpkg -i /tmp/atenea.deb
-# ADR-042: `atenea` es un alias de `atenea-one` (misma salida) y las unidades lanzan atenea-one-agent.
-[ "$(readlink /usr/bin/atenea)" = atenea-one ] || fail 'falta el alias /usr/bin/atenea'
-[ "$(atenea --version 2>/dev/null)" = "$(atenea-one --version)" ] || fail 'el alias imprime otra versión'
-atenea --version 2>&1 >/dev/null | grep -q 'obsoleto' || fail 'el alias no avisa'
+bash packaging/deb/build.sh /cache/target/release 0.7.0 "$(dpkg --print-architecture)" /tmp/atenea-one.deb
+dpkg-deb --info /tmp/atenea-one.deb
+dpkg-deb --contents /tmp/atenea-one.deb
+dpkg -i /tmp/atenea-one.deb
+# ADR-042: la versión de retirada no instala el alias heredado.
+if [ -e /usr/bin/atenea ] || [ -L /usr/bin/atenea ]; then fail 'queda el alias heredado'; fi
 grep -q '^ExecStart=/usr/bin/atenea-one-agent ' /usr/lib/systemd/system/atenea-one-agent.service || fail 'la unidad no lanza atenea-one-agent'
 getent group atenea-one
 [ "$(systemctl show atenea-one-agent -p User --value)" = root ]
-if getent passwd atenea; then fail 'usuario atenea inesperado: el servicio debe usar root'; fi
+if getent passwd atenea; then fail 'usuario heredado inesperado: el servicio debe usar root'; fi
 if systemctl is-active --quiet atenea-one-agent; then fail 'arranque automático al instalar'; fi
 if systemctl is-enabled --quiet atenea-one-agent; then fail 'habilitación automática al instalar'; fi
 assert_mode /etc/atenea-one '750 root atenea-one'
@@ -113,7 +111,7 @@ issue_config() {
 }
 if [ "$no_dns" = 1 ]; then issue_config /tmp/spec-without-dns.toml; else issue_config /tmp/spec.toml; fi
 cat > /etc/atenea-one/agent.toml <<EOF
-interface = "atenea0"
+interface = "atenea-one0"
 listen = "0.0.0.0:51820"
 ipc_socket = "/run/atenea-one/control.sock"
 status_socket = "/run/atenea-one/status.sock"
@@ -147,9 +145,8 @@ echo 'Configuración firmada y forwarding declarado: OK'
 assert_mode /run/atenea-one '750 root atenea-one'
 assert_mode /run/atenea-one/control.sock '600 root atenea-one'
 assert_mode /run/atenea-one/status.sock '660 root atenea-one'
-# ADR-042: en la transición la ruta anterior de los sockets sigue resolviendo (tmpfiles.d).
-[ "$(readlink /run/atenea)" = /run/atenea-one ] || fail 'falta el enlace /run/atenea'
-atenea-one status --socket /run/atenea/status.sock >/dev/null || fail 'la ruta antigua del socket no resuelve'
+# ADR-042: la versión de retirada no deja la ruta anterior de los sockets.
+if [ -e /run/atenea ] || [ -L /run/atenea ]; then fail 'queda la ruta heredada de los sockets'; fi
 useradd --no-create-home --shell /bin/sh ajeno
 useradd --no-create-home --shell /bin/sh --groups atenea-one lector
 if runuser -u ajeno -- atenea-one status --socket /run/atenea-one/status.sock; then fail 'estado accesible fuera del grupo'; fi
@@ -185,10 +182,10 @@ mkdir -p /run/systemd/system/atenea-one-agent.service.d
 printf '[Service]\nRestartSec=10s\n' > /run/systemd/system/atenea-one-agent.service.d/observar-caida.conf
 systemctl daemon-reload
 # Simula una tabla residual tras SIGKILL; cleanup debe eliminarla antes del reinicio.
-nft add table inet atenea_atenea0
-nft add chain inet atenea_atenea0 residuo
+nft add table inet atenea_atenea-one0
+nft add chain inet atenea_atenea-one0 residuo
 old_pid=$(systemctl show atenea-one-agent -p MainPID --value)
-old_ifindex=$(cat /sys/class/net/atenea0/ifindex)
+old_ifindex=$(cat /sys/class/net/atenea-one0/ifindex)
 kill -9 "$old_pid"
 wait_removed
 for ((i=0; i<100; i++)); do
@@ -198,8 +195,8 @@ for ((i=0; i<100; i++)); do
 done
 wait_active
 [ "$new_pid" != "$old_pid" ] || fail 'no reinició tras SIGKILL'
-[ "$(cat /sys/class/net/atenea0/ifindex)" != "$old_ifindex" ] || fail 'interfaz antigua persistente'
-if nft list chain inet atenea_atenea0 residuo 2>/dev/null; then fail 'tabla residual tras reinicio'; fi
+[ "$(cat /sys/class/net/atenea-one0/ifindex)" != "$old_ifindex" ] || fail 'interfaz antigua persistente'
+if nft list chain inet atenea_atenea-one0 residuo 2>/dev/null; then fail 'tabla residual tras reinicio'; fi
 atenea-one status --socket /run/atenea-one/status.sock
 assert_dns
 echo 'SIGKILL: enlace retirado; reinicio por systemd reaplica configuración: OK'
@@ -207,9 +204,9 @@ if [ "$no_dns" != 1 ]; then
 issue_config /tmp/spec-without-dns.toml
 atenea-one reload --socket /run/atenea-one/control.sock
 wait_dns none
-resolvectl status atenea0
-resolvectl dns atenea0 | tee /tmp/resolved-without-dns
-resolvectl domain atenea0 | tee /tmp/resolved-without-domain
+resolvectl status atenea-one0
+resolvectl dns atenea-one0 | tee /tmp/resolved-without-dns
+resolvectl domain atenea-one0 | tee /tmp/resolved-without-domain
 python3 - <<'PY'
 from pathlib import Path
 for name in ('dns', 'domain'):
@@ -223,13 +220,13 @@ fi
 source tests/packaging/multi-network.sh
 # shellcheck source=tests/packaging/migrate-legacy.sh
 source tests/packaging/migrate-legacy.sh
-dpkg -r atenea
-if ip link show atenea0 2>/dev/null; then fail 'interfaz residual al desinstalar'; fi
-if nft list table inet atenea_atenea0 2>/dev/null; then fail 'tabla residual al desinstalar'; fi
+dpkg -r atenea-one
+if ip link show atenea-one0 2>/dev/null; then fail 'interfaz residual al desinstalar'; fi
+if nft list table inet atenea_atenea-one0 2>/dev/null; then fail 'tabla residual al desinstalar'; fi
 [ ! -S /run/atenea-one/control.sock ]
 [ ! -S /run/atenea-one/status.sock ]
 assert_networks_removed
-dpkg -P atenea
+dpkg -P atenea-one
 [ ! -e /var/lib/atenea-one/device/noise.key ] || fail 'copia de clave heredada tras migrar'
 [ -f "/var/lib/atenea-one/networks/$net_m/device/noise.key" ]
 [ ! -e /etc/atenea-one/agent.toml ]

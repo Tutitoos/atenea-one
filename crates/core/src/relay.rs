@@ -1157,7 +1157,7 @@ mod tests {
     fn config_validates_relay_ca_file() {
         let base = "interface = \"a0\"\nlisten = \"0.0.0.0:1\"\nipc_socket = \"/s\"\nnoise_key_file = \"/n\"\nidentity_key_file = \"/i\"\nconfig_file = \"/c\"\nstate_dir = \"/d\"\nnetwork_id = \"00112233445566778899aabbccddeeff\"\ndevice_id = \"ffeeddccbbaa99887766554433221100\"\ntrust_anchor = \"0000000000000000000000000000000000000000000000000000000000000001\"\n[coordinator]\nurl = \"https://coord.test\"\nstun = [\"s:1\", \"s:2\"]\n";
         let path =
-            std::env::temp_dir().join(format!("atenea-config-ca-{}.pem", std::process::id()));
+            std::env::temp_dir().join(format!("atenea-one-config-ca-{}.pem", std::process::id()));
         std::fs::write(&path, "not a certificate").unwrap();
         let text = format!("{base}relay_ca_file = {:?}", path.to_string_lossy());
         assert!(crate::config::Config::parse(&text).is_err());
@@ -1650,7 +1650,7 @@ mod tests {
         static SEQ: AtomicUsize = AtomicUsize::new(0);
         let cert = rcgen::generate_simple_self_signed(vec!["relay.test".into()]).unwrap();
         let path = std::env::temp_dir().join(format!(
-            "atenea-relay-ca-{}-{}-{}.pem",
+            "atenea-one-relay-ca-{}-{}-{}.pem",
             std::process::id(),
             SEQ.fetch_add(1, Ordering::SeqCst),
             SystemTime::now()

@@ -42,7 +42,7 @@ mod tests {
     #[test]
     fn set_publish_edits_only_the_flag_and_is_idempotent() {
         // Sin sección: se añade al final; apagar sin clave no cambia nada.
-        let base = "# configuración\ninterface = \"atenea0\"  # comentario\n\n[sync]\nurl = \"https://panel.example.org\"\n";
+        let base = "# configuración\ninterface = \"atenea-one0\"  # comentario\n\n[sync]\nurl = \"https://panel.example.org\"\n";
         assert_eq!(set_publish(base, false).unwrap(), None);
         let on = set_publish(base, true).unwrap().unwrap();
         assert!(on.starts_with(base), "{on}");

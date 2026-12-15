@@ -9,7 +9,7 @@ La integración con el host se delimita en `src/platform`: `TunDevice` (IP puro)
 Además de las claves habituales del TOML:
 
 ```toml
-interface = "atenea0"
+interface = "atenea-one0"
 ipc_socket = "/run/atenea-one/control.sock"
 status_socket = "/run/atenea-one/status.sock"
 # Sustituir por el GID numérico del grupo local autorizado a consultar estado.
@@ -247,7 +247,7 @@ presupuesto de doce envíos por candidato.
 
 ## macOS
 
-Solo cliente: utun normaliza la cabecera de familia a IP puro; `ifconfig`, `route` y `netstat` aplican direcciones/MTU/rutas con la política común de conflictos. `interface = "utun"` elige un índice libre, `utunN` solicita uno concreto; no usar `atenea0`. IPv6 desactiva DAD exclusivamente en la utun. El descubrimiento de candidatos parsea `ifconfig`, sin libc en el agente.
+Solo cliente: utun normaliza la cabecera de familia a IP puro; `ifconfig`, `route` y `netstat` aplican direcciones/MTU/rutas con la política común de conflictos. `interface = "utun"` elige un índice libre, `utunN` solicita uno concreto; no usar `atenea-one0`. IPv6 desactiva DAD exclusivamente en la utun. El descubrimiento de candidatos parsea `ifconfig`, sin libc en el agente.
 
 DNS dividido usa `/etc/resolver/<dominio>`, con marca de propiedad, sin dominio raíz ni cambios al DNS global. Solo retira ficheros propios al parar, arrancar o ejecutar `cleanup`. IPC, permisos privados y señales reutilizan los backends Unix. Las órdenes nativas y el directorio de resolutores son inyectables en pruebas sin privilegios.
 
@@ -255,7 +255,7 @@ El paquete sin firmar de `packaging/macos/build-pkg.sh` instala un demonio launc
 
 ## Windows
 
-Solo cliente: adaptador Wintun (tipo `Atenea`, alias `interface`, por ejemplo `atenea0`), direcciones/MTU/rutas mediante los cmdlets nativos NetTCPIP y DNS dividido mediante NRPT por dominio. No instala NAT ni forwarding, no sirve subredes, no modifica rutas predeterminadas ni DNS global. Wintun es la única excepción de controlador aceptada por el responsable el 2026-10-25; no se usa el protocolo WireGuard.
+Solo cliente: adaptador Wintun (tipo `Atenea`, alias `interface`, por ejemplo `atenea-one0`), direcciones/MTU/rutas mediante los cmdlets nativos NetTCPIP y DNS dividido mediante NRPT por dominio. No instala NAT ni forwarding, no sirve subredes, no modifica rutas predeterminadas ni DNS global. Wintun es la única excepción de controlador aceptada por el responsable el 2026-10-25; no se usa el protocolo WireGuard.
 
 El instalador único de Windows (`packaging/windows/installer.nsi`, ADR-023) registra `AteneaAgent` como LocalSystem con arranque manual; no lo arranca hasta configurar. Los binarios y `wintun.dll` están en `%ProgramFiles%\Atenea One`, los datos privados en `%ProgramData%\Atenea One`. La construcción descarga Wintun 0.14.1 del sitio oficial con SHA256 fijado, comprueba su firma, lo incrusta sin modificar y conserva su licencia: no hay DLL versionada. El servicio usa `atenea-one-agent run --service --config RUTA_ABSOLUTA`; `cleanup --config RUTA_ABSOLUTA` limpia residuos propios tras una caída.
 

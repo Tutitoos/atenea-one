@@ -6,9 +6,9 @@ local.file_match "docker" {
 }
 loki.source.file "docker" {
   targets    = local.file_match.docker.targets
-  forward_to = [loki.process.atenea.receiver]
+  forward_to = [loki.process.atenea_one.receiver]
 }
-loki.process "atenea" {
+loki.process "atenea_one" {
   stage.json {
     expressions = {service = "attrs.\"com.docker.compose.service\"", message = "log"}
   }

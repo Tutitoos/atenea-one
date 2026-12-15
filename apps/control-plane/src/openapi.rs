@@ -166,7 +166,7 @@ fn schemas() -> ComponentsBuilder {
         ("LocalLogin", complete(&[("login", text()), ("password", text())])),
         ("LocalRecover", complete(&[("login", text()), ("recovery_code", text()), ("new_password", ObjectBuilder::new().schema_type(Type::String).min_length(Some(8)).max_length(Some(128)).description(Some("Mismo mínimo que la contraseña de registro.")).into())])),
         ("Issuer", complete(&[("issuer_pubkey", hex(32))])),
-        ("LocalOptions", complete(&[("registration_open", ObjectBuilder::new().schema_type(Type::Boolean).description(Some("false si el operador no ha puesto ATENEA_CP_REGISTRATION_OPEN=true: el registro responde 403 registration_closed.")).into())])),
+        ("LocalOptions", complete(&[("registration_open", ObjectBuilder::new().schema_type(Type::Boolean).description(Some("false si el operador no ha puesto ATENEA_ONE_CP_REGISTRATION_OPEN=true: el registro responde 403 registration_closed.")).into())])),
         ("NewInvitation", complete(&[("role", choices(&["viewer", "enroller"]))])),
         ("InvitationCreated", complete(&[("id", uuid()), ("token", text()), ("role", choices(&["viewer", "enroller"])), ("expires_at", timestamp())])),
         ("Invitation", complete(&[("id", uuid()), ("role", choices(&["viewer", "enroller"])), ("created_at", timestamp()), ("expires_at", timestamp()), ("used_at", nullable_timestamp()), ("revoked_at", nullable_timestamp())])),
@@ -248,7 +248,7 @@ fn schemas() -> ComponentsBuilder {
         c = c.schema(name, schema);
     }
     c.security_scheme("session", SecurityScheme::ApiKey(ApiKey::Cookie(ApiKeyValue::with_description(
-        "atenea_one_session", "Sesión OIDC (ADR-042: la versión de transición acepta también la cookie anterior `atenea_session`); HttpOnly, SameSite=Lax, Secure salvo desarrollo explícito. 8 h absolutas y 1 h de inactividad.",
+        "atenea_one_session", "Sesión OIDC; HttpOnly, SameSite=Lax, Secure salvo desarrollo explícito. 8 h absolutas y 1 h de inactividad.",
     ))))
     .security_scheme("csrf", SecurityScheme::ApiKey(ApiKey::Header(ApiKeyValue::with_description(
         "X-CSRF-Token", "Token de GET /api/v1/session; obligatorio junto a la cookie en toda escritura de sesión.",

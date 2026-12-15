@@ -4,16 +4,16 @@
   become: true
   serial: 1
   vars:
-    # ADR-042: mismos valores por defecto que el rol, que aún admite las variables atenea_* anteriores.
-    atenea_one_stack_dir: "{{ atenea_stack_dir | default('/opt/atenea-one') }}"
-    atenea_one_stack_health_timeout: "{{ atenea_stack_health_timeout | default(180) }}"
+    # Las tareas incluidas no cargan los valores por defecto del rol: se repiten aquí.
+    atenea_one_stack_dir: /opt/atenea-one
+    atenea_one_stack_health_timeout: 180
   tasks:
+    - name: Comprobar la ruta de 0.1.45 antes de cambiar nada
+      ansible.builtin.include_tasks: roles/atenea_one_stack/tasks/move.yml
     - name: Exigir backup verificado antes de actualizar
       ansible.builtin.assert:
         that:
-          - atenea_one_backup_verified | default(atenea_backup_verified | default(false)) | bool
-    - name: Trasladar /opt/atenea antes de la instantánea, para que el retroceso restaure en la ruta nueva
-      ansible.builtin.include_tasks: roles/atenea_one_stack/tasks/move.yml
+          - atenea_one_backup_verified | default(false) | bool
     - name: Guardar ficheros y permisos realmente desplegados
       ansible.builtin.include_tasks: roles/atenea_one_stack/tasks/snapshot.yml
     - name: Desplegar y comprobar salud
@@ -24,8 +24,6 @@
       rescue:
         - name: Recuperar distribución, configuración, digests y entorno anteriores
           ansible.builtin.include_tasks: roles/atenea_one_stack/tasks/restore.yml
-        - name: Retirar el proyecto Compose de la distribución fallida si tenía otro nombre
-          ansible.builtin.include_tasks: roles/atenea_one_stack/tasks/retire-projects.yml
         - name: Arrancar digests anteriores sin deshacer migraciones
           # Compose relee su entorno y sus *.yaml. Un fichero montado que se restaura tiene inodo nuevo y el
           # contenedor sigue viendo el antiguo: en ese caso hay que recrear, como hace el rol al aplicar.

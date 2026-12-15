@@ -1,5 +1,5 @@
 groups:
-  - name: atenea
+  - name: atenea-one
     rules:
       - alert: AteneaServicioCaido
         expr: up == 0
@@ -7,17 +7,17 @@ groups:
         labels: {severity: critical}
         annotations: {summary: 'Servicio {{ $labels.job }} no disponible'}
       - alert: AteneaRelaySinSesiones
-        expr: atenea_relay_udp_sessions + atenea_relay_tls_sessions == 0
+        expr: atenea_one_relay_udp_sessions + atenea_one_relay_tls_sessions == 0
         for: 15m
         labels: {severity: warning}
         annotations: {summary: 'Relay sin sesiones; puede ser normal sin clientes'}
       - alert: AteneaErroresHTTP
-        expr: sum by (job) (rate(atenea_http_requests_total{code=~"5.."}[5m])) > 0.05
+        expr: sum by (job) (rate(atenea_one_http_requests_total{code=~"5.."}[5m])) > 0.05
         for: 5m
         labels: {severity: warning}
         annotations: {summary: 'Errores HTTP sostenidos'}
       - alert: AteneaLeaseSinRenovacion
-        expr: increase(atenea_leases_expired_total{job="control-plane"}[5m]) > 0
+        expr: increase(atenea_one_leases_expired_total{job="control-plane"}[5m]) > 0
         labels: {severity: warning}
         annotations: {summary: 'Leases expirados sin renovación; comprobar canal de control'}
       - alert: AteneaDisco

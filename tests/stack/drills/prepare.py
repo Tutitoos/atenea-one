@@ -22,7 +22,7 @@ grants = [
     {'relay_id': secondary_id, 'name': 'secundario', 'udp': 'relay2:443'},
 ]
 with (root/'stack.env').open('a') as env:
-    env.write("\nATENEA_COORD_RELAYS='" + json.dumps(grants, separators=(',', ':')) + "'\n")
+    env.write("\nATENEA_ONE_COORD_RELAYS='" + json.dumps(grants, separators=(',', ':')) + "'\n")
 # Backchannel privado del ensayo integrado existente.
 p = root/'secrets/dex.yaml'
 p.chmod(0o600)

@@ -85,7 +85,7 @@ reissue_all() { issue m $M/config.bin; issue r $LAB/r.cfg; }
 spec_mobile 1; spec_router
 reissue_all || { cat $LAB/issue.err; exit 1; }
 cat > $LAB/r.toml <<EOF
-interface = "atenea0"
+interface = "atenea-one0"
 listen = "0.0.0.0:51820"
 ipc_socket = "$LAB/r.sock"
 noise_key_file = "$LAB/r/noise.key"

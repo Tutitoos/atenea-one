@@ -1,19 +1,15 @@
 ---
-# ADR-042: el inventario usa atenea_one_*; en la versión de transición, si falta, vale la atenea_* anterior. La versión de
-# retirada deja de leerlas.
-atenea_one_stack_node_role: "{{ atenea_one_node_role | default(atenea_node_role) }}"
-atenea_one_stack_secrets_source: "{{ atenea_one_secrets_source | default(atenea_secrets_source) }}"
-atenea_one_stack_config_source: "{{ atenea_one_config_source | default(atenea_config_source | default('')) }}"
-atenea_one_stack_images: "{{ atenea_stack_images }}"
-# /opt/atenea pasa aquí (tasks/move.yml) y queda como enlace durante la transición.
-atenea_one_stack_dir: "{{ atenea_stack_dir | default('/opt/atenea-one') }}"
-atenea_one_stack_health_timeout: "{{ atenea_stack_health_timeout | default(180) }}"
+atenea_one_stack_node_role: "{{ atenea_one_node_role }}"
+atenea_one_stack_secrets_source: "{{ atenea_one_secrets_source }}"
+atenea_one_stack_config_source: "{{ atenea_one_config_source | default('') }}"
+atenea_one_stack_dir: /opt/atenea-one
+atenea_one_stack_health_timeout: 180
 # Plazo del aplicador async (tasks/apply.yml): hasta tres `up --wait` con el plazo de salud, más la migración.
 atenea_one_stack_apply_timeout: "{{ (atenea_one_stack_health_timeout | int) * 3 + 600 }}"
 atenea_one_stack_source: >-
   {{ playbook_dir + '/relay-compose' if atenea_one_stack_node_role == 'relay'
-     else atenea_one_compose_source | default(atenea_compose_source | default(playbook_dir + '/../../deploy/compose/prod')) }}
-atenea_one_stack_environment: "{{ atenea_stack_environment | default(atenea_one_env | default(atenea_env | default({}))) }}"
-atenea_one_stack_secret_owner: "{{ atenea_stack_secret_owner | default('65532') }}"
-atenea_one_stack_secret_group: "{{ atenea_stack_secret_group | default('65532') }}"
-atenea_one_stack_postgres_secrets: "{{ atenea_stack_postgres_secrets | default(['postgres-password', 'postgres-init.sql']) }}"
+     else atenea_one_compose_source | default(playbook_dir + '/../../deploy/compose/prod') }}
+atenea_one_stack_environment: "{{ atenea_one_env | default({}) }}"
+atenea_one_stack_secret_owner: '65532'
+atenea_one_stack_secret_group: '65532'
+atenea_one_stack_postgres_secrets: [postgres-password, postgres-init.sql]

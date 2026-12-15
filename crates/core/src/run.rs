@@ -156,16 +156,16 @@ fn log_level() -> tracing::Level {
     }
 }
 
-/// `ATENEA_ONE_<sufijo>`; si falta, `ATENEA_<sufijo>` con aviso por la salida de error, que es la del registro y
-/// existe antes de configurarlo (ADR-042).
-// shortcut: la lectura de ATENEA_<sufijo> se borra en la versión de retirada (renombrar-a-atenea-one, fase 11).
+/// `ATENEA_ONE_<sufijo>`. Una `ATENEA_<sufijo>` antigua sin sustituta se ignora con aviso por la salida de error,
+/// que es la del registro y existe antes de configurarlo (ADR-042).
 pub(crate) fn env_var_os(suffix: &str) -> Option<std::ffi::OsString> {
     let new = std::env::var_os(format!("ATENEA_ONE_{suffix}"));
-    let old = std::env::var_os(format!("ATENEA_{suffix}"));
-    if new.is_none() && old.is_some() {
-        eprintln!("aviso: ATENEA_{suffix} está obsoleta y se retirará: usa ATENEA_ONE_{suffix}");
+    if new.is_none() && std::env::var_os(format!("ATENEA_{suffix}")).is_some() {
+        eprintln!(
+            "aviso: ATENEA_{suffix} se ignora desde la versión de retirada: usa ATENEA_ONE_{suffix}"
+        );
     }
-    new.or(old)
+    new
 }
 
 fn unix_now() -> u64 {

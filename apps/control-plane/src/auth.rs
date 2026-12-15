@@ -55,15 +55,12 @@ fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     found
 }
 
-/// Cookie de sesión del panel (ADR-042). La versión de transición emite `atenea_one_session` y sigue aceptando
-/// `atenea_session`, que `get_session` sustituye por la nueva; la de retirada solo leerá la nueva.
+/// Cookie de sesión del panel (ADR-042). Una sesión con la cookie anterior `atenea_session` ya no autentica.
 const SESSION_COOKIE: &str = "atenea_one_session";
-// shortcut: se deja de aceptar en la versión de retirada (renombrar-a-atenea-one, fase 11).
-const OLD_SESSION_COOKIE: &str = "atenea_session";
 
-/// Token de sesión del navegador: el de la cookie nueva o, si falta, el de la anterior.
+/// Token de sesión del navegador.
 fn session_cookie(headers: &HeaderMap) -> Option<&str> {
-    cookie(headers, SESSION_COOKIE).or_else(|| cookie(headers, OLD_SESSION_COOKIE))
+    cookie(headers, SESSION_COOKIE)
 }
 
 pub(crate) fn set_cookie(
@@ -539,12 +536,10 @@ pub async fn logout(
         .execute(&state.pool)
         .await?;
     let mut response = private_response(StatusCode::NO_CONTENT.into_response());
-    // Se borran las dos: un navegador que aún no pasó por `get_session` conserva la anterior.
-    for name in [SESSION_COOKIE, OLD_SESSION_COOKIE] {
-        response
-            .headers_mut()
-            .append(header::SET_COOKIE, set_cookie(&state, name, "", "/", 0)?);
-    }
+    response.headers_mut().append(
+        header::SET_COOKIE,
+        set_cookie(&state, SESSION_COOKIE, "", "/", 0)?,
+    );
     Ok(response)
 }
 
@@ -572,7 +567,7 @@ pub async fn get_session(
         Ok(json!({"org_id": row.try_get::<Uuid, _>("org_id")?, "role": row.try_get::<String, _>("role")?}))
     })
     .collect::<Result<Vec<_>, _>>()?;
-    let mut response = private_response(
+    Ok(private_response(
         Json(json!({
             "user": {
                 "id": user_id,
@@ -583,22 +578,7 @@ pub async fn get_session(
             "memberships": memberships,
         }))
         .into_response(),
-    );
-    // Sesión abierta con la versión anterior: pasa a la cookie nueva con el mismo token (el CSRF no cambia).
-    if cookie(&headers, SESSION_COOKIE).is_none()
-        && let Some(token) = cookie(&headers, OLD_SESSION_COOKIE)
-    {
-        let headers = response.headers_mut();
-        headers.append(
-            header::SET_COOKIE,
-            set_cookie(&state, SESSION_COOKIE, token, "/", 28800)?,
-        );
-        headers.append(
-            header::SET_COOKIE,
-            set_cookie(&state, OLD_SESSION_COOKIE, "", "/", 0)?,
-        );
-    }
-    Ok(response)
+    ))
 }
 
 #[cfg(test)]
@@ -611,13 +591,13 @@ mod tests {
         headers.append(header::COOKIE, HeaderValue::from_static("other=value"));
         headers.append(
             header::COOKIE,
-            HeaderValue::from_static("atenea_session=secret"),
+            HeaderValue::from_static("atenea_one_session=secret"),
         );
-        assert_eq!(cookie(&headers, "atenea_session"), Some("secret"));
+        assert_eq!(cookie(&headers, "atenea_one_session"), Some("secret"));
         headers.append(
             header::COOKIE,
-            HeaderValue::from_static("atenea_session=other"),
+            HeaderValue::from_static("atenea_one_session=other"),
         );
-        assert_eq!(cookie(&headers, "atenea_session"), None);
+        assert_eq!(cookie(&headers, "atenea_one_session"), None);
     }
 }

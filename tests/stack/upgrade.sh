@@ -112,19 +112,21 @@ printf '%s\n' "$ISSUER_SEED" | docker run --rm -i -v "$RUN-key:/key" --entrypoin
   'cat > /key/issuer.key; chown 65532:65532 /key/issuer.key; chmod 600 /key/issuer.key'
 
 sql() { docker exec -i "$PG" psql -X -U postgres -d atenea -v ON_ERROR_STOP=1 -At "$@"; }
-cp_args=(--network "$NET" -v "$RUN-key:/key:ro"
-  -e RUST_LOG=atenea_one_control_plane=info
-  -e ATENEA_CP_ISSUER_KEY_FILE=/key/issuer.key
-  -e ATENEA_CP_LISTEN=0.0.0.0:8080
-  -e ATENEA_CP_PUBLIC_URL=http://control-plane:8080)
+# Cada imagen lee su prefijo: la anterior al renombrado, ATENEA_CP_*; la de HEAD, ATENEA_ONE_CP_* (ADR-042).
+cp_prefix() { [ "$1" = "$OLD_DIGEST" ] && echo ATENEA_CP || echo ATENEA_ONE_CP; }
 migrate() {
-  docker run --rm "${cp_args[@]}" \
-    -e "ATENEA_CP_DATABASE_URL=postgres://postgres:$PG_PASSWORD@postgres/atenea" \
-    -e ATENEA_CP_APPLICATION_ROLE=atenea_app "$1" --migrate
+  local p; p=$(cp_prefix "$1")
+  docker run --rm --network "$NET" -v "$RUN-key:/key:ro" -e RUST_LOG=atenea_one_control_plane=info \
+    -e "${p}_ISSUER_KEY_FILE=/key/issuer.key" -e "${p}_LISTEN=0.0.0.0:8080" -e "${p}_PUBLIC_URL=http://control-plane:8080" \
+    -e "${p}_DATABASE_URL=postgres://postgres:$PG_PASSWORD@postgres/atenea" \
+    -e "${p}_APPLICATION_ROLE=atenea_app" "$1" --migrate
 }
 start() {
-  docker run -d --name "$CP" --network-alias control-plane "${cp_args[@]}" \
-    -e "ATENEA_CP_DATABASE_URL=postgres://atenea_app:$APP_PASSWORD@postgres/atenea" "$1" >/dev/null
+  local p; p=$(cp_prefix "$1")
+  docker run -d --name "$CP" --network "$NET" --network-alias control-plane -v "$RUN-key:/key:ro" \
+    -e RUST_LOG=atenea_one_control_plane=info \
+    -e "${p}_ISSUER_KEY_FILE=/key/issuer.key" -e "${p}_LISTEN=0.0.0.0:8080" -e "${p}_PUBLIC_URL=http://control-plane:8080" \
+    -e "${p}_DATABASE_URL=postgres://atenea_app:$APP_PASSWORD@postgres/atenea" "$1" >/dev/null
   [ "$(docker inspect --format '{{.Image}}' "$CP")" = "$1" ]
 }
 stop() { docker rm -f "$CP" >/dev/null; }
@@ -181,7 +183,7 @@ import json, os, sys, time, urllib.request, urllib.error
 stage = sys.argv[1]
 base = 'http://control-plane:8080'
 def request(path, body=None, method=None):
-    headers = {'Cookie':'atenea_session='+os.environ['UPGRADE_SESSION'], 'X-CSRF-Token':os.environ['UPGRADE_CSRF']}
+    headers = {'Cookie': ('atenea_one_session' if stage in ('next', 'before-rollback') else 'atenea_session')+'='+os.environ['UPGRADE_SESSION'], 'X-CSRF-Token':os.environ['UPGRADE_CSRF']}
     if body is not None:
         headers['Content-Type'] = 'application/json'
     req = urllib.request.Request(base+path, data=None if body is None else json.dumps(body).encode(), headers=headers, method=method)

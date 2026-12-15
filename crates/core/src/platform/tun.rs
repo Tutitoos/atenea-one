@@ -176,7 +176,7 @@ mod tests {
 
     #[test]
     fn unsupported_platform_has_no_tun_device() {
-        let err = TunDevice::open("atenea0", [0; 16])
+        let err = TunDevice::open("atenea-one0", [0; 16])
             .err()
             .expect("sin backend TUN");
         assert_eq!(err.kind(), io::ErrorKind::Unsupported);

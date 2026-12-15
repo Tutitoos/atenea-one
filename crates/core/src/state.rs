@@ -168,7 +168,8 @@ mod tests {
     use std::fs;
 
     fn tmpdir(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("atenea-state-{name}-{}", std::process::id()));
+        let d =
+            std::env::temp_dir().join(format!("atenea-one-state-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         d
     }

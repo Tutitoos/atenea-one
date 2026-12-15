@@ -382,7 +382,7 @@ mod spec_tests {
     #[test]
     fn private_keys_require_a_supported_permissions_backend() {
         let path = std::env::temp_dir().join(format!(
-            "atenea-unsupported-secret-{}-{}",
+            "atenea-one-unsupported-secret-{}-{}",
             std::process::id(),
             now_millis()
         ));
@@ -399,7 +399,7 @@ mod spec_tests {
     #[test]
     fn windows_signing_keys_use_private_custody() {
         let path = std::env::temp_dir().join(format!(
-            "atenea-signing-{}-{}.key",
+            "atenea-one-signing-{}-{}.key",
             std::process::id(),
             now_millis()
         ));

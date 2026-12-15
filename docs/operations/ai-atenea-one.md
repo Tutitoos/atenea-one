@@ -19,7 +19,7 @@ Plugin de solo lectura (`packages/ai-atenea-one`, [ADR-020](../architecture/ADR-
 
 ## Humo contra el control plane real (hecho, 2026-11-03)
 
-Control plane real (binario `atenea-control-plane`) con PostgreSQL 17 y rol de aplicación restringido, una organización, una red `10.77.0.0/24` y dos dispositivos creados por el flujo real (`atenea device-init` + `POST /enroll` con token `auto_approve`, uno con `role: server`). Token de servicio creado con `POST /orgs/{org}/service-tokens` (owner + CSRF). El MCP se ejecutó por stdio con un cliente del SDK:
+Control plane real (binario `atenea-one-control-plane`) con PostgreSQL 17 y rol de aplicación restringido, una organización, una red `10.77.0.0/24` y dos dispositivos creados por el flujo real (`atenea-one device-init` + `POST /enroll` con token `auto_approve`, uno con `role: server`). Token de servicio creado con `POST /orgs/{org}/service-tokens` (owner + CSRF). El MCP se ejecutó por stdio con un cliente del SDK:
 
 - `tools/list`: las 4 tools.
 - `atenea_search "servidor"` devuelve el dispositivo `role: server` con `ipv4`/`ipv6` y `declared`; `atenea_get` devuelve el recurso completo.

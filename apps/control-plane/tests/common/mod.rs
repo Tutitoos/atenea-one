@@ -74,7 +74,7 @@ impl TestApp {
         let admin = PgPool::connect_with(options.clone())
             .await
             .expect("PostgreSQL de pruebas accesible");
-        let database = format!("atenea_test_{}", Uuid::new_v4().simple());
+        let database = format!("atenea_one_test_{}", Uuid::new_v4().simple());
         admin
             .execute(format!("CREATE DATABASE \"{database}\"").as_str())
             .await

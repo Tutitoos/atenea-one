@@ -41,7 +41,7 @@ def processes():
         try:
             comm = (directory / 'comm').read_text().strip()
             # comm se trunca a 15 caracteres (atenea-one-agent → atenea-one-agen).
-        if not comm.startswith(('atenea-one-agen', 'atenea-one-rela', 'atenea-one-coor')):
+            if not comm.startswith(('atenea-one-agen', 'atenea-one-rela', 'atenea-one-coor')):
                 continue
             stat = (directory / 'stat').read_text().rsplit(')', 1)[1].split()
             status = (directory / 'status').read_text()
@@ -110,8 +110,8 @@ def path(mode):
     if mode != 'direct':
         # El bloqueador compartido corta UDP exterior; no debe cortar UDP dentro de TUN.
         for namespace in ('a','b'):
-            ns(namespace,'nft','insert','rule','inet','relay_lab','early_output','oifname','atenea0','accept')
-            ns(namespace,'nft','insert','rule','inet','relay_lab','early_input','iifname','atenea0','accept')
+            ns(namespace,'nft','insert','rule','inet','relay_lab','early_output','oifname','atenea-one0','accept')
+            ns(namespace,'nft','insert','rule','inet','relay_lab','early_input','iifname','atenea-one0','accept')
     deadline = time.monotonic()+100
     while time.monotonic() < deadline:
         subprocess.run(['ip','netns','exec','a','ping','-c','1','-W','1',PEER_IP],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -205,7 +205,7 @@ def soak(hours):
             error_metrics={}
             for service,text in metrics.items():
                 for line in text.splitlines():
-                    if line.startswith('atenea_database_errors_total ') or (line.startswith('atenea_http_requests_total{') and re.search(r'code="5[0-9][0-9]"',line)):
+                    if line.startswith('atenea_one_database_errors_total ') or (line.startswith('atenea_one_http_requests_total{') and re.search(r'code="5[0-9][0-9]"',line)):
                         key,value=line.rsplit(' ',1)
                         error_metrics[service+'/'+key]=float(value)
             if metric_baseline is not None:

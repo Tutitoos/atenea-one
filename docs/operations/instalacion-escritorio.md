@@ -11,10 +11,10 @@ cliente, la aplicación lo dice y no ofrece unirse.
 
 | Sistema | Paquete | Cómo se instala | Qué hace |
 | --- | --- | --- | --- |
-| Linux (Debian 13, Ubuntu 24.04 o posterior) | `atenea-desktop-<versión>-linux-<arq>.deb` | `sudo apt install ./atenea-one-cli-*-linux-*.deb ./atenea-desktop-*-linux-*.deb` | `/usr/bin/atenea-one-desktop`, entrada de menú e icono. Depende de `libgtk-4-1`, `libwebkitgtk-6.0-4` y de `atenea (= <misma versión>)` (el cliente, ADR-022): `apt` se niega a instalarlo sin el cliente o con otra versión. |
-| Linux (Fedora y derivadas) | `atenea-desktop-<versión>-linux-<arq>.rpm` | `sudo dnf install ./atenea-desktop-*-linux-*.rpm` | Lo mismo; depende de `gtk4` y `webkitgtk6.0`. |
+| Linux (Debian 13, Ubuntu 24.04 o posterior) | `atenea-one-desktop-<versión>-linux-<arq>.deb` | `sudo apt install ./atenea-one-cli-*-linux-*.deb ./atenea-one-desktop-*-linux-*.deb` | `/usr/bin/atenea-one-desktop`, entrada de menú e icono. Depende de `libgtk-4-1`, `libwebkitgtk-6.0-4` y de `atenea-one (= <misma versión>)` (el cliente, ADR-022): `apt` se niega a instalarlo sin el cliente o con otra versión. |
+| Linux (Fedora y derivadas) | `atenea-one-desktop-<versión>-linux-<arq>.rpm` | `sudo dnf install ./atenea-one-desktop-*-linux-*.rpm` | Lo mismo; depende de `gtk4` y `webkitgtk6.0`. |
 | macOS 11 o posterior | `atenea-one-<versión>-macos-<arq>.pkg` (**recomendado**: cliente y aplicación) | `sudo installer -pkg atenea-one-*-macos-*.pkg -target /` o doble clic | Instala el cliente (`/Library/Atenea One/bin`) **y** `Atenea One.app` en `/Applications` como propiedad de root (ADR-022), con una sola autorización. Vive en la barra de menús (sin icono en el Dock). |
-| macOS (solo la aplicación) | `atenea-desktop-<versión>-macos-<arq>.dmg` | Abrir el DMG y arrastrar «Atenea One» a Aplicaciones | `Atenea One.app` con firma **ad hoc**; el cliente se instala aparte. |
+| macOS (solo la aplicación) | `atenea-one-desktop-<versión>-macos-<arq>.dmg` | Abrir el DMG y arrastrar «Atenea One» a Aplicaciones | `Atenea One.app` con firma **ad hoc**; el cliente se instala aparte. |
 | Windows 10/11 x64 | `atenea-one-<versión>-windows-amd64.exe` (cliente, agente y aplicación) | Ejecutar con doble clic (UAC) o `/S` desde una consola elevada | Instalación **por equipo** (`%ProgramFiles%\Atenea One`), acceso directo «Atenea One» en el menú Inicio y desinstalador; **sin firma de código** (ADR-023). Ya no hay instalador por usuario de la aplicación sola. El runtime WebView2 de Microsoft debe estar presente: si falta, el instalador avisa y la ventana no abre hasta instalarlo. |
 
 La verificación de un release (firma Ed25519, SHA-256, SBOM) es la de [release.md](release.md): los paquetes entran en el
@@ -25,8 +25,8 @@ mismo manifiesto, cada uno con el inventario Go de su sistema (`go-desktop-<Linu
 La primera vez que se abre la aplicación (el fichero `first-run.json` de su carpeta de configuración marca que ya ocurrió) se
 muestra la ventana con el asistente de **Primeros pasos** ([ADR-021](../architecture/ADR-021-asistente-de-primera-ejecucion.md)):
 
-1. **Sistema y cliente.** Si falta el cliente (`atenea`), el asistente enseña la orden de instalación para copiar
-   (`sudo apt install ./atenea-one-cli-*-linux-*.deb ./atenea-desktop-*-linux-*.deb` o `sudo installer -pkg atenea-one-*-macos-*.pkg -target /`) y «Comprobar de
+1. **Sistema y cliente.** Si falta el cliente (`atenea-one`), el asistente enseña la orden de instalación para copiar
+   (`sudo apt install ./atenea-one-cli-*-linux-*.deb ./atenea-one-desktop-*-linux-*.deb` o `sudo installer -pkg atenea-one-*-macos-*.pkg -target /`) y «Comprobar de
    nuevo». **No lo instala ni lo descarga, y no abre enlaces.** En Windows une y gestiona con UAC (ver «Windows: unir y gestionar con UAC»).
 2. **Instalación heredada**, si la hay: ofrece importarla antes de unirse a otra red.
 3. **Unirse:** pegar el código, revisar a qué red te unes (nombre, servidor, huella de la raíz, conectividad) y confirmar; el
@@ -51,7 +51,7 @@ Se puede volver a abrir desde «Sin redes» o en `/welcome`; no guarda nada: el 
 - La aplicación guarda sus preferencias en la carpeta de configuración del usuario (`one.atenea.desktop`); desinstalar el paquete
   **no** las borra.
 - **Versión instalada** (ADR-025, fase 2): `atenea-one-desktop --version` (o `-V`, como único argumento) imprime `atenea-one-desktop <versión> (<commit>)` y sale **sin abrir ventana, bandeja ni servicio** y sin necesitar pantalla. Es la misma forma que `atenea-one --version`; el agente del equipo la ejecutará desde una ruta fija para informar qué versión de la aplicación hay instalada (fases siguientes). La versión y el commit se incrustan al compilar con `packaging/desktop/build-binary.sh`; un binario compilado a mano sin ellos imprime `atenea-one-desktop 0.0.0-dev (unknown)`. En Windows el binario es del subsistema gráfico: `packaging/desktop/check-version.sh` comprueba en la CI que aun así escribe en una tubería.
-- **Cambio de nombre (ADR-042).** El ejecutable es ahora `atenea-one-desktop` (`atenea-one-desktop.exe` en Windows). Hasta la versión de retirada, el paquete Linux sigue llamándose `atenea-desktop` y deja `/usr/bin/atenea-desktop` como alias; en macOS lo es `Contents/MacOS/atenea-desktop` y en Windows una copia `atenea-desktop.exe`. Al arrancar, si «Abrir al iniciar sesión» está activo, la entrada pasa a apuntar al ejecutable nuevo (sigue habiendo una sola). El historial, los nombres locales, la red elegida, el filtro de dispositivos y la última sección se conservan: sus claves pasan de `atenea.*` a `atenea-one.*` la primera vez que se abre.
+- **Cambio de nombre (ADR-042).** El ejecutable es `atenea-one-desktop` (`atenea-one-desktop.exe` en Windows) y el paquete Linux `atenea-one-desktop`, que sustituye a `atenea-desktop`. Ya no hay alias `atenea-desktop`. Al arrancar, si «Abrir al iniciar sesión» está activo, la entrada se reescribe con la ruta del ejecutable. El historial, los nombres locales, la red elegida, el filtro y la última sección usan claves `atenea-one.*`; las `atenea.*` que la versión de transición `0.1.46` copiaba ya no se leen, así que quien salte desde una versión anterior empieza sin ellas.
 
 ### Windows: unir y gestionar con UAC
 

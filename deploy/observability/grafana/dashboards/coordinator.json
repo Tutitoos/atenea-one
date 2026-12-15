@@ -48,7 +48,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "atenea_presences",
+          "expr": "atenea_one_presences",
           "legendFormat": "{{code}} {{route}} {{transport}} {{direction}} {{reason}}"
         }
       ]
@@ -70,7 +70,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (route,code)(rate(atenea_http_requests_total{job=\"coordinator\"}[5m]))",
+          "expr": "sum by (route,code)(rate(atenea_one_http_requests_total{job=\"coordinator\"}[5m]))",
           "legendFormat": "{{code}} {{route}} {{transport}} {{direction}} {{reason}}"
         }
       ]
@@ -92,7 +92,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rate(atenea_relay_tokens_issued_total{job=\"coordinator\"}[5m])",
+          "expr": "rate(atenea_one_relay_tokens_issued_total{job=\"coordinator\"}[5m])",
           "legendFormat": "{{code}} {{route}} {{transport}} {{direction}} {{reason}}"
         }
       ]

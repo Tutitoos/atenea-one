@@ -11,7 +11,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("atenea-sealed-{}-{name}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("atenea-one-sealed-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -51,10 +51,10 @@ fn claves_cifradas_con_la_clave_del_sistema_y_migracion_de_las_que_estaban_en_cl
     }
     // Lo que leen otros como texto (la configuración que mezcla `start`, la CA del relay) NO se cifra:
     // solo las claves, que lee el propio núcleo.
-    write_secret(&new.join("config.toml"), "interface = \"atenea0\"").unwrap();
+    write_secret(&new.join("config.toml"), "interface = \"atenea-one0\"").unwrap();
     assert_eq!(
         std::fs::read_to_string(new.join("config.toml")).unwrap(),
-        "interface = \"atenea0\"\n"
+        "interface = \"atenea-one0\"\n"
     );
     read_seed(&new.join("identity.key")).unwrap();
     // La clave de identidad no se confunde con la de Noise aunque se copie encima.

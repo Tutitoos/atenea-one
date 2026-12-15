@@ -523,7 +523,7 @@ mod tests {
     }
 
     fn parse(args: &[&str]) -> Result<AdminCmd, clap::Error> {
-        Cli::try_parse_from(["atenea"].iter().chain(args)).map(|c| c.cmd)
+        Cli::try_parse_from(["atenea-one"].iter().chain(args)).map(|c| c.cmd)
     }
 
     const FP: &str = "1234-5678-9abc-def0-1234-5678-9abc-def0";
@@ -713,7 +713,7 @@ mod tests {
 
         fn target(port: u16, tag: &str) -> Target {
             let dir =
-                std::env::temp_dir().join(format!("atenea-admin-{tag}-{}", std::process::id()));
+                std::env::temp_dir().join(format!("atenea-one-admin-{tag}-{}", std::process::id()));
             std::fs::create_dir_all(&dir).unwrap();
             atenea_one_enroll::write_secret(
                 &dir.join("identity.key"),

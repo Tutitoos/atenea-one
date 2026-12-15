@@ -229,7 +229,7 @@ start_haproxy() {
     [[ "$port" =~ ^[0-9]+$ ]] && ((port > 0 && port <= 65535)) || return 2
   done
   template="$(dirname "${BASH_SOURCE[0]}")/haproxy.cfg.tpl"
-  config=$(mktemp /tmp/atenea-haproxy.XXXXXX)
+  config=$(mktemp /tmp/atenea-one-haproxy.XXXXXX)
   # HAProxy lee la configuración antes de daemonizar; no quedan ficheros temporales.
   if ! python3 - "$template" "$config" "$relay" "$web" <<'PY'
 import pathlib, sys

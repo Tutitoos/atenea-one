@@ -18,7 +18,7 @@ const NET_ID = '0199ab12-3456-7def-8abc-0123456789ab';
 const PEER_ID = '0199ab12-3456-7def-8abc-0123456789cd';
 const KEY = 'a'.repeat(64);
 const OWN = 'c'.repeat(64);
-const net = { network_id: NET_ID, name: 'casa', server: 'panel.example.org', url: 'https://panel.example.org', interface: 'atenea0', listen_port: 51821, join_status: 'aprobada', state: 'conectada' };
+const net = { network_id: NET_ID, name: 'casa', server: 'panel.example.org', url: 'https://panel.example.org', interface: 'atenea-one0', listen_port: 51821, join_status: 'aprobada', state: 'conectada' };
 
 const peer = (extra: Record<string, unknown>) => ({
   public_key: KEY, device_id: PEER_ID, addrs: ['10.99.0.3'], name: 'equipo-a', endpoint: '192.0.2.7:51820', session: 'activa 5s', last_handshake_secs_ago: 5,

@@ -19,7 +19,7 @@ it('serverHost no lanza con una URL inválida', () => {
 });
 
 it('agrupa por url y conserva los estados de red; el peor estado agregado no convierte detenida en rojo', () => {
-  const net = (url: string, state: string) => network.parse({ network_id: url + state, name: state, url, server: 'nombre visible', interface: 'atenea0', listen_port: 51820, join_status: 'aprobada', state });
+  const net = (url: string, state: string) => network.parse({ network_id: url + state, name: state, url, server: 'nombre visible', interface: 'atenea-one0', listen_port: 51820, join_status: 'aprobada', state });
   const groups = groupServers([net('https://PANEL.EXAMPLE.TEST:443/api', 'conectada'), net('https://panel.example.test', 'detenida'), net('https://otro.example.test', 'conflicto')]);
   expect(groups.map((s) => [s.host, s.networks.length, s.state])).toEqual([['panel.example.test', 2, 'detenida'], ['otro.example.test', 1, 'conflicto']]);
   for (const states of [['conectada', 'detenida'], ['detenida', 'iniciada_sin_configuracion'], ['iniciada_sin_configuracion', 'desconocida'], ['desconocida', 'conflicto']]) {

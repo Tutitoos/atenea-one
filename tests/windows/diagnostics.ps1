@@ -65,7 +65,7 @@ $agentLog = Join-Path $env:ProgramData 'Atenea One/agent.log'
 Write-Output "Registro del agente: $agentLog"
 Show-Diagnostic 'agent.log' { if (Test-Path -LiteralPath $agentLog) { Get-Content -LiteralPath $agentLog -Encoding UTF8 -Tail 200 } else { 'No existe todavía.' } } -Local
 # Las redes por instancia (ADR-017) escriben cada una en su directorio y tienen su propio servicio: el registro heredado de
-# arriba no dice nada de ellas. Sin esto, «la tubería atenea-<id>-status no responde» fallaba en la CI sin dejar la causa.
+# arriba no dice nada de ellas. Sin esto, «la tubería atenea-one-<id>-status no responde» fallaba en la CI sin dejar la causa.
 Show-Diagnostic 'agent.log de cada red' {
     Get-ChildItem -Path (Join-Path $env:ProgramData 'Atenea One/networks/*/device/agent.log') -ErrorAction SilentlyContinue |
         ForEach-Object { "--- $($_.FullName)"; Get-Content -LiteralPath $_.FullName -Encoding UTF8 -Tail 80 }
@@ -73,7 +73,7 @@ Show-Diagnostic 'agent.log de cada red' {
 Show-Diagnostic 'servicios de red' { Get-CimInstance Win32_Service -Filter "Name LIKE 'AteneaOneNetwork-%'" | Select-Object Name,State,Status,ProcessId,ExitCode,ServiceSpecificExitCode | Format-Table -AutoSize }
 Show-Diagnostic 'peer.log' {
     if ($PeerLog) { Get-Content -LiteralPath $PeerLog -Encoding UTF8 -Tail 200 -ErrorAction Stop }
-    else { Get-ChildItem -Path "$env:TEMP/atenea-windows-*/peer.log" -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName; Get-Content -LiteralPath $_.FullName -Encoding UTF8 -Tail 200 } }
+    else { Get-ChildItem -Path "$env:TEMP/atenea-one-windows-*/peer.log" -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName; Get-Content -LiteralPath $_.FullName -Encoding UTF8 -Tail 200 } }
 } -Local
 Show-Diagnostic 'SCM estado y códigos de salida' { Get-CimInstance Win32_Service -Filter "Name='AteneaAgent'" | Select-Object Name,State,Status,AcceptStop,ProcessId,ExitCode,ServiceSpecificExitCode,CheckPoint,WaitHint,PathName | Format-List }
 Show-Diagnostic 'ServiceController' { Get-Service AteneaAgent -ErrorAction Stop | Format-List Name,Status,CanStop,ServiceType }

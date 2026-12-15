@@ -1,10 +1,11 @@
 # Copyright 2026 Tutitoos
 # SPDX-License-Identifier: Apache-2.0
-"""Ensayo del cambio de nombre (ADR-042) dentro de atenea-one-lab; lo lanza upgrade-rename.sh.
+"""Ensayo de actualización entre dos revisiones (ADR-042) dentro de atenea-one-lab; lo lanza upgrade-rename.sh.
 
-Coordinator, relay y dos pares de 0.1.45 con el camino directo bloqueado, para que el tráfico pase por el relay.
-Se actualizan a N el servidor (coordinator y relay) y después los pares, con los mismos ficheros y claves; un par vuelve a
-0.1.45 y otra vez a N. En cada paso a y b se alcanzan por el túnel y lo hacen por el relay.
+Coordinator, relay y dos pares de la revisión anterior (OLD) con el camino directo bloqueado, para que el tráfico pase
+por el relay. Se actualizan a la actual (NEW) el servidor (coordinator y relay) y después los pares, con los mismos
+ficheros y claves; un par vuelve a la anterior y otra vez a la actual. En cada paso a y b se alcanzan por el túnel y lo
+hacen por el relay. La anterior puede llevar los nombres de 0.1.45 (`atenea`, `ATENEA_*`) o los nuevos.
 """
 import hashlib
 import json
@@ -39,19 +40,28 @@ def fail(text):
     sys.exit('FAIL ' + text)
 
 
+# Prefijo de binarios y variables de cada revisión: hasta la 0.1.45, `atenea`/`ATENEA_`; después, los nuevos.
+OLD_RENAMED = (OLD / 'atenea-one').exists()
+
+
+def binary(version, name=''):
+    renamed = version == 'new' or OLD_RENAMED
+    base = 'atenea-one' if renamed else 'atenea'
+    return (NEW if version == 'new' else OLD) / (base + ('-' + name if name else ''))
+
+
 def cli(version):
-    return OLD / 'atenea' if version == 'old' else NEW / 'atenea-one'
+    return binary(version)
 
 
-# Variables de servicio: 0.1.45 solo lee ATENEA_*; N se arranca con los nombres nuevos.
 def service_env(version, prefix, values):
-    name = 'ATENEA_' if version == 'old' else 'ATENEA_ONE_'
+    name = 'ATENEA_ONE_' if version == 'new' or OLD_RENAMED else 'ATENEA_'
     return {name + prefix + k: v for k, v in values.items()}
 
 
-def start_service(name, version, binary, prefix, values):
+def start_service(name, version, service, prefix, values):
     stop_service(name)
-    exe = OLD / ('atenea-' + binary) if version == 'old' else NEW / ('atenea-one-' + binary)
+    exe = binary(version, service)
     processes[name] = subprocess.Popen(['ip', 'netns', 'exec', 'inet', str(exe)],
                                        env=os.environ | service_env(version, prefix, values),
                                        stdout=open(LAB / (name + '.log'), 'a'), stderr=subprocess.STDOUT)
@@ -106,7 +116,7 @@ def keys():
 
 try:
     subprocess.run(['bash', '-euc', 'source tests/network-lab/nat/lib.sh; topo_setup home; net_block_p2p'], check=True)
-    # Material criptográfico generado por 0.1.45, como en una instalación existente.
+    # Material criptográfico generado por la revisión anterior, como en una instalación existente.
     net = os.urandom(16).hex()
     root = run(cli('old'), 'root-init', '--out', LAB / 'root.key')
     run(cli('old'), 'issuer-init', '--root', LAB / 'root.key', '--network-id', net, '--serial', '1', '--valid-days', '30',
@@ -119,8 +129,8 @@ try:
     (LAB / 'signing').write_text(os.urandom(32).hex())
     (LAB / 'signing').chmod(0o600)
     relay_id = os.urandom(16).hex()
-    relay_pub = run(OLD / 'atenea-coordinator', '--print-relay-key',
-                    env=os.environ | {'ATENEA_COORD_RELAY_SIGNING_KEY_FILE': str(LAB / 'signing')})
+    relay_pub = run(binary('old', 'coordinator'), '--print-relay-key',
+                    env=os.environ | service_env('old', 'COORD_', {'RELAY_SIGNING_KEY_FILE': str(LAB / 'signing')}))
     coordinator = {'LISTEN': '0.0.0.0:8081', 'STUN_BIND': '0.0.0.0', 'ANCHORS': json.dumps([root]),
                    'RELAY_SIGNING_KEY_FILE': str(LAB / 'signing'),
                    'RELAYS': json.dumps([{'relay_id': relay_id, 'name': 'lab', 'udp': '198.51.100.10:443',
@@ -136,7 +146,7 @@ try:
             f'[[peer]]\nbundle = "{LAB}/{other}/bundle.bin"\naddrs = ["10.77.0.{j}"]\n[[rule]]\nsrc = "any"\ndst = "any"\n')
         run(cli('old'), 'issue', '--issuer-key', LAB / 'issuer/issuer.key', '--issuer-cert', LAB / 'issuer/issuer.cert',
             '--spec', LAB / (name + '.spec'), '--out', LAB / (name + '.cfg'))
-        # La interfaz y las rutas son las de 0.1.45: N las acepta tal cual, sin reescribir la configuración.
+        # La interfaz es la de 0.1.45 (`atenea0`): las versiones siguientes la aceptan tal cual.
         (LAB / (name + '.toml')).write_text(f'''interface = "atenea0"
 listen = "0.0.0.0:51820"
 ipc_socket = "{LAB}/{name}.sock"
@@ -159,28 +169,28 @@ relay_ca_file = "{LAB}/certs/ca.pem"
     start_service('relay', 'old', 'relay', 'RELAY_', relay)
     peer_up('a', 'old')
     peer_up('b', 'old')
-    connected('0.1.45 completo')
+    connected('todo en la anterior')
 
     start_service('coord', 'new', 'coordinator', 'COORD_', coordinator)
     start_service('relay', 'new', 'relay', 'RELAY_', relay)
-    connected('servidor N, pares 0.1.45')
+    connected('servidor actual, pares en la anterior')
 
     peer_up('a', 'new')
-    connected('servidor N, a en N y b en 0.1.45')
+    connected('servidor y a en la actual, b en la anterior')
     peer_up('b', 'new')
-    connected('todo en N')
+    connected('todo en la actual')
     if keys() != before:
         fail('las claves o el bundle de un par cambiaron al actualizar')
     ok('mismas claves y bundle: nadie se ha vuelto a inscribir')
 
     peer_up('b', 'old')
-    connected('retroceso: b vuelve a 0.1.45 con servidor y a en N')
+    connected('retroceso: b vuelve a la anterior')
     peer_up('b', 'new')
-    connected('b otra vez en N')
+    connected('b otra vez en la actual')
     for name in ('coord', 'relay'):
-        if 'obsoleta' in (LAB / (name + '.log')).read_text():
-            fail(f'{name} en N avisa de variables obsoletas: el ensayo debía usar los nombres nuevos')
-    print(f'\nCAMBIO DE NOMBRE: TODO OK ({checks} comprobaciones)', flush=True)
+        if 'se ignora' in (LAB / (name + '.log')).read_text() or 'obsoleta' in (LAB / (name + '.log')).read_text():
+            fail(f'{name} avisa de variables antiguas: el ensayo debía usar los nombres nuevos')
+    print(f'\nACTUALIZACIÓN ENTRE REVISIONES: TODO OK ({checks} comprobaciones)', flush=True)
 finally:
     for name, version in peer_version.items():
         subprocess.run([str(cli(version)), 'down', '--socket', str(LAB / (name + '.sock'))],

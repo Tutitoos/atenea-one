@@ -82,7 +82,7 @@ network_prefixes = ["10.77.0.0/24", "fd77::/64"]
 '''
     P.joinpath('spec.toml').write_text(spec)
     cli('issue','--issuer-key','/lab/keys/issuer.key','--issuer-cert','/lab/issuer.cert','--spec','/lab/spec.toml','--out','/lab/recovered.cfg')
-    cfg = f'''interface = "atenea0"
+    cfg = f'''interface = "atenea-one0"
 listen = "0.0.0.0:51820"
 ipc_socket = "/lab/key.sock"
 noise_key_file = "/lab/device/noise.key"

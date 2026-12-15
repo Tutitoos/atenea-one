@@ -20,7 +20,7 @@ func countingCLI(t *testing.T, body string) (runs func() int) {
 	}
 	dir := t.TempDir()
 	log := filepath.Join(dir, "runs")
-	cli := filepath.Join(dir, "atenea")
+	cli := filepath.Join(dir, "atenea-one")
 	script := "#!/bin/sh\necho x >> '" + log + "'\n" + body + "\n"
 	if err := os.WriteFile(cli, []byte(script), 0o755); err != nil {
 		t.Fatal(err)

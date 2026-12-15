@@ -227,7 +227,7 @@ impl Coordinator {
     pub fn metrics_text(&self) -> String {
         self.sweep();
         format!(
-            "{}# TYPE atenea_presences gauge\natenea_presences {}\n# TYPE atenea_long_polls gauge\natenea_long_polls {}\n",
+            "{}# TYPE atenea_one_presences gauge\natenea_one_presences {}\n# TYPE atenea_one_long_polls gauge\natenea_one_long_polls {}\n",
             self.metrics.encode(),
             self.memory
                 .lock()

@@ -3,7 +3,7 @@
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ALLOWED_TEMPLATES, ApiError, Client } from "../mcp/client.ts";
 import { loadConfig } from "../mcp/config.ts";
 import { apiGet, getResource, registerTools, search } from "../mcp/tools.ts";
@@ -202,7 +202,7 @@ describe("atenea_api_get", () => {
 });
 
 describe("loadConfig", () => {
-  const home = mkdtempSync(join(tmpdir(), "atenea-ai-"));
+  const home = mkdtempSync(join(tmpdir(), "atenea-one-ai-"));
   const dir = join(home, ".config", "ai-atenea-one");
   mkdirSync(dir, { recursive: true });
   const file = join(dir, "config.toml");
@@ -224,10 +224,17 @@ describe("loadConfig", () => {
     expect(loadConfig(env, "/nonexistent")).toEqual({ url: "http://control.example.test", token: TOKEN });
   });
 
-  it("acepta los nombres antiguos ATENEA_AI_* y gana el nuevo (ADR-042)", () => {
-    const old = { ATENEA_AI_URL: "https://antigua.example.test", ATENEA_AI_TOKEN: TOKEN };
-    expect(loadConfig(old, "/nonexistent").url).toBe("https://antigua.example.test");
-    expect(loadConfig({ ...old, ATENEA_ONE_AI_URL: "https://nueva.example.test" }, "/nonexistent").url).toBe("https://nueva.example.test");
+  it("ignora los nombres antiguos ATENEA_AI_* con aviso (ADR-042)", () => {
+    const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      const old = { ATENEA_AI_URL: "https://antigua.example.test", ATENEA_AI_TOKEN: TOKEN };
+      expect(msg(() => loadConfig(old, "/nonexistent"))).toMatch(/ATENEA_ONE_AI_URL/);
+      expect(stderr.mock.calls.join("")).toContain("ATENEA_AI_URL se ignora desde la versión de retirada: usa ATENEA_ONE_AI_URL");
+      expect(stderr.mock.calls.join("")).toContain("ATENEA_AI_TOKEN se ignora desde la versión de retirada: usa ATENEA_ONE_AI_TOKEN");
+      expect(loadConfig({ ...old, ATENEA_ONE_AI_URL: "https://nueva.example.test", ATENEA_ONE_AI_TOKEN: TOKEN }, "/nonexistent").url).toBe("https://nueva.example.test");
+    } finally {
+      stderr.mockRestore();
+    }
   });
 
   it("falla con mensaje claro si falta o el token no tiene forma de atsvc_", () => {

@@ -32,16 +32,16 @@ prefix = prefix.replace('export PATH=$CARGO_TARGET_DIR/release:$PATH','export PA
 if mode == 'handshake':
     prefix = prefix.replace('VALID=240; REFRESH=20','VALID=3600; REFRESH=20')
 if mode == 'relay':
-    os.environ['ATENEA_RELAY_MAX_RATE_ENTRIES'] = '128'
+    os.environ['ATENEA_ONE_RELAY_MAX_RATE_ENTRIES'] = '128'
 prefix += '\nset -e\ntopo_setup home\nstart_services\nwait_path direct 90\n'
 if os.environ.get('ATENEA_ONE_LOAD_RELAY_CAPACITY_ONLY') != '1':
     prefix += 'python3 /src/tests/load/traffic.py ' + mode + ' ' + str(hours) + '\n'
 if mode == 'relay':
     prefix += 'ip netns exec inet python3 /src/tests/load/relay-capacity.py 1\n'
     prefix += 'ip netns exec inet python3 /src/tests/load/relay-capacity.py 2\n'
-Path('/tmp/atenea-load-setup.sh').write_text(prefix)
+Path('/tmp/atenea-one-load-setup.sh').write_text(prefix)
 os.environ['PATH'] = '/load-bin:/cache/target/release:' + os.environ['PATH']
-code = subprocess.call(['bash', '/tmp/atenea-load-setup.sh'])
+code = subprocess.call(['bash', '/tmp/atenea-one-load-setup.sh'])
 import shutil
 logs = Path('/results') / ('logs-'+mode+'-'+str(int(time.time())))
 logs.mkdir()

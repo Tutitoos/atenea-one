@@ -130,7 +130,7 @@ def create(dist, key, version, commit, registry_digests=None):
                 'sboms': [e for e in entries if e['name'].endswith('.cdx.json')]}
     for entry in manifest['artifacts']:
         name = entry['name']
-        if name.startswith('atenea-desktop'):
+        if name.startswith('atenea-one-desktop'):
             # Aplicación de escritorio (Go): un inventario por sistema operativo, sin el de Rust. En Windows solo viaja
             # dentro del instalador único.
             entry['sboms'] = ['go-desktop-' + ('Linux' if name.endswith(('.deb', '.rpm')) else 'macOS') + '.cdx.json']

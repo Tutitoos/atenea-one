@@ -64,7 +64,7 @@ function Invoke-Cli {
     $previous = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try { $out = & $cli @args 2>&1 | Out-String; $code = $LASTEXITCODE } finally { $ErrorActionPreference = $previous }
-    if ($code) { throw "atenea $args salió con ${code}: $out" }
+    if ($code) { throw "atenea-one $args salió con ${code}: $out" }
     return $out
 }
 function Service-Info-Of([string]$Name) { Get-CimInstance Win32_Service -Filter "Name='$Name'" }

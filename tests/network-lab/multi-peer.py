@@ -72,17 +72,17 @@ try:
     relay_id = os.urandom(16).hex()
     assert int(relay_id, 16) != 0
     (LAB / 'relay-id').write_text(relay_id)
-    os.environ['ATENEA_COORD_RELAY_SIGNING_KEY_FILE'] = '/tmp/lab/signing'
+    os.environ['ATENEA_ONE_COORD_RELAY_SIGNING_KEY_FILE'] = '/tmp/lab/signing'
     pub = run('atenea-one-coordinator', '--print-relay-key')
-    spawn('inet', 'atenea-one-coordinator', 'coord.log', ATENEA_COORD_LISTEN='0.0.0.0:8081',
-          ATENEA_COORD_STUN_BIND='0.0.0.0', ATENEA_COORD_ANCHORS=json.dumps([root]),
-          ATENEA_COORD_RELAYS=json.dumps([{'relay_id': relay_id, 'name':'lab', 'udp':'198.51.100.10:443',
+    spawn('inet', 'atenea-one-coordinator', 'coord.log', ATENEA_ONE_COORD_LISTEN='0.0.0.0:8081',
+          ATENEA_ONE_COORD_STUN_BIND='0.0.0.0', ATENEA_ONE_COORD_ANCHORS=json.dumps([root]),
+          ATENEA_ONE_COORD_RELAYS=json.dumps([{'relay_id': relay_id, 'name':'lab', 'udp':'198.51.100.10:443',
                                          'tls':'198.51.100.10:443', 'tls_name':'relay.atenea.one'}]))
-    spawn('inet', 'atenea-one-relay', 'relay.log', ATENEA_RELAY_ID=relay_id, ATENEA_RELAY_UDP_LISTEN='0.0.0.0:443',
-          ATENEA_RELAY_TCP_LISTEN='0.0.0.0:443', ATENEA_RELAY_COORDINATOR_KEYS=json.dumps([pub]),
-          ATENEA_RELAY_TLS_CERT_FILE='/tmp/lab/certs/relay.pem',
-          ATENEA_RELAY_TLS_KEY_FILE='/tmp/lab/certs/relay.key',
-          ATENEA_RELAY_STATUS_SOCKET='/tmp/lab/relay.sock')
+    spawn('inet', 'atenea-one-relay', 'relay.log', ATENEA_ONE_RELAY_ID=relay_id, ATENEA_ONE_RELAY_UDP_LISTEN='0.0.0.0:443',
+          ATENEA_ONE_RELAY_TCP_LISTEN='0.0.0.0:443', ATENEA_ONE_RELAY_COORDINATOR_KEYS=json.dumps([pub]),
+          ATENEA_ONE_RELAY_TLS_CERT_FILE='/tmp/lab/certs/relay.pem',
+          ATENEA_ONE_RELAY_TLS_KEY_FILE='/tmp/lab/certs/relay.key',
+          ATENEA_ONE_RELAY_STATUS_SOCKET='/tmp/lab/relay.sock')
     for i, name in enumerate(names, 1):
         spec = f'network_id = "{net}"\ndevice_bundle = "/tmp/lab/{name}/bundle.bin"\nvalidity_secs = 900\ntunnel_addrs = ["10.77.0.{i}"]\nnetwork_prefixes = ["10.77.0.0/24"]\n'
         for j, other in enumerate(names, 1):
@@ -92,7 +92,7 @@ try:
         (LAB / (name + '.spec')).write_text(spec)
         run('atenea-one', 'issue', '--issuer-key', '/tmp/lab/issuer/issuer.key', '--issuer-cert',
             '/tmp/lab/issuer/issuer.cert', '--spec', '/tmp/lab/' + name + '.spec', '--out', '/tmp/lab/' + name + '.cfg')
-        (LAB / (name + '.toml')).write_text(f'''interface = "atenea0"
+        (LAB / (name + '.toml')).write_text(f'''interface = "atenea-one0"
 listen = "0.0.0.0:51820"
 ipc_socket = "/tmp/lab/{name}.sock"
 noise_key_file = "/tmp/lab/{name}/noise.key"
@@ -146,7 +146,7 @@ relay_ca_file = "/tmp/lab/certs/ca.pem"
     complete = len(seen) == N*(N-1)//2 and not pending
     emit('RESULT', n=N, blocked=BLOCK, established=len(seen), pairs=N*(N-1)//2,
          elapsed=round(time.monotonic()-began,3), complete=complete, pending=pending,
-         max_per_ip=int(os.environ.get('ATENEA_RELAY_MAX_PER_IP', '32')))
+         max_per_ip=int(os.environ.get('ATENEA_ONE_RELAY_MAX_PER_IP', '32')))
     if not complete:
         sys.exit(1)
 finally:

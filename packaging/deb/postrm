@@ -2,21 +2,21 @@
 # Copyright 2026 Tutitoos
 # SPDX-License-Identifier: Apache-2.0
 set -eu
-# ADR-042: sustituido por atenea-one, que trae las mismas unidades (marca de prerm): se conservan habilitaciones y
+# Sustituido por la versión de transición, que trae las mismas unidades (marca de prerm): se conservan habilitaciones y
 # ficheros de traspaso.
-if [ "${1:-}" = remove ] && [ -e /run/atenea.replaced-by-atenea-one ]; then
-    rm -f /run/atenea.replaced-by-atenea-one
+if [ "${1:-}" = remove ] && [ -e /run/atenea-one.replaced-by-atenea ]; then
+    rm -f /run/atenea-one.replaced-by-atenea
     exit 0
 fi
 case "${1:-}" in
     remove|purge)
         if [ -d /run/systemd/system ]; then
-            if [ -f /run/atenea-network.units-before-remove ]; then
+            if [ -f /run/atenea-one-network.units-before-remove ]; then
                 while read -r unit _; do
                     [ -n "$unit" ] || continue
                     systemctl disable "$unit" 2>/dev/null || true
                     systemctl reset-failed "$unit" 2>/dev/null || true
-                done < /run/atenea-network.units-before-remove
+                done < /run/atenea-one-network.units-before-remove
             fi
             # Incluye instancias habilitadas pero no cargadas, sin tocar sus dropins ni claves.
             systemctl list-unit-files --no-legend 'atenea-one-network@*.service' |
@@ -25,8 +25,7 @@ case "${1:-}" in
                         atenea-one-network@?*.service) systemctl disable "$unit" 2>/dev/null || true ;;
                     esac
                 done
-            rm -f /run/atenea-network.units-before-remove /run/atenea-network.restart-after-upgrade /run/atenea-agent.restart-after-upgrade \
-                /run/atenea-one-network.restart-after-upgrade /run/atenea-one-agent.restart-after-upgrade
+            rm -f /run/atenea-one-network.units-before-remove /run/atenea-one-network.restart-after-upgrade /run/atenea-one-agent.restart-after-upgrade
             systemctl disable atenea-one-agent.service 2>/dev/null || true
             systemctl daemon-reload
             systemctl reset-failed atenea-one-agent.service 2>/dev/null || true

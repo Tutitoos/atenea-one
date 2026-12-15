@@ -173,8 +173,10 @@ mod unix {
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()
                 .as_nanos();
-            let dir = PathBuf::from("/tmp")
-                .join(format!("atenea-ipc-{tag}-{}-{unique}", std::process::id()));
+            let dir = PathBuf::from("/tmp").join(format!(
+                "atenea-one-ipc-{tag}-{}-{unique}",
+                std::process::id()
+            ));
             std::fs::DirBuilder::new().mode(0o700).create(&dir).unwrap();
             dir
         }

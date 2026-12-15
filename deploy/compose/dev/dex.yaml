@@ -16,11 +16,6 @@ staticClients:
       - http://192.0.2.254:8080/auth/callback
       - http://localhost:8080/auth/callback
       - http://198.51.100.254:8080/auth/callback
-  # ADR-042: id anterior, para la versión 0.1.45 y los laboratorios que aún lo usan; se retira en N+1.
-  - id: atenea-control-plane
-    name: Atenea One (desarrollo)
-    secret: dev-only-secret-not-for-production
-    redirectURIs: *redirect
 staticPasswords:
   # contraseña: "password" (bcrypt generado con htpasswd; público y solo para desarrollo)
   - email: admin@example.test

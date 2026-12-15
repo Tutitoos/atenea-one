@@ -5,9 +5,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 ROOT=$PWD
-PROJECT=atenea-stack-$$
-export ATENEA_RUNTIME_DIR="$ROOT/deploy/compose/prod/.runtime-$PROJECT"
-ENV_FILE="$ATENEA_RUNTIME_DIR/stack.env"
+PROJECT=atenea-one-stack-$$
+export ATENEA_ONE_RUNTIME_DIR="$ROOT/deploy/compose/prod/.runtime-$PROJECT"
+ENV_FILE="$ATENEA_ONE_RUNTIME_DIR/stack.env"
 COMPOSE=(docker compose -p "$PROJECT" --env-file "$ENV_FILE" -f deploy/compose/prod/compose.yaml -f tests/stack/compose.yaml)
 cleanup() {
   rc=$?
@@ -16,14 +16,14 @@ cleanup() {
     if (( rc != 0 )); then "${COMPOSE[@]}" logs --no-color; fi
     "${COMPOSE[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
   fi
-  docker run --rm --network none -v "$ATENEA_RUNTIME_DIR:/runtime" atenea-one-panel-lab bash -c 'rm -rf /runtime/*' >/dev/null 2>&1 || true
-  rmdir "$ATENEA_RUNTIME_DIR" 2>/dev/null || true
+  docker run --rm --network none -v "$ATENEA_ONE_RUNTIME_DIR:/runtime" atenea-one-panel-lab bash -c 'rm -rf /runtime/*' >/dev/null 2>&1 || true
+  rmdir "$ATENEA_ONE_RUNTIME_DIR" 2>/dev/null || true
   exit "$rc"
 }
 trap cleanup EXIT
 bash deploy/compose/prod/bootstrap.sh
 # Solo backchannel OIDC interno: el cliente del servicio usa raíces públicas, no la CA efímera.
-docker run --rm --network none --user 0 -v "$ATENEA_RUNTIME_DIR:/runtime" atenea-one-panel-lab python3 -c 'from pathlib import Path; p=Path("/runtime/secrets/dex.yaml");p.chmod(0o600);p.write_text(p.read_text().replace("issuer: https://panel.stack.test/dex", "issuer: http://dex:5556/dex"));p.chmod(0o400)'
+docker run --rm --network none --user 0 -v "$ATENEA_ONE_RUNTIME_DIR:/runtime" atenea-one-panel-lab python3 -c 'from pathlib import Path; p=Path("/runtime/secrets/dex.yaml");p.chmod(0o600);p.write_text(p.read_text().replace("issuer: https://panel.stack.test/dex", "issuer: http://dex:5556/dex"));p.chmod(0o400)'
 "${COMPOSE[@]}" config --quiet
 echo 'PASS docker compose config'
 START=$SECONDS
@@ -43,9 +43,9 @@ export EDGE_IP CP_IP COORD_IP
 docker run -d --rm --name "$PROJECT-run" --privileged --network "$EDGE_NETWORK" \
   --add-host "panel.stack.test:$EDGE_IP" --add-host "relay.stack.test:$EDGE_IP" \
   -e EDGE_IP -e CP_IP -e COORD_IP -e LAB_ROOT=/src \
-  -v "$ROOT:/src:ro" -v "$ATENEA_RUNTIME_DIR:/runtime:ro" \
+  -v "$ROOT:/src:ro" -v "$ATENEA_ONE_RUNTIME_DIR:/runtime:ro" \
   -v atenea-one-lab-target:/cache \
-  atenea/stack-runner:local sleep infinity >/dev/null
+  atenea-one/stack-runner:local sleep infinity >/dev/null
 RUNNER_IP=$(docker inspect "$PROJECT-run" --format "{{(index .NetworkSettings.Networks \"$EDGE_NETWORK\").IPAddress}}")
 # Retorno a las NAT simuladas sin un segundo SNAT que falsee los candidatos STUN.
 for service in coordinator netns; do

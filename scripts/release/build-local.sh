@@ -60,7 +60,7 @@ cp "$dist/atenea-one-agent-linux" "$work/bin/atenea-one-agent"
 docker run --rm --pull never --network none --entrypoint bash \
     -v "$root:/src:ro" -v "$work/bin:/bins:ro" -v "$dist:/out" \
     -e ATENEA_ONE_BUILD_COMMIT atenea-one-infra:local -c \
-    "bash /src/packaging/deb/build.sh /bins '$ATENEA_ONE_VERSION' \"\$(dpkg --print-architecture)\" /out/atenea.deb"
+    "bash /src/packaging/deb/build.sh /bins '$ATENEA_ONE_VERSION' \"\$(dpkg --print-architecture)\" /out/atenea-one.deb"
 python3 scripts/release/sbom.py rust "$dist/cargo-metadata.json" "$dist/rust.cdx.json" --version "$ATENEA_ONE_VERSION" --commit "$ATENEA_ONE_BUILD_COMMIT"
 python3 scripts/release/sbom.py panel pnpm-lock.yaml "$dist/panel.cdx.json" --version "$ATENEA_ONE_VERSION" --commit "$ATENEA_ONE_BUILD_COMMIT"
 image_args=()

@@ -679,8 +679,11 @@ mod relay_ca_tests {
         );
         // El hash del código no es una ruta: la CA solo se fija cuando ya se descargó y verificó.
         assert_eq!(c.relay_ca, None);
-        let c = c.with_relay_ca(PathBuf::from("/var/lib/atenea/ca.pem"));
-        assert_eq!(c.relay_ca, Some(PathBuf::from("/var/lib/atenea/ca.pem")));
+        let c = c.with_relay_ca(PathBuf::from("/var/lib/atenea-one/ca.pem"));
+        assert_eq!(
+            c.relay_ca,
+            Some(PathBuf::from("/var/lib/atenea-one/ca.pem"))
+        );
     }
 }
 

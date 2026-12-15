@@ -260,11 +260,11 @@ mod tests {
 2: eth0    inet 192.168.1.2/24 brd 192.168.1.255 scope global eth0\\       valid_lft forever preferred_lft forever
 2: eth0    inet6 2001:db8:1::2/64 scope global \\       valid_lft forever preferred_lft forever
 2: eth0    inet6 2001:db8:1::99/64 scope global tentative \\       valid_lft forever preferred_lft forever
-3: atenea0    inet 10.77.0.1/24 scope global atenea0\\       valid_lft forever preferred_lft forever
+3: atenea-one0    inet 10.77.0.1/24 scope global atenea-one0\\       valid_lft forever preferred_lft forever
 4: lo    inet 127.0.0.1/8 scope host lo\\       valid_lft forever preferred_lft forever
 5: eth1    inet 169.254.3.3/16 scope global eth1\\       valid_lft forever preferred_lft forever";
         assert_eq!(
-            parse_ip_addr(text, "atenea0", 51820),
+            parse_ip_addr(text, "atenea-one0", 51820),
             vec![sa("192.168.1.2:51820"), sa("[2001:db8:1::2]:51820")]
         );
     }

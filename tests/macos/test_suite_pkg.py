@@ -78,6 +78,16 @@ class SuitePackage(unittest.TestCase):
             # Propietario y grupo 0/0 (root:wheel); `._*` son metadatos AppleDouble que añade pkgbuild en equipos con xattrs.
             self.assertTrue(all(fields[2].startswith('0/0') for fields in owned), owned)
 
+    def test_the_client_component_retires_the_old_names_before_copying(self):
+        pkg = self.build()
+        expanded = self.tmp / 'expanded-retire'
+        run('pkgutil', '--expand-full', str(pkg), str(expanded))
+        for script in ('preinstall', 'retire-names'):
+            self.assertTrue(filecmp.cmp(expanded / 'client.pkg/Scripts' / script, REPO / 'packaging/macos' / script, shallow=False), script)
+        self.assertTrue(os.access(expanded / 'client.pkg/Scripts/preinstall', os.X_OK))
+        paths = {line.split('\t')[0] for line in run('lsbom', str(expanded / 'client.pkg/Bom')).stdout.splitlines()}
+        self.assertFalse({'./Library/Atenea', './Library/Atenea One/bin/atenea'} & paths)
+
     def test_the_installed_app_is_the_one_that_was_signed(self):
         expanded = self.tmp / 'expanded-sig'
         run('pkgutil', '--expand-full', str(self.build()), str(expanded))

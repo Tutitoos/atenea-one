@@ -180,7 +180,7 @@ mod tests {
             .unwrap()
             .as_nanos();
         let dir =
-            PathBuf::from("/tmp").join(format!("atenea-serve-{}-{unique}", std::process::id()));
+            PathBuf::from("/tmp").join(format!("atenea-one-serve-{}-{unique}", std::process::id()));
         std::fs::DirBuilder::new().mode(0o700).create(&dir).unwrap();
         let path = dir.join("status");
         let control = dir.join("control");

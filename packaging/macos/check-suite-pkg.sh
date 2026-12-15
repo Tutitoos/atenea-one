@@ -17,10 +17,15 @@ pkgutil --expand-full "$pkg" "$work/x"
 for component in client.pkg desktop.pkg; do
     [ -d "$work/x/$component" ] || { echo "Falta el componente $component" >&2; exit 1; }
 done
-for script in postinstall migrate-names; do
+for script in preinstall postinstall retire-names; do
     cmp "$work/x/client.pkg/Scripts/$script" "$repo/packaging/macos/$script" || { echo "El $script del cliente no es el del repositorio" >&2; exit 1; }
 done
-[ -x "$work/x/client.pkg/Scripts/postinstall" ] || { echo 'El postinstall no es ejecutable' >&2; exit 1; }
+for script in preinstall postinstall; do
+    [ -x "$work/x/client.pkg/Scripts/$script" ] || { echo "El $script no es ejecutable" >&2; exit 1; }
+done
+# Sin alias de la versión de transición ni enlaces de las rutas antiguas: el paquete no los instala.
+retired=$(lsbom "$work/x/client.pkg/Bom" | awk -F'\t' '$1 == "./Library/Atenea" || $1 == "./Library/Atenea One/bin/atenea"')
+[ -z "$retired" ] || { echo "El cliente instala nombres retirados: $retired" >&2; exit 1; }
 app="$work/x/desktop.pkg/Payload/Atenea One.app"
 [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")" = "$version" ] || { echo 'Versión de la aplicación distinta' >&2; exit 1; }
 codesign --verify --deep --strict "$app"

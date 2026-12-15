@@ -10383,7 +10383,7 @@
         "properties": {
           "registration_open": {
             "type": "boolean",
-            "description": "false si el operador no ha puesto ATENEA_CP_REGISTRATION_OPEN=true: el registro responde 403 registration_closed."
+            "description": "false si el operador no ha puesto ATENEA_ONE_CP_REGISTRATION_OPEN=true: el registro responde 403 registration_closed."
           }
         }
       },
@@ -11453,7 +11453,7 @@
         "type": "apiKey",
         "in": "cookie",
         "name": "atenea_one_session",
-        "description": "Sesión OIDC (ADR-042: la versión de transición acepta también la cookie anterior `atenea_session`); HttpOnly, SameSite=Lax, Secure salvo desarrollo explícito. 8 h absolutas y 1 h de inactividad."
+        "description": "Sesión OIDC; HttpOnly, SameSite=Lax, Secure salvo desarrollo explícito. 8 h absolutas y 1 h de inactividad."
       }
     }
   }

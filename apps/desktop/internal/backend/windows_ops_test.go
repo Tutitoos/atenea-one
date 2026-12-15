@@ -44,7 +44,7 @@ func TestWindowsScriptRejectsWhatCouldEscapeTheQuoting(t *testing.T) {
 		{"CLI relativo", `atenea-one.exe`, testID, "", winNonce, OpUp},
 		{"CLI con comilla simple", `C:\a'b\atenea-one.exe`, testID, "", winNonce, OpUp},
 		{"CLI con comilla doble", `C:\a"b\atenea-one.exe`, testID, "", winNonce, OpUp},
-		{"CLI que no es un exe", `C:\Program Files\Atenea\atenea.cmd`, testID, "", winNonce, OpUp},
+		{"CLI que no es un exe", `C:\Program Files\Atenea One\atenea-one.cmd`, testID, "", winNonce, OpUp},
 		{"CLI con ..", `C:\Program Files\..\atenea-one.exe`, testID, "", winNonce, OpUp},
 		{"CLI con metacaracteres", `C:\a;b\atenea-one.exe`, testID, "", winNonce, OpUp},
 		{"red con inyección", winCLI, testID + "; calc", "", winNonce, OpUp},

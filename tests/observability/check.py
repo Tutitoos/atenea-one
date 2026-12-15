@@ -25,15 +25,15 @@ else:
     raise AssertionError('el laboratorio no completó tráfico y privacidad')
 checks = {
     'tres scrapes sanos':'sum(up) == 3',
-    'enrolamiento':'sum(atenea_http_requests_total{job="control-plane",route="/api/v1/enroll",code="201"}) > 0',
-    'leases':'atenea_leases_issued_total{job="control-plane"} >= 2',
-    'announce':'sum(atenea_http_requests_total{job="coordinator",route="/v1/announce",code="200"}) > 0',
-    'presencias':'atenea_presences >= 2',
-    'tokens relay':'atenea_relay_tokens_issued_total{job="coordinator"} >= 2',
-    'rechazos relay':'sum(atenea_relay_token_rejections_total{job="coordinator"}) > 0',
-    'sesiones UDP':'atenea_relay_udp_sessions >= 2',
-    'tráfico relay':'sum(atenea_relay_packets_total{direction="egress"}) > 0',
-    'histograma':'sum(atenea_http_duration_seconds_count) > 0',
+    'enrolamiento':'sum(atenea_one_http_requests_total{job="control-plane",route="/api/v1/enroll",code="201"}) > 0',
+    'leases':'atenea_one_leases_issued_total{job="control-plane"} >= 2',
+    'announce':'sum(atenea_one_http_requests_total{job="coordinator",route="/v1/announce",code="200"}) > 0',
+    'presencias':'atenea_one_presences >= 2',
+    'tokens relay':'atenea_one_relay_tokens_issued_total{job="coordinator"} >= 2',
+    'rechazos relay':'sum(atenea_one_relay_token_rejections_total{job="coordinator"}) > 0',
+    'sesiones UDP':'atenea_one_relay_udp_sessions >= 2',
+    'tráfico relay':'sum(atenea_one_relay_packets_total{direction="egress"}) > 0',
+    'histograma':'sum(atenea_one_http_duration_seconds_count) > 0',
 }
 for name, expression in checks.items():
     for attempt in range(60):

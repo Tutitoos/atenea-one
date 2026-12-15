@@ -374,7 +374,7 @@ mod tests {
         Target {
             url: "http://127.0.0.1:9".into(),
             device_id: A.into(),
-            dir: std::env::temp_dir().join("atenea-admin-sin-claves"),
+            dir: std::env::temp_dir().join("atenea-one-admin-sin-claves"),
         }
     }
 
@@ -478,7 +478,7 @@ mod tests {
 
     #[test]
     fn join_code_and_ungrant_send_the_signed_request_and_shape_the_reply() {
-        let dir = std::env::temp_dir().join(format!("atenea-admin-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("atenea-one-admin-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         crate::device_create(&dir).unwrap();
         let (url, seen) = server(r#"{"code":"ABC","expires_at":"2026-12-03T10:00:00Z"}"#);
@@ -509,7 +509,8 @@ mod tests {
 
     #[test]
     fn grant_reply_names_the_device_id_once() {
-        let dir = std::env::temp_dir().join(format!("atenea-admin-grant-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("atenea-one-admin-grant-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         crate::device_create(&dir).unwrap();
         let (url, _seen) = server(r#"{"scope":{"kind":"network"}}"#);

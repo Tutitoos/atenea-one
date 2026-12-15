@@ -206,7 +206,7 @@ mod tests {
 
     #[test]
     fn la_carga_exige_una_configuracion_coherente() {
-        let dir = std::env::temp_dir().join(format!("atenea-conn-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("atenea-one-conn-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let ca = dir.join("ca.pem");
         std::fs::write(&ca, pem(&der())).unwrap();

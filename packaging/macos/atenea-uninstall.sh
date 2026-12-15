@@ -34,13 +34,10 @@ stop_service one.atenea.agent
 if [ -f "$config" ]; then
     "$bin/atenea-one-agent" cleanup --config "$config"
 fi
-# Incluye los nombres anteriores a ADR-042: /etc/paths.d/atenea y los enlaces /Library/Atenea y /var/run/atenea.
-rm -f /Library/LaunchDaemons/one.atenea.agent.plist /etc/paths.d/atenea-one /etc/paths.d/atenea
-rm -f "$bin/atenea-one" "$bin/atenea" "$bin/atenea-one-agent" "$bin/atenea-launchd.sh" "$bin/atenea-network.sh"
+rm -f /Library/LaunchDaemons/one.atenea.agent.plist /etc/paths.d/atenea-one
+rm -f "$bin/atenea-one" "$bin/atenea-one-agent" "$bin/atenea-launchd.sh" "$bin/atenea-network.sh"
 rm -f /var/run/atenea-one/control.sock /var/run/atenea-one/status.sock
 rmdir /var/run/atenea-one 2>/dev/null || :
-if [ -L /var/run/atenea ]; then rm -f /var/run/atenea; fi
 pkgutil --forget one.atenea.client >/dev/null 2>&1 || :
 rm -f "$bin/atenea-uninstall.sh"
 rmdir "$bin" '/Library/Atenea One' 2>/dev/null || :
-if [ -L /Library/Atenea ]; then rm -f /Library/Atenea; fi

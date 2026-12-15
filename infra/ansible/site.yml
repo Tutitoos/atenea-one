@@ -2,6 +2,10 @@
 - name: Configurar nodo Atenea One
   hosts: principal
   become: true
+  pre_tasks:
+    # Antes de cualquier rol: un nodo con estado de 0.1.45 se rechaza sin cambiar nada (ADR-042).
+    - name: Comprobar la ruta de 0.1.45 antes de cambiar nada
+      ansible.builtin.include_tasks: roles/atenea_one_stack/tasks/move.yml
   roles:
     - base
     - docker

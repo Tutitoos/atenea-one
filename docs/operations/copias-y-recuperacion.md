@@ -105,8 +105,8 @@ Validación real del overlay (código de salida 0, sin salida):
 ```sh
 env PANEL_HOST=panel.example.test RELAY_HOST=relay.example.test CADDY_TLS=internal \
   CONTROL_PLANE_IMAGE=atenea-one/control-plane:local COORDINATOR_IMAGE=atenea-one/coordinator:local \
-  RELAY_IMAGE=atenea-one/relay:local ATENEA_ONE_RUNTIME_DIR=/tmp/atenea-backup-synthetic \
-  ATENEA_ONE_SECRETS_DIR=/tmp/atenea-backup-synthetic/secrets \
+  RELAY_IMAGE=atenea-one/relay:local ATENEA_ONE_RUNTIME_DIR=/tmp/atenea-one-backup-synthetic \
+  ATENEA_ONE_SECRETS_DIR=/tmp/atenea-one-backup-synthetic/secrets \
   ATENEA_ONE_BACKUP_IMAGE=atenea-one-backup-lab:latest \
   docker compose -f deploy/compose/prod/compose.yaml -f deploy/compose/prod/backup.yaml config --quiet
 ```

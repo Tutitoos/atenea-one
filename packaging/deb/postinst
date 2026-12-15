@@ -4,9 +4,9 @@
 set -eu
 case "${1:-}" in
     configure)
-        # ADR-042: rutas, grupo y unidades de 0.1.45 pasan a atenea-one antes de nada. Si falla, los ficheros de
-        # traspaso se quedan y `dpkg --configure -a` lo reintenta.
-        /usr/lib/atenea-one/migrate-names
+        # ADR-042: quita los enlaces y nombres que dejó la versión de transición. Si falla, los ficheros de traspaso se
+        # quedan y `dpkg --configure -a` lo reintenta.
+        /usr/lib/atenea-one/retire-names
         if ! getent group atenea-one >/dev/null; then
             groupadd --system atenea-one
         fi
@@ -15,32 +15,23 @@ case "${1:-}" in
         # `networks/<uuid>/network.json` sin root, como en macOS. Claves y estado conservan sus modos (0600/0700).
         install -d -o root -g atenea-one -m 0711 /var/lib/atenea-one
         if [ -d /run/systemd/system ]; then
-            systemd-tmpfiles --create /usr/lib/tmpfiles.d/atenea-one.conf
             systemctl daemon-reload
             restarted=no
-            # Ficheros de traspaso: con nombres nuevos los deja esta versión y la de retirada al volver atrás; con los
-            # de 0.1.45, esa versión. Si están los dos, son la misma lista.
+            # Ficheros de traspaso de prerm (de esta versión o de la de transición, que escribe los mismos).
             if [ -f /run/atenea-one-network.restart-after-upgrade ]; then
                 while read -r unit; do
                     [ -n "$unit" ] || continue
                     systemctl start "$unit"
                 done < /run/atenea-one-network.restart-after-upgrade
                 restarted=yes
-            elif [ -f /run/atenea-network.restart-after-upgrade ]; then
-                while read -r unit; do
-                    [ -n "$unit" ] || continue
-                    systemctl start "atenea-one-${unit#atenea-}"
-                done < /run/atenea-network.restart-after-upgrade
-                restarted=yes
             fi
-            rm -f /run/atenea-one-network.restart-after-upgrade /run/atenea-network.restart-after-upgrade
-            rm -f /run/atenea-network.units-before-remove
+            rm -f /run/atenea-one-network.restart-after-upgrade /run/atenea-one-network.units-before-remove
             # Solo tras una actualización con el agente en marcha: una instalación nueva no arranca nada.
-            if [ -e /run/atenea-one-agent.restart-after-upgrade ] || [ -e /run/atenea-agent.restart-after-upgrade ]; then
+            if [ -e /run/atenea-one-agent.restart-after-upgrade ]; then
                 systemctl start atenea-one-agent.service
                 restarted=yes
             fi
-            rm -f /run/atenea-one-agent.restart-after-upgrade /run/atenea-agent.restart-after-upgrade
+            rm -f /run/atenea-one-agent.restart-after-upgrade
             if [ "$restarted" = yes ]; then
                 echo 'Atenea One actualizado: instancias previamente activas reiniciadas.'
                 exit 0

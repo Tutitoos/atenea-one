@@ -1,0 +1,47 @@
+#!/bin/bash
+# Copyright 2026 Tutitoos
+# SPDX-License-Identifier: Apache-2.0
+# ADR-042: retira lo que dejó la versión de transición (enlaces de rutas antiguas, rutas antiguas en los agent.toml,
+# dropins y habilitaciones con el nombre anterior). Lo llama postinst con los servicios parados; repetirlo no cambia
+# nada. Salida 0: hecho. 1: estado real en una ruta antigua (0.1.45 sin pasar por la transición); no se cambia nada.
+# `--root DIR` actúa sobre otra raíz (pruebas).
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+root=
+case "$#:${1:-}" in
+    0:) ;;
+    2:--root) root=${2%/} ;;
+    *) echo 'Uso: retire-names [--root DIR]' >&2; exit 2 ;;
+esac
+for dir in etc/atenea var/lib/atenea; do
+    if [ -d "$root/$dir" ] && [ ! -L "$root/$dir" ] && [ -n "$(ls -A "$root/$dir")" ]; then
+        echo "retire-names: hay estado en /$dir; esta versión no migra desde la 0.1.45. Instale antes la versión de transición." >&2
+        exit 1
+    fi
+done
+units=$root/etc/systemd/system
+# Los agent.toml de la transición pueden seguir nombrando /etc/atenea, /var/lib/atenea o /run/atenea, que eran enlaces.
+# Además de las rutas de siempre, los de redes unidas con `--root`, que su dropin nombra en ConditionPathExists.
+configs=("$root/etc/atenea-one/agent.toml" "$root"/var/lib/atenea-one/networks/*/device/agent.toml)
+for dropin in "$units"/atenea-one-network@*.service.d/paths.conf; do
+    [ -f "$dropin" ] || continue
+    path=$(awk -F'ConditionPathExists=' 'NF > 1 && $2 != "" {v = $2} END {gsub(/^"|"$/, "", v); gsub(/%%/, "%", v); print v}' "$dropin")
+    [[ "$path" = /* ]] && configs+=("$root$path")
+done
+for config in "${configs[@]}"; do
+    [ -f "$config" ] && [ ! -L "$config" ] || continue
+    tmp=$config.retire-names
+    sed -E "s#([\"'])/(etc|var/lib|run)/atenea([\"'/])#\\1/\\2/atenea-one\\3#g" "$config" > "$tmp"
+    if cmp -s "$config" "$tmp"; then rm -f "$tmp"; continue; fi
+    chown --reference="$config" "$tmp"
+    chmod --reference="$config" "$tmp"
+    sync "$tmp"
+    mv -f "$tmp" "$config"
+done
+for dir in etc/atenea var/lib/atenea run/atenea; do
+    if [ -L "$root/$dir" ]; then rm -f "$root/$dir"; elif [ -d "$root/$dir" ]; then rmdir "$root/$dir"; fi
+done
+# Dropins y habilitaciones de las unidades anteriores: la transición los conservó para volver a 0.1.45.
+rm -rf "$units"/atenea-network@*.service.d "$units"/atenea-agent.service.d
+rm -f "$units"/*.wants/atenea-network@*.service "$units"/*.wants/atenea-agent.service
+sync

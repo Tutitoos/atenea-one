@@ -3,7 +3,7 @@
 # Configuración de `wails3 tool package` (nfpm) para el .deb y el .rpm de la aplicación de escritorio.
 # build.sh fija las variables y ejecuta `wails3` desde el directorio de preparación: nfpm no expande variables en
 # `src`, así que las rutas de origen son relativas a ese directorio.
-name: atenea-desktop
+name: atenea-one-desktop
 arch: ${ATENEA_ONE_ARCH}
 platform: linux
 version: ${ATENEA_ONE_VERSION}
@@ -13,16 +13,11 @@ maintainer: Equipo Atenea One <maintainers@example.invalid>
 description: Aplicación de escritorio de Atenea One (bandeja y ventana de estado; sin privilegios).
 homepage: https://github.com/Tutitoos/atenea-one
 license: Apache-2.0
-# El paquete sigue llamándose atenea-desktop hasta la versión de retirada (ADR-042); el ejecutable ya es el nuevo.
 contents:
   - src: ./atenea-one-desktop
     dst: /usr/bin/atenea-one-desktop
     file_info:
       mode: 0755
-  # Alias de la versión de transición: la entrada de inicio de sesión de la versión anterior lo cita.
-  - src: atenea-one-desktop
-    dst: /usr/bin/atenea-desktop
-    type: symlink
   - src: ./atenea-one-desktop.desktop
     dst: /usr/share/applications/atenea-one-desktop.desktop
     file_info:
@@ -31,12 +26,17 @@ contents:
     dst: /usr/share/icons/hicolor/256x256/apps/atenea-one-desktop.png
     file_info:
       mode: 0644
-# GTK 4 y WebKitGTK 6.0: Debian 13 y Ubuntu 24.04 o posterior (ADR-019). `atenea` es el cliente (ADR-022): misma versión
+# GTK 4 y WebKitGTK 6.0: Debian 13 y Ubuntu 24.04 o posterior (ADR-019). `atenea-one` es el cliente (ADR-022): misma versión
 # exacta, para que apt impida una combinación inconsistente. Solo el .deb: el .rpm no tiene paquete de cliente.
 depends:
   - libgtk-4-1
   - libwebkitgtk-6.0-4
-  - atenea (= ${ATENEA_ONE_VERSION})
+  - atenea-one (= ${ATENEA_ONE_VERSION})
+# Sustituye a la aplicación de la versión de transición (0.1.46 y anteriores, paquete atenea-desktop).
+conflicts:
+  - atenea-desktop
+replaces:
+  - atenea-desktop
 overrides:
   rpm:
     depends:

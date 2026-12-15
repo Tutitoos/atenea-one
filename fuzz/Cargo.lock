@@ -123,7 +123,7 @@ version = "0.1.0"
 
 [[package]]
 name = "atenea-one-relay"
-version = "0.1.46"
+version = "0.1.47"
 dependencies = [
  "atenea-one-identity",
  "atenea-one-observability",

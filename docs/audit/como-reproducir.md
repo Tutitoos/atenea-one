@@ -52,7 +52,7 @@ Control plane con PostgreSQL real (CI `check`; requiere Docker o `ATENEA_ONE_TES
 apps/control-plane/tests/run.sh
 ```
 
-Estos comandos pueden **descargar dependencias** (cargo/pnpm) la primera vez. Los clientes macOS/Windows en CI usan subconjuntos de paquetes (`atenea-one-tunnel atenea-agent atenea-cli atenea-one-testpeer`, más `atenea-one-windows`); ver [ci.yml](../../.github/workflows/ci.yml).
+Estos comandos pueden **descargar dependencias** (cargo/pnpm) la primera vez. Los clientes macOS/Windows en CI usan subconjuntos de paquetes (`atenea-one-tunnel atenea-one-agent atenea-one-cli atenea-one-testpeer`, más `atenea-one-windows`); ver [ci.yml](../../.github/workflows/ci.yml).
 
 ### 2.1 Escritorio Wails v3 (Go): módulo separado
 
@@ -91,7 +91,7 @@ cargo test --workspace --offline --locked
 
 Equivalente normal (con red; deja que cargo resuelva la caché): `cargo build --workspace --locked`.
 
-Nota: `release.md` solo atribuye ese resultado a «los cinco paquetes» (los de release: `atenea-cli atenea-agent atenea-control-plane atenea-coordinator atenea-relay`), no al workspace completo; el test del control plane sin PostgreSQL puede requerir `ATENEA_ONE_TEST_DATABASE_URL`. **SIN COMPROBAR** aquí.
+Nota: `release.md` solo atribuye ese resultado a «los cinco paquetes» (los de release: `atenea-one-cli atenea-one-agent atenea-one-control-plane atenea-one-coordinator atenea-one-relay`), no al workspace completo; el test del control plane sin PostgreSQL puede requerir `ATENEA_ONE_TEST_DATABASE_URL`. **SIN COMPROBAR** aquí.
 
 Los workflows de release construyen con `cargo build --offline --locked --release -p atenea-one-cli -p atenea-one-agent -p atenea-one-control-plane -p atenea-one-coordinator -p atenea-one-relay` y `CARGO_BUILD_JOBS: 2` tras `cargo fetch --locked` ([release.yml](../../.github/workflows/release.yml), VERIFICADO).
 
@@ -151,7 +151,7 @@ fuzz/run.sh 60 hex_decode    # un objetivo
 
 Objetivos en [`fuzz/fuzz_targets/`](../../fuzz/fuzz_targets) (17 ficheros, **VERIFICADO — lectura**): `agent_engine`, `cert_bundle_state_parse`, `config_v2_parse`, `datagram_parse`, `device_config_parse`, `handshake_init`, `hex_decode`, `ip_classify`, **`join_code_parse`**, `relay_parse`, `replay_window`, `session_decrypt`, `signed_config_verify`, `stun_parse`, **`authorization_parse`**, **`proxy_v2_parse`**, **`relay_state`**. Los tres últimos son posteriores a la auditoría de 2026-11-13 (cabecera `Authorization`, PROXY v2 y máquina de estados del relay). `join_code_parse` cubre decodificación del código de unión en identity; es nuevo desde a0f8ac7. El README conserva antecedentes de campañas de 13 objetivos, no resultados del inventario actual.
 
-- Requiere Docker; nightly + `cargo-fuzz` dentro de la imagen `atenea-one-fuzz`. `run.sh` construye la imagen (el `Dockerfile` hace `FROM rust:1.99-bookworm` y `cargo install cargo-fuzz`: **ese paso necesita red**, INFERIDO) y ejecuta los objetivos con `--network none` y `CARGO_NET_OFFLINE=true`, dependiendo de los volúmenes `atenea-fuzz-target` y `atenea-fuzz-cargo`. El repositorio no documenta cómo se llena `atenea-fuzz-cargo`; sin esa caché el arranque offline falla (INFERIDO de «falla en vez de descargar»).
+- Requiere Docker; nightly + `cargo-fuzz` dentro de la imagen `atenea-one-fuzz`. `run.sh` construye la imagen (el `Dockerfile` hace `FROM rust:1.99-bookworm` y `cargo install cargo-fuzz`: **ese paso necesita red**, INFERIDO) y ejecuta los objetivos con `--network none` y `CARGO_NET_OFFLINE=true`, dependiendo de los volúmenes `atenea-one-fuzz-target` y `atenea-one-fuzz-cargo`. El repositorio no documenta cómo se llena `atenea-one-fuzz-cargo`; sin esa caché el arranque offline falla (INFERIDO de «falla en vez de descargar»).
 - Salida ≠ 0 si falla un objetivo o regresión versionada. Semillas en `fuzz/seeds/`; `fuzz/regressions/` contiene su README, no reproductores versionados. Ejecución de los 14 objetivos anteriores: **SIN COMPROBAR**; los tres nuevos tuvieron una pasada corta el 2026-11-14 sin fallos (`fuzz/README.md`).
 - Reproducir un fallo: comando del README (`cargo +nightly fuzz run <objetivo> regressions/<objetivo>/<fichero>`).
 - Estado: la última ejecución completa informada (90 s × 13, Docker Mac arm64, 0 fallos) es **histórica y anterior al cutover wire-v2/relay-v2**; el propio README dice que no verifica los objetivos/semillas v2 y que no se ejecutó fuzzing en esa integración. Para v2: **SIN COMPROBAR**. No hay campaña de horas/días con corpus persistente (corpus no versionado).
@@ -202,8 +202,8 @@ Fuentes **VERIFICADO — lectura**: [`rehearsal-images.sh`](../../tests/infra/re
 Ejemplo **INFERIDO** de composición de las interfaces reales: prepare primero un worktree de N (aquí v0.1.5) y use el árbol actual como N+1:
 
 ```sh
-git worktree add --detach /tmp/atenea-audit-n v0.1.5
-bash tests/infra/rehearsal-images.sh /tmp/atenea-audit-n audit-n
+git worktree add --detach /tmp/atenea-one-audit-n v0.1.5
+bash tests/infra/rehearsal-images.sh /tmp/atenea-one-audit-n audit-n
 bash tests/infra/rehearsal-images.sh . audit-next
 INFRA_CONTROL_PLANE_IMAGE=atenea-one-rehearsal/control-plane:audit-n \
 INFRA_COORDINATOR_IMAGE=atenea-one-rehearsal/coordinator:audit-n \
@@ -214,7 +214,7 @@ INFRA_NEXT_RELAY_IMAGE=atenea-one-rehearsal/relay:audit-next \
 INFRA_N_COMMIT="$(git rev-parse v0.1.5)" \
 INFRA_NEXT_COMMIT="$(git rev-parse HEAD)" \
 bash tests/infra/run.sh
-git worktree remove /tmp/atenea-audit-n
+git worktree remove /tmp/atenea-one-audit-n
 ```
 
 Use una ruta temporal libre y anote cambios sin commit: el preparador copia el árbol local, aunque la identidad embebida procede de HEAD. `INFRA_IMAGE` cambia la imagen de herramientas; las tres `INFRA_*_IMAGE` fijan N; las tres `INFRA_NEXT_*_IMAGE` deben aportarse juntas para activar el ensayo real N→N+1; sin ellas no se demuestra ese recorrido. `INFRA_N_COMMIT`/`INFRA_NEXT_COMMIT` activan comparación de identidad informada. `KEEP_INFRA=1` conserva el contenedor para diagnóstico y exige retirarlo después; no es el modo normal.

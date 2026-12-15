@@ -306,7 +306,7 @@ async fn metrics_sample_real_reports_and_isolate_networks() {
 
 #[tokio::test]
 async fn static_spa_fallback_preserves_api_errors_and_security_headers() {
-    let dir = std::env::temp_dir().join(format!("atenea-panel-{}", Uuid::new_v4()));
+    let dir = std::env::temp_dir().join(format!("atenea-one-panel-{}", Uuid::new_v4()));
     let Some(t) = TestApp::configured(Config {
         web_dir: Some(dir.clone()),
         ..Config::default()

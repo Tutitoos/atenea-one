@@ -15,7 +15,7 @@ import manifest  # noqa: E402
 
 COMMIT = "a" * 40
 VERSION = "0.0.1"
-DIGEST = "ghcr.example.org/atenea/postgres-backup@sha256:" + "b" * 64
+DIGEST = "ghcr.example.org/atenea-one/postgres-backup@sha256:" + "b" * 64
 
 
 class ImagesJson(unittest.TestCase):

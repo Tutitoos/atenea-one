@@ -880,7 +880,7 @@ mod tests {
         let cfg = |extra: &str| {
             crate::config::Config::parse(&format!(
                 "{}\n{extra}",
-                r#"interface = "atenea0"
+                r#"interface = "atenea-one0"
 listen = "0.0.0.0:51820"
 ipc_socket = "/s"
 noise_key_file = "/n"
@@ -1032,7 +1032,7 @@ label = "no escucha"
     #[cfg(unix)]
     fn temp() -> std::path::PathBuf {
         let path = std::env::temp_dir().join(format!(
-            "atenea-sync-{}",
+            "atenea-one-sync-{}",
             atenea_one_crypto::hex::encode(&atenea_one_identity::generate_seed())
         ));
         fs::create_dir(&path).unwrap();

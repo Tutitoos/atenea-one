@@ -17,7 +17,7 @@ impl Host {
     fn new() -> Self {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let root = std::env::temp_dir().join(format!(
-            "atenea-netconf-{}-{}",
+            "atenea-one-netconf-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
@@ -98,7 +98,7 @@ if [ -f "$base/dns-fail" ]; then exit 1; fi
 
     fn netconf(&self) -> NetConf<Network> {
         NetConf::with_host(Network::new(
-            "atenea0".into(),
+            "atenea-one0".into(),
             Binaries {
                 ip: self.root.join("ip"),
                 nft: self.root.join("nft"),
@@ -150,7 +150,7 @@ fn routes_apply_only_the_diff_and_ignore_defaults_and_own_interface() {
     let host = Host::new();
     host.put(
         "ip4.json",
-        r#"[{"dst":"default","dev":"eth0"},{"dst":"192.168.40.0/24","dev":"atenea0"}]"#,
+        r#"[{"dst":"default","dev":"eth0"},{"dst":"192.168.40.0/24","dev":"atenea-one0"}]"#,
     );
     let mut net = host.netconf();
     let mut cfg = config();
@@ -170,10 +170,10 @@ fn routes_apply_only_the_diff_and_ignore_defaults_and_own_interface() {
     assert_eq!(
         commands,
         [
-            "-4 route add 192.168.40.0/24 dev atenea0",
-            "-4 route del 192.168.40.0/24 dev atenea0",
-            "-6 route add fd40::/64 dev atenea0",
-            "-6 route del fd40::/64 dev atenea0",
+            "-4 route add 192.168.40.0/24 dev atenea-one0",
+            "-4 route del 192.168.40.0/24 dev atenea-one0",
+            "-6 route add fd40::/64 dev atenea-one0",
+            "-6 route del fd40::/64 dev atenea-one0",
         ]
     );
     assert!(net.status.routes.is_empty());
@@ -251,16 +251,16 @@ fn dns_is_split_per_link_idempotent_and_reverted_when_removed() {
     assert_eq!(
         commands.lines().collect::<Vec<_>>(),
         [
-            "dns atenea0 10.77.0.53",
-            "domain atenea0 ~corp.example ~lab.example",
-            "default-route atenea0 no",
+            "dns atenea-one0 10.77.0.53",
+            "domain atenea-one0 ~corp.example ~lab.example",
+            "default-route atenea-one0 no",
         ]
     );
     assert!(!commands.split_whitespace().any(|arg| arg == "~."));
     cfg.dns = DnsConfig::default();
     net.apply(&cfg, &[]).unwrap();
     assert_eq!(net.status.dns, "none");
-    assert!(host.log("dns.log").ends_with("revert atenea0\n"));
+    assert!(host.log("dns.log").ends_with("revert atenea-one0\n"));
 }
 
 #[test]
@@ -275,7 +275,7 @@ fn unavailable_or_failing_resolved_is_reported_unsupported_and_retried() {
     host.put("dns-fail", "");
     net.apply(&cfg, &[]).unwrap();
     assert_eq!(net.status.dns, "unsupported");
-    assert!(host.log("dns.log").ends_with("revert atenea0\n"));
+    assert!(host.log("dns.log").ends_with("revert atenea-one0\n"));
     fs::remove_file(host.root.join("dns-fail")).unwrap();
     net.apply(&cfg, &[]).unwrap();
     assert_eq!(net.status.dns, "applied");
@@ -308,9 +308,9 @@ fn snat_uses_only_signed_true_flags_and_replaces_in_one_transaction() {
     net.apply(&cfg, &[]).unwrap();
     let first = host.log("transactions");
     assert_eq!(first.matches("--- transaction ---").count(), 1);
-    assert!(first.contains("table inet atenea_atenea0"));
+    assert!(first.contains("table inet atenea_atenea-one0"));
     assert!(first.contains(
-        "iifname \"atenea0\" oifname != \"atenea0\" ip daddr 192.168.50.0/24 masquerade"
+        "iifname \"atenea-one0\" oifname != \"atenea-one0\" ip daddr 192.168.50.0/24 masquerade"
     ));
     assert!(first.contains("ip6 daddr fd50::/64 masquerade"));
     assert!(!first.contains("192.168.60.0"));
@@ -319,7 +319,7 @@ fn snat_uses_only_signed_true_flags_and_replaces_in_one_transaction() {
     net.apply(&cfg, &[]).unwrap();
     let transactions = host.log("transactions");
     let replacement = transactions.strip_prefix(&first).unwrap();
-    assert!(replacement.contains("\ndelete table inet atenea_atenea0\n"));
+    assert!(replacement.contains("\ndelete table inet atenea_atenea-one0\n"));
     assert!(!replacement.contains("192.168.50.0"));
     assert!(replacement.contains("fd50::/64 masquerade"));
     assert_eq!(
@@ -332,14 +332,14 @@ fn snat_uses_only_signed_true_flags_and_replaces_in_one_transaction() {
     assert!(!host.log("nft.log").contains("delete table"));
     host.put(
         "tables.json",
-        r#"{"nftables":[{"table":{"family":"inet","name":"atenea_atenea0"}}]}"#,
+        r#"{"nftables":[{"table":{"family":"inet","name":"atenea_atenea-one0"}}]}"#,
     );
     cfg.advertised[2].snat = false;
     net.apply(&cfg, &[]).unwrap();
     assert!(net.snat.is_none());
     assert!(
         host.log("nft.log")
-            .contains("delete table inet atenea_atenea0\n")
+            .contains("delete table inet atenea_atenea-one0\n")
     );
     assert_eq!(host.log("transactions"), transactions);
 }
@@ -366,7 +366,7 @@ fn snat_is_recreated_when_another_process_removes_its_table() {
     // Con la tabla presente no se toca.
     host.put(
         "tables.json",
-        r#"{"nftables":[{"table":{"family":"inet","name":"atenea_atenea0"}}]}"#,
+        r#"{"nftables":[{"table":{"family":"inet","name":"atenea_atenea-one0"}}]}"#,
     );
     assert!(!net.restore_snat().unwrap());
     assert_eq!(host.log("transactions"), transactions);
@@ -466,10 +466,10 @@ fn unresolved_endpoints_defer_routes_and_remove_them_until_resolution_recovers()
     assert_eq!(
         commands,
         [
-            "-4 route add 192.168.40.0/24 dev atenea0",
-            "-6 route add fd40::/64 dev atenea0",
-            "-4 route del 192.168.40.0/24 dev atenea0",
-            "-6 route del fd40::/64 dev atenea0",
+            "-4 route add 192.168.40.0/24 dev atenea-one0",
+            "-6 route add fd40::/64 dev atenea-one0",
+            "-4 route del 192.168.40.0/24 dev atenea-one0",
+            "-6 route del fd40::/64 dev atenea-one0",
         ]
     );
 }
@@ -504,8 +504,8 @@ fn withdrawing_peer_routes_preserves_dns_and_removes_both_families() {
     assert_eq!(
         deletions,
         [
-            "-4 route del 192.168.50.0/24 dev atenea0",
-            "-6 route del fd50::/64 dev atenea0",
+            "-4 route del 192.168.50.0/24 dev atenea-one0",
+            "-6 route del fd50::/64 dev atenea-one0",
         ]
     );
 }
@@ -518,7 +518,7 @@ fn host_binaries_must_be_absolute_and_not_writable_by_others() {
     let host = Host::new();
     let net = |resolvectl: PathBuf| {
         Network::new(
-            "atenea0".into(),
+            "atenea-one0".into(),
             Binaries {
                 resolvectl,
                 ..Binaries::default()
@@ -553,12 +553,15 @@ fn dual() -> Vec<(IpAddr, u8)> {
 fn ipv6_disabled_on_the_interface_keeps_the_ipv4_address() {
     let host = Host::new();
     host.put("addr-fail", ":");
-    host.put("proc_sys/net/ipv6/conf/atenea0/disable_ipv6", "1\n");
+    host.put("proc_sys/net/ipv6/conf/atenea-one0/disable_ipv6", "1\n");
     host.netconf().configure_link(1400, &dual()).unwrap();
     let log = host.log("ip.log");
-    assert!(log.contains("addr add 10.77.0.1/24 dev atenea0\n"), "{log}");
     assert!(
-        log.contains("addr add fd77::1/64 dev atenea0 nodad\n"),
+        log.contains("addr add 10.77.0.1/24 dev atenea-one0\n"),
+        "{log}"
+    );
+    assert!(
+        log.contains("addr add fd77::1/64 dev atenea-one0 nodad\n"),
         "{log}"
     );
 }
@@ -575,7 +578,7 @@ fn a_kernel_without_ipv6_keeps_the_ipv4_address() {
 fn an_ipv6_failure_with_ipv6_enabled_is_still_an_error() {
     let host = Host::new();
     host.put("addr-fail", ":");
-    host.put("proc_sys/net/ipv6/conf/atenea0/disable_ipv6", "0\n");
+    host.put("proc_sys/net/ipv6/conf/atenea-one0/disable_ipv6", "0\n");
     let error = host.netconf().configure_link(1400, &dual()).unwrap_err();
     assert!(error.contains("fd77::1/64"), "{error}");
 }
@@ -584,7 +587,7 @@ fn an_ipv6_failure_with_ipv6_enabled_is_still_an_error() {
 fn an_ipv4_failure_is_never_masked_by_the_ipv6_fallback() {
     let host = Host::new();
     host.put("addr-fail", ".");
-    host.put("proc_sys/net/ipv6/conf/atenea0/disable_ipv6", "1\n");
+    host.put("proc_sys/net/ipv6/conf/atenea-one0/disable_ipv6", "1\n");
     let error = host.netconf().configure_link(1400, &dual()).unwrap_err();
     assert!(error.contains("10.77.0.1/24"), "{error}");
 }

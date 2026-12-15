@@ -57,15 +57,19 @@ respaldar por separado su volumen si se permiten cambios operativos locales.
 métricas. Contadores en memoria: reiniciar un proceso los reinicia; usar `rate` e
 `increase`, no diferencias manuales entre muestras que crucen reinicios.
 
-- `atenea_http_requests_total{route,method,code}` y
-  `atenea_http_duration_seconds_{bucket,count,sum}`: las plantillas vienen de
+Todas las métricas llevan el prefijo `atenea_one_`. Desde la versión de retirada
+(ADR-042) el prefijo anterior ya no se emite y no hay compatibilidad: la serie
+histórica se corta y los paneles y alertas usan solo los nombres nuevos.
+
+- `atenea_one_http_requests_total{route,method,code}` y
+  `atenea_one_http_duration_seconds_{bucket,count,sum}`: las plantillas vienen de
   **MatchedPath de Axum**, nunca de URI ni query. Fallback = `unmatched`; métodos
   no estándar = `OTHER`. Límites del histograma: 5/25/100/500 ms, 2/30 s y +Inf.
   Peticiones long-poll y WebSocket incluyen el tiempo hasta devolver respuesta;
   la duración de una conexión WS se expresa por su gauge, no este histograma.
-- Control plane: `atenea_database_errors_total` (incluye conflictos SQL),
-  `atenea_websocket_connections`, `atenea_leases_{issued,renewed,rejected,expired}_total`,
-  `atenea_approvals_total`, `atenea_revocations_total`. Primera configuración de
+- Control plane: `atenea_one_database_errors_total` (incluye conflictos SQL),
+  `atenea_one_websocket_connections`, `atenea_one_leases_{issued,renewed,rejected,expired}_total`,
+  `atenea_one_approvals_total`, `atenea_one_revocations_total`. Primera configuración de
   dispositivo = emisión; las siguientes = renovaciones. Rechazo = intento de
   obtener configuración que no termina en 2xx. Aprobaciones incluyen dispositivos
   y rutas. El muestreador cuenta cada minuto dispositivos cuyo último lease
@@ -73,19 +77,19 @@ métricas. Contadores en memoria: reiniciar un proceso los reinicia; usar `rate`
   bloqueados ni confirma el reloj de un agente. No recupera expiraciones anteriores
   al arranque del proceso; el contador no es un registro de auditoría.
 - Coordinator: rutas `/v1/announce`, `/v1/rendezvous`, `/v1/relay` con código HTTP
-  como resultado; `atenea_presences` barre presencias expiradas antes del scrape;
-  `atenea_relay_tokens_issued_total` cuenta dos tokens por petición autorizada;
-  `atenea_relay_token_rejections_total{reason}` usa ocho motivos cerrados:
+  como resultado; `atenea_one_presences` barre presencias expiradas antes del scrape;
+  `atenea_one_relay_tokens_issued_total` cuenta dos tokens por petición autorizada;
+  `atenea_one_relay_token_rejections_total{reason}` usa ocho motivos cerrados:
   `invalid_signature`, `invalid_config`, `peer_unavailable`, `not_announced`,
   `rate_limited`, `relay_unavailable`, `invalid_request`, `other`.
-- Relay: `atenea_relay_{udp,tls}_sessions`, `atenea_relay_tls_connections`,
-  `atenea_relay_allocations`, `atenea_relay_allocations_total` (ALLOC aceptados,
-  incluidas renovaciones), `atenea_relay_{packets,bytes}_total{transport,direction}`.
+- Relay: `atenea_one_relay_{udp,tls}_sessions`, `atenea_one_relay_tls_connections`,
+  `atenea_one_relay_allocations`, `atenea_one_relay_allocations_total` (ALLOC aceptados,
+  incluidas renovaciones), `atenea_one_relay_{packets,bytes}_total{transport,direction}`.
   Ingress cuenta DATA recibido antes de validarlo; egress solo reenvío aceptado por
   UDP/cola TLS. Bytes = carga cifrada sin framing. Sesiones = asignaciones vinculadas
   que quedan en tabla; una expiración puede esperar al barrido de cinco segundos.
-  `atenea_relay_drops_total{reason}` tiene los trece motivos del README del relay;
-  `atenea_relay_rejects_total{code}` usa los códigos ALLOC_ERR 1–8 del protocolo.
+  `atenea_one_relay_drops_total{reason}` tiene los trece motivos del README del relay;
+  `atenea_one_relay_rejects_total{code}` usa los códigos ALLOC_ERR 1–8 del protocolo.
   Los límites aplicados se ven en `allocation_rate`, `cookie_rate`, `tcp_capacity`
   y código 3 (`RateLimited`); los rechazos de capacidad usan su código normativo.
 - node_exporter habilita **solo filesystem** para disco; no publica interfaces,
@@ -139,8 +143,8 @@ reglas se evalúan y aparecen en Prometheus; **no hay Alertmanager ni notificaci
 externa configurada**. El operador debe integrar su canal si necesita avisos fuera
 de la interfaz, sin publicar el API interno de Prometheus.
 
-Los tres dashboards de Grafana (`atenea-control-plane`, `atenea-coordinator`,
-`atenea-relay`) y los datasources Prometheus/Loki están provisionados por fichero;
+Los tres dashboards de Grafana (control plane, coordinator y relay; sus `uid`
+conservan el prefijo anterior, ADR-042 §7) y los datasources Prometheus/Loki están provisionados por fichero;
 no hace falta instalar plugins ni importar recursos externos.
 
 ## Reproducir el ensayo

@@ -11,8 +11,8 @@ import tomllib
 
 role = sys.argv[1]
 if role == 'migrated':
-    # ADR-042: lo que deja N al converger sobre un principal de 0.1.45.
-    assert Path('/opt/atenea').is_symlink() and Path('/opt/atenea-one').is_dir()
+    # ADR-042, versión de retirada: lo que deja N+1 al converger sobre un principal con el enlace de transición de N.
+    assert not Path('/opt/atenea').is_symlink() and not Path('/opt/atenea').exists() and Path('/opt/atenea-one').is_dir()
     assert not Path('/etc/systemd/system/atenea-stack.service').exists()
     unit = subprocess.run(['systemctl', 'is-enabled', 'atenea-one-stack.service'], capture_output=True, text=True)
     assert unit.stdout.strip() == 'enabled', unit
@@ -26,7 +26,7 @@ if role == 'migrated':
     postgres = subprocess.check_output(['docker', 'compose', '--project-directory', '/opt/atenea-one', 'ps', '-q', 'postgres'], text=True).strip()
     mounts = {m.get('Name') for m in json.loads(subprocess.check_output(['docker', 'inspect', postgres], text=True))[0]['Mounts']}
     assert 'atenea_pgdata' in mounts, mounts
-    print('PASS migrated: enlace /opt/atenea, unidad, tabla, sudoers, sshd, proyecto Compose y volumen de 0.1.45')
+    print('PASS migrated: sin enlace /opt/atenea, unidad, tabla, sudoers, sshd, proyecto Compose y volumen de 0.1.45')
     sys.exit(0)
 relay = role == 'relay'
 root = Path('/opt/atenea-one-relay' if relay else '/opt/atenea-one')

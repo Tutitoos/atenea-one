@@ -11,7 +11,7 @@ ATENEA_ONE_COORD_ANCHORS='["<clave pública raíz: 64 caracteres hex>"]' \
 
 Preparar el ancla con la **clave pública** de la raíz que firmó el certificado de emisor; no usar la clave de identidad del dispositivo ni la del emisor. Codificar sus 32 bytes públicos en hexadecimal; nunca copiar el fichero de clave privada. Se admiten varias raíces explícitas; el coordinator no aprende `next_anchor` de los anuncios. Una lista vacía o claves débiles/incorrectas impiden arrancar. HTTP escucha por defecto solo en loopback; para exposición pública usar un proxy HTTPS de confianza sin registrar Authorization ni cuerpos. `observed_ip` es la dirección del peer TCP inmediato (la del proxy cuando lo hay), no una dirección obtenida de `X-Forwarded-For`; es informativa, no autoriza candidatos.
 
-`ATENEA_ONE_COORD_CONFIG=/ruta/coordinator.toml` carga TOML opcional; después las variables `ATENEA_COORD_*` prevalecen. Claves TOML en minúsculas. Listas en variables con sintaxis Figment: `ATENEA_ONE_COORD_STUN_PORTS='[3478,3479]'`, `ATENEA_ONE_COORD_ANCHORS='["hex", "hex"]'`.
+`ATENEA_ONE_COORD_CONFIG=/ruta/coordinator.toml` carga TOML opcional; después las variables `ATENEA_ONE_COORD_*` prevalecen. Claves TOML en minúsculas. Listas en variables con sintaxis Figment: `ATENEA_ONE_COORD_STUN_PORTS='[3478,3479]'`, `ATENEA_ONE_COORD_ANCHORS='["hex", "hex"]'`.
 
 | Sufijo de variable / clave TOML | Predeterminado | Uso |
 | --- | --- | --- |
@@ -85,7 +85,7 @@ Sin clave o sin relays, las peticiones autenticadas a `/v1/relay` reciben 503 `r
 - `rate_presence_nonce_body_and_poll_limits`: límites announce/par/dispositivo, tabla de presencia, nonces y cuerpo.
 - `cancelled_poll_releases_capacity_and_sweeper_runs`: cupo de polls, cancelación y barrido periódico.
 - `device_nonce_quota_preserves_other_network` y `network_nonce_quota_preserves_other_network`: el exceso queda en su cuota y otra red sigue autenticándose.
-- `device_poll_quota_preserves_other_network_and_cancellation` y `network_poll_quota_preserves_other_network`: concurrencia aislada y capacidad recuperada tras cancelación; métrica privada `atenea_long_polls`.
+- `device_poll_quota_preserves_other_network_and_cancellation` y `network_poll_quota_preserves_other_network`: concurrencia aislada y capacidad recuperada tras cancelación; métrica privada `atenea_one_long_polls`.
 - `live_nonces_are_preserved_at_capacity_and_expired_nonces_are_reclaimed`: conservación antirrepetición y recuperación de capacidad al caducar.
 - `bounded_and_refilled`: tabla de cubos acotada y reposición.
 - `udp_binding_garbage_and_shared_rate_limit`: sockets UDP reales loopback, XOR-MAPPED-ADDRESS, basura ignorada, amplificación y límite por IP compartido entre puertos.

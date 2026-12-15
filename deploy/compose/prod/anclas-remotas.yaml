@@ -9,17 +9,13 @@
 #   [anchors_source]
 #   url = "http://control-plane:8082/internal/v1/root-anchors"
 #   secret_file = "/run/secrets/anchors-token"
-# ADR-042: en la versión de transición cada variable de contenedor va con los dos nombres: la imagen nueva lee
-# ATENEA_ONE_*; la anterior, a la que se vuelve en un retroceso, ATENEA_*.
 services:
   control-plane:
     environment:
       ATENEA_ONE_CP_INTERNAL_LISTEN: 0.0.0.0:8082
-      ATENEA_CP_INTERNAL_LISTEN: 0.0.0.0:8082
       ATENEA_ONE_CP_INTERNAL_SECRET_FILE: /run/secrets/anchors-token
-      ATENEA_CP_INTERNAL_SECRET_FILE: /run/secrets/anchors-token
     secrets: [anchors-token]
   coordinator:
     secrets: [anchors-token]
 secrets:
-  anchors-token: {file: '${ATENEA_ONE_RUNTIME_DIR:-${ATENEA_RUNTIME_DIR:?}}/secrets/anchors-token'}
+  anchors-token: {file: '${ATENEA_ONE_RUNTIME_DIR:?}/secrets/anchors-token'}
