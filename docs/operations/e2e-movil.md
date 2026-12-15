@@ -30,3 +30,16 @@
 - **Hallazgo y corrección:** el backend móvil devolvía siempre `existing_routes() == []`, así que una ruta aprobada que solapara la Wi-Fi local nunca se marcaba en conflicto y la VPN la habría tapado. Ahora la capa nativa entrega los prefijos locales (`Session::set_local_prefixes`: Android con `ConnectivityManager`, iOS con `getifaddrs`, cada 5 s) y el motor los trata como rutas de otra interfaz. Compila en Android e iOS; **no se ha ejecutado en un teléfono**.
 - **Cambio de dirección de origen:** al quitar la dirección del núcleo móvil y poner otra en la misma red, el siguiente eco al router se contestó de inmediato (0 ms contados desde que el guion avisó). Solo demuestra que el camino de datos sobrevive a un cambio de origen visto desde un único `connect` UDP; **no** sustituye medir Wi-Fi → datos móviles, suspensión ni segundo plano en un dispositivo (fase 3).
 - **Límite del test de conflicto:** inyecta paquetes en los canales sin pasar por la tabla de rutas del sistema; lo que corta el tráfico en el teléfono es que la app no declare la ruta en la VPN (`network_state().routes`), y eso es lo que se comprueba.
+
+## Pruebas en un iPhone real (2026-12-15)
+
+iPhone 15 Pro Max con la app 0.1.46 (build 46, que ya lleva #537, #538 y #548–#550), unido a dos redes del piloto. Las hizo el operador a mano mientras el asistente miraba el servidor; los tiempos son los que vio en pantalla, no medidos.
+
+| Prueba | Resultado |
+|---|---|
+| #550, pulsar Conectar con la red ya conectada | Responde al instante y sin error (antes: espera de 60 s y «El túnel no ha conectado en 60 s»). |
+| #550, conectar otra red con una activa | Sale «Ya hay otra red conectada: desconéctala antes de conectar esta» al instante, sin cambiar la red activa. |
+
+Durante las dos, la red conectada no se cayó (lo dice el operador; el servidor la mostraba `online` antes y después, pero sus registros no guardan eventos de presencia, así que no la prueban por sí solos).
+
+**Sin probar en dispositivo:** #537 (cambio a una LAN que solapa una ruta aprobada), #538 y #549 (fallo al aplicar o arrancar el túnel; difíciles de provocar y cubiertos por pruebas de lógica) y #548 (clave de almacenamiento perdida; exige borrar el Keychain). La compilación con Swift 6 (#592) tampoco está instalada en el teléfono.
