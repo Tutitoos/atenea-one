@@ -42,8 +42,8 @@ pub enum RootPublicSource { Seed(PathBuf), Hex(String) }
 
 - `apps/cli/tests/root_public.rs`: desde semilla y desde hex dan la misma clave; longitud distinta de 32 bytes se rechaza.
 
-- [ ] Aceptar ADR-043 y enmendar ADR-005 y `docs/operations/pendientes.md` (P1: código hecho, falta el token).
-- [ ] Añadir `Cmd::RootPublic` en `apps/cli/src/main.rs` y `root_public` en `issue.rs`, con `write_new`/`write_secret` como `root_init`.
+- [x] Aceptar ADR-043 y enmendar ADR-005 y `docs/operations/pendientes.md` (P1: código hecho, falta el token).
+- [x] Añadir `Cmd::RootPublic` en `apps/cli/src/main.rs` y `root_public` en `issue.rs`, con `write_new`/`write_secret` como `root_init`.
 - [ ] Verificar con `scripts/check.sh` (o `cargo test -p atenea-one-cli --test root_public`).
 
 ### Phase 2: Emisión con `--root-signer`

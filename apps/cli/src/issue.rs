@@ -48,6 +48,22 @@ pub fn root_init(out: &Path) -> Result<(), String> {
     Ok(())
 }
 
+pub enum RootPublicSource<'a> {
+    Seed(&'a Path),
+    Hex(&'a str),
+}
+
+/// Escribe la clave pública raíz (hex) para usarla con un firmante externo (ADR-043).
+pub fn root_public(from: RootPublicSource, out: &Path) -> Result<(), String> {
+    let public = match from {
+        RootPublicSource::Seed(p) => read_seed(p)?.verifying_key().to_bytes(),
+        RootPublicSource::Hex(h) => {
+            hex::decode::<32>(h.trim()).ok_or("hex: se esperan 64 dígitos hex (32 bytes)")?
+        }
+    };
+    write_new(out, format!("{}\n", hex::encode(&public)).as_bytes())
+}
+
 pub fn issuer_init(
     root: &Path,
     network_id: &str,
