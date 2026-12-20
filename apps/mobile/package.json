@@ -10,10 +10,10 @@
     "copy:ios": "pnpm --filter @atenea-one/desktop run build && cap copy ios"
   },
   "devDependencies": {
-    "@capacitor/android": "9.0.0",
-    "@capacitor/cli": "9.0.0",
-    "@capacitor/core": "9.0.0",
-    "@capacitor/ios": "9.0.0",
+    "@capacitor/android": "9.2.0",
+    "@capacitor/cli": "9.2.0",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/ios": "9.2.0",
     "typescript": "5.9.3"
   }
 }
