@@ -67,7 +67,7 @@ export function Organizations({ org, choose }: { org?: Model<'Organization'>; ch
   const createFailure = (error: unknown) => {
     const code = error instanceof ApiError ? error.detail.error.code : '';
     const text: Record<string, string> = {
-      network_limit: 'Esta organización personal ya tiene el máximo de redes. Elimina una o pide al operador que amplíe el límite.',
+      network_limit: 'La cuenta propietaria de esta organización ya tiene el máximo de redes, sumando todas sus organizaciones. Elimina una o pide al operador que amplíe el límite.',
       managed_unavailable: 'Este servidor no tiene activadas las redes gestionadas. Pide al operador que lo configure.',
       address_pool_exhausted: 'No quedan direcciones libres para asignar solas. Elige un bloque de la lista.',
       invalid_cidr: 'El servidor no admite ese bloque: usa direcciones privadas (10.x, 172.16-31.x, 192.168.x o fc00::/7) sin bits de host.',

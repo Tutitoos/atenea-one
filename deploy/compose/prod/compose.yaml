@@ -138,6 +138,8 @@ services:
       ATENEA_ONE_CP_ISSUER_KEY_FILE: /run/secrets/issuer.key
       # Clave de envoltura de las raíces de las redes gestionadas (ADR-029). Perderla es perder esas redes.
       ATENEA_ONE_CP_ROOT_WRAP_KEY_FILE: /run/secrets/wrap.key
+      # Redes por cuenta propietaria (ADR-028 D4); se ajusta en `.env` (`atenea_one_env` en Ansible).
+      ATENEA_ONE_CP_PERSONAL_MAX_NETWORKS: ${ATENEA_ONE_CP_PERSONAL_MAX_NETWORKS:-3}
       # Solo Caddy, en la red interna dedicada al proxy, puede afirmar X-Real-IP.
       ATENEA_ONE_CP_TRUSTED_PROXIES: '["${ATENEA_ONE_CADDY_PROXY_IP:-172.30.84.2}/32"]'
       SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
