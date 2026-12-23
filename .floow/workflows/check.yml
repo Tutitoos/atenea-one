@@ -10,8 +10,6 @@ jobs:
   check:
     runs-on: {executor: native, os: linux, pool: ci-native}
     timeout-minutes: 60
-    # Por defecto un job tiene 1 GB de disco: compilar el workspace de Rust necesita mucho más.
-    resources: {disk-mb: 61440, memory-mb: 8192, processes: 2048}
     steps:
       # HOME es de solo lectura en el runner: Cargo y rustup van a su caché, que se conserva entre jobs.
       # FloowActions entrega el árbol sin .git y varias comprobaciones listan los ficheros con `git ls-files`.
