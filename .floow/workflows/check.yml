@@ -12,6 +12,9 @@ jobs:
     timeout-minutes: 60
     steps:
       # HOME es de solo lectura en el runner: Cargo y rustup van a su caché, que se conserva entre jobs.
+      # FloowActions entrega el árbol sin .git y varias comprobaciones listan los ficheros con `git ls-files`.
+      - id: git
+        run: git init -q && git add -Af && git -c user.name=ci -c user.email=ci@localhost commit -qm ci
       - id: check
         run: |
           export CARGO_HOME="$XDG_CACHE_HOME/cargo" RUSTUP_HOME="$XDG_CACHE_HOME/rustup"
