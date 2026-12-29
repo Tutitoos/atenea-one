@@ -321,3 +321,41 @@ async fn rutas_dns_emision_y_autorizacion() {
     }
     t.finish().await;
 }
+
+#[tokio::test]
+async fn declarar_las_mismas_rutas_no_repite_la_auditoria() {
+    let Some(t) = TestApp::new().await else {
+        return;
+    };
+    let owner = t.user().await;
+    let org = t.org(&owner).await;
+    let root = signing_key(generate_seed());
+    let net = t
+        .network(&owner, org, &root, "10.77.0.0/24", "fd77::/64")
+        .await;
+    let router = Device::new();
+    let token = t.token(&owner, net, true).await;
+    assert_eq!(t.enroll(&token, &router).await.status, StatusCode::CREATED);
+    for (routes, events) in [
+        (json!(["192.168.1.0/24"]), 1i64),
+        (json!(["192.168.1.0/24"]), 1),
+        (json!(["192.168.2.0/24"]), 2),
+        (json!([]), 3),
+        (json!([]), 3),
+    ] {
+        reset(&t, &router).await;
+        assert_eq!(
+            declare(&t, &router, routes.clone()).await.status,
+            StatusCode::NO_CONTENT
+        );
+        let count: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM audit_events WHERE network_id=$1 AND action='route.declare'",
+        )
+        .bind(net)
+        .fetch_one(&t.pool)
+        .await
+        .unwrap();
+        assert_eq!(count, events, "tras declarar {routes}");
+    }
+    t.finish().await;
+}

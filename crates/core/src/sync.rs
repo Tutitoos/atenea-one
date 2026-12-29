@@ -8,7 +8,6 @@ use serde::Serialize;
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::Path;
-use std::time::Duration;
 
 /// Fichero firmado más grande posible (cuerpo v3 más cabecera, certificado y firma) con margen.
 pub const RESPONSE_LIMIT: usize = MAX_V3_BODY_LEN + 512;
@@ -102,14 +101,7 @@ pub fn fetch(
     let mut nonce = [0; 16];
     nonce.copy_from_slice(&atenea_one_identity::generate_seed()[..16]);
     let (url, authorization) = request(cfg, key, device, ts, nonce)?;
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_connect(Some(Duration::from_secs(5)))
-        .timeout_global(Some(Duration::from_secs(15)))
-        .max_redirects(0)
-        .http_status_as_error(false)
-        .build()
-        .into();
-    let mut response = agent
+    let mut response = crate::http::agent()
         .get(&url)
         .header("Authorization", &authorization)
         .call()
@@ -308,14 +300,7 @@ pub(crate) fn get_metadata(
     let mut nonce = [0; 16];
     nonce.copy_from_slice(&atenea_one_identity::generate_seed()[..16]);
     let authorization = sign_request(key, device, "GET", path, &[], ts, nonce);
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_connect(Some(Duration::from_secs(5)))
-        .timeout_global(Some(Duration::from_secs(15)))
-        .max_redirects(0)
-        .http_status_as_error(false)
-        .build()
-        .into();
-    let mut response = agent
+    let mut response = crate::http::agent()
         .get(&url)
         .header("Authorization", &authorization)
         .call()
@@ -486,14 +471,7 @@ fn post_json(
     let mut nonce = [0; 16];
     nonce.copy_from_slice(&atenea_one_identity::generate_seed()[..16]);
     let authorization = sign_request(key, device, "POST", path, &body, ts, nonce);
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_connect(Some(Duration::from_secs(5)))
-        .timeout_global(Some(Duration::from_secs(15)))
-        .max_redirects(0)
-        .http_status_as_error(false)
-        .build()
-        .into();
-    let response = agent
+    let response = crate::http::agent()
         .post(&url)
         .header("Authorization", &authorization)
         .header("Content-Type", "application/json")
@@ -514,6 +492,8 @@ mod tests {
     use std::io::Write;
     #[cfg(unix)]
     use std::net::TcpListener;
+    #[cfg(unix)]
+    use std::time::Duration;
     #[test]
     fn report_uses_device_ids_and_only_public_report_fields() {
         use crate::engine::{ConfigStatus, NatStatus, PathStatus, PeerStatus};
@@ -1143,6 +1123,40 @@ label = "no escucha"
         assert_eq!(PrivateFiles::read(&path).unwrap(), b"AOCFtest");
         server.join().unwrap();
         fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    #[cfg(unix)]
+    fn requests_reuse_the_connection_until_reset() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let accepted = std::sync::Arc::new(AtomicUsize::new(0));
+        let count = accepted.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut stream = stream.unwrap();
+                count.fetch_add(1, Ordering::SeqCst);
+                std::thread::spawn(move || {
+                    let mut request = Vec::new();
+                    let mut byte = [0];
+                    while stream.read_exact(&mut byte).is_ok() {
+                        request.push(byte[0]);
+                        if request.ends_with(b"\r\n\r\n") {
+                            request.clear();
+                            write!(stream, "HTTP/1.1 404 No\r\nContent-Length: 0\r\n\r\n").unwrap();
+                        }
+                    }
+                });
+            }
+        });
+        let key = atenea_one_identity::signing_key([1; 32]);
+        let get = || fetch_peer_metadata(&cfg(&url), &key, [1; 16], 123).unwrap();
+        get();
+        get();
+        assert_eq!(accepted.load(Ordering::SeqCst), 1);
+        crate::http::reset();
+        get();
+        assert_eq!(accepted.load(Ordering::SeqCst), 2);
     }
     #[test]
     #[cfg(unix)]
