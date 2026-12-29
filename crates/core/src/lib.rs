@@ -11,6 +11,7 @@ pub mod build_info;
 mod config;
 mod coord;
 mod engine;
+mod http;
 mod ipc;
 mod names;
 mod net;

@@ -991,6 +991,8 @@ async fn run_loop<H: HostNetwork>(
                                 let _ = tx.send(CoordMsg::StunResolved(net::resolve_stun(names).await)).await;
                             });
                         }
+                        // Las conexiones guardadas son de la red anterior.
+                        crate::http::reset();
                         announce_now.notify_one();
                         net_tx.send_modify(|generation| *generation = generation.wrapping_add(1));
                     }

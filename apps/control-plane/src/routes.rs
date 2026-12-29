@@ -123,18 +123,25 @@ pub async fn declare(
         return Err(ApiError::new(StatusCode::TOO_MANY_REQUESTS, "rate_limited"));
     }
     let values: Vec<String> = routes.iter().map(ToString::to_string).collect();
-    sqlx::query("DELETE FROM device_routes WHERE device_id=$1 AND NOT (prefix::text=ANY($2))")
-        .bind(dev)
-        .bind(&values)
-        .execute(&mut *tx)
-        .await?;
+    let mut changed =
+        sqlx::query("DELETE FROM device_routes WHERE device_id=$1 AND NOT (prefix::text=ANY($2))")
+            .bind(dev)
+            .bind(&values)
+            .execute(&mut *tx)
+            .await?
+            .rows_affected();
     for value in &values {
-        sqlx::query("INSERT INTO device_routes(id,network_id,device_id,prefix) VALUES($1,$2,$3,$4::cidr) ON CONFLICT(device_id,prefix) DO NOTHING").bind(Uuid::now_v7()).bind(net).bind(dev).bind(value).execute(&mut *tx).await?;
+        changed += sqlx::query("INSERT INTO device_routes(id,network_id,device_id,prefix) VALUES($1,$2,$3,$4::cidr) ON CONFLICT(device_id,prefix) DO NOTHING").bind(Uuid::now_v7()).bind(net).bind(dev).bind(value).execute(&mut *tx).await?.rows_affected();
     }
     sqlx::query("UPDATE devices SET routes_declared_at=now() WHERE id=$1")
         .bind(dev)
         .execute(&mut *tx)
         .await?;
+    // El agente repite la misma declaración cada minuto: sin cambios no hay nada que auditar.
+    if changed == 0 {
+        tx.commit().await?;
+        return Ok(StatusCode::NO_CONTENT);
+    }
     crate::audit::record(
         &mut tx,
         "device",

@@ -148,16 +148,6 @@ fn nonce() -> [u8; 16] {
     n
 }
 
-fn agent(total: Duration) -> ureq::Agent {
-    ureq::Agent::config_builder()
-        .timeout_connect(Some(Duration::from_secs(5)))
-        .timeout_global(Some(total))
-        .max_redirects(0)
-        .http_status_as_error(false)
-        .build()
-        .into()
-}
-
 fn read_limited(response: &mut ureq::http::Response<ureq::Body>) -> Result<Vec<u8>, &'static str> {
     let mut bytes = Vec::new();
     response
@@ -245,7 +235,7 @@ pub fn announce(
     .to_string()
     .into_bytes();
     let auth = sign_request(key, device, "POST", &pq, &body, ts, nonce());
-    let response = agent(Duration::from_secs(15))
+    let response = crate::http::agent()
         .post(&url)
         .header("Authorization", &auth)
         .header("Content-Type", "application/json")
@@ -270,7 +260,7 @@ pub fn rendezvous(
         .to_string()
         .into_bytes();
     let auth = sign_request(key, device, "POST", &pq, &body, ts, nonce());
-    let mut response = agent(Duration::from_secs(15))
+    let mut response = crate::http::agent()
         .post(&url)
         .header("Authorization", &auth)
         .header("Content-Type", "application/json")
@@ -301,7 +291,7 @@ pub fn relay(
         .to_string()
         .into_bytes();
     let auth = sign_request(key, device, "POST", &pq, &body, ts, nonce());
-    let mut response = agent(Duration::from_secs(15))
+    let mut response = crate::http::agent()
         .post(&url)
         .header("Authorization", &auth)
         .header("Content-Type", "application/json")
@@ -328,8 +318,11 @@ pub fn events(
 ) -> Result<Vec<Event>, &'static str> {
     let (url, pq) = target(cfg, &format!("/v1/events?wait={wait}"))?;
     let auth = sign_request(key, device, "GET", &pq, &[], ts, nonce());
-    let mut response = agent(Duration::from_secs(wait + 10))
+    let mut response = crate::http::agent()
         .get(&url)
+        .config()
+        .timeout_global(Some(Duration::from_secs(wait + 10)))
+        .build()
         .header("Authorization", &auth)
         .call()
         .map_err(|e| transport_reason(&e))?;
