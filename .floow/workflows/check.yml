@@ -1,0 +1,25 @@
+# Copyright 2026 Tutitoos
+# SPDX-License-Identifier: Apache-2.0
+version: 1
+name: check
+on:
+  push:
+    branches: [main]
+  pull_request: {}
+jobs:
+  check:
+    runs-on: {executor: native, os: linux, pool: ci-native}
+    timeout-minutes: 60
+    steps:
+      # HOME es de solo lectura en el runner: Cargo y rustup van a su caché, que se conserva entre jobs.
+      # FloowActions entrega el árbol sin .git y varias comprobaciones listan los ficheros con `git ls-files`.
+      - id: git
+        run: git init -q && git add -Af && git -c user.name=ci -c user.email=ci@localhost commit -qm ci
+      - id: check
+        run: |
+          export CARGO_HOME="$XDG_CACHE_HOME/cargo" RUSTUP_HOME="$XDG_CACHE_HOME/rustup"
+          scripts/check.sh
+      - id: integration
+        run: |
+          export CARGO_HOME="$XDG_CACHE_HOME/cargo" RUSTUP_HOME="$XDG_CACHE_HOME/rustup"
+          apps/control-plane/tests/run.sh
